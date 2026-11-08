@@ -65,17 +65,28 @@ var nameRoles = map[string]string{
 }
 
 // gmailOnlyRoles are the Gmail label folders that duplicate INBOX content.
-// They are recognised for every provider (a Google Workspace mailbox may be
-// configured as "custom"), but only Gmail-like accounts skip them by default.
 var gmailOnlyRoles = map[string]bool{RoleAll: true, RoleImportant: true}
+
+// gmailDuplicateNames are the four Gmail label names (English and Chinese UI)
+// that mirror every message already present in INBOX. They are matched on the
+// normalised full remote name, so a plain "All Mail" folder of another
+// provider keeps syncing.
+var gmailDuplicateNames = map[string]string{
+	"[gmail]/all mail":  RoleAll,
+	"[gmail]/所有邮件":      RoleAll,
+	"[gmail]/important": RoleImportant,
+	"[gmail]/重要":        RoleImportant,
+}
 
 // ClassifyFolder normalises one IMAP LIST entry into a folder role and decides
 // whether the folder takes part in synchronisation.
 //
 // SPECIAL-USE attributes win over the name table. Gmail's [Gmail]/All Mail and
-// [Gmail]/Important mirror every message already present in INBOX, so for
-// Gmail accounts they are classified as all/important with syncEnabled=false
-// (docs/BLUEPRINT.md §2.2). Every other folder syncs by default.
+// [Gmail]/Important mirror every message already present in INBOX, so they are
+// classified as all/important with syncEnabled=false (docs/BLUEPRINT.md §2.2).
+// The filter is provider-independent: a Google Workspace mailbox configured as
+// "custom" still advertises \All / \Important or the [Gmail]/... names. Every
+// other folder syncs by default.
 func ClassifyFolder(providerCode, remoteName string, attrs []string) (role string, syncEnabled bool) {
 	role = roleFromAttrs(attrs)
 	if role == "" {
@@ -84,10 +95,21 @@ func ClassifyFolder(providerCode, remoteName string, attrs []string) (role strin
 	if role == "" {
 		role = RoleCustom
 	}
-	if gmailOnlyRoles[role] && isGmailProvider(providerCode) {
+	if gmailOnlyRoles[role] && (isGmailProvider(providerCode) || isGmailDuplicate(remoteName, attrs)) {
 		return role, false
 	}
 	return role, true
+}
+
+// isGmailDuplicate reports whether the LIST entry is one of Gmail's duplicate
+// labels, either through the \All / \Important SPECIAL-USE attributes or
+// through one of the four Gmail full names.
+func isGmailDuplicate(remoteName string, attrs []string) bool {
+	if role := roleFromAttrs(attrs); gmailOnlyRoles[role] {
+		return true
+	}
+	_, ok := gmailDuplicateNames[normalizeFolderName(remoteName)]
+	return ok
 }
 
 // roleFromAttrs returns the first SPECIAL-USE role found in attrs, or "".
