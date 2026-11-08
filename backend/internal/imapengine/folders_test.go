@@ -160,6 +160,48 @@ func TestClassifyFolderGmailDuplicatesIgnoreProvider(t *testing.T) {
 	}
 }
 
+func TestClassifyFolderGmailCustomLabelsStayEnabled(t *testing.T) {
+	// A Gmail account may hold user labels whose last hierarchy segment looks
+	// like a duplicate label. Without \All / \Important and without one of the
+	// four [Gmail]/... full names they are ordinary labels and must sync.
+	cases := []struct {
+		remote   string
+		wantRole string
+	}{
+		{"Work/All Mail", RoleAll},
+		{"Work/Important", RoleImportant},
+		{"All Mail", RoleAll},
+		{"Important", RoleImportant},
+		{"所有邮件", RoleAll},
+		{"重要", RoleImportant},
+		{"Work/All Mail/2024", RoleCustom},
+		{"[Gmail]/All Mail/Archive", RoleArchive},
+	}
+	for _, tc := range cases {
+		for _, attrs := range [][]string{nil, {`\HasNoChildren`}} {
+			role, syncEnabled := ClassifyFolder("gmail", tc.remote, attrs)
+			if role != tc.wantRole || !syncEnabled {
+				t.Fatalf("ClassifyFolder(gmail, %q, %v) = (%q, %v), want (%q, true)",
+					tc.remote, attrs, role, syncEnabled, tc.wantRole)
+			}
+		}
+	}
+	// The same names stay filtered when the server really flags them.
+	if role, syncEnabled := ClassifyFolder("gmail", "Work/All Mail", []string{`\All`}); role != RoleAll || syncEnabled {
+		t.Fatalf("attr-flagged Work/All Mail = (%q, %v), want (all, false)", role, syncEnabled)
+	}
+	if role, syncEnabled := ClassifyFolder("gmail", "Work/Important", []string{`\Important`}); role != RoleImportant || syncEnabled {
+		t.Fatalf("attr-flagged Work/Important = (%q, %v), want (important, false)", role, syncEnabled)
+	}
+	// Reserved Gmail names keep being filtered even with a trailing space or
+	// different casing, because the full normalised name is matched.
+	for _, remote := range []string{"[Gmail]/All Mail", "[gmail]/all  mail", "[Gmail]/Important", "[Gmail]/重要"} {
+		if _, syncEnabled := ClassifyFolder("gmail", remote, nil); syncEnabled {
+			t.Fatalf("reserved Gmail folder %q must stay disabled", remote)
+		}
+	}
+}
+
 func TestClassifyListData(t *testing.T) {
 	list := []imap.ListData{
 		{Mailbox: "INBOX", Delim: '/', Attrs: []imap.MailboxAttr{imap.MailboxAttrHasNoChildren}},

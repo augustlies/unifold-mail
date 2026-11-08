@@ -84,9 +84,10 @@ var gmailDuplicateNames = map[string]string{
 // SPECIAL-USE attributes win over the name table. Gmail's [Gmail]/All Mail and
 // [Gmail]/Important mirror every message already present in INBOX, so they are
 // classified as all/important with syncEnabled=false (docs/BLUEPRINT.md §2.2).
-// The filter is provider-independent: a Google Workspace mailbox configured as
-// "custom" still advertises \All / \Important or the [Gmail]/... names. Every
-// other folder syncs by default.
+// The filter is provider-independent and never keyed on providerCode alone: a
+// Google Workspace mailbox configured as "custom" still advertises \All /
+// \Important or the [Gmail]/... names, while a user label such as
+// "Work/All Mail" carries neither and keeps syncing.
 func ClassifyFolder(providerCode, remoteName string, attrs []string) (role string, syncEnabled bool) {
 	role = roleFromAttrs(attrs)
 	if role == "" {
@@ -95,7 +96,7 @@ func ClassifyFolder(providerCode, remoteName string, attrs []string) (role strin
 	if role == "" {
 		role = RoleCustom
 	}
-	if gmailOnlyRoles[role] && (isGmailProvider(providerCode) || isGmailDuplicate(remoteName, attrs)) {
+	if isGmailDuplicate(remoteName, attrs) {
 		return role, false
 	}
 	return role, true
@@ -145,12 +146,6 @@ func roleFromName(remoteName string) string {
 // "Sent  Items" and "sent items" compare equal.
 func normalizeFolderName(remoteName string) string {
 	return strings.Join(strings.Fields(strings.ToLower(remoteName)), " ")
-}
-
-// isGmailProvider reports whether providerCode identifies a Gmail mailbox.
-func isGmailProvider(providerCode string) bool {
-	code := strings.ToLower(strings.TrimSpace(providerCode))
-	return code == "gmail" || code == "google" || code == "google_workspace"
 }
 
 // FolderInfo is one classified folder ready for repository.UpsertFolders.
