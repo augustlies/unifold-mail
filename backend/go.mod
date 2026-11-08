@@ -5,6 +5,7 @@ go 1.23
 require (
 	github.com/emersion/go-imap/v2 v2.0.0-beta.8
 	github.com/emersion/go-message v0.18.2
+	github.com/klauspost/compress v1.17.11
 	golang.org/x/crypto v0.31.0
 	golang.org/x/text v0.21.0
 	golang.org/x/time v0.10.0
