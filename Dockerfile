@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+#
+# Unifold 单容器镜像：前端构建 → 静态 Go 二进制（go:embed 打包 SPA）→ 精简运行时。
+# 目标是在 1 vCPU / 1GB RAM 上运行，最终镜像必须小于 60MB（AGENTS.md 铁律 2）。
+
+# ---------- Stage 1：构建 packages/shared 与 web/dist ----------
+FROM node:22-alpine AS web
+WORKDIR /src
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+
+# 只复制清单文件，依赖层可以在源码变化时复用缓存
+COPY pnpm-workspace.yaml ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/shared/tsconfig.json packages/shared/
+COPY web/package.json web/
+RUN pnpm install --no-frozen-lockfile
+
+COPY packages/shared/src packages/shared/src
+COPY web/src web/src
+COPY web/vite.config.ts web/
+RUN pnpm --filter @unifold/web build
+
+# ---------- Stage 2：CGO_ENABLED=0 静态编译单二进制 ----------
+FROM golang:1.23-alpine AS backend
+WORKDIR /src/backend
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/ ./
+# 前端产物必须落在 go:embed 能看到的包目录内，主机上的旧产物先清掉
+RUN rm -rf ./internal/api/dist
+COPY --from=web /src/web/dist ./internal/api/dist
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/unifold ./cmd/unifold
+
+# ---------- Stage 3：运行时 ----------
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates tzdata
+
+WORKDIR /app
+COPY --from=backend /out/unifold /usr/local/bin/unifold
+
+ENV UNIFOLD_DB_PATH=/app/data/unifold.db
+# 数据卷只放 SQLite 与缓存；主密钥由独立挂载的 /etc/unifold 提供（铁律 5）
+VOLUME ["/app/data"]
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:8080/api/v1/system/health || exit 1
+
+ENTRYPOINT ["unifold"]
+CMD ["serve"]

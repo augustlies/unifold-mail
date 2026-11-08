@@ -3,6 +3,8 @@
 BACKEND_DIR := backend
 WEB_DIR     := web
 BIN         := $(BACKEND_DIR)/bin/unifold
+# The SPA is embedded from this directory (go:embed cannot reach ../web/dist).
+SPA_DIST    := $(BACKEND_DIR)/internal/api/dist
 GO          ?= go
 PNPM        ?= pnpm
 
@@ -29,7 +31,12 @@ gen-api: ## 由 docs/openapi.yaml 生成共享 TypeScript 类型
 	$(PNPM) --filter @unifold/shared gen-api
 
 build: ## 编译单二进制（前端产物经 go:embed 打包）
-	@if [ -f $(WEB_DIR)/package.json ]; then $(PNPM) --filter @unifold/web build; fi
+	@if [ -f $(WEB_DIR)/package.json ]; then \
+		$(PNPM) --filter @unifold/web build && \
+		rm -rf $(SPA_DIST) && mkdir -p $(SPA_DIST) && cp -R $(WEB_DIR)/dist/. $(SPA_DIST)/; \
+	else \
+		echo "skip web build (not initialised yet)"; \
+	fi
 	cd $(BACKEND_DIR) && CGO_ENABLED=0 $(GO) build -trimpath -ldflags "-s -w" -o bin/unifold ./cmd/unifold
 
 dev: ## 同时启动后端 (:8080) 与前端开发服 (:5173)
@@ -42,4 +49,4 @@ dev-web: ## 启动 Vite 前端开发服
 	$(PNPM) --filter @unifold/web dev
 
 clean: ## 清理构建产物
-	rm -rf $(BIN) $(WEB_DIR)/dist
+	rm -rf $(BIN) $(WEB_DIR)/dist $(SPA_DIST)
