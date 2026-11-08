@@ -311,7 +311,7 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
                 </label>
                 <input id="account-credential" type="password" autoComplete="new-password"
                   value={form.credential} className={input} placeholder="不是邮箱登录密码"
-                  onChange={(event) => patch({ credential: event.target.value })} />
+                  onChange={(event) => { setProbe(null); patch({ credential: event.target.value }) }} />
                 <p className="mt-2 text-xs text-slate-500">
                   授权码仅用于建立连接，并会以信封加密方式保存，服务端不会回传明文。
                 </p>
