@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { DiscoveryConfig, UnifoldClient } from '@unifold/shared'
+import { UnifoldApiError, type DiscoveryConfig, type UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -114,5 +114,68 @@ describe('AccountsPage 添加邮箱向导', () => {
     expect(payload.color).toBe('#3B82F6')
     expect(payload.receive_only).toBe(false)
     expect((payload.imap as Record<string, unknown>).host).toBe('imap.163.com')
+  })
+
+  it('只收不发时保存请求不携带 SMTP 服务器配置', async () => {
+    const client = fakeClient()
+    client.testConnection.mockResolvedValue({
+      ok: true, imap_ok: true, smtp_ok: null, send_imap_id: true,
+    })
+    client.createAccount.mockResolvedValue({ id: 'acc-2', email_address: 'someone@163.com' })
+    renderPage(client)
+    await openWizard()
+
+    fireEvent.click(screen.getByLabelText(/只收不发/))
+    fireEvent.click(screen.getByRole('button', { name: '下一步' }))
+    fireEvent.change(screen.getByLabelText('授权码 / 应用专用密码'), {
+      target: { value: 'app-password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
+    expect(await screen.findByText('连接成功，可以保存了。')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '保存并加密' }))
+    await waitFor(() => expect(client.createAccount).toHaveBeenCalledTimes(1))
+
+    const payload = (client.createAccount.mock.calls[0] as unknown[])[0] as Record<string, unknown>
+    expect(payload.receive_only).toBe(true)
+    expect(payload.smtp).toBeUndefined()
+  })
+
+  it('自动发现失败时停留在第一步并给出中文提示', async () => {
+    const client = fakeClient()
+    client.autodiscover.mockRejectedValue(
+      new UnifoldApiError('DISCOVERY_FAILED', 'mailbox discovery failed', 502),
+    )
+    renderPage(client)
+
+    fireEvent.click(screen.getByRole('button', { name: '添加邮箱' }))
+    fireEvent.change(screen.getByLabelText('邮箱地址'), { target: { value: 'someone@unknown.test' } })
+    fireEvent.click(screen.getByRole('button', { name: '下一步' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '自动发现失败，请展开「高级设置」手动填写收发信服务器。',
+    )
+    expect(screen.getByLabelText('邮箱地址')).toBeTruthy()
+  })
+
+  it('测试成功后再改授权码，必须重新测试才能保存', async () => {
+    const client = fakeClient()
+    client.testConnection.mockResolvedValue({
+      ok: true, imap_ok: true, smtp_ok: true, send_imap_id: true,
+    })
+    renderPage(client)
+    await openWizard()
+
+    fireEvent.click(screen.getByRole('button', { name: '下一步' }))
+    const credential = screen.getByLabelText('授权码 / 应用专用密码')
+    fireEvent.change(credential, { target: { value: 'first-password' } })
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
+    expect(await screen.findByText('连接成功，可以保存了。')).toBeTruthy()
+    expect((screen.getByRole('button', { name: '保存并加密' }) as HTMLButtonElement).disabled).toBe(false)
+
+    fireEvent.change(credential, { target: { value: 'second-password' } })
+
+    expect(screen.queryByText('连接成功，可以保存了。')).toBeNull()
+    expect((screen.getByRole('button', { name: '保存并加密' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
