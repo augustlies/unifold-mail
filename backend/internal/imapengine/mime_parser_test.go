@@ -18,20 +18,33 @@ func decodeBase64(t *testing.T, encoded string) []byte {
 	return raw
 }
 
-// The encoded-words below are real GBK / GB18030 / Big5 bytes produced by
-// golang.org/x/text encoders, base64 encoded the way a domestic mail system
+// The encoded-words below are real GBK / GB2312 / GB18030 / Big5 bytes produced
+// by golang.org/x/text encoders, base64 encoded the way a domestic mail system
 // emits them. Decoding them must yield the exact UTF-8 string on the right.
 const (
 	gbkSubjectWord    = "=?GBK?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?=" // 增值税电子普通发票通知
-	gbkFromNameWord   = "=?gb2312?B?1cXI/Q==?="                       // 张三
-	gbkFilenameWord   = "=?gbk?B?MjAyNMTqtsjAzc7xus/NrC5wZGY=?="      // 2024年度劳务合同.pdf
+	gbkFromNameWord   = "=?gb2312?B?1cXI/Q==?="                      // 张三
+	gbkFilenameWord   = "=?gbk?B?MjAyNMTqtsjAzc7xus/NrC5wZGY=?="     // 2024年度劳务合同.pdf
 	gbkBodyBase64     = "xPq6w6OsxPq1xLeixrHS0b+qvt+jrMfrsunK1bi9vP6how=="
+	gb2312SubjectWord = "=?gb2312?B?vczO8c+1zbOzybyotaXS0beisrw=?=" // 教务系统成绩单已发布
+	gb2312BodyBase64  = "xPq6w6Ossb7Rp8bas8m8qLWl0tG3orK8o6zH67XHwry9zM7xz7XNs7Lpv7Show=="
+	gb2312FileWord    = "=?gb2312?B?s8m8qLWlLnhsc3g=?="          // 成绩单.xlsx
 	gb18030SubjectWrd = "=?gb18030?B?sajP+rWl0tHJ87rLzai5/Q==?=" // 报销单已审核通过
-	gb18030FileWord   = "=?GB18030?B?xOq2yLGoz/q1pS54bHN4?="     // 年度报销单.xlsx
-	big5SubjectWord   = "=?Big5?B?tW+yvLZ9pd+zcaq+?="             // 發票開立通知
-	big5FromNameWord  = "=?big5?B?pP2kcKn6?="                     // 王小明
-	big5FilenameWord  = "=?BIG5?B?plis+a7RLnBkZg==?="             // 合約書.pdf
-	big5BodyBase64    = "sXqmbqFBqv6l86ywpbu0waZYrPmu0aFD"        // 您好，附件為本期合約書。
+	gb18030BodyBase64 = "xPq6w6OsxPq1xLGoz/q1pdLRyfO6y82ouf2jrL/uz+69q9PayP249rmk1/fI1bW91cuhow=="
+	gb18030FileWord   = "=?GB18030?B?xOq2yLGoz/q1pS54bHN4?=" // 年度报销单.xlsx
+	big5SubjectWord   = "=?Big5?B?tW+yvLZ9pd+zcaq+?="        // 發票開立通知
+	big5FromNameWord  = "=?big5?B?pP2kcKn6?="                // 王小明
+	big5FilenameWord  = "=?BIG5?B?plis+a7RLnBkZg==?="        // 合約書.pdf
+	big5BodyBase64    = "sXqmbqFBqv6l86ywpbu0waZYrPmu0aFD"   // 您好，附件為本期合約書。
+)
+
+// The RFC 2231 extended parameter values below carry the same filenames as the
+// encoded-words above, percent-encoded in their original charset.
+const (
+	gbkRFC2231Filename     = "GBK'zh-CN'2024%C4%EA%B6%C8%C0%CD%CE%F1%BA%CF%CD%AC.pdf"
+	gb2312RFC2231Filename  = "gb2312'zh-CN'%B3%C9%BC%A8%B5%A5.xlsx"
+	gb18030RFC2231Filename = "gb18030'zh-CN'%C4%EA%B6%C8%B1%A8%CF%FA%B5%A5.xlsx"
+	big5RFC2231Filename    = "Big5'zh-CN'%A6X%AC%F9%AE%D1.pdf"
 )
 
 func TestMIMEDecodeRFC2047ChineseHeaders(t *testing.T) {
@@ -41,6 +54,8 @@ func TestMIMEDecodeRFC2047ChineseHeaders(t *testing.T) {
 		want string
 	}{
 		{"gbk subject", gbkSubjectWord, "增值税电子普通发票通知"},
+		{"gb2312 subject", gb2312SubjectWord, "教务系统成绩单已发布"},
+		{"gb2312 attachment name", gb2312FileWord, "成绩单.xlsx"},
 		{"gb2312 from name", gbkFromNameWord, "张三"},
 		{"gbk attachment name", gbkFilenameWord, "2024年度劳务合同.pdf"},
 		{"gb18030 subject", gb18030SubjectWrd, "报销单已审核通过"},
@@ -52,11 +67,100 @@ func TestMIMEDecodeRFC2047ChineseHeaders(t *testing.T) {
 		{"empty", "   ", ""},
 		{"mixed encoded words", gbkFromNameWord + " <zhangsan@163.com>", "张三 <zhangsan@163.com>"},
 		{"utf-8 encoded word", "=?UTF-8?B?5Y+R56Wo6YCa55+l?=", "发票通知"},
+		// Aliases domestic systems really put in the encoded-word label.
+		{"zh-cn alias subject", "=?zh-cn?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?=", "增值税电子普通发票通知"},
+		{"cp936 alias subject", "=?cp936?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?=", "增值税电子普通发票通知"},
+		{"gb-18030 alias subject", "=?gb-18030?B?sajP+rWl0tHJ87rLzai5/Q==?=", "报销单已审核通过"},
+		{"big-5 alias subject", "=?big-5?B?tW+yvLZ9pd+zcaq+?=", "發票開立通知"},
+		{"zh-cn alias from name", "=?zh-cn?B?1cXI/Q==?=", "张三"},
+		{"big-5 alias from name", "=?big-5?B?pP2kcKn6?=", "王小明"},
+		{"zh-cn alias attachment name", "=?zh-cn?B?MjAyNMTqtsjAzc7xus/NrC5wZGY=?=", "2024年度劳务合同.pdf"},
+		{"big-5 alias attachment name", "=?big-5?B?plis+a7RLnBkZg==?=", "合約書.pdf"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := DecodeRFC2047Header(tc.raw); got != tc.want {
 				t.Fatalf("DecodeRFC2047Header(%q) = %q, want %q", tc.raw, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestMIMEDecodeCharsetBodies checks that the four Chinese charsets used by
+// domestic mail systems decode to the exact UTF-8 body text, including when the
+// part is labelled with a non-standard alias.
+func TestMIMEDecodeCharsetBodies(t *testing.T) {
+	cases := []struct {
+		name  string
+		label string
+		body  string
+		want  string
+	}{
+		{"gbk", "GBK", gbkBodyBase64, "您好，您的发票已开具，请查收附件。"},
+		{"gb2312", "gb2312", gb2312BodyBase64, "您好，本学期成绩单已发布，请登录教务系统查看。"},
+		{"gb18030", "gb18030", gb18030BodyBase64, "您好，您的报销单已审核通过，款项将于三个工作日到账。"},
+		{"big5", "Big5", big5BodyBase64, "您好，附件為本期合約書。"},
+		{"gbk as cp936", "cp936", gbkBodyBase64, "您好，您的发票已开具，请查收附件。"},
+		{"gbk as zh-cn", "zh-cn", gbkBodyBase64, "您好，您的发票已开具，请查收附件。"},
+		{"big5 as big-5", "big-5", big5BodyBase64, "您好，附件為本期合約書。"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := decodeBase64(t, tc.body)
+			if got := decodeCharsetString(tc.label, string(raw)); got != tc.want {
+				t.Fatalf("decodeCharsetString(%q) = %q, want %q", tc.label, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestMIMEDecodeMIMEFilename covers the three filename spellings that reach
+// DecodeMIMEFilename: plain ASCII, plain UTF-8 and RFC 2047 encoded-words.
+func TestMIMEDecodeMIMEFilename(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"plain ascii", "report.pdf", "report.pdf"},
+		{"plain ascii with spaces", "Q3 report final.pdf", "Q3 report final.pdf"},
+		{"plain utf-8 chinese", "年度报销单.xlsx", "年度报销单.xlsx"},
+		{"quoted plain utf-8", `"年度报销单.xlsx"`, "年度报销单.xlsx"},
+		{"rfc2047 gbk", gbkFilenameWord, "2024年度劳务合同.pdf"},
+		{"rfc2047 gb2312", gb2312FileWord, "成绩单.xlsx"},
+		{"rfc2047 gb18030", gb18030FileWord, "年度报销单.xlsx"},
+		{"rfc2047 big5", big5FilenameWord, "合約書.pdf"},
+		{"empty", "  ", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := DecodeMIMEFilename(tc.raw); got != tc.want {
+				t.Fatalf("DecodeMIMEFilename(%q) = %q, want %q", tc.raw, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestMIMEDecodeRFC2231Filename covers the charset'lang'percent-encoded form
+// for all four Chinese charsets, plus a value without the charset prefix.
+func TestMIMEDecodeRFC2231Filename(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"gbk", gbkRFC2231Filename, "2024年度劳务合同.pdf"},
+		{"gb2312", gb2312RFC2231Filename, "成绩单.xlsx"},
+		{"gb18030", gb18030RFC2231Filename, "年度报销单.xlsx"},
+		{"big5", big5RFC2231Filename, "合約書.pdf"},
+		{"no charset prefix", "report%20Q3.pdf", "report Q3.pdf"},
+		{"utf-8", "UTF-8''%E5%B9%B4%E5%BA%A6%E6%8A%A5%E9%94%80%E5%8D%95.xlsx", "年度报销单.xlsx"},
+		{"empty", "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := decodeRFC2231Value(tc.raw); got != tc.want {
+				t.Fatalf("decodeRFC2231Value(%q) = %q, want %q", tc.raw, got, tc.want)
 			}
 		})
 	}

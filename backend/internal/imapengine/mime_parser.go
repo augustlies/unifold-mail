@@ -3,6 +3,7 @@ package imapengine
 import (
 	"html"
 	"mime"
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode"
@@ -57,6 +58,9 @@ func DecodeRFC2047Header(raw string) string {
 
 // DecodeMIMEFilename decodes an attachment filename that may be RFC 2047
 // encoded, RFC 2231 extended (charset'lang'percent-encoded) or plain UTF-8.
+// The value is parsed as a MIME parameter so the surrounding quotes and the
+// RFC 2231 continuation syntax are handled by the standard library; only the
+// parameter value is decoded, never the media type.
 func DecodeMIMEFilename(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -67,12 +71,21 @@ func DecodeMIMEFilename(raw string) string {
 	if strings.Contains(raw, "=?") && strings.Contains(raw, "?=") {
 		return DecodeRFC2047Header(raw)
 	}
-	if name, _, err := mime.ParseMediaType("attachment; filename=" + quoteParam(raw)); err == nil {
-		if filename := strings.TrimSpace(name); filename != "" {
-			return DecodeRFC2047Header(filename)
-		}
+	// A value that already arrives quoted (some servers keep the quotes of the
+	// Content-Disposition parameter) must not be quoted twice.
+	value := raw
+	if len(raw) >= 2 && raw[0] == '"' && raw[len(raw)-1] == '"' {
+		value = raw[1 : len(raw)-1]
 	}
-	return DecodeRFC2047Header(raw)
+	_, params, err := mime.ParseMediaType("attachment; filename=" + quoteParam(value))
+	if err != nil {
+		return DecodeRFC2047Header(raw)
+	}
+	filename := strings.TrimSpace(params["filename"])
+	if filename == "" {
+		return DecodeRFC2047Header(raw)
+	}
+	return DecodeRFC2047Header(filename)
 }
 
 // quoteParam wraps a raw parameter value in double quotes so
@@ -81,6 +94,74 @@ func quoteParam(raw string) string {
 	escaped := strings.ReplaceAll(raw, `\`, `\\`)
 	escaped = strings.ReplaceAll(escaped, `"`, `\"`)
 	return `"` + escaped + `"`
+}
+
+// decodeRFC2231Value decodes an RFC 2231 extended parameter value of the form
+// charset'language'percent-encoded-bytes. The charset is normalised through
+// CanonicalCharset, so "gb2312'zh-CN'%B7%A2%C6%B1.pdf" and the Big5 / GB18030
+// variants all come back as UTF-8. A value without the charset prefix is only
+// percent-decoded.
+func decodeRFC2231Value(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	charsetLabel := ""
+	payload := raw
+	if first := strings.IndexByte(raw, '\''); first >= 0 {
+		if second := strings.IndexByte(raw[first+1:], '\''); second >= 0 {
+			charsetLabel = raw[:first]
+			payload = raw[first+1+second+1:]
+		}
+	}
+	decoded, err := url.PathUnescape(payload)
+	if err != nil {
+		decoded = payload
+	}
+	if charsetLabel == "" {
+		return decoded
+	}
+	return decodeCharsetString(charsetLabel, decoded)
+}
+
+// partFilename returns the decoded filename of a single part, preferring the
+// Content-Disposition parameters and falling back to the Content-Type ones.
+// Both the plain ("filename", "name") and the RFC 2231 extended ("filename*",
+// "name*") spellings are honoured, because domestic mail systems use either.
+func partFilename(part *imap.BodyStructureSinglePart) string {
+	var dispositionParams map[string]string
+	if disp := part.Disposition(); disp != nil {
+		dispositionParams = disp.Params
+	}
+	for _, params := range []map[string]string{dispositionParams, part.Params} {
+		if name := filenameFromParams(params); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// filenameFromParams resolves the filename of one parameter set, checking the
+// RFC 2231 extended form first because it carries the charset.
+func filenameFromParams(params map[string]string) string {
+	if len(params) == 0 {
+		return ""
+	}
+	for _, key := range []string{"filename*", "name*"} {
+		if value, ok := params[key]; ok {
+			if name := decodeRFC2231Value(value); name != "" {
+				return name
+			}
+		}
+	}
+	for _, key := range []string{"filename", "name"} {
+		if value, ok := params[key]; ok {
+			if name := DecodeMIMEFilename(value); name != "" {
+				return name
+			}
+		}
+	}
+	return ""
 }
 
 var (
@@ -182,51 +263,6 @@ func ParseBodyParts(bs imap.BodyStructure) []BodyPart {
 	return parts
 }
 
-// walkBodyStructure visits every single part in DFS pre-order and hands it the
-// IMAP part path ("1", "1.2", "2"). Multipart containers are skipped: they hold
-// no bytes of their own.
-func walkBodyStructure(bs imap.BodyStructure, visit func(partID string, part *imap.BodyStructureSinglePart)) {
-	bs.Walk(func(path []int, part imap.BodyStructure) bool {
-		single, ok := part.(*imap.BodyStructureSinglePart)
-		if !ok {
-			return true
-		}
-		visit(joinPartPath(path), single)
-		return true
-	})
-}
-
-// joinPartPath renders an IMAP part path as "1.2". A single-part message has the
-// path [1], which is addressed as "1".
-func joinPartPath(path []int) string {
-	if len(path) == 0 {
-		return "1"
-	}
-	var b strings.Builder
-	for i, num := range path {
-		if i > 0 {
-			b.WriteByte('.')
-		}
-		b.WriteString(itoa(num))
-	}
-	return b.String()
-}
-
-// itoa formats a small positive int without pulling strconv into the hot path.
-func itoa(n int) string {
-	if n <= 0 {
-		return "0"
-	}
-	var digits [8]byte
-	pos := len(digits)
-	for n > 0 {
-		pos--
-		digits[pos] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(digits[pos:])
-}
-
 // attachmentMetaOf decides whether one part is an attachment and builds its
 // metadata. A part is an attachment when it carries a filename, when its
 // Content-Disposition is "attachment", or when it is neither text/plain nor
@@ -234,7 +270,7 @@ func itoa(n int) string {
 // Content-ID stay attachments with IsInline set, so cid: references resolve.
 func attachmentMetaOf(partID string, part *imap.BodyStructureSinglePart) (AttachmentMeta, bool) {
 	mediaType := part.MediaType()
-	filename := DecodeMIMEFilename(part.Filename())
+	filename := partFilename(part)
 	disposition := ""
 	if disp := part.Disposition(); disp != nil {
 		disposition = strings.ToLower(strings.TrimSpace(disp.Value))

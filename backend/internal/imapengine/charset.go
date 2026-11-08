@@ -63,10 +63,21 @@ func CanonicalCharset(label string) string {
 	return name
 }
 
-// wordDecoder is the RFC 2047 decoder shared by every header field. It uses the
-// charset package (registered in init) so "=?GBK?B?...?=" and "=?Big5?Q?...?="
-// decode to UTF-8.
-var wordDecoder = &mime.WordDecoder{CharsetReader: charset.Reader}
+// wordDecoder is the RFC 2047 decoder shared by every header field. Its
+// CharsetReader normalises the label through CanonicalCharset first, so the
+// aliases domestic systems send ("zh-cn", "big-5", "gb-18030", "cp936") reach
+// the registered decoders instead of failing with an unsupported-charset error.
+var wordDecoder = &mime.WordDecoder{CharsetReader: charsetReader}
+
+// charsetReader resolves a charset label to a UTF-8 reader, applying the alias
+// table before falling back to the go-message/charset registry.
+func charsetReader(label string, input io.Reader) (io.Reader, error) {
+	name := CanonicalCharset(label)
+	if enc, ok := charsetEncodings[name]; ok {
+		return enc.NewDecoder().Reader(input), nil
+	}
+	return charset.Reader(name, input)
+}
 
 // decodeCharset converts raw bytes in the given charset to UTF-8. An unknown or
 // empty label leaves the bytes untouched, and a decoding error falls back to
