@@ -1,0 +1,30 @@
+{
+  "name": "@unifold/shared",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Unifold 网页端与 Expo 客户端共用的 API 类型与强类型客户端",
+  "main": "./src/api-client/index.ts",
+  "types": "./src/api-client/index.ts",
+  "exports": {
+    ".": "./src/api-client/index.ts",
+    "./types": "./src/types/openapi.d.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "gen-api": "openapi-typescript ../../docs/openapi.yaml -o src/types/openapi.d.ts",
+    "typecheck": "pnpm gen-api && tsc --noEmit -p tsconfig.json",
+    "test": "pnpm gen-api && vitest run"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,266 @@
+openapi: 3.1.0
+info:
+  title: Unifold API
+  version: 1.0.0
+  description: |
+    覆盖 M1 已实现的认证 / TOTP、系统健康检查与邮箱账号接口。
+    所有响应统一为成功信封 `{"data": ..., "error": null}` 与错误信封
+    `{"data": null, "error": {"code", "message"}}`（docs/BLUEPRINT.md §5.2）。
+    凭据字段（encrypted_credential / encrypted_dek）永不出现于任何响应。
+  license: {name: AGPL-3.0-or-later, identifier: AGPL-3.0-or-later}
+servers:
+  - {url: /, description: 同源部署（Cookie 会话）}
+tags:
+  - {name: auth, description: 登录、TOTP 与双轨会话}
+  - {name: system, description: 健康检查与主密钥备份确认}
+  - {name: accounts, description: 邮箱账号与三级自动发现}
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: 用户名密码登录；开启 TOTP 时返回 5 分钟临时票据
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LoginRequest'}}}}
+      responses:
+        '200': {description: 会话已建立，或 require_totp=true 需继续二次验证, content: {application/json: {schema: {$ref: '#/components/schemas/SessionEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/totp/verify:
+    post:
+      tags: [auth]
+      operationId: verifyTOTP
+      summary: 用 TOTP 动态码或一次性恢复码完成登录
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TotpVerifyRequest'}}}}
+      responses:
+        '200': {description: 二次验证通过并建立会话, content: {application/json: {schema: {$ref: '#/components/schemas/SessionEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/totp/setup:
+    post:
+      tags: [auth]
+      operationId: setupTOTP
+      summary: 生成 TOTP Secret、otpauth URI 与 10 分钟绑定票据
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 待绑定的密钥材料（尚未写入数据库）, content: {application/json: {schema: {$ref: '#/components/schemas/TotpSetupEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/totp/enable:
+    post:
+      tags: [auth]
+      operationId: enableTOTP
+      summary: 校验首个动态码后激活 TOTP，并一次性返回 8 个恢复码
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TotpEnableRequest'}}}}
+      responses:
+        '200': {description: TOTP 已激活, content: {application/json: {schema: {$ref: '#/components/schemas/TotpEnableEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/totp/disable:
+    post:
+      tags: [auth]
+      operationId: disableTOTP
+      summary: 校验当前密码与动态码后关闭 TOTP
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TotpDisableRequest'}}}}
+      responses:
+        '200': {description: TOTP 已关闭, content: {application/json: {schema: {$ref: '#/components/schemas/TotpStatusEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      summary: 用移动端 Refresh Token 换取 15 分钟 Access Token
+      security: []
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RefreshRequest'}}}}
+      responses:
+        '200': {description: 新的访问令牌, content: {application/json: {schema: {$ref: '#/components/schemas/SessionEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: 吊销当前会话并清除 Cookie
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 已退出, content: {application/json: {schema: {$ref: '#/components/schemas/LogoutEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/system/health:
+    get:
+      tags: [system]
+      operationId: health
+      summary: 数据库状态、进程内存占用与主密钥未备份标记
+      security: []
+      responses:
+        '200': {description: 服务健康, content: {application/json: {schema: {$ref: '#/components/schemas/HealthEnvelope'}}}}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/system/master-key/ack-backup:
+    post:
+      tags: [system]
+      operationId: ackMasterKeyBackup
+      summary: 管理员确认已备份自动生成的主密钥，消除红色横幅
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 确认已记录, content: {application/json: {schema: {$ref: '#/components/schemas/AckBackupEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/autodiscover:
+    post:
+      tags: [accounts]
+      operationId: autodiscover
+      summary: 三级引擎解析邮箱的 IMAP/SMTP 配置与授权码指南
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AutodiscoverRequest'}}}}
+      responses:
+        '200': {description: 发现结果, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveryEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/test:
+    post:
+      tags: [accounts]
+      operationId: testAccountConnection
+      summary: 保存前测试 IMAP/SMTP 连通性（含网易 IMAP ID 握手）
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ConnectionRequest'}}}}
+      responses:
+        '200': {description: 探测结果（失败时 ok=false 并附中英文诊断）, content: {application/json: {schema: {$ref: '#/components/schemas/ProbeEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts:
+    get:
+      tags: [accounts]
+      operationId: listAccounts
+      summary: 当前用户的邮箱列表（不含任何凭据字段）
+      responses:
+        '200': {description: 邮箱列表, content: {application/json: {schema: {$ref: '#/components/schemas/AccountListEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [accounts]
+      operationId: createAccount
+      summary: 信封加密授权码并保存邮箱
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateAccountRequest'}}}}
+      responses:
+        '201': {description: 已创建, content: {application/json: {schema: {$ref: '#/components/schemas/AccountEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/{id}:
+    patch:
+      tags: [accounts]
+      operationId: updateAccount
+      summary: 修改邮箱名称、颜色、服务器、开关或授权码
+      parameters: [{$ref: '#/components/parameters/AccountID'}, {$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/PatchAccountRequest'}}}}
+      responses:
+        '200': {description: 已更新, content: {application/json: {schema: {$ref: '#/components/schemas/AccountEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [accounts]
+      operationId: deleteAccount
+      summary: 删除邮箱并级联清理本地缓存
+      parameters: [{$ref: '#/components/parameters/AccountID'}, {$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 已删除, content: {application/json: {schema: {$ref: '#/components/schemas/DeletedEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    cookieAuth: {type: apiKey, in: cookie, name: unifold_session, description: httpOnly 会话 Cookie；非安全方法需 X-CSRF-Token}
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT, description: 移动端 15 分钟 Access Token}
+  parameters:
+    CSRF: {name: X-CSRF-Token, in: header, required: false, description: Cookie 会话下非 GET/HEAD/OPTIONS 请求必填，与 unifold_csrf Cookie 双提交比对, schema: {type: string}}
+    AccountID: {name: id, in: path, required: true, description: 邮箱账号 UUID, schema: {type: string}}
+  responses:
+    Error:
+      description: 统一错误信封
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
+  schemas:
+    ApiError: {type: object, required: [code, message], properties: {code: {type: string, description: 机器可读错误码}, message: {type: string, description: 人类可读提示，永不含凭据}}}
+    ErrorEnvelope: {type: object, required: [data, error], properties: {data: {type: "null"}, error: {$ref: '#/components/schemas/ApiError'}}}
+    SessionEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SessionPayload'}, error: {type: "null"}}}
+    TotpSetupEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpSetupPayload'}, error: {type: "null"}}}
+    TotpEnableEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpEnablePayload'}, error: {type: "null"}}}
+    TotpStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpStatusPayload'}, error: {type: "null"}}}
+    LogoutEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/LogoutPayload'}, error: {type: "null"}}}
+    HealthEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/HealthPayload'}, error: {type: "null"}}}
+    AckBackupEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AckBackupPayload'}, error: {type: "null"}}}
+    DiscoveryEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/DiscoveryPayload'}, error: {type: "null"}}}
+    ProbeEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ProbeResult'}, error: {type: "null"}}}
+    AccountListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AccountList'}, error: {type: "null"}}}
+    AccountEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AccountPayload'}, error: {type: "null"}}}
+    DeletedEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/DeletedPayload'}, error: {type: "null"}}}
+    LoginRequest: {type: object, required: [username, password], additionalProperties: false, properties: {username: {type: string, minLength: 1}, password: {type: string, minLength: 1}, client: {type: string, enum: [web, mobile], description: web 下发 Cookie 会话，mobile 下发 JWT + Refresh Token，省略时按 web 处理}}}
+    SessionPayload: {type: object, required: [require_totp], additionalProperties: false, properties: {require_totp: {type: boolean}, totp_ticket: {type: string, description: 5 分钟有效的二次验证票据，仅 require_totp=true 时返回}, client: {type: string, enum: [web, mobile]}, expires_at: {type: integer, format: int64, description: Unix 毫秒}, refresh_expires_at: {type: integer, format: int64, description: Unix 毫秒}, csrf_token: {type: string, description: Web 会话的 CSRF 令牌，同时写入 unifold_csrf Cookie}, access_token: {type: string, description: 移动端 15 分钟 JWT}, refresh_token: {type: string, description: 移动端 30 天 Refresh Token}}}
+    TotpVerifyRequest: {type: object, required: [totp_ticket, code], additionalProperties: false, properties: {totp_ticket: {type: string}, code: {type: string, description: 6 位动态码或 8 位一次性恢复码}, client: {type: string, enum: [web, mobile], description: 省略时按 web 处理}}}
+    TotpSetupPayload: {type: object, required: [secret, otpauth_uri, setup_ticket], additionalProperties: false, properties: {secret: {type: string, description: Base32 编码的 20 字节密钥}, otpauth_uri: {type: string, description: 'otpauth://totp/Unifold:<username>?secret=...&issuer=Unifold'}, setup_ticket: {type: string, description: 10 分钟有效的绑定票据}}}
+    TotpEnableRequest: {type: object, required: [setup_ticket, code], additionalProperties: false, properties: {setup_ticket: {type: string}, code: {type: string, minLength: 6, maxLength: 6}}}
+    TotpEnablePayload: {type: object, required: [totp_enabled, recovery_codes], additionalProperties: false, properties: {totp_enabled: {const: true}, recovery_codes: {type: array, minItems: 8, maxItems: 8, items: {type: string}, description: 仅本次响应返回，服务端只存 SHA-256 哈希}}}
+    TotpDisableRequest: {type: object, required: [password, code], additionalProperties: false, properties: {password: {type: string}, code: {type: string, minLength: 6, maxLength: 6}}}
+    TotpStatusPayload: {type: object, required: [totp_enabled], properties: {totp_enabled: {type: boolean}}}
+    RefreshRequest: {type: object, required: [refresh_token], additionalProperties: false, properties: {refresh_token: {type: string}}}
+    LogoutPayload: {type: object, required: [logged_out], properties: {logged_out: {const: true}}}
+    HealthPayload: {type: object, required: [status, database, alloc_mb, sys_mb, master_key_unbacked_up], properties: {status: {type: string, const: ok}, database: {type: object, required: [status, journal_mode], properties: {status: {type: string, const: ok}, journal_mode: {type: string, description: 'SQLite journal_mode，正常为 wal'}}}, alloc_mb: {type: number, description: Go runtime Alloc（MB）}, sys_mb: {type: number, description: Go runtime Sys（MB）}, master_key_unbacked_up: {type: boolean, description: true 时前端必须展示红色备份横幅}}}
+    AckBackupPayload: {type: object, required: [acknowledged, master_key_unbacked_up], properties: {acknowledged: {const: true}, master_key_unbacked_up: {type: boolean}}}
+    AutodiscoverRequest: {type: object, required: [email_address], additionalProperties: false, properties: {email_address: {type: string, format: email}}}
+    ServerInput: {type: object, required: [host], properties: {host: {type: string}, port: {type: integer, minimum: 0, maximum: 65535}, security: {type: string, enum: [tls, starttls, none]}, username: {type: string}}}
+    ServerPatch: {type: object, properties: {host: {type: string}, port: {type: integer, minimum: 0, maximum: 65535}, security: {type: string, enum: [tls, starttls, none]}, username: {type: string}}}
+    Guide: {type: object, required: [title_zh, steps_zh, title_en, steps_en], properties: {title_zh: {type: string}, steps_zh: {type: array, items: {type: string}}, title_en: {type: string}, steps_en: {type: array, items: {type: string}}}}
+    DiscoveryPayload: {type: object, required: [config], properties: {config: {$ref: '#/components/schemas/DiscoveryConfig'}}}
+    DiscoveryConfig: {type: object, required: [email_address, domain, provider_code, source, imap, smtp, send_imap_id, guide], properties: {email_address: {type: string}, domain: {type: string}, provider_code: {type: string, description: '如 netease-163、tencent-exmail、gmail'}, source: {type: string, enum: [builtin, ispdb, mx], description: 命中的发现层级}, imap: {$ref: '#/components/schemas/ServerInput'}, smtp: {$ref: '#/components/schemas/ServerInput'}, send_imap_id: {type: boolean, description: 登录后是否必须发送 RFC 2971 IMAP ID}, guide: {$ref: '#/components/schemas/Guide'}}}
+    ConnectionRequest: {type: object, required: [email_address, credential], properties: {email_address: {type: string, format: email}, provider_code: {type: string}, credential: {type: string, description: 明文授权码，仅用于探测或加密入库，绝不回传}, imap: {$ref: '#/components/schemas/ServerInput'}, smtp: {$ref: '#/components/schemas/ServerInput'}, send_imap_id: {type: boolean}, receive_only: {type: boolean, description: true 时跳过 SMTP 探测}}}
+    ProbeResult: {type: object, required: [ok, imap_ok, send_imap_id], properties: {ok: {type: boolean}, imap_ok: {type: boolean}, smtp_ok: {type: [boolean, "null"], description: 未测试 SMTP 时为 null}, send_imap_id: {type: boolean}, detail: {type: string}, diagnosis: {$ref: '#/components/schemas/Diagnosis'}}}
+    Diagnosis: {type: object, required: [code, message_zh, message_en], properties: {code: {type: string, description: '如 AUTH_FAILED_NEED_APP_PASSWORD、NETEASE_UNSAFE_LOGIN、TLS_HANDSHAKE_ERROR'}, message_zh: {type: string}, message_en: {type: string}}}
+    CreateAccountRequest:
+      allOf:
+        - {$ref: '#/components/schemas/ConnectionRequest'}
+        - type: object
+          properties:
+            display_name: {type: string}
+            color: {type: string, description: '前端色标，如 #4F46E5'}
+            sync_days: {type: integer, minimum: 0, description: 首次同步天数，0 表示全部；省略时默认 30}
+    PatchAccountRequest: {type: object, additionalProperties: false, properties: {display_name: {type: string}, color: {type: string}, provider_code: {type: string}, credential: {type: string, description: 仅当需要更换授权码时提交}, imap: {$ref: '#/components/schemas/ServerPatch'}, smtp: {$ref: '#/components/schemas/ServerPatch'}, send_imap_id: {type: boolean}, receive_only: {type: boolean}, sync_enabled: {type: boolean}, sync_days: {type: integer, minimum: 0}}}
+    Account:
+      type: object
+      additionalProperties: false
+      description: 加密凭据字段 encrypted_credential / encrypted_dek 永不出现在响应中
+      required: [id, user_id, email_address, display_name, color, provider_code, auth_type, imap_host, imap_port, imap_security, imap_username, send_imap_id, receive_only, smtp_host, smtp_port, smtp_security, smtp_username, key_version, sync_days, sync_enabled, status, last_error, last_synced_at, created_at, updated_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        email_address: {type: string}
+        display_name: {type: string}
+        color: {type: string}
+        provider_code: {type: string}
+        auth_type: {type: string, enum: [password]}
+        imap_host: {type: string}
+        imap_port: {type: integer}
+        imap_security: {type: string, enum: [tls, starttls, none]}
+        imap_username: {type: string}
+        send_imap_id: {type: boolean}
+        receive_only: {type: boolean}
+        smtp_host: {type: string}
+        smtp_port: {type: integer}
+        smtp_security: {type: string, enum: [tls, starttls, none]}
+        smtp_username: {type: string}
+        key_version: {type: integer, description: 信封加密的 KEK 版本号}
+        sync_days: {type: integer}
+        sync_enabled: {type: boolean}
+        status: {type: string, enum: [active, syncing, auth_error, network_error]}
+        last_error: {type: string}
+        last_synced_at: {type: integer, format: int64}
+        created_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+    AccountPayload: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/Account'}}}
+    AccountList: {type: object, required: [accounts, total], properties: {accounts: {type: array, items: {$ref: '#/components/schemas/Account'}}, total: {type: integer}}}
+    DeletedPayload: {type: object, required: [deleted, id], properties: {deleted: {const: true}, id: {type: string}}}
