@@ -70,6 +70,33 @@ func TestFolderUpsertSyncStateAndIsolation(t *testing.T) {
 		}
 	}
 
+	// A user who re-enables a folder keeps it enabled across rediscovery, and a
+	// folder first stored as disabled stays disabled.
+	if _, err := repo.UpsertFolders(ctx, alice.ID, account.ID, []NewFolder{
+		{RemoteName: "[Gmail]/All Mail", DisplayName: "All Mail", Role: "all", SyncEnabled: true},
+	}); err != nil {
+		t.Fatalf("re-enable UpsertFolders: %v", err)
+	}
+	reenabled, err := repo.UpsertFolders(ctx, alice.ID, account.ID, []NewFolder{
+		{RemoteName: "[Gmail]/All Mail", DisplayName: "All Mail", Role: "all", SyncEnabled: false},
+		{RemoteName: "[Gmail]/Important", DisplayName: "Important", Role: "important", SyncEnabled: false},
+	})
+	if err != nil {
+		t.Fatalf("rediscovery UpsertFolders: %v", err)
+	}
+	for _, folder := range reenabled {
+		switch folder.RemoteName {
+		case "[Gmail]/All Mail":
+			if !folder.SyncEnabled {
+				t.Fatalf("upsert must not reset a user-enabled folder: %+v", folder)
+			}
+		case "[Gmail]/Important":
+			if folder.SyncEnabled {
+				t.Fatalf("upsert must not enable a disabled folder: %+v", folder)
+			}
+		}
+	}
+
 	// Another user can neither read nor write these folders.
 	if listed, err := repo.ListFoldersByAccount(ctx, bob.ID, account.ID); err != nil || len(listed) != 0 {
 		t.Fatalf("ListFoldersByAccount(bob) = %+v, %v", listed, err)

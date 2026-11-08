@@ -84,10 +84,11 @@ var gmailDuplicateNames = map[string]string{
 // SPECIAL-USE attributes win over the name table. Gmail's [Gmail]/All Mail and
 // [Gmail]/Important mirror every message already present in INBOX, so they are
 // classified as all/important with syncEnabled=false (docs/BLUEPRINT.md §2.2).
-// The filter is provider-independent and never keyed on providerCode alone: a
-// Google Workspace mailbox configured as "custom" still advertises \All /
-// \Important or the [Gmail]/... names, while a user label such as
-// "Work/All Mail" carries neither and keeps syncing.
+// The filter applies to Gmail mailboxes (provider_code = 'gmail') and to any
+// mailbox whose LIST entry carries \All / \Important or one of the four
+// [Gmail]/... names, which covers a Google Workspace mailbox configured as
+// "custom". A user label such as "Work/All Mail" carries neither and keeps
+// syncing.
 func ClassifyFolder(providerCode, remoteName string, attrs []string) (role string, syncEnabled bool) {
 	role = roleFromAttrs(attrs)
 	if role == "" {
@@ -96,21 +97,25 @@ func ClassifyFolder(providerCode, remoteName string, attrs []string) (role strin
 	if role == "" {
 		role = RoleCustom
 	}
-	if isGmailDuplicate(remoteName, attrs) {
+	if isGmailDuplicate(providerCode, remoteName, attrs) {
 		return role, false
 	}
 	return role, true
 }
 
 // isGmailDuplicate reports whether the LIST entry is one of Gmail's duplicate
-// labels, either through the \All / \Important SPECIAL-USE attributes or
-// through one of the four Gmail full names.
-func isGmailDuplicate(remoteName string, attrs []string) bool {
-	if role := roleFromAttrs(attrs); gmailOnlyRoles[role] {
+// labels: the \All / \Important SPECIAL-USE attributes, one of the four Gmail
+// full names, or a Gmail mailbox whose top-level folder is named like one of
+// them. A nested user label such as "Work/All Mail" is never matched by name.
+func isGmailDuplicate(providerCode, remoteName string, attrs []string) bool {
+	if gmailOnlyRoles[roleFromAttrs(attrs)] {
 		return true
 	}
-	_, ok := gmailDuplicateNames[normalizeFolderName(remoteName)]
-	return ok
+	name := normalizeFolderName(remoteName)
+	if _, ok := gmailDuplicateNames[name]; ok {
+		return true
+	}
+	return gmailOnlyRoles[nameRoles[name]] && isGmailProvider(providerCode)
 }
 
 // roleFromAttrs returns the first SPECIAL-USE role found in attrs, or "".
@@ -146,6 +151,12 @@ func roleFromName(remoteName string) string {
 // "Sent  Items" and "sent items" compare equal.
 func normalizeFolderName(remoteName string) string {
 	return strings.Join(strings.Fields(strings.ToLower(remoteName)), " ")
+}
+
+// isGmailProvider reports whether providerCode identifies a Gmail mailbox.
+func isGmailProvider(providerCode string) bool {
+	code := strings.ToLower(strings.TrimSpace(providerCode))
+	return code == "gmail" || code == "google" || code == "google_workspace"
 }
 
 // FolderInfo is one classified folder ready for repository.UpsertFolders.
