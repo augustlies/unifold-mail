@@ -1,9 +1,11 @@
 // Package fakemail provides an in-memory IMAP and SMTP server for tests.
 //
-// The IMAP side speaks the subset the connectivity probe needs: greeting,
-// CAPABILITY, LOGIN, ID (RFC 2971) and LOGOUT. go-imap v2's imapserver does not
+// The IMAP side speaks the subset Unifold needs: greeting, CAPABILITY, LOGIN,
+// ID (RFC 2971), SELECT, NOOP, IDLE and LOGOUT. go-imap v2's imapserver does not
 // implement ID, yet the probe must prove Unifold answers NetEase's
 // "Unsafe Login" by sending ID, so this double parses those commands itself.
+// It also counts the connections it accepts, which is how the dual-connection
+// tests prove an account never opens more than two at a time.
 // Both servers listen on 127.0.0.1 with an ephemeral port and keep all state
 // in memory: no TLS, no mailboxes, no files.
 package fakemail
@@ -15,10 +17,15 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"time"
 )
 
 // IMAPID is what Unifold sends in its RFC 2971 ID command.
 const IMAPID = `("name" "Unifold" "version" "1.0.0" "vendor" "UnifoldProject")`
+
+// serverID is the ID payload the fake server answers with. It must be a valid
+// key/value list: go-imap v2 parses the untagged ID response.
+const serverID = `("name" "fakemail" "version" "1.0.0" "vendor" "UnifoldProject")`
 
 // Config describes the accounts and failure modes of a fake server.
 type Config struct {
@@ -31,6 +38,11 @@ type Config struct {
 	UnsafeLogin bool
 	// RejectAuth makes every LOGIN answer AUTHENTICATIONFAILED.
 	RejectAuth bool
+	// NoIDLE drops the IDLE extension from CAPABILITY, which forces clients to
+	// fall back to polling.
+	NoIDLE bool
+	// Mailbox is the initial message count reported by SELECT. Zero means 3.
+	Mailbox uint32
 }
 
 // Server is a running fake IMAP + SMTP pair.
@@ -39,11 +51,21 @@ type Server struct {
 	imapLn net.Listener
 	smtpLn net.Listener
 
-	mu     sync.Mutex
-	ids    []string
+	mu  sync.Mutex
+	ids []string
+	// count is the message count reported by SELECT; SetMailboxCount moves it.
+	count  uint32
 	closed bool
 	conns  map[net.Conn]struct{}
 	wg     sync.WaitGroup
+
+	// Connection accounting for the dual-connection tests.
+	statMu     sync.Mutex
+	imapOpen   int
+	imapPeak   int
+	imapTotal  int
+	idleStarts int
+	idles      map[*imapConn]struct{}
 }
 
 // New starts both listeners. Call Close when the test finishes.
@@ -58,7 +80,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("fakemail: listen smtp: %w", err)
 	}
 	s := &Server{cfg: cfg, imapLn: imapLn, smtpLn: smtpLn,
-		conns: make(map[net.Conn]struct{})}
+		conns: make(map[net.Conn]struct{}), idles: make(map[*imapConn]struct{})}
 	s.wg.Add(2)
 	go s.acceptLoop(imapLn, s.handleIMAP)
 	go s.acceptLoop(smtpLn, s.handleSMTP)
@@ -76,6 +98,108 @@ func (s *Server) IDPayloads() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string(nil), s.ids...)
+}
+
+// SetMailboxCount changes the message count reported by later SELECTs, which is
+// how a test simulates mail arriving on a server without IDLE.
+func (s *Server) SetMailboxCount(n uint32) {
+	s.mu.Lock()
+	s.count = n
+	s.mu.Unlock()
+}
+
+// mailboxCount returns the current message count, defaulting to 3.
+func (s *Server) mailboxCount() uint32 {
+	s.mu.Lock()
+	n := s.count
+	s.mu.Unlock()
+	if n == 0 {
+		n = s.cfg.Mailbox
+	}
+	if n == 0 {
+		n = 3
+	}
+	return n
+}
+
+// IMAPStats is a snapshot of the IMAP connection accounting.
+type IMAPStats struct {
+	// Open is the number of IMAP connections currently accepted.
+	Open int
+	// Peak is the highest number of simultaneously open connections.
+	Peak int
+	// Total is the number of connections accepted since the server started.
+	Total int
+	// IDLEStarts counts the IDLE commands received.
+	IDLEStarts int
+}
+
+// IMAPStats returns the current connection accounting.
+func (s *Server) IMAPStats() IMAPStats {
+	s.statMu.Lock()
+	defer s.statMu.Unlock()
+	return IMAPStats{Open: s.imapOpen, Peak: s.imapPeak,
+		Total: s.imapTotal, IDLEStarts: s.idleStarts}
+}
+
+// WaitIMAPIdle blocks until at least n IDLE commands have been received.
+func (s *Server) WaitIMAPIdle(n int, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		s.statMu.Lock()
+		got := s.idleStarts
+		s.statMu.Unlock()
+		if got >= n {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// NotifyIMAP sends an unsolicited EXISTS to every connection currently in
+// IDLE, which is what a real server does when new mail arrives.
+func (s *Server) NotifyIMAP() int {
+	s.statMu.Lock()
+	idle := make([]*imapConn, 0, len(s.idles))
+	for c := range s.idles {
+		idle = append(idle, c)
+	}
+	s.statMu.Unlock()
+	for _, c := range idle {
+		c.notify()
+	}
+	return len(idle)
+}
+
+func (s *Server) trackIMAP() {
+	s.statMu.Lock()
+	s.imapOpen++
+	s.imapTotal++
+	if s.imapOpen > s.imapPeak {
+		s.imapPeak = s.imapOpen
+	}
+	s.statMu.Unlock()
+}
+
+func (s *Server) untrackIMAP(c *imapConn) {
+	s.statMu.Lock()
+	s.imapOpen--
+	delete(s.idles, c)
+	s.statMu.Unlock()
+}
+
+func (s *Server) markIdle(c *imapConn, idle bool) {
+	s.statMu.Lock()
+	if idle {
+		s.idleStarts++
+		s.idles[c] = struct{}{}
+	} else {
+		delete(s.idles, c)
+	}
+	s.statMu.Unlock()
 }
 
 // Close stops both listeners and every open connection.
@@ -146,11 +270,19 @@ type imapConn struct {
 	r      *bufio.Reader
 	w      *bufio.Writer
 	idSeen bool
+
+	// wmu serialises writes so an unsolicited EXISTS can be pushed while the
+	// connection is blocked in IDLE.
+	wmu    sync.Mutex
+	closed bool
 }
 
 func (s *Server) handleIMAP(raw net.Conn) {
 	c := &imapConn{srv: s, r: bufio.NewReader(raw), w: bufio.NewWriter(raw)}
-	c.reply("* OK [CAPABILITY IMAP4rev1 ID] Unifold fake IMAP ready")
+	s.trackIMAP()
+	defer s.untrackIMAP(c)
+	defer c.markClosed()
+	c.reply("* OK [CAPABILITY " + s.capabilities() + "] Unifold fake IMAP ready")
 	for {
 		line, err := c.readLine()
 		if err != nil {
@@ -162,14 +294,20 @@ func (s *Server) handleIMAP(raw net.Conn) {
 		}
 		switch command {
 		case "CAPABILITY":
-			c.reply("* CAPABILITY IMAP4rev1 ID")
+			c.reply("* CAPABILITY " + s.capabilities())
 			c.reply(tag + " OK CAPABILITY completed")
 		case "ID":
 			c.recordID(rest)
-			c.reply("* ID " + IMAPID)
+			c.reply("* ID " + serverID)
 			c.reply(tag + " OK ID completed")
 		case "NOOP":
 			c.reply(tag + " OK NOOP completed")
+		case "SELECT", "EXAMINE":
+			c.selectMailbox(tag, rest)
+		case "IDLE":
+			if !c.idle(tag) {
+				return
+			}
 		case "LOGIN":
 			c.login(tag, rest)
 		case "LOGOUT":
@@ -180,6 +318,60 @@ func (s *Server) handleIMAP(raw net.Conn) {
 			c.reply(tag + " BAD Unsupported command")
 		}
 	}
+}
+
+// capabilities is the CAPABILITY list this server advertises.
+func (s *Server) capabilities() string {
+	if s.cfg.NoIDLE {
+		return "IMAP4rev1 ID"
+	}
+	return "IMAP4rev1 ID IDLE"
+}
+
+// selectMailbox answers SELECT/EXAMINE with the current message count.
+func (c *imapConn) selectMailbox(tag, rest string) {
+	name := strings.TrimSpace(rest)
+	if name == "" {
+		c.reply(tag + " BAD SELECT expects a mailbox name")
+		return
+	}
+	c.reply(fmt.Sprintf("* %d EXISTS", c.srv.mailboxCount()))
+	c.reply("* 0 RECENT")
+	c.reply(`* FLAGS (\Seen \Answered \Flagged \Deleted \Draft)`)
+	c.reply(`* OK [PERMANENTFLAGS (\Seen \Answered \Flagged \Deleted \Draft \*)] Flags permitted`)
+	c.reply("* OK [UIDVALIDITY 1] UIDs valid")
+	c.reply("* OK [UIDNEXT 4] Predicted next UID")
+	c.reply(tag + " OK [READ-WRITE] SELECT completed")
+}
+
+// idle enters IDLE, waits for the client's DONE and reports whether the
+// connection may keep serving commands.
+func (c *imapConn) idle(tag string) bool {
+	c.reply("+ idling")
+	c.srv.markIdle(c, true)
+	defer c.srv.markIdle(c, false)
+	for {
+		line, err := c.readLine()
+		if err != nil {
+			return false
+		}
+		// go-imap v2 sends "DONE" as its own line; tolerate a tagged form too.
+		if strings.HasSuffix(strings.ToUpper(strings.TrimSpace(line)), "DONE") {
+			c.reply(tag + " OK IDLE terminated")
+			return true
+		}
+	}
+}
+
+// notify pushes an unsolicited EXISTS to a connection blocked in IDLE.
+func (c *imapConn) notify() {
+	c.reply(fmt.Sprintf("* %d EXISTS", c.srv.mailboxCount()))
+}
+
+func (c *imapConn) markClosed() {
+	c.wmu.Lock()
+	c.closed = true
+	c.wmu.Unlock()
 }
 
 func (c *imapConn) login(tag, rest string) {
@@ -215,6 +407,11 @@ func (c *imapConn) readLine() (string, error) {
 }
 
 func (c *imapConn) reply(line string) {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	if c.closed {
+		return
+	}
 	_, _ = c.w.WriteString(line + "\r\n")
 	_ = c.w.Flush()
 }
