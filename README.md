@@ -1,0 +1,51 @@
+# 归一 (Unifold)
+
+**All your inboxes, unified & AI-ready — on a 1 vCPU / 1 GB server.**  
+**把十几个邮箱安全「归一」，自带 AI Agent 与 MCP 接口的轻量自托管邮件中心。**
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+
+---
+
+## 简介 | Overview
+
+**「归一」(Unifold)** 是一款从零构建、专为 **1 vCPU / 1GB RAM** 微型服务器（如 GCP `e2-micro`）设计的自托管多邮箱聚合器与 AI Agent 安全网关。一条 Docker 命令即可启动，天然适配 Cloudflare Tunnel。
+
+**Unifold** is a clean-room, self-hosted multi-inbox email aggregator and secure AI Agent gateway engineered to run smoothly inside a single Docker container on a **1 vCPU / 1 GB RAM** instance (such as GCP `e2-micro`).
+
+### 核心特性 | Key Features
+
+* **极致轻量 (Ultra-Lightweight)**：Go + SQLite (WAL) + React 单二进制打包，无 Redis/Elasticsearch 等笨重依赖；采用头体分离、Zstd 正文压缩与每邮箱最多 2 条 IMAP 连接（1 IDLE + 1 Worker）设计。  
+  *Single Go binary with embedded SQLite (WAL) & React SPA. Header-body separation, Zstd compression, and a strict 2-connection-per-account model keep RAM usage well under 1GB.*
+* **本土与国际邮箱全兼容 (Universal Compatibility)**：内置网易（163/126/yeah）`IMAP ID` 破壁握手、GBK/GB18030/Big5 中文编码零乱码解析、Gmail 重复标签智能去重，以及「内置字典 + Thunderbird ISPDB + DNS MX 记录」三级自动配置（自动识别高校 `.edu.cn` 与企业邮箱）。  
+  *Built-in NetEase `IMAP ID` handshake, GBK/GB18030/Big5 decoding, Gmail label deduplication, and 3-tier autodiscovery (built-in presets + Thunderbird ISPDB + DNS MX inference for `.edu.cn` & corporate mail).*
+* **双引擎中英文秒搜 (Hybrid Full-Text Search)**：≥3 字走 FTS5 `trigram` 索引毫秒级检索；1–2 字中文短词（如「发票」「合同」）自动切换限定范围高速扫描，并支持穿透至远端 IMAP SEARCH。  
+  *Combines SQLite FTS5 trigram indexing (≥3 chars) with scoped fast scanning for 1–2 character CJK queries and optional remote IMAP SEARCH passthrough.*
+* **金融级安全基座 (Defense-in-Depth Security)**：管理员 Argon2id 密码 + TOTP 两步验证；邮箱凭据采用 **DEK+KEK 信封加密**（主密钥独立于数据卷存放，支持 `rotate-master-key` 无感轮换）；跨机器配置备份采用独立「备份密码」重新加密。  
+  *Argon2id + TOTP 2FA, DEK+KEK envelope encryption with external Master Key and zero-downtime key rotation, plus Argon2id re-encrypted configuration backups.*
+* **AI Agent 专属接口与确认锁 (MCP & AI Safety Lock)**：原生提供 REST API 与 MCP Server (`/mcp`)，支持三档权限令牌（`read` / `organize` / `send`）、`<untrusted_email_content>` 防提示词注入清洗，以及 **AI 发信人工待确认队列（网页/App 一键批准）** 或令牌级「免确认 + 每日上限」。  
+  *Native MCP Server & HTTP API with 3-tier scoped tokens, prompt-injection sanitization (`<untrusted_email_content>`), human-in-the-loop send approval queue, and optional per-token daily auto-send quotas.*
+
+---
+
+## 快速开始 | Quick Start
+
+```bash
+# 1. 生成独立主密钥（切勿与 ./data 混放，请妥善异地备份！）
+# 1. Generate a standalone Master Key (Back this up separately from ./data!)
+export UNIFOLD_MASTER_KEY=$(openssl rand -hex 32)
+
+# 2. 启动单容器服务 | Start the single-container service
+docker compose up -d
+```
+
+详细架构、数据库 DDL、API 规范与开发里程碑请参阅 [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) 与 [`AGENTS.md`](<AGENTS.md>)。  
+See [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) and [`AGENTS.md`](<AGENTS.md>) for the full technical blueprint and milestone guides.
+
+---
+
+## 开源协议与贡献 | License & Contributing
+
+本项目采用 **GNU Affero General Public License v3.0 (AGPL-3.0)** 协议开源（第三方依赖 100% 采用 MIT/Apache-2.0/BSD/ISC 宽松协议）。个人与企业自建部署完全免费；若修改源码并通过网络提供服务，必须按 AGPL-3.0 公开完整源码。项目作者保留商业双授权（Dual-Licensing）权利。外部贡献代码提交 PR 时必须附带 **DCO 签名**（`git commit -s`）。
+
+Licensed under the **AGPL-3.0** license (with Dual-Licensing reserved by the author). All external contributions must include a **DCO sign-off** (`git commit -s`).

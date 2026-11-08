@@ -1,0 +1,28 @@
+# 「归一」(Unifold) 已拍板决定清单 (`docs/DECISIONS.md`)
+
+> 本文件记录主人与架构审查已最终拍板的决定。每条决定一行（包含：决定、理由、日期），编程 Agent 必须严格遵守，不得违背。
+
+| 编号 | 决定（Decision） | 理由（Rationale） | 日期（Date） |
+| :--- | :--- | :--- | :--- |
+| D-01 | 产品定名「归一」(Unifold)，采用洁净室（Clean-room）方式从零构建，严禁参考、复制或改写任何其他邮件客户端或 AGPL/GPL 项目代码 | 确保代码版权 100% 干净独立，无外部传染性协议污染 | 2026-11-08 |
+| D-02 | 项目开源协议采用 **AGPL-3.0**（外部贡献须签署 DCO），作者保留商业双授权可能；第三方依赖仅允许 MIT/Apache-2.0/BSD-2-Clause/BSD-3-Clause/ISC（`dompurify` 按 Apache-2.0 选用） | 既采用主流 OSI 开源协议防止云厂商闭源包装 SaaS 白嫖，又通过纯宽松依赖保证作者拥有独立商业授权权利 | 2026-11-08 |
+| D-03 | 部署目标锁定 **1 vCPU / 1GB RAM**（如 GCP `e2-micro`）Docker 单容器 + Cloudflare Tunnel，后端选型 Go 1.23+ 与内嵌纯 Go SQLite (`modernc.org/sqlite` WAL 模式) | 省去 MySQL/Postgres/Redis/Elasticsearch 等吃内存中间件，常驻内存控制在 150MB 内 | 2026-11-08 |
+| D-04 | 手机端采取「先 PWA，再 Expo（React Native）」路线，通过 OpenAPI 自动生成 `packages/shared` 供网页与 Expo 复用 | 先零成本满足手机桌面安装与通知，再平滑复用 70% 接口与状态代码构建原生 App | 2026-11-08 |
+| D-05 | 搜索采用双引擎分流：关键词 ≥3 字符走 SQLite FTS5 `trigram` 索引（`content=''` 外部内容模式）；1–2 字符（如「发票」「合同」）回落为限定范围（最近 N 天/指定邮箱）扫描并设上限 100 条；可选穿透 IMAP SEARCH | 解决 FTS5 trigram 分词器无法匹配少于 3 字符短词的问题，同时避免 FTS5 重复存储正文撑爆磁盘 | 2026-11-08 |
+| D-06 | 主密钥（Master Key）严禁默认存放在 `./data/.master.key`；优先读环境变量 `UNIFOLD_MASTER_KEY`，其次独立挂载路径（`/run/secrets/unifold_master_key` 或 `/etc/unifold/master.key`），首次自动生成时在日志与网页大字提醒备份 | 防止 `./data` 数据卷被整体拷走时「数据库（锁）和主密钥（钥匙）一起丢失」 | 2026-11-08 |
+| D-07 | 邮箱凭据采用 **DEK+KEK 信封加密**（每邮箱独立随机 DEK 加密凭据，主密钥 KEK 包裹 DEK，记录 `key_version`），并提供 `unifold rotate-master-key` 命令 | 轮换主密钥时只需在事务内重包各邮箱的 DEK，无需用户重新输入十几个邮箱的授权码 | 2026-11-08 |
+| D-08 | 导出配置备份包必须用用户另设的「备份密码」（Argon2id 派生密钥）解密后再重新加密；界面讲清整库备份与主密钥分开保管且缺一不可 | 原库密文绑定原机器主密钥，换机器直接导入会无法解密，必须用独立备份密码重加密才能跨机器恢复 | 2026-11-08 |
+| D-09 | 默认不同步 Gmail 的 `[Gmail]/All Mail` 与 `[Gmail]/Important` 文件夹；统一收件箱跨文件夹及跨邮箱（含自动转发邮件）按 `Message-ID`（Gmail 优先结合 `X-GM-MSGID`）去重，只显示一份 | 消除 Gmail 标签映射为多文件夹以及多邮箱自动转发造成的同信重复刷屏 | 2026-11-08 |
+| D-10 | 每个启用邮箱最多维护 **2 条** IMAP 连接：1 条专职对 `INBOX` 做 `IDLE` 实时监听，1 条 Worker 工作连接负责其余文件夹轮询（5–15 分钟）、拉正文与执行同步队列 | `IDLE` 连接不能同时发普通命令，双连接既避免频繁打断 `IDLE`，又严格遵守 163/QQ 的并发连接数限制 | 2026-11-08 |
+| D-11 | 头体分离与压缩存储：`messages` 主表不存正文，正文单独存 `message_bodies` 表并用 `zstd` 压缩；首次同步只拉信头 + 纯文本片段，完整 HTML 正文点开再拉或后台低优先级补齐 | 大幅降低首次同步耗时、内存峰值与 1GB 小机器的磁盘占用，保证邮件列表翻页毫秒级响应 | 2026-11-08 |
+| D-12 | Go 后端必须显式注册 `github.com/emersion/go-message/charset`（依赖 `golang.org/x/text`，BSD 协议）解码 GBK/GB2312/GB18030/Big5 编码邮件，并在网易邮箱登录时自动发送 RFC 2971 `IMAP ID` | 彻底解决国内传统邮件系统中文乱码问题，以及网易 163/126/yeah 邮箱报错 `Unsafe Login` 拦截问题 | 2026-11-08 |
+| D-13 | 发信后存「已发送」按服务商智能判断：Gmail、QQ、Outlook 等服务器会自动存已发送副本的跳过 `IMAP APPEND`，网易、高校及自定义邮箱执行 `IMAP APPEND` | 避免在 Gmail/QQ 等邮箱的「已发送」文件夹里产生两封一模一样的重复邮件 | 2026-11-08 |
+| D-14 | 邮箱自动配置采用「内置主流服务商表 + Mozilla Thunderbird ISPDB + 查询域名 DNS MX 记录推断（识别高校 `.edu.cn` 与腾讯/网易/阿里企业邮）」三级引擎 | 让普通用户不仅能秒配 163/QQ/Gmail，输入学校或公司邮箱也能自动识别出背后的企业邮服务器 | 2026-11-08 |
+| D-15 | 增量同步优先使用 `CONDSTORE`/`QRESYNC` 的 `MODSEQ` 增量拉取标志位，不支持才分批 `FETCH FLAGS`；移动邮件不支持 `MOVE` 扩展时回落为 `COPY + \Deleted + UID EXPUNGE`（兼顾无 `UIDPLUS` 安全回落） | 兼容从现代云邮箱到老旧高校/政企自建邮局的全部 IMAP 服务器差异 | 2026-11-08 |
+| D-16 | 登录安全在 M1 即内置 Argon2id 密码哈希、TOTP 两步验证（含恢复码）与防爆破限流；Web 端用 `httpOnly` Cookie 会话，App 用短期 JWT + Refresh Token；多端状态通过 SSE (`/api/v1/events`) 实时同步 | 守住汇聚十几个邮箱的总大门，同时保证网页与移动端已读状态和新信通知实时同步 | 2026-11-08 |
+| D-17 | AI Agent 访问采用三档权限令牌（`read`/`organize`/`send`），返回给 Agent 的邮件强制剥离隐藏样式并套 `<untrusted_email_content>` 标签；发信默认进待确认队列由人类在网页/App 一键批准，也可按令牌单独开「免确认 + 每日上限」 | 兼顾防提示词注入安全底线（人工一键确认）与高频可信自动化脚本的便利性（免确认限额） | 2026-11-08 |
+| D-18 | 所有核心业务表（含 `sync_actions`）统一强制包含 `user_id` 外键，字段名统一小写 `snake_case`（修正 `is_answered`）；保留 M1–M6 里程碑顺序（TOTP 入 M1、Gmail 去重与双连接入 M2、配置备份入 M5） | 保证多租户隔离铁律无死角，且每个里程碑交付物清晰、可由 DeepSeek V4 编程 Agent 逐卡执行 | 2026-11-08 |
+
+- 2026-11-08｜产品英文名 Unifold，中文名归一
+- 2026-11-08｜部署地址 unifold.sueexin.dev（挂在主人已有域名下）
+- 2026-11-08｜仓库 unifold-mail，包名 @augustlies/unifold
