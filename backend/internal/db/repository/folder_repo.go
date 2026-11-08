@@ -42,8 +42,10 @@ const folderColumns = `id, user_id, account_id, remote_name, display_name, role,
 
 // UpsertFolders inserts or refreshes the folders of one account and returns the
 // stored rows ordered by role then name. A folder that already exists keeps its
-// sync state (uid_validity, uid_next, highest_modseq) and its counters; only the
-// name, role and sync flag are refreshed. The account must belong to userID.
+// sync state (uid_validity, uid_next, highest_modseq), its counters and its
+// sync_enabled flag, so a user who re-enables a folder is not overruled by the
+// next discovery run; only the name and role are refreshed. The account must
+// belong to userID.
 func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string, folders []NewFolder) ([]Folder, error) {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
 		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
@@ -65,6 +67,8 @@ func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string
 		}
 		displayName := defaultString(strings.TrimSpace(folder.DisplayName), remoteName)
 		role := defaultString(strings.TrimSpace(folder.Role), "custom")
+		// The sync flag is only written on insert: a rediscovery run must not
+		// overrule a user who enabled a folder the classifier disabled.
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO folders (id, user_id, account_id, remote_name, display_name,
 				role, sync_enabled, uid_validity, uid_next, highest_modseq,
@@ -73,13 +77,22 @@ func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string
 			ON CONFLICT(account_id, remote_name) DO UPDATE SET
 				display_name = excluded.display_name,
 				role = excluded.role,
-				sync_enabled = excluded.sync_enabled,
 				updated_at = excluded.updated_at
 			WHERE folders.user_id = excluded.user_id`,
 			newID(), userID, accountID, remoteName, displayName, role,
 			boolToInt(folder.SyncEnabled), now, now)
 		if err != nil {
 			return nil, fmt.Errorf("repository: upsert folder %s: %w", remoteName, err)
+		}
+		// A row that already existed keeps its flag, so re-apply the requested
+		// value only when the caller explicitly enables a folder.
+		if folder.SyncEnabled {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE folders SET sync_enabled = 1
+				WHERE user_id = ? AND account_id = ? AND remote_name = ?`,
+				userID, accountID, remoteName); err != nil {
+				return nil, fmt.Errorf("repository: enable folder %s: %w", remoteName, err)
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {

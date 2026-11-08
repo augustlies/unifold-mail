@@ -111,7 +111,7 @@ func TestClassifyFolderGmailDuplicateLabels(t *testing.T) {
 	}
 }
 
-func TestClassifyFolderGmailDuplicatesIgnoreProvider(t *testing.T) {
+func TestClassifyFolderGmailDuplicatesBeyondProvider(t *testing.T) {
 	// A Google Workspace mailbox may be configured as "custom": the duplicate
 	// labels must still be disabled through their attributes or full names.
 	providers := []string{"custom", "", "netease", "outlook"}
@@ -160,6 +160,26 @@ func TestClassifyFolderGmailDuplicatesIgnoreProvider(t *testing.T) {
 	}
 }
 
+func TestClassifyFolderGmailProviderFilter(t *testing.T) {
+	// docs/BLUEPRINT.md §2.2: provider_code = 'gmail' alone is enough to keep
+	// the all/important roles out of the sync, whatever the server names them.
+	for _, provider := range []string{"gmail", "Gmail", " google ", "google_workspace"} {
+		for _, remote := range []string{"All Mail", "所有邮件", "Important", "重要", "[Gmail]/All Mail"} {
+			role, syncEnabled := ClassifyFolder(provider, remote, nil)
+			if !gmailOnlyRoles[role] || syncEnabled {
+				t.Fatalf("ClassifyFolder(%q, %q) = (%q, %v), want (all|important, false)",
+					provider, remote, role, syncEnabled)
+			}
+		}
+	}
+	// The same names on a non-Gmail provider are ordinary folders.
+	for _, remote := range []string{"All Mail", "Important"} {
+		if _, syncEnabled := ClassifyFolder("netease", remote, nil); !syncEnabled {
+			t.Fatalf("netease folder %q must stay enabled", remote)
+		}
+	}
+}
+
 func TestClassifyFolderGmailCustomLabelsStayEnabled(t *testing.T) {
 	// A Gmail account may hold user labels whose last hierarchy segment looks
 	// like a duplicate label. Without \All / \Important and without one of the
@@ -170,10 +190,6 @@ func TestClassifyFolderGmailCustomLabelsStayEnabled(t *testing.T) {
 	}{
 		{"Work/All Mail", RoleAll},
 		{"Work/Important", RoleImportant},
-		{"All Mail", RoleAll},
-		{"Important", RoleImportant},
-		{"所有邮件", RoleAll},
-		{"重要", RoleImportant},
 		{"Work/All Mail/2024", RoleCustom},
 		{"[Gmail]/All Mail/Archive", RoleArchive},
 	}
@@ -184,6 +200,16 @@ func TestClassifyFolderGmailCustomLabelsStayEnabled(t *testing.T) {
 				t.Fatalf("ClassifyFolder(gmail, %q, %v) = (%q, %v), want (%q, true)",
 					tc.remote, attrs, role, syncEnabled, tc.wantRole)
 			}
+		}
+	}
+	// A top-level label named exactly like a duplicate label is still a user
+	// label on a non-Gmail provider, and stays filtered on Gmail.
+	for _, remote := range []string{"All Mail", "Important", "所有邮件", "重要"} {
+		if _, syncEnabled := ClassifyFolder("custom", remote, nil); !syncEnabled {
+			t.Fatalf("custom label %q must stay enabled", remote)
+		}
+		if _, syncEnabled := ClassifyFolder("gmail", remote, nil); syncEnabled {
+			t.Fatalf("gmail label %q must stay disabled", remote)
 		}
 	}
 	// The same names stay filtered when the server really flags them.
