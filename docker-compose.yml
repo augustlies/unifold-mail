@@ -1,0 +1,51 @@
+# 归一 Unifold —— 单容器部署（1 vCPU / 1GB RAM）
+#
+#   1. cp .env.example .env && 编辑 .env（至少设置 UNIFOLD_ADMIN_PASSWORD）
+#   2. docker compose up --build -d
+#
+# 数据卷 ./data 只存 SQLite 与缓存；主密钥单独放在 ./secrets 并挂载到
+# /etc/unifold，两者分开备份、缺一不可（AGENTS.md 铁律 5）。
+name: unifold
+
+services:
+  unifold:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: unifold:local
+    container_name: unifold
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    # 资源红线：单核 1GB（AGENTS.md 铁律 2）
+    cpus: 1.0
+    mem_limit: 1024m
+    environment:
+      UNIFOLD_DB_PATH: /app/data/unifold.db
+      UNIFOLD_ADMIN_USERNAME: ${UNIFOLD_ADMIN_USERNAME:-admin}
+      # 首次启动创建管理员账号时必须提供；空值会被 config 视为未设置
+      UNIFOLD_ADMIN_PASSWORD: ${UNIFOLD_ADMIN_PASSWORD:-}
+      # 两种主密钥来源二选一：环境变量（优先级最高）或独立挂载的密钥文件
+      UNIFOLD_MASTER_KEY: ${UNIFOLD_MASTER_KEY:-}
+      UNIFOLD_MASTER_KEY_FILE: ${UNIFOLD_MASTER_KEY_FILE:-}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - ./data:/app/data
+      - ./secrets:/etc/unifold
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/system/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # 可选的 Cloudflare Tunnel：docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: unifold-tunnel
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:-}"]
+    depends_on:
+      unifold:
+        condition: service_healthy
