@@ -9,7 +9,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "pnpm --filter @unifold/shared gen-api && tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler --jsx react-jsx --strict --noUncheckedIndexedAccess --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --verbatimModuleSyntax --isolatedModules --skipLibCheck --resolveJsonModule --types vite/client src/App.tsx"
+    "test": "vitest run",
+    "typecheck": "pnpm --filter @unifold/shared gen-api && tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler --jsx react-jsx --strict --noUncheckedIndexedAccess --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --verbatimModuleSyntax --isolatedModules --skipLibCheck --resolveJsonModule --types vite/client src/App.tsx src/pages/AccountsPage.test.tsx src/components/AddAccountModal.tsx src/pages/AccountsPage.tsx"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.107.1",
@@ -21,13 +22,17 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "jsdom": "^26.1.0",
     "postcss": "^8.5.32",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.9.3",
-    "vite": "^7.3.7"
+    "vite": "^7.3.7",
+    "vitest": "^3.2.7"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

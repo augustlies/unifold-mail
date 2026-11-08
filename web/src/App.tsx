@@ -7,10 +7,11 @@ import {
 } from '@tanstack/react-query'
 import { UnifoldApiError, UnifoldClient, type HealthPayload } from '@unifold/shared'
 import i18n from 'i18next'
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { create } from 'zustand'
 import 'virtual:unifold.css'
+import { AccountsPage } from './pages/AccountsPage'
 import { LoginPage } from './pages/LoginPage'
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage'
 
@@ -20,9 +21,7 @@ const resources = {
   'zh-CN': {
     translation: {
       app: {
-        brand: '归一 Unifold',
-        tagline: '自托管多邮箱聚合与 AI Agent 安全网关',
-        logout: '退出登录',
+        brand: '归一 Unifold', tagline: '自托管多邮箱聚合与 AI Agent 安全网关', logout: '退出登录',
       },
       login: {
         title: '登录',
@@ -91,9 +90,7 @@ const resources = {
   'en-US': {
     translation: {
       app: {
-        brand: 'Unifold',
-        tagline: 'Self-hosted mailbox aggregation and a safe gateway for AI agents',
-        logout: 'Sign out',
+        brand: 'Unifold', tagline: 'Self-hosted mailbox aggregation and a safe gateway for AI agents', logout: 'Sign out',
       },
       login: {
         title: 'Sign in',
@@ -313,15 +310,23 @@ function MasterKeyWarningBanner() {
 
 function AppShell() {
   const { phase, username, totpTicket, beginTotp, authenticate, reset, signOut } = useAuthStore()
+  const [view, setView] = useState<'accounts' | 'security'>('accounts')
 
   if (phase !== 'authenticated') {
-    const login = { client: api, phase, totpTicket, beginTotp, authenticate, reset }
-    return <LoginPage {...login} />
+    return <LoginPage client={api} phase={phase} totpTicket={totpTicket} beginTotp={beginTotp} authenticate={authenticate} reset={reset} />
   }
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
-      <SecuritySettingsPage client={api} username={username} onSignOut={signOut} />
+      <nav className="mb-6 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="主导航">
+        {(['accounts', 'security'] as const).map((item) => (
+          <button key={item} type="button" onClick={() => setView(item)} aria-pressed={view === item}
+            className={view === item ? 'rounded-lg bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700' : 'rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50'}>
+            {item === 'accounts' ? '邮箱账号' : '安全设置'}
+          </button>
+        ))}
+      </nav>
+      {view === 'accounts' ? <AccountsPage client={api} username={username} onSignOut={signOut} /> : <SecuritySettingsPage client={api} username={username} onSignOut={signOut} />}
     </main>
   )
 }
