@@ -111,6 +111,55 @@ func TestClassifyFolderGmailDuplicateLabels(t *testing.T) {
 	}
 }
 
+func TestClassifyFolderGmailDuplicatesIgnoreProvider(t *testing.T) {
+	// A Google Workspace mailbox may be configured as "custom": the duplicate
+	// labels must still be disabled through their attributes or full names.
+	providers := []string{"custom", "", "netease", "outlook"}
+	byAttr := []struct {
+		remote string
+		attrs  []string
+		role   string
+	}{
+		{"All Mail", []string{`\All`}, RoleAll},
+		{"所有邮件", []string{`\All`, `\HasNoChildren`}, RoleAll},
+		{"Important", []string{`\Important`}, RoleImportant},
+		{"重要", []string{`\IMPORTANT`}, RoleImportant},
+	}
+	byName := []struct {
+		remote string
+		role   string
+	}{
+		{"[Gmail]/All Mail", RoleAll},
+		{"[Gmail]/所有邮件", RoleAll},
+		{"[Gmail]/Important", RoleImportant},
+		{"[Gmail]/重要", RoleImportant},
+	}
+	for _, provider := range providers {
+		for _, tc := range byAttr {
+			role, syncEnabled := ClassifyFolder(provider, tc.remote, tc.attrs)
+			if role != tc.role || syncEnabled {
+				t.Fatalf("ClassifyFolder(%q, %q, %v) = (%q, %v), want (%q, false)",
+					provider, tc.remote, tc.attrs, role, syncEnabled, tc.role)
+			}
+		}
+		for _, tc := range byName {
+			for _, attrs := range [][]string{nil, {`\HasNoChildren`}} {
+				role, syncEnabled := ClassifyFolder(provider, tc.remote, attrs)
+				if role != tc.role || syncEnabled {
+					t.Fatalf("ClassifyFolder(%q, %q, %v) = (%q, %v), want (%q, false)",
+						provider, tc.remote, attrs, role, syncEnabled, tc.role)
+				}
+			}
+		}
+	}
+	// Non-Gmail folders of a custom provider keep syncing.
+	for _, remote := range []string{"All Mail", "Important", "Archive", "Work/All Mail"} {
+		if _, syncEnabled := ClassifyFolder("custom", remote, nil); !syncEnabled {
+			t.Fatalf("custom folder %q must stay enabled", remote)
+		}
+	}
+}
+
 func TestClassifyListData(t *testing.T) {
 	list := []imap.ListData{
 		{Mailbox: "INBOX", Delim: '/', Attrs: []imap.MailboxAttr{imap.MailboxAttrHasNoChildren}},
