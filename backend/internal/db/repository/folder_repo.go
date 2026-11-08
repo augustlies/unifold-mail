@@ -1,0 +1,157 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+)
+
+// Folder is a row of folders: one IMAP mailbox of one account. SyncEnabled is
+// false for Gmail's All Mail / Important labels, which duplicate INBOX.
+type Folder struct {
+	ID            string `json:"id"`
+	UserID        string `json:"user_id"`
+	AccountID     string `json:"account_id"`
+	RemoteName    string `json:"remote_name"`
+	DisplayName   string `json:"display_name"`
+	Role          string `json:"role"`
+	SyncEnabled   bool   `json:"sync_enabled"`
+	UIDValidity   int64  `json:"uid_validity"`
+	UIDNext       int64  `json:"uid_next"`
+	HighestModSeq int64  `json:"highest_modseq"`
+	UnreadCount   int    `json:"unread_count"`
+	TotalCount    int    `json:"total_count"`
+	CreatedAt     int64  `json:"created_at"`
+	UpdatedAt     int64  `json:"updated_at"`
+}
+
+// NewFolder is one folder to upsert. The caller fills Role and SyncEnabled from
+// imapengine.ClassifyFolder, so the Gmail label filter is decided once, at
+// discovery time.
+type NewFolder struct {
+	RemoteName  string
+	DisplayName string
+	Role        string
+	SyncEnabled bool
+}
+
+const folderColumns = `id, user_id, account_id, remote_name, display_name, role,
+	sync_enabled, uid_validity, uid_next, highest_modseq, unread_count,
+	total_count, created_at, updated_at`
+
+// UpsertFolders inserts or refreshes the folders of one account and returns the
+// stored rows ordered by role then name. A folder that already exists keeps its
+// sync state (uid_validity, uid_next, highest_modseq) and its counters; only the
+// name, role and sync flag are refreshed. The account must belong to userID.
+func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string, folders []NewFolder) ([]Folder, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
+		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
+	}
+	if _, err := r.GetAccount(ctx, userID, accountID); err != nil {
+		return nil, err
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("repository: upsert folders: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := nowMillis()
+	for _, folder := range folders {
+		remoteName := strings.TrimSpace(folder.RemoteName)
+		if remoteName == "" {
+			return nil, fmt.Errorf("%w: folder remote name is required", ErrInvalidArgument)
+		}
+		displayName := defaultString(strings.TrimSpace(folder.DisplayName), remoteName)
+		role := defaultString(strings.TrimSpace(folder.Role), "custom")
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO folders (id, user_id, account_id, remote_name, display_name,
+				role, sync_enabled, uid_validity, uid_next, highest_modseq,
+				unread_count, total_count, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)
+			ON CONFLICT(account_id, remote_name) DO UPDATE SET
+				display_name = excluded.display_name,
+				role = excluded.role,
+				sync_enabled = excluded.sync_enabled,
+				updated_at = excluded.updated_at
+			WHERE folders.user_id = excluded.user_id`,
+			newID(), userID, accountID, remoteName, displayName, role,
+			boolToInt(folder.SyncEnabled), now, now)
+		if err != nil {
+			return nil, fmt.Errorf("repository: upsert folder %s: %w", remoteName, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("repository: upsert folders: %w", err)
+	}
+	return r.ListFoldersByAccount(ctx, userID, accountID)
+}
+
+// ListFoldersByAccount returns every folder of one mailbox of userID, ordered
+// by role then remote name so the sidebar order is stable.
+func (r *Repository) ListFoldersByAccount(ctx context.Context, userID, accountID string) ([]Folder, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
+		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
+	}
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+folderColumns+` FROM folders
+		 WHERE user_id = ? AND account_id = ?
+		 ORDER BY role ASC, remote_name ASC`, userID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("repository: query folders: %w", err)
+	}
+	defer rows.Close()
+
+	folders := make([]Folder, 0, 8)
+	for rows.Next() {
+		folder, err := scanFolder(rows)
+		if err != nil {
+			return nil, fmt.Errorf("repository: scan folder: %w", err)
+		}
+		folders = append(folders, *folder)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("repository: query folders: %w", err)
+	}
+	return folders, nil
+}
+
+// UpdateFolderSyncState stores the IMAP sync cursors of one folder. A changed
+// uid_validity invalidates the cached UIDs, so uid_next and highest_modseq are
+// reset to the supplied values (the caller re-syncs from scratch).
+func (r *Repository) UpdateFolderSyncState(ctx context.Context, userID, folderID string, uidValidity, uidNext, highestModSeq int64) error {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(folderID) == "" {
+		return fmt.Errorf("%w: user id and folder id are required", ErrInvalidArgument)
+	}
+	if uidValidity < 0 || uidNext < 0 || highestModSeq < 0 {
+		return fmt.Errorf("%w: sync cursors must not be negative", ErrInvalidArgument)
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE folders SET uid_validity = ?, uid_next = ?, highest_modseq = ?,
+			updated_at = ?
+		WHERE user_id = ? AND id = ?`,
+		uidValidity, uidNext, highestModSeq, nowMillis(), userID, folderID)
+	if err != nil {
+		return fmt.Errorf("repository: update folder sync state: %w", err)
+	}
+	return requireAffected(res, "folder "+folderID)
+}
+
+func scanFolder(row rowScanner) (*Folder, error) {
+	var folder Folder
+	var syncEnabled int
+	err := row.Scan(&folder.ID, &folder.UserID, &folder.AccountID,
+		&folder.RemoteName, &folder.DisplayName, &folder.Role, &syncEnabled,
+		&folder.UIDValidity, &folder.UIDNext, &folder.HighestModSeq,
+		&folder.UnreadCount, &folder.TotalCount, &folder.CreatedAt,
+		&folder.UpdatedAt)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	folder.SyncEnabled = syncEnabled != 0
+	return &folder, nil
+}
