@@ -4,7 +4,7 @@ import type { components } from '../types/openapi';
 import {
   batchAction as postBatchAction, deleteDraft as removeDraft, listDrafts as fetchDrafts,
   saveDraft as persistDraft, sendMessage as postMessage, subscribeEvents as openEventStream,
-  type BatchActionPayload, type BatchActionType, type Draft, type DraftList, type DraftRequest,
+  type BatchActionType, type Draft, type DraftList, type DraftRequest,
   type EventSubscription, type SendMessageRequest, type SendResultPayload, type SubscribeEventsOptions,
 } from './m3-actions';
 import {
