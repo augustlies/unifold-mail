@@ -308,16 +308,15 @@ func TestGetThreadMessagesDedupsAndOrders(t *testing.T) {
 }
 
 // TestListMessagesReordersWhenRepresentativeReplaced proves that when a newer
-// non-inbox copy of a message is later replaced by its older inbox copy as the
-// representative row, the deduplicated list is re-sorted by (received_at DESC,
-// id DESC) before cursor filtering and pagination.
+// non-inbox copy of a cross-account forwarded message is replaced by its older
+// inbox copy in the origin mailbox as representative, the deduplicated list is
+// re-sorted by (received_at DESC, id DESC) before cursor pagination.
 func TestListMessagesReordersWhenRepresentativeReplaced(t *testing.T) {
 	ctx := context.Background()
 	f := newQueryFixture(t)
-	// Message A has a newer copy in Work (300) and an older copy in INBOX (100).
-	// Message B sits only in INBOX at timestamp 200.
-	// Without re-sorting after representative replacement, A would remain ahead
-	// of B with timestamp 100 > 200 violated, breaking cursor pagination.
+	schoolInbox := f.addFolder(t, f.schoolID, "INBOX", "inbox")
+	// Forwarded Mail A has a newer copy in Gmail's Work folder (300) and an
+	// older copy in the school mailbox INBOX (100) sharing the same Message-ID.
 	f.insert(t, MessageHeader{
 		AccountID: f.gmailID, FolderID: f.workID, RemoteUID: 10,
 		MessageID: "dup-a@example.com", Subject: "Mail A", ReceivedAt: 1_700_000_300_000,
@@ -327,7 +326,7 @@ func TestListMessagesReordersWhenRepresentativeReplaced(t *testing.T) {
 		MessageID: "mid-b@example.com", Subject: "Mail B", ReceivedAt: 1_700_000_200_000,
 	})
 	f.insert(t, MessageHeader{
-		AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 12,
+		AccountID: f.schoolID, FolderID: schoolInbox, RemoteUID: 12,
 		MessageID: "dup-a@example.com", Subject: "Mail A", ReceivedAt: 1_700_000_100_000,
 	})
 
@@ -344,7 +343,7 @@ func TestListMessagesReordersWhenRepresentativeReplaced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListMessages(page2): %v", err)
 	}
-	if len(page2.Messages) != 1 || page2.Messages[0].Subject != "Mail A" || page2.Messages[0].FolderID != f.inboxID {
-		t.Fatalf("page2 = %+v, want Mail A INBOX representative (received_at=100)", page2.Messages)
+	if len(page2.Messages) != 1 || page2.Messages[0].Subject != "Mail A" || page2.Messages[0].AccountID != f.schoolID || page2.Messages[0].FolderID != schoolInbox {
+		t.Fatalf("page2 = %+v, want Mail A school INBOX representative (received_at=100)", page2.Messages)
 	}
 }

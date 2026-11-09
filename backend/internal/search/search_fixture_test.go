@@ -328,7 +328,7 @@ func TestSearchShortWildcardEscapeAndFolderIDFilter(t *testing.T) {
 	}
 
 	// Verify groupHits re-orders representatives by received_at DESC when a newer
-	// non-inbox copy is replaced by an older inbox copy.
+	// non-inbox copy of a forwarded mail is replaced by an older inbox copy.
 	f.insert(t, repository.MessageHeader{
 		AccountID: f.gmailID, FolderID: f.workID, RemoteUID: 60,
 		MessageID: "reord-a@example.com", Subject: "专项进度通报 A", ReceivedAt: f.nowMillis + 3000,
@@ -338,7 +338,7 @@ func TestSearchShortWildcardEscapeAndFolderIDFilter(t *testing.T) {
 		MessageID: "reord-b@example.com", Subject: "专项进度通报 B", ReceivedAt: f.nowMillis + 2000,
 	})
 	f.insert(t, repository.MessageHeader{
-		AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 62,
+		AccountID: f.schoolID, FolderID: f.schoolFolderID(t), RemoteUID: 62,
 		MessageID: "reord-a@example.com", Subject: "专项进度通报 A", ReceivedAt: f.nowMillis + 1000,
 	})
 	reord, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: "专项进度通报"})
