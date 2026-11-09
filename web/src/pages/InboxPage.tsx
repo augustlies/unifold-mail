@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { MessageList } from '../components/MessageList'
 import { SearchBar } from '../components/SearchBar'
 import { Sidebar, type MailSelection } from '../components/Sidebar'
+import { ThreadReader } from '../components/ThreadReader'
 
 export interface InboxPageProps {
   client: UnifoldClient
@@ -11,18 +12,12 @@ export interface InboxPageProps {
 
 const DEFAULT_SELECTION: MailSelection = { accountId: 'all', folderRole: 'inbox', folderId: '' }
 
-/** 右侧详情区插槽：M2-T11 会在这里接入 ThreadReader。 */
-function ThreadPlaceholder({ threadId }: { threadId: string | null }) {
+/** 右侧阅读面板：选中会话时接入 ThreadReader，否则提示选择邮件。 */
+function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: string | null }) {
+  if (threadId) return <ThreadReader client={client} threadId={threadId} />
   return (
     <aside aria-label="邮件详情" className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
-      {threadId ? (
-        <>
-          <p className="font-medium text-slate-700">已选中会话</p>
-          <p className="mt-1 break-all text-xs text-slate-500">{threadId}</p>
-        </>
-      ) : (
-        <p>从左侧列表选择一封邮件，即可在这里阅读完整对话。</p>
-      )}
+      <p>从左侧列表选择一封邮件，即可在这里阅读完整对话。</p>
     </aside>
   )
 }
@@ -67,7 +62,7 @@ export function InboxPage({ client }: InboxPageProps) {
           activeThreadId={activeThreadId} onSelectThread={setActiveThreadId} />
       </div>
 
-      <ThreadPlaceholder threadId={activeThreadId} />
+      <ThreadPanel client={client} threadId={activeThreadId} />
     </div>
   )
 }
