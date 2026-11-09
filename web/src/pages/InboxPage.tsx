@@ -1,13 +1,35 @@
-import type { UnifoldClient } from '@unifold/shared'
-import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import type {
+  BatchActionType,
+  Folder,
+  FolderList,
+  MessageList as MessageListPage,
+  MessageSummary,
+  UnifoldClient,
+} from '@unifold/shared'
+import type { InfiniteData } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useState } from 'react'
+import { ActionToolbar } from '../components/ActionToolbar'
 import { MessageList } from '../components/MessageList'
 import { SearchBar } from '../components/SearchBar'
 import { Sidebar, type MailSelection } from '../components/Sidebar'
 import { ThreadReader } from '../components/ThreadReader'
+import {
+  applyBatchActionToCache,
+  restoreBatchCache,
+  snapshotBatchCache,
+  useRealtimeEvents,
+  type OptimisticBatchSnapshot,
+} from '../hooks/useRealtimeEvents'
 
 export interface InboxPageProps {
   client: UnifoldClient
+}
+
+interface BatchVariables {
+  ids: string[]
+  action: BatchActionType
+  targetFolderId?: string
 }
 
 const DEFAULT_SELECTION: MailSelection = { accountId: 'all', folderRole: 'inbox', folderId: '' }
@@ -22,13 +44,35 @@ function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: st
   )
 }
 
-/** 统一收件箱：左侧导航 + 顶部搜索 + 去重会话列表 + 详情插槽。 */
+/** 统一收件箱：左侧导航 + 顶部搜索 + 乐观更新整理操作栏 + 去重会话列表 + 详情插槽。 */
 export function InboxPage({ client }: InboxPageProps) {
+  const queryClient = useQueryClient()
   const [selection, setSelection] = useState<MailSelection>(DEFAULT_SELECTION)
   const [searchQuery, setSearchQuery] = useState('')
   const [remoteSearch, setRemoteSearch] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [, setCacheTick] = useState(0)
+
+  useRealtimeEvents(client)
+
+  useEffect(() => {
+    let frame = 0
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' || event.type === 'removed') {
+        cancelAnimationFrame(frame)
+        frame = requestAnimationFrame(() => {
+          setCacheTick((tick) => tick + 1)
+        })
+      }
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      unsubscribe()
+    }
+  }, [queryClient])
 
   const accounts = useQuery({
     queryKey: ['accounts'],
@@ -38,9 +82,99 @@ export function InboxPage({ client }: InboxPageProps) {
 
   const list = accounts.data?.accounts ?? []
 
+  const messagePages = queryClient.getQueryData<InfiniteData<MessageListPage>>([
+    'messages',
+    selection,
+    searchQuery,
+    remoteSearch,
+    unreadOnly,
+  ])
+  const visibleMessages: MessageSummary[] =
+    messagePages?.pages.flatMap((page) => page.messages) ?? []
+
+  const activeMessage = activeThreadId
+    ? visibleMessages.find((m) => m.thread_id === activeThreadId || m.id === activeThreadId) ?? null
+    : null
+
+  const availableFolders: Folder[] = []
+  for (const [, folderData] of queryClient.getQueriesData<FolderList>({ queryKey: ['folders'] })) {
+    for (const folder of folderData?.folders ?? []) {
+      if (selection.accountId === 'all' || folder.account_id === selection.accountId) {
+        availableFolders.push(folder)
+      }
+    }
+  }
+
+  const batchMutation = useMutation<
+    unknown,
+    Error,
+    BatchVariables,
+    { snapshot: OptimisticBatchSnapshot }
+  >({
+    mutationFn: ({ ids, action, targetFolderId }) => {
+      if (typeof client.batchAction !== 'function') {
+        return Promise.reject(new Error('批量整理接口不可用'))
+      }
+      return client.batchAction(ids, action, targetFolderId)
+    },
+    onMutate: async ({ ids, action, targetFolderId }) => {
+      setActionError(null)
+      await queryClient.cancelQueries({ queryKey: ['messages'] })
+      await queryClient.cancelQueries({ queryKey: ['folders'] })
+      const snapshot = snapshotBatchCache(queryClient)
+      applyBatchActionToCache(queryClient, ids, action, targetFolderId)
+      return { snapshot }
+    },
+    onError: (err, _variables, context) => {
+      restoreBatchCache(queryClient, context?.snapshot)
+      setActionError(err.message || '整理操作失败，已恢复原状态。')
+    },
+    onSuccess: (_data, { ids, action }) => {
+      if (
+        action === 'archive' ||
+        action === 'trash' ||
+        action === 'move' ||
+        action === 'delete_permanently'
+      ) {
+        setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)))
+        if (activeMessage && ids.includes(activeMessage.id)) {
+          setActiveThreadId(null)
+        }
+      }
+    },
+  })
+
+  const handleToggleSelectAll = useCallback(() => {
+    const visibleIds = visibleMessages.map((m) => m.id)
+    if (visibleIds.length === 0) return
+    setSelectedIds((prev) => {
+      const prevSet = new Set(prev)
+      const allSelected = visibleIds.every((id) => prevSet.has(id))
+      return allSelected ? [] : visibleIds
+    })
+  }, [visibleMessages])
+
+  const handleAction = useCallback(
+    (action: BatchActionType, targetFolderId?: string, targetIds?: string[]) => {
+      const ids =
+        targetIds && targetIds.length > 0
+          ? targetIds
+          : selectedIds.length > 0
+            ? selectedIds
+            : activeMessage
+              ? [activeMessage.id]
+              : []
+      if (ids.length === 0) return
+      batchMutation.mutate({ ids, action, targetFolderId })
+    },
+    [activeMessage, batchMutation, selectedIds],
+  )
+
   function select(next: MailSelection) {
     setSelection(next)
     setActiveThreadId(null)
+    setSelectedIds([])
+    setActionError(null)
   }
 
   return (
@@ -53,13 +187,38 @@ export function InboxPage({ client }: InboxPageProps) {
       </div>
 
       <div className="flex min-h-0 flex-col gap-3">
-        <SearchBar query={searchQuery} unreadOnly={unreadOnly} remoteSearch={remoteSearch}
-          onQueryChange={(next) => { setSearchQuery(next); setRemoteSearch(false) }}
+        <SearchBar
+          query={searchQuery}
+          unreadOnly={unreadOnly}
+          remoteSearch={remoteSearch}
+          onQueryChange={(next) => {
+            setSearchQuery(next)
+            setRemoteSearch(false)
+          }}
           onUnreadOnlyChange={setUnreadOnly}
-          onRemoteSearch={() => setRemoteSearch(true)} />
-        <MessageList client={client} accounts={list} selection={selection}
-          searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly}
-          activeThreadId={activeThreadId} onSelectThread={setActiveThreadId} />
+          onRemoteSearch={() => setRemoteSearch(true)}
+        />
+        <ActionToolbar
+          messages={visibleMessages}
+          selectedIds={selectedIds}
+          activeMessageId={activeMessage?.id ?? null}
+          folderRole={selection.folderRole}
+          folders={availableFolders}
+          errorMessage={actionError}
+          onToggleSelectAll={handleToggleSelectAll}
+          onAction={handleAction}
+          onDismissError={() => setActionError(null)}
+        />
+        <MessageList
+          client={client}
+          accounts={list}
+          selection={selection}
+          searchQuery={searchQuery}
+          remoteSearch={remoteSearch}
+          unreadOnly={unreadOnly}
+          activeThreadId={activeThreadId}
+          onSelectThread={setActiveThreadId}
+        />
       </div>
 
       <ThreadPanel client={client} threadId={activeThreadId} />
