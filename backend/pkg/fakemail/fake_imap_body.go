@@ -37,8 +37,12 @@ func bodyStructureOf(msg Message) string {
 // attachment parts. The text part is part 1 and the attachments follow, so the
 // part ids match the AttachmentPart.PartID values the test seeds.
 func attachmentBodyStructure(msg Message) string {
+	charset := "UTF-8"
+	if strings.Contains(strings.ToUpper(string(msg.Raw)), "GBK") {
+		charset = "GBK"
+	}
 	var b strings.Builder
-	b.WriteString(`(("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" `)
+	b.WriteString(`(("TEXT" "PLAIN" ("CHARSET" "` + charset + `") NIL NIL "7BIT" `)
 	b.WriteString(strconv.Itoa(len(msg.Raw)))
 	b.WriteString(` 1 NIL NIL NIL NIL)`)
 	for _, part := range msg.Attachments {
@@ -148,9 +152,11 @@ func sectionBody(msg Message, section string) string {
 	upper := strings.ToUpper(section)
 	switch {
 	case strings.HasPrefix(upper, "HEADER.FIELDS"):
-		return "Message-ID: " + messageIDOf(msg) + "\r\n" +
-			"In-Reply-To: <parent@example.com>\r\n" +
-			"References: <parent@example.com>\r\n\r\n"
+		hdr := "Message-ID: " + messageIDOf(msg) + "\r\n"
+		if strings.Contains(strings.ToLower(string(msg.Raw)), "in-reply-to:") {
+			hdr += "In-Reply-To: <parent@example.com>\r\nReferences: <parent@example.com>\r\n"
+		}
+		return hdr + "\r\n"
 	case strings.HasPrefix(upper, "HEADER"):
 		return "Subject: preview\r\n\r\n"
 	}

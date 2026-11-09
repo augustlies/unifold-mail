@@ -212,9 +212,13 @@ func fetchResponse(msg Message, items string, includeModSeq bool) (prefix, liter
 func envelopeOf(msg Message) string {
 	from := addressListOf(msg.From)
 	to := addressListOf(msg.To)
+	inReplyTo := "NIL"
+	if strings.Contains(strings.ToLower(string(msg.Raw)), "in-reply-to:") {
+		inReplyTo = quoteNString("<parent@example.com>")
+	}
 	return fmt.Sprintf(`("%s" %s %s %s %s %s %s %s %s %s)`,
 		msg.Date, quoteNString(msg.Subject), from, from, from, to, to, to,
-		quoteNString("<parent@example.com>"), quoteNString(messageIDOf(msg)))
+		inReplyTo, quoteNString(messageIDOf(msg)))
 }
 
 func messageIDOf(msg Message) string {
