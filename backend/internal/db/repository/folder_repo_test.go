@@ -123,3 +123,115 @@ func TestFolderUpsertSyncStateAndIsolation(t *testing.T) {
 		t.Fatalf("folders survived account deletion: %+v, %v", listed, err)
 	}
 }
+
+// TestFolderUpdateOptions covers the settings screen overrides: the role and the
+// sync switch are stored per folder, a rediscovery run keeps them, and another
+// tenant can neither read nor change them.
+func TestFolderUpdateOptions(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	alice, bob := mustUser(t, repo, "alice"), mustUser(t, repo, "bob")
+	kek := bytes.Repeat([]byte{7}, crypto.KeySize)
+	account, err := repo.CreateAccount(ctx, alice.ID, sampleAccount(t, kek, "alice@163.com"))
+	if err != nil {
+		t.Fatalf("CreateAccount: %v", err)
+	}
+	other, err := repo.CreateAccount(ctx, bob.ID, sampleAccount(t, kek, "bob@163.com"))
+	if err != nil {
+		t.Fatalf("CreateAccount(bob): %v", err)
+	}
+	folders, err := repo.UpsertFolders(ctx, alice.ID, account.ID, []NewFolder{
+		{RemoteName: "INBOX", DisplayName: "INBOX", Role: "inbox", SyncEnabled: true},
+		{RemoteName: "已发送", DisplayName: "已发送", Role: "custom", SyncEnabled: true},
+		{RemoteName: "[Gmail]/All Mail", DisplayName: "All Mail", Role: "all", SyncEnabled: false},
+	})
+	if err != nil {
+		t.Fatalf("UpsertFolders: %v", err)
+	}
+	byName := make(map[string]Folder, len(folders))
+	for _, folder := range folders {
+		byName[folder.RemoteName] = folder
+	}
+	sent, allMail := byName["已发送"], byName["[Gmail]/All Mail"]
+
+	// A role-only patch leaves the sync switch alone.
+	role := "sent"
+	updated, err := repo.UpdateFolderOptions(ctx, alice.ID, account.ID, sent.ID, &role, nil)
+	if err != nil {
+		t.Fatalf("UpdateFolderOptions(role): %v", err)
+	}
+	if updated.Role != "sent" || !updated.SyncEnabled || updated.ID != sent.ID {
+		t.Fatalf("role patch = %+v", updated)
+	}
+
+	// A sync-only patch leaves the role alone, and the user may enable a folder
+	// the classifier disabled.
+	enable := true
+	updated, err = repo.UpdateFolderOptions(ctx, alice.ID, account.ID, allMail.ID, nil, &enable)
+	if err != nil {
+		t.Fatalf("UpdateFolderOptions(sync): %v", err)
+	}
+	if updated.Role != "all" || !updated.SyncEnabled {
+		t.Fatalf("sync patch = %+v", updated)
+	}
+
+	// Rediscovery must not overrule the user's choices.
+	again, err := repo.UpsertFolders(ctx, alice.ID, account.ID, []NewFolder{
+		{RemoteName: "已发送", DisplayName: "Sent", Role: "custom", SyncEnabled: true},
+		{RemoteName: "[Gmail]/All Mail", DisplayName: "All Mail", Role: "all", SyncEnabled: false},
+	})
+	if err != nil {
+		t.Fatalf("rediscovery UpsertFolders: %v", err)
+	}
+	for _, folder := range again {
+		switch folder.RemoteName {
+		case "已发送":
+			if folder.Role != "sent" || !folder.SyncEnabled {
+				t.Fatalf("rediscovery reset the role: %+v", folder)
+			}
+		case "[Gmail]/All Mail":
+			if !folder.SyncEnabled {
+				t.Fatalf("rediscovery reset the sync switch: %+v", folder)
+			}
+		}
+	}
+
+	// Disabling a folder is stored as well.
+	disable := false
+	updated, err = repo.UpdateFolderOptions(ctx, alice.ID, account.ID, sent.ID, nil, &disable)
+	if err != nil || updated.SyncEnabled {
+		t.Fatalf("disable = %+v, %v", updated, err)
+	}
+
+	// Another tenant sees the folder as missing, and nothing changes.
+	foreignRole := "trash"
+	_, err = repo.UpdateFolderOptions(ctx, bob.ID, account.ID, sent.ID, &foreignRole, nil)
+	wantErr(t, err, ErrNotFound)
+	_, err = repo.UpdateFolderOptions(ctx, bob.ID, other.ID, sent.ID, &foreignRole, nil)
+	wantErr(t, err, ErrNotFound)
+	_, err = repo.UpdateFolderOptions(ctx, alice.ID, other.ID, sent.ID, &foreignRole, nil)
+	wantErr(t, err, ErrNotFound)
+	stored, err := repo.ListFoldersByAccount(ctx, alice.ID, account.ID)
+	if err != nil {
+		t.Fatalf("ListFoldersByAccount: %v", err)
+	}
+	for _, folder := range stored {
+		if folder.ID == sent.ID && folder.Role != "sent" {
+			t.Fatalf("a foreign patch changed the folder: %+v", folder)
+		}
+	}
+
+	// Argument validation.
+	_, err = repo.UpdateFolderOptions(ctx, alice.ID, account.ID, sent.ID, nil, nil)
+	wantErr(t, err, ErrInvalidArgument)
+	badRole := "inboxx"
+	_, err = repo.UpdateFolderOptions(ctx, alice.ID, account.ID, sent.ID, &badRole, nil)
+	wantErr(t, err, ErrInvalidArgument)
+	_, err = repo.UpdateFolderOptions(ctx, "", account.ID, sent.ID, &role, nil)
+	wantErr(t, err, ErrInvalidArgument)
+	_, err = repo.UpdateFolderOptions(ctx, alice.ID, account.ID, "missing", &role, nil)
+	wantErr(t, err, ErrNotFound)
+	if !IsFolderRole("important") || IsFolderRole("starred") {
+		t.Fatalf("IsFolderRole disagrees with the documented roles")
+	}
+}

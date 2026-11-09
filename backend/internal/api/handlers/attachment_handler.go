@@ -27,9 +27,18 @@ const (
 	AttachmentStreamBuffer = imapengine.AttachmentStreamBuffer
 )
 
-// FolderLister lists the folders of one mailbox of one user.
+// FolderLister lists the folders of one mailbox of one user and stores the
+// per-folder overrides the settings screen sends.
 type FolderLister interface {
 	ListFoldersByAccount(ctx context.Context, userID, accountID string) ([]repository.Folder, error)
+	UpdateFolderOptions(ctx context.Context, userID, accountID, folderID string, role *string, syncEnabled *bool) (*repository.Folder, error)
+}
+
+// FolderOptionsRequest is the body of PATCH /api/v1/accounts/{id}/folders/{folder_id}.
+// A nil field is left untouched, so the client may send only what changed.
+type FolderOptionsRequest struct {
+	Role        *string `json:"role"`
+	SyncEnabled *bool   `json:"sync_enabled"`
 }
 
 // AccountSyncer runs the incremental sync of one mailbox.
@@ -70,6 +79,7 @@ func (h *AttachmentHandler) RegisterProtected(mux *http.ServeMux) {
 		return h.Auth.Middleware(h.Limiter.Middleware(handle(fn)))
 	}
 	mux.Handle("GET /api/v1/accounts/{id}/folders", protect(h.ListFolders))
+	mux.Handle("PATCH /api/v1/accounts/{id}/folders/{folder_id}", protect(h.UpdateFolder))
 	mux.Handle("POST /api/v1/accounts/{id}/sync", protect(h.Sync))
 	mux.Handle("GET /api/v1/attachments/{id}/download", protect(h.Download))
 }
@@ -90,6 +100,41 @@ func (h *AttachmentHandler) ListFolders(w http.ResponseWriter, r *http.Request) 
 	}
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
 		"folders": folders, "total": len(folders)})
+	return nil
+}
+
+// UpdateFolder stores the role and the sync switch a user picked for one folder
+// of one of their mailboxes. The account is resolved first, so a folder of
+// another tenant is a 404 and never a silent no-op (AGENTS.md 铁律 3).
+func (h *AttachmentHandler) UpdateFolder(w http.ResponseWriter, r *http.Request) *apiError {
+	accountID := r.PathValue("id")
+	folderID := r.PathValue("folder_id")
+	userID := middleware.UserID(r)
+	if _, apiErr := h.ownedAccount(r, userID, accountID); apiErr != nil {
+		return apiErr
+	}
+	if strings.TrimSpace(folderID) == "" {
+		return fail(http.StatusBadRequest, "INVALID_REQUEST", "folder id is required")
+	}
+	if h.Folders == nil {
+		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "folder listing is not configured")
+	}
+	var input FolderOptionsRequest
+	if !middleware.DecodeJSON(w, r, &input) {
+		return nil
+	}
+	if input.Role == nil && input.SyncEnabled == nil {
+		return fail(http.StatusBadRequest, "INVALID_REQUEST", "a role or a sync flag is required")
+	}
+	if input.Role != nil && !repository.IsFolderRole(strings.ToLower(strings.TrimSpace(*input.Role))) {
+		return fail(http.StatusBadRequest, "INVALID_REQUEST", "unknown folder role")
+	}
+	folder, err := h.Folders.UpdateFolderOptions(r.Context(), userID, accountID, folderID,
+		input.Role, input.SyncEnabled)
+	if err != nil {
+		return messageError(err, "could not update the folder")
+	}
+	middleware.WriteJSON(w, http.StatusOK, map[string]any{"folder": folder})
 	return nil
 }
 

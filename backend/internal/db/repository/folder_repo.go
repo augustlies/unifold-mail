@@ -42,10 +42,11 @@ const folderColumns = `id, user_id, account_id, remote_name, display_name, role,
 
 // UpsertFolders inserts or refreshes the folders of one account and returns the
 // stored rows ordered by role then name. A folder that already exists keeps its
-// sync state (uid_validity, uid_next, highest_modseq), its counters and its
-// sync_enabled flag, so a user who re-enables a folder is not overruled by the
-// next discovery run; only the name and role are refreshed. The account must
-// belong to userID.
+// sync state (uid_validity, uid_next, highest_modseq), its counters, its
+// sync_enabled flag and a role the user picked in the settings screen, so a
+// rediscovery run never overrules UpdateFolderOptions; only the display name is
+// refreshed, and the role only while the user has not overridden it. The
+// account must belong to userID.
 func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string, folders []NewFolder) ([]Folder, error) {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
 		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
@@ -76,7 +77,8 @@ func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string
 			VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)
 			ON CONFLICT(account_id, remote_name) DO UPDATE SET
 				display_name = excluded.display_name,
-				role = excluded.role,
+				role = CASE WHEN folders.role_overridden = 1
+					THEN folders.role ELSE excluded.role END,
 				updated_at = excluded.updated_at
 			WHERE folders.user_id = excluded.user_id`,
 			newID(), userID, accountID, remoteName, displayName, role,
@@ -158,6 +160,82 @@ func (r *Repository) UpdateFolderSyncState(ctx context.Context, userID, folderID
 		return fmt.Errorf("repository: update folder sync state: %w", err)
 	}
 	return requireAffected(res, "folder "+folderID)
+}
+
+// FolderRoles lists the roles a user may assign to a folder. The classifier
+// picks one at discovery time; this is the set the settings screen may choose
+// from when a server reports no special-use attribute.
+var FolderRoles = []string{"inbox", "sent", "drafts", "trash", "junk", "archive", "all", "important", "custom"}
+
+// IsFolderRole reports whether role is one of FolderRoles.
+func IsFolderRole(role string) bool {
+	for _, known := range FolderRoles {
+		if role == known {
+			return true
+		}
+	}
+	return false
+}
+
+// UpdateFolderOptions lets a user override what discovery decided for one
+// folder: its role and whether it takes part in syncing. A nil field is left
+// untouched, so the settings screen can send only what changed. The folder must
+// belong to the account of userID, otherwise it is reported as missing.
+func (r *Repository) UpdateFolderOptions(ctx context.Context, userID, accountID, folderID string, role *string, syncEnabled *bool) (*Folder, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" || strings.TrimSpace(folderID) == "" {
+		return nil, fmt.Errorf("%w: user id, account id and folder id are required", ErrInvalidArgument)
+	}
+	if role == nil && syncEnabled == nil {
+		return nil, fmt.Errorf("%w: a role or a sync flag is required", ErrInvalidArgument)
+	}
+	normalizedRole := ""
+	if role != nil {
+		normalizedRole = strings.ToLower(strings.TrimSpace(*role))
+		if !IsFolderRole(normalizedRole) {
+			return nil, fmt.Errorf("%w: unknown folder role %q", ErrInvalidArgument, normalizedRole)
+		}
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE folders SET
+			role = CASE WHEN ? = '' THEN role ELSE ? END,
+			role_overridden = CASE WHEN ? = '' THEN role_overridden ELSE 1 END,
+			sync_enabled = CASE WHEN ? < 0 THEN sync_enabled ELSE ? END,
+			updated_at = ?
+		WHERE user_id = ? AND account_id = ? AND id = ?`,
+		normalizedRole, normalizedRole, normalizedRole,
+		syncFlag(syncEnabled), syncFlag(syncEnabled),
+		nowMillis(), userID, accountID, folderID)
+	if err != nil {
+		return nil, fmt.Errorf("repository: update folder options: %w", err)
+	}
+	if err := requireAffected(res, "folder "+folderID); err != nil {
+		return nil, err
+	}
+	return r.getFolder(ctx, userID, accountID, folderID)
+}
+
+// getFolder reads one folder of one mailbox of userID.
+func (r *Repository) getFolder(ctx context.Context, userID, accountID, folderID string) (*Folder, error) {
+	row := r.db.QueryRowContext(ctx,
+		`SELECT `+folderColumns+` FROM folders
+		 WHERE user_id = ? AND account_id = ? AND id = ?`, userID, accountID, folderID)
+	folder, err := scanFolder(row)
+	if err != nil {
+		if err == ErrNotFound {
+			return nil, err
+		}
+		return nil, fmt.Errorf("repository: query folder: %w", err)
+	}
+	return folder, nil
+}
+
+// syncFlag encodes the tri-state of the sync switch: -1 leaves the column
+// untouched, 0 disables and 1 enables.
+func syncFlag(syncEnabled *bool) int {
+	if syncEnabled == nil {
+		return -1
+	}
+	return boolToInt(*syncEnabled)
 }
 
 func scanFolder(row rowScanner) (*Folder, error) {
