@@ -187,6 +187,39 @@ describe('M3 send', () => {
   });
 });
 
+describe('M3 folder options', () => {
+  const folder = {
+    id: 'f-1', user_id: 'u1', account_id: 'acc-1', remote_name: '[Gmail]/All Mail',
+    display_name: 'All Mail', role: 'all', sync_enabled: true, uid_validity: 1,
+    uid_next: 2, highest_modseq: 3, unread_count: 0, total_count: 9,
+    created_at: NOW, updated_at: NOW,
+  };
+
+  it('patches the role and the sync switch of one folder', async () => {
+    const calls = mockFetch({ body: { data: { folder }, error: null } });
+    const client = new UnifoldClient({ fetch: calls, csrfToken: 'csrf-1' });
+    const updated = await client.updateAccountFolder('acc/1', 'f 1', { role: 'archive', sync_enabled: true });
+    expect(updated.role).toBe('all');
+    expect(calls.mock.calls[0]![0]).toBe('/api/v1/accounts/acc%2F1/folders/f%201');
+    expect(calls.mock.calls[0]![1]?.method).toBe('PATCH');
+    expect(JSON.parse(String(calls.mock.calls[0]![1]?.body))).toEqual({ role: 'archive', sync_enabled: true });
+  });
+
+  it('sends only the field that changed', async () => {
+    const calls = mockFetch({ body: { data: { folder }, error: null } });
+    const client = new UnifoldClient({ fetch: calls, csrfToken: 'csrf-1' });
+    await client.updateAccountFolder('acc-1', 'f-1', { sync_enabled: false });
+    expect(JSON.parse(String(calls.mock.calls[0]![1]?.body))).toEqual({ sync_enabled: false });
+  });
+
+  it('surfaces the backend error of an unknown folder', async () => {
+    const calls = mockFetch({ body: { data: null, error: { code: 'NOT_FOUND', message: 'not found' } }, status: 404 });
+    const client = new UnifoldClient({ fetch: calls, csrfToken: 'csrf-1' });
+    await expect(client.updateAccountFolder('acc-1', 'missing', { role: 'trash' }))
+      .rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  });
+});
+
 describe('SSE frame parsing', () => {
   it('parses an event name and its JSON payload', () => {
     const frame: EventFrame = {

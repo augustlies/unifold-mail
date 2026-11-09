@@ -248,3 +248,88 @@ func TestMailRoutesIsolateTenants(t *testing.T) {
 		t.Fatalf("a foreign request reached the services: %v %v", f.syncer.calls, f.streamer.calls)
 	}
 }
+
+// patchFolder sends one folder-options PATCH with a JSON body.
+func (f *mailFixture) patchFolder(accountID, folderID, body string, cookies map[string]string) *httptest.ResponseRecorder {
+	f.t.Helper()
+	if cookies == nil {
+		cookies = f.cookies
+	}
+	req := httptest.NewRequest(http.MethodPatch,
+		"/api/v1/accounts/"+accountID+"/folders/"+folderID, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	for name, value := range cookies {
+		req.AddCookie(&http.Cookie{Name: name, Value: value})
+	}
+	req.Header.Set("X-CSRF-Token", cookies[middleware.CSRFCookieName])
+	rec := httptest.NewRecorder()
+	f.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+// TestUpdateFolderOptions proves the settings screen can retag a folder and
+// switch its sync off, and that another tenant cannot.
+func TestUpdateFolderOptions(t *testing.T) {
+	f := newMailFixture(t)
+
+	// Retag the custom folder as the sent folder.
+	data := f.data(f.patchFolder(f.account.ID, f.work.ID, `{"role":"sent"}`, nil), http.StatusOK)
+	folder := data["folder"].(map[string]any)
+	if folder["role"] != "sent" || folder["sync_enabled"] != true || folder["id"] != f.work.ID {
+		t.Fatalf("role patch = %v", folder)
+	}
+
+	// Switch the sync off without touching the role.
+	data = f.data(f.patchFolder(f.account.ID, f.work.ID, `{"sync_enabled":false}`, nil), http.StatusOK)
+	folder = data["folder"].(map[string]any)
+	if folder["role"] != "sent" || folder["sync_enabled"] != false {
+		t.Fatalf("sync patch = %v", folder)
+	}
+
+	// The list route reflects the stored overrides.
+	data = f.data(f.call(http.MethodGet, "/api/v1/accounts/"+f.account.ID+"/folders", nil), http.StatusOK)
+	for _, item := range data["folders"].([]any) {
+		stored := item.(map[string]any)
+		if stored["id"] == f.work.ID && (stored["role"] != "sent" || stored["sync_enabled"] != false) {
+			t.Fatalf("stored folder = %v", stored)
+		}
+	}
+
+	// Bad input is refused before it reaches the repository.
+	if code := f.errorCode(f.patchFolder(f.account.ID, f.work.ID, `{"role":"starred"}`, nil),
+		http.StatusBadRequest); code != "INVALID_REQUEST" {
+		t.Fatalf("unknown role code = %s", code)
+	}
+	if code := f.errorCode(f.patchFolder(f.account.ID, f.work.ID, `{}`, nil),
+		http.StatusBadRequest); code != "INVALID_REQUEST" {
+		t.Fatalf("empty patch code = %s", code)
+	}
+	if code := f.errorCode(f.patchFolder(f.account.ID, f.work.ID, `not json`, nil),
+		http.StatusBadRequest); code != "INVALID_REQUEST" {
+		t.Fatalf("broken body code = %s", code)
+	}
+	if code := f.errorCode(f.patchFolder(f.account.ID, "missing-folder", `{"role":"trash"}`, nil),
+		http.StatusNotFound); code != "NOT_FOUND" {
+		t.Fatalf("missing folder code = %s", code)
+	}
+
+	// Another tenant cannot reach the folder, and the row is unchanged.
+	other := &mailFixture{t: t, repo: f.repo, userID: f.otherID, cookies: map[string]string{}}
+	user, err := f.repo.GetUserByID(context.Background(), f.otherID)
+	if err != nil {
+		t.Fatalf("GetUserByID: %v", err)
+	}
+	other.login(user)
+	other.handler = f.handler
+	if code := other.errorCode(other.patchFolder(f.account.ID, f.work.ID, `{"role":"trash"}`, nil),
+		http.StatusNotFound); code != "NOT_FOUND" {
+		t.Fatalf("foreign patch code = %s", code)
+	}
+	data = f.data(f.call(http.MethodGet, "/api/v1/accounts/"+f.account.ID+"/folders", nil), http.StatusOK)
+	for _, item := range data["folders"].([]any) {
+		stored := item.(map[string]any)
+		if stored["id"] == f.work.ID && stored["role"] != "sent" {
+			t.Fatalf("a foreign patch changed the folder: %v", stored)
+		}
+	}
+}

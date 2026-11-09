@@ -191,6 +191,18 @@ paths:
         '200': {description: 文件夹列表, content: {application/json: {schema: {$ref: '#/components/schemas/FolderListEnvelope'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/{id}/folders/{folder_id}:
+    patch:
+      tags: [mail]
+      operationId: updateAccountFolder
+      summary: 微调某文件夹的角色与是否参与同步（省略的字段保持不变）
+      parameters: [{$ref: '#/components/parameters/AccountID'}, {$ref: '#/components/parameters/FolderID'}, {$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/FolderOptionsRequest'}}}}
+      responses:
+        '200': {description: 更新后的文件夹, content: {application/json: {schema: {$ref: '#/components/schemas/FolderEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /api/v1/accounts/{id}/sync:
     post:
       tags: [mail]
@@ -334,6 +346,7 @@ components:
     ThreadID: {name: thread_id, in: path, required: true, description: 对话串 UUID, schema: {type: string}}
     AttachmentID: {name: id, in: path, required: true, description: 附件 UUID, schema: {type: string}}
     DraftID: {name: id, in: path, required: true, description: 草稿 UUID, schema: {type: string}}
+    FolderID: {name: folder_id, in: path, required: true, description: 文件夹 UUID, schema: {type: string}}
     LastEventID: {name: Last-Event-ID, in: header, required: false, description: 断线重连时浏览器自动回传的最后事件 id；服务端不重放历史，客户端收到 resync_required 后应重新拉取, schema: {type: string}}
   responses:
     Error:
@@ -438,6 +451,13 @@ components:
         created_at: {type: integer, format: int64}
         updated_at: {type: integer, format: int64}
     FolderList: {type: object, required: [folders, total], properties: {folders: {type: array, items: {$ref: '#/components/schemas/Folder'}}, total: {type: integer}}}
+    FolderOptionsRequest:
+      type: object
+      additionalProperties: false
+      description: 省略的字段保持不变；role 与 sync_enabled 至少提供一个
+      properties:
+        role: {type: string, enum: [inbox, sent, drafts, trash, junk, archive, all, important, custom], description: 用户手动指定的文件夹角色}
+        sync_enabled: {type: boolean, description: 是否参与同步；用户可重新开启被默认关闭的文件夹}
     SyncAccountPayload: {type: object, required: [account_id, status, message, synced, started_at], properties: {account_id: {type: string}, status: {type: string, enum: [ok, error]}, message: {type: string}, synced: {type: boolean}, started_at: {type: integer, format: int64}}}
     MessageLocation: {type: object, required: [account_id, folder_id, folder_role], properties: {account_id: {type: string}, folder_id: {type: string}, folder_role: {type: string}}}
     MessageSummary:
@@ -510,6 +530,7 @@ components:
     ThreadDetail: {type: object, required: [thread_id, messages], properties: {thread_id: {type: string}, messages: {type: array, items: {$ref: '#/components/schemas/MessageDetail'}}}}
     ThreadDetailPayload: {type: object, required: [thread], properties: {thread: {$ref: '#/components/schemas/ThreadDetail'}}}
     FolderListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/FolderList'}, error: {type: "null"}}}
+    FolderEnvelope: {type: object, required: [data], properties: {data: {type: object, required: [folder], properties: {folder: {$ref: '#/components/schemas/Folder'}}}, error: {type: "null"}}}
     SyncAccountEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SyncAccountPayload'}, error: {type: "null"}}}
     MessageListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/MessageList'}, error: {type: "null"}}}
     MessageDetailEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/MessageDetailPayload'}, error: {type: "null"}}}

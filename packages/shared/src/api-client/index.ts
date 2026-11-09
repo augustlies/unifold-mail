@@ -4,8 +4,10 @@ import type { components } from '../types/openapi';
 import {
   batchAction as postBatchAction, deleteDraft as removeDraft, listDrafts as fetchDrafts,
   saveDraft as persistDraft, sendMessage as postMessage, subscribeEvents as openEventStream,
+  updateAccountFolder as patchAccountFolder,
   type BatchActionType, type Draft, type DraftList, type DraftRequest,
-  type EventSubscription, type SendMessageRequest, type SendResultPayload, type SubscribeEventsOptions,
+  type EventSubscription, type SendMessageRequest, type SendResultPayload,
+  type SubscribeEventsOptions,
 } from './m3-actions';
 import {
   attachmentDownloadUrl as buildAttachmentDownloadUrl, getMessage as fetchMessage,
@@ -25,8 +27,9 @@ export { attachmentDownloadPath, listMessagesPath } from './mail';
 export {
   parseEventBlock, reconnectDelay, splitEventBlocks, subscribeEvents, type BatchActionPayload,
   type BatchActionType, type Draft, type DraftList, type DraftRequest, type EventFrame,
-  type EventSubscription, type EventType, type ParsedEvent, type SendMessageRequest,
-  type SendResultPayload, type SubscribeEventsOptions,
+  type EventSubscription, type EventType, type FolderRole, type ParsedEvent,
+  type SendMessageRequest, type SendResultPayload, type SubscribeEventsOptions,
+  updateAccountFolder,
 } from './m3-actions';
 
 type S = components['schemas'];
@@ -53,6 +56,7 @@ export type TotpStatusPayload = S['TotpStatusPayload'];
 export type TotpVerifyRequest = S['TotpVerifyRequest'];
 export type AckBackupPayload = S['AckBackupPayload'];
 export type LogoutPayload = S['LogoutPayload'];
+export type FolderOptionsRequest = S['FolderOptionsRequest'];
 // The M2 mail types are re-exported from mail.ts above.
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -308,9 +312,7 @@ export class UnifoldClient {
   getThread(threadId: string): Promise<ThreadDetail> { return fetchThread(this, threadId); }
 
   /** Absolute URL of one attachment, for <a> and <img> tags. */
-  attachmentDownloadUrl(id: string, opts: AttachmentDownloadOptions = {}): string {
-    return buildAttachmentDownloadUrl(this.baseUrl, id, opts);
-  }
+  attachmentDownloadUrl(id: string, opts: AttachmentDownloadOptions = {}): string { return buildAttachmentDownloadUrl(this.baseUrl, id, opts); }
 
   // ---- organise, drafts, send & events (M3) ----
 
@@ -326,9 +328,10 @@ export class UnifoldClient {
 
   deleteDraft(id: string): Promise<{ deleted: true; id: string }> { return removeDraft(this, id); }
 
-  sendMessage(request: SendMessageRequest): Promise<SendResultPayload> {
-    return postMessage(this, request);
-  }
+  sendMessage(request: SendMessageRequest): Promise<SendResultPayload> { return postMessage(this, request); }
+
+  /** Retags one folder or switches its sync; omitted fields stay unchanged. */
+  updateAccountFolder(accountId: string, folderId: string, patch: FolderOptionsRequest) { return patchAccountFolder(this, accountId, folderId, patch); }
 
   /** Opens the SSE stream of this user; the caller closes it on unmount. */
   subscribeEvents(
@@ -339,12 +342,9 @@ export class UnifoldClient {
     return openEventStream(base, onEvent);
   }
 
-  /** MailTransport.get: the GET the M2 helpers in mail.ts build on. */
+  // The transport surface the helpers in mail.ts and m3-actions.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
-
-  /** MailTransport.post: the POST the M2 helpers in mail.ts build on. */
   post<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'POST', body); }
-
-  /** M3Transport.delete: the DELETE the draft helper builds on. */
+  patch<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'PATCH', body); }
   delete<T>(path: string): Promise<T> { return this.request<T>(path, 'DELETE'); }
 }

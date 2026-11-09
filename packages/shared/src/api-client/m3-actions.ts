@@ -16,11 +16,15 @@ export type SendMessageRequest = S['SendMessageRequest'];
 export type SendResultPayload = S['SendResultPayload'];
 export type EventFrame = S['EventFrame'];
 export type EventType = EventFrame['type'];
+export type Folder = S['Folder'];
+export type FolderRole = Folder['role'];
+export type FolderOptionsRequest = S['FolderOptionsRequest'];
 
 /** The slice of the client the M3 helpers need. */
 export interface M3Transport {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  patch<T>(path: string, body?: unknown): Promise<T>;
   delete<T>(path: string): Promise<T>;
 }
 
@@ -63,6 +67,23 @@ export function deleteDraft(client: M3Transport, id: string): Promise<{ deleted:
 /** Sends one mail through the chosen identity. */
 export function sendMessage(client: M3Transport, request: SendMessageRequest): Promise<SendResultPayload> {
   return client.post<SendResultPayload>('/api/v1/messages/send', request);
+}
+
+/**
+ * Retags one folder of one mailbox, or switches its sync on and off. Omitted
+ * fields are left untouched, so a settings screen may send only what changed.
+ */
+export async function updateAccountFolder(
+  client: M3Transport,
+  accountId: string,
+  folderId: string,
+  patch: FolderOptionsRequest,
+): Promise<Folder> {
+  const payload = await client.patch<{ folder: Folder }>(
+    `/api/v1/accounts/${encode(accountId)}/folders/${encode(folderId)}`,
+    patch,
+  );
+  return payload.folder;
 }
 
 /** Options of the SSE subscription. */
