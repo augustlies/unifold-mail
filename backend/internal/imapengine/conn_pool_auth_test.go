@@ -28,13 +28,19 @@ func TestConnPoolAuthErrorStopsReconnect(t *testing.T) {
 	if status, _ := manager.Status(); status != AccountStatusAuthError || recorder.last() != status {
 		t.Fatalf("status = %q, persisted = %q, want %q", status, recorder.last(), AccountStatusAuthError)
 	}
-	// Every later attempt fails fast without dialling again.
+	// Wait for the concurrent IDLE watcher's initial dial to settle, then verify
+	// that no further reconnects happen after auth_error is latched.
+	deadline := time.Now().Add(time.Second)
+	for server.ActiveIMAPConns() > 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	time.Sleep(20 * time.Millisecond)
 	before := server.IMAPStats().Total
 	if err := manager.WithWorker(context.Background(), func(*imapclient.Client) error { return nil }); !errors.Is(err, ErrAuthFailed) {
 		t.Fatalf("second WithWorker() = %v, want ErrAuthFailed", err)
 	}
 	time.Sleep(100 * time.Millisecond)
-	if after := server.IMAPStats().Total; after != before {
+	if after := server.IMAPStats().Total; after != before || after > MaxConnectionsPerAccount {
 		t.Fatalf("manager kept reconnecting after auth_error: %d -> %d connections", before, after)
 	}
 }
