@@ -39,9 +39,13 @@ type ActionHandler struct {
 	Wake func(userID, accountID string)
 }
 
-// NewActionHandler wires the handler; a nil hub builds its own.
+// NewActionHandler wires the handler; a nil hub builds its own and a nil store
+// falls back to repo.
 func NewActionHandler(repo *repository.Repository, auth *middleware.Authenticator,
 	store BatchActionStore, hub *events.Hub) *ActionHandler {
+	if store == nil && repo != nil {
+		store = repo
+	}
 	if hub == nil {
 		hub = events.NewHub()
 	}
@@ -88,10 +92,16 @@ func (h *ActionHandler) BatchAction(w http.ResponseWriter, r *http.Request) *api
 		return fail(http.StatusBadRequest, "INVALID_REQUEST", "at least one message id is required")
 	}
 	userID := middleware.UserID(r)
+	var accounts []string
+	if h.Wake != nil && h.Repo != nil {
+		accounts = h.affectedAccounts(r.Context(), userID, ids)
+	}
 	if err := h.Store.ApplyBatchAction(r.Context(), userID, ids, action, target); err != nil {
 		return actionError(err, "could not apply the action")
 	}
-	h.wakeAccounts(r.Context(), userID, ids)
+	for _, accountID := range accounts {
+		h.Wake(userID, accountID)
+	}
 	h.Hub.Publish(events.Event{
 		Type: events.TypeMessageUpdated, UserID: userID,
 		Data: map[string]any{"message_ids": ids, "action": action, "target_folder_id": target},
@@ -101,22 +111,20 @@ func (h *ActionHandler) BatchAction(w http.ResponseWriter, r *http.Request) *api
 	return nil
 }
 
-// wakeAccounts nudges the Worker of every account the batch touched. A lookup
-// failure only skips the nudge: the queued rows are still there for the next
-// sync, so the action is never lost.
-func (h *ActionHandler) wakeAccounts(ctx context.Context, userID string, ids []string) {
-	if h.Wake == nil || h.Repo == nil {
-		return
-	}
+// affectedAccounts resolves the accounts the batch touches before
+// ApplyBatchAction runs (so DELETE_PERMANENTLY rows are still readable).
+func (h *ActionHandler) affectedAccounts(ctx context.Context, userID string, ids []string) []string {
 	seen := map[string]bool{}
+	var out []string
 	for _, id := range ids {
 		msg, err := h.Repo.GetMessage(ctx, userID, id)
 		if err != nil || msg == nil || seen[msg.AccountID] {
 			continue
 		}
 		seen[msg.AccountID] = true
-		h.Wake(userID, msg.AccountID)
+		out = append(out, msg.AccountID)
 	}
+	return out
 }
 
 // cleanIDs trims and drops empty ids, so a client that sends ["a", ""] does
