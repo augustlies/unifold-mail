@@ -1,0 +1,165 @@
+package fakemail
+
+import (
+	"bufio"
+	"fmt"
+	"net"
+	"strings"
+	"sync"
+)
+
+// imapConn is the per-connection IMAP state machine; wmu serialises writes so
+// an unsolicited EXISTS can be pushed while the connection sits in IDLE.
+type imapConn struct {
+	srv    *Server
+	r      *bufio.Reader
+	w      *bufio.Writer
+	idSeen bool
+	wmu    sync.Mutex
+	closed bool
+}
+
+// capabilities is the CAPABILITY list this server advertises.
+func (s *Server) capabilities() string {
+	if s.cfg.NoIDLE {
+		return "IMAP4rev1 ID"
+	}
+	return "IMAP4rev1 ID IDLE"
+}
+
+// handleIMAP serves one IMAP connection until the client logs out or the
+// connection dies.
+func (s *Server) handleIMAP(raw net.Conn) {
+	c := &imapConn{srv: s, r: bufio.NewReader(raw), w: bufio.NewWriter(raw)}
+	s.trackIMAP()
+	defer s.untrackIMAP(c)
+	defer c.markClosed()
+	c.reply("* OK [CAPABILITY " + s.capabilities() + "] Unifold fake IMAP ready")
+	if s.dropConnection() {
+		return
+	}
+	for {
+		line, err := c.readLine()
+		if err != nil {
+			return
+		}
+		tag, command, rest, ok := splitCommand(line)
+		if !ok {
+			continue
+		}
+		switch command {
+		case "CAPABILITY":
+			c.reply("* CAPABILITY " + s.capabilities())
+			c.reply(tag + " OK CAPABILITY completed")
+		case "ID":
+			c.recordID(rest)
+			c.reply("* ID " + serverID)
+			c.reply(tag + " OK ID completed")
+		case "NOOP":
+			c.reply(tag + " OK NOOP completed")
+		case "SELECT", "EXAMINE":
+			c.selectMailbox(tag, rest)
+		case "IDLE":
+			if !c.idle(tag) {
+				return
+			}
+		case "LOGIN":
+			c.login(tag, rest)
+		case "LOGOUT":
+			c.reply("* BYE Unifold fake IMAP logging out")
+			c.reply(tag + " OK LOGOUT completed")
+			return
+		default:
+			c.reply(tag + " BAD Unsupported command")
+		}
+	}
+}
+
+// selectMailbox answers SELECT/EXAMINE with the current message count.
+func (c *imapConn) selectMailbox(tag, rest string) {
+	if strings.TrimSpace(rest) == "" {
+		c.reply(tag + " BAD SELECT expects a mailbox name")
+		return
+	}
+	c.reply(fmt.Sprintf("* %d EXISTS", c.srv.mailboxCount()))
+	c.reply("* 0 RECENT")
+	c.reply(`* FLAGS (\Seen \Answered \Flagged \Deleted \Draft)`)
+	c.reply(`* OK [PERMANENTFLAGS (\Seen \Answered \Flagged \Deleted \Draft \*)] Flags permitted`)
+	c.reply("* OK [UIDVALIDITY 1] UIDs valid")
+	c.reply("* OK [UIDNEXT 4] Predicted next UID")
+	c.reply(tag + " OK [READ-WRITE] SELECT completed")
+}
+
+// idle enters IDLE, waits for the client's DONE and reports whether the
+// connection may keep serving commands.
+func (c *imapConn) idle(tag string) bool {
+	c.reply("+ idling")
+	c.srv.markIdle(c, true)
+	defer c.srv.markIdle(c, false)
+	for {
+		line, err := c.readLine()
+		if err != nil {
+			return false
+		}
+		// go-imap v2 sends "DONE" as its own line; tolerate a tagged form too.
+		if strings.HasSuffix(strings.ToUpper(strings.TrimSpace(line)), "DONE") {
+			c.reply(tag + " OK IDLE terminated")
+			return true
+		}
+	}
+}
+
+// notify pushes an unsolicited EXISTS to a connection blocked in IDLE.
+func (c *imapConn) notify() {
+	c.reply(fmt.Sprintf("* %d EXISTS", c.srv.mailboxCount()))
+}
+
+func (c *imapConn) markClosed() {
+	c.wmu.Lock()
+	c.closed = true
+	c.wmu.Unlock()
+}
+
+// login answers LOGIN, reproducing NetEase's "Unsafe Login" and a rejected
+// credential.
+func (c *imapConn) login(tag, rest string) {
+	args, ok := parseArguments(rest)
+	if !ok || len(args) != 2 {
+		c.reply(tag + " BAD LOGIN expects a username and a password")
+		return
+	}
+	switch {
+	case c.srv.cfg.UnsafeLogin || (c.srv.cfg.RequireID && !c.idSeen):
+		c.reply(tag + " NO [UNAVAILABLE] Unsafe Login. Please contact kefu@188.com for help")
+	case c.srv.cfg.RejectAuth ||
+		args[0] != c.srv.cfg.Username || args[1] != c.srv.cfg.Password:
+		c.reply(tag + " NO [AUTHENTICATIONFAILED] Authentication failed")
+	default:
+		c.reply(tag + " OK LOGIN completed")
+	}
+}
+
+func (c *imapConn) recordID(rest string) {
+	c.idSeen = true
+	c.srv.mu.Lock()
+	c.srv.ids = append(c.srv.ids, rest)
+	c.srv.mu.Unlock()
+}
+
+func (c *imapConn) readLine() (string, error) {
+	line, err := c.r.ReadString('\n')
+	if err != nil && line == "" {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
+}
+
+func (c *imapConn) reply(line string) {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	if c.closed {
+		return
+	}
+	_, _ = c.w.WriteString(line + "\r\n")
+	_ = c.w.Flush()
+}

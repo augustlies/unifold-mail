@@ -4,70 +4,49 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/emersion/go-imap/v2/imapclient"
 )
 
-// Dual-connection model (docs/BLUEPRINT.md §2.1): every enabled mailbox keeps at
-// most two IMAP connections. Slot 1 belongs to the IDLE watcher and only ever
-// selects INBOX; slot 2 is the worker that runs one task at a time and closes
-// itself after WorkerIdleTimeout without work.
+// Dual-connection model (docs/BLUEPRINT.md §2.1): slot 1 is the INBOX IDLE
+// watcher, slot 2 the worker running one task at a time.
 const (
-	// MaxConnectionsPerAccount is the hard cap enforced by the slot semaphore.
 	MaxConnectionsPerAccount = 2
-	// WorkerIdleTimeout is how long the worker may stay unused before closing.
-	WorkerIdleTimeout = 3 * time.Minute
-	// DialTimeout bounds one TCP/TLS handshake.
-	DialTimeout = 30 * time.Second
+	WorkerIdleTimeout        = 3 * time.Minute
+	DialTimeout              = 30 * time.Second
 )
 
-// ErrConnClosed is returned when a task is submitted to a manager that has been
-// closed, or when the worker connection dies while the task runs.
+// ErrConnClosed is returned for a task submitted to a closed manager.
 var ErrConnClosed = errors.New("imapengine: connection manager closed")
 
-// AccountConnConfig is everything the manager needs to open a connection. The
-// credential is the plaintext app password; it is never logged.
+// AccountConnConfig is everything needed to open a connection; Credential is
+// the plaintext app password, never logged.
 type AccountConnConfig struct {
-	UserID       string
-	AccountID    string
-	EmailAddress string
-	IMAPHost     string
-	IMAPPort     int
-	IMAPSecurity string
-	IMAPUsername string
-	Credential   string
-	SendIMAPID   bool
+	UserID, AccountID, EmailAddress      string
+	IMAPHost, IMAPSecurity, IMAPUsername string
+	IMAPPort                             int
+	Credential                           string
+	SendIMAPID                           bool
 }
 
-// AccountStatusStore persists the account status. The repository implements it;
-// the engine only needs this one method.
+// AccountStatusStore persists status transitions (the repository implements it).
 type AccountStatusStore interface {
 	UpdateAccountStatus(ctx context.Context, userID, accountID, status, lastError string) error
 }
 
-// ConnManagerOptions tunes the manager. Zero values select the production
-// policy; the tests shorten the timings.
+// ConnManagerOptions tunes the manager; zero values select the defaults.
 type ConnManagerOptions struct {
-	// Dialer opens a logged-in client. onMail receives unsolicited mailbox
-	// updates and may be nil. Defaults to dialAccount.
+	// Dialer opens a logged-in client; defaults to dialAccount.
 	Dialer func(ctx context.Context, cfg AccountConnConfig, onMail func()) (*imapclient.Client, error)
 	// StatusStore receives auth_error / network_error transitions.
 	StatusStore AccountStatusStore
-	// Backoff is the reconnect policy. Defaults to NewBackoff().
+	// Backoff is the reconnect policy; defaults to NewBackoff().
 	Backoff *Backoff
-	// WorkerIdle is the worker idle timeout. Defaults to WorkerIdleTimeout.
-	WorkerIdle time.Duration
-	// IdleRestart is how often IDLE is re-issued. Defaults to IdleRestartInterval.
-	IdleRestart time.Duration
-	// PollInterval is the INBOX poll period used when the server has no IDLE.
-	// Defaults to InboxPollInterval.
-	PollInterval time.Duration
-	// OnNewMail is called when the watcher sees new mail; the manager already
-	// wakes the worker, so this hook is for the sync engine.
+	// WorkerIdle, IdleRestart, PollInterval default to the package policy.
+	WorkerIdle, IdleRestart, PollInterval time.Duration
+	// OnNewMail is called when the watcher sees new mail.
 	OnNewMail func(accountID string)
 }
 
@@ -76,22 +55,23 @@ type AccountConnManager struct {
 	cfg  AccountConnConfig
 	opts ConnManagerOptions
 
-	// slots is the semaphore that hard-caps the account at two connections.
+	// slots hard-caps the account at two connections.
 	slots chan struct{}
 
-	mu       sync.Mutex
-	closed   bool
-	worker   *imapclient.Client
-	workerID uint64
+	mu     sync.Mutex
+	closed bool
+	worker *imapclient.Client
+	// busy counts running tasks; the idle timer never closes a busy connection.
+	busy     int
 	authFail bool
 	status   string
 	lastErr  string
 
-	// tasks serialises worker usage: one command at a time per connection.
+	// tasks serialises worker usage: one command at a time.
 	tasks chan struct{}
-	// wake asks the worker to reconnect and drain pending tasks.
+	// wake asks the worker to restart the idle timer.
 	wake chan struct{}
-	// idleCh receives the IDLE watcher's new-mail notifications.
+	// idleCh carries the IDLE watcher's new-mail notifications.
 	idleCh chan struct{}
 
 	stop     chan struct{}
@@ -99,23 +79,9 @@ type AccountConnManager struct {
 	wg       sync.WaitGroup
 }
 
-// NewAccountConnManager builds a manager. Call Start to open the IDLE slot.
+// NewAccountConnManager builds a manager; call Start to open the IDLE slot.
 func NewAccountConnManager(cfg AccountConnConfig, opts ConnManagerOptions) *AccountConnManager {
-	if opts.Dialer == nil {
-		opts.Dialer = dialAccount
-	}
-	if opts.Backoff == nil {
-		opts.Backoff = NewBackoff()
-	}
-	if opts.WorkerIdle <= 0 {
-		opts.WorkerIdle = WorkerIdleTimeout
-	}
-	if opts.IdleRestart <= 0 {
-		opts.IdleRestart = IdleRestartInterval
-	}
-	if opts.PollInterval <= 0 {
-		opts.PollInterval = InboxPollInterval
-	}
+	opts = opts.withDefaults()
 	return &AccountConnManager{
 		cfg: cfg, opts: opts,
 		slots:  make(chan struct{}, MaxConnectionsPerAccount),
@@ -127,6 +93,26 @@ func NewAccountConnManager(cfg AccountConnConfig, opts ConnManagerOptions) *Acco
 	}
 }
 
+// withDefaults fills the zero options with the defaults.
+func (o ConnManagerOptions) withDefaults() ConnManagerOptions {
+	if o.Dialer == nil {
+		o.Dialer = dialAccount
+	}
+	if o.Backoff == nil {
+		o.Backoff = NewBackoff()
+	}
+	if o.WorkerIdle <= 0 {
+		o.WorkerIdle = WorkerIdleTimeout
+	}
+	if o.IdleRestart <= 0 {
+		o.IdleRestart = IdleRestartInterval
+	}
+	if o.PollInterval <= 0 {
+		o.PollInterval = InboxPollInterval
+	}
+	return o
+}
+
 // Start launches the IDLE watcher and the worker loop.
 func (m *AccountConnManager) Start() {
 	m.wg.Add(2)
@@ -134,8 +120,12 @@ func (m *AccountConnManager) Start() {
 	go func() { defer m.wg.Done(); m.runWorker() }()
 }
 
-// Close stops both loops and closes every open connection.
+// Close stops both loops and closes every open connection. closed is set under
+// the mutex before stop is closed, so a task holding the slot never dials.
 func (m *AccountConnManager) Close() error {
+	m.mu.Lock()
+	m.closed = true
+	m.mu.Unlock()
 	m.stopOnce.Do(func() { close(m.stop) })
 	m.wg.Wait()
 	m.mu.Lock()
@@ -148,35 +138,17 @@ func (m *AccountConnManager) Close() error {
 	return nil
 }
 
-// Status returns the last account status and error text.
-func (m *AccountConnManager) Status() (string, string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.status, m.lastErr
-}
-
-// AuthFailed reports whether the credential was rejected, which stops every
-// reconnect attempt until the user fixes the app password.
-func (m *AccountConnManager) AuthFailed() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.authFail
-}
-
 // Do runs fn on the worker connection. Tasks are serialised, the connection is
-// opened on demand and closed again after WorkerIdleTimeout of inactivity.
+// opened on demand and closed after WorkerIdleTimeout without work; the timer
+// restarts on task start and end, so a busy worker is never closed.
 func (m *AccountConnManager) Do(ctx context.Context, fn func(*imapclient.Client) error) error {
 	if fn == nil {
 		return fmt.Errorf("%w: nil task", ErrConnClosed)
 	}
-	select {
-	case m.tasks <- struct{}{}:
-	case <-m.stop:
-		return ErrConnClosed
-	case <-ctx.Done():
-		return ctx.Err()
+	if err := m.acquireTask(ctx); err != nil {
+		return err
 	}
-	defer func() { <-m.tasks }()
+	defer m.releaseTask()
 
 	client, err := m.workerClient(ctx)
 	if err != nil {
@@ -191,7 +163,42 @@ func (m *AccountConnManager) Do(ctx context.Context, fn func(*imapclient.Client)
 	return nil
 }
 
-// workerClient returns the live worker connection, dialling one when needed.
+// acquireTask serialises tasks and marks the worker busy. closed is checked
+// after the slot is taken, so a task racing with Close is rejected.
+func (m *AccountConnManager) acquireTask(ctx context.Context) error {
+	select {
+	case m.tasks <- struct{}{}:
+	case <-m.stop:
+		return ErrConnClosed
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	m.mu.Lock()
+	if m.closed {
+		m.mu.Unlock()
+		<-m.tasks
+		return ErrConnClosed
+	}
+	m.busy++
+	m.mu.Unlock()
+	m.wakeWorker()
+	return nil
+}
+
+// releaseTask marks the task finished and restarts the idle countdown.
+func (m *AccountConnManager) releaseTask() {
+	m.mu.Lock()
+	if m.busy > 0 {
+		m.busy--
+	}
+	m.mu.Unlock()
+	<-m.tasks
+	m.wakeWorker()
+}
+
+// workerClient returns the live worker connection, dialling when needed. closed
+// is re-checked after the dial, so a connection opened while Close ran is
+// dropped instead of being handed to a task.
 func (m *AccountConnManager) workerClient(ctx context.Context) (*imapclient.Client, error) {
 	m.mu.Lock()
 	if m.closed {
@@ -207,7 +214,6 @@ func (m *AccountConnManager) workerClient(ctx context.Context) (*imapclient.Clie
 	if client != nil {
 		return client, nil
 	}
-
 	client, err := m.dial(ctx)
 	if err != nil {
 		return nil, err
@@ -219,7 +225,6 @@ func (m *AccountConnManager) workerClient(ctx context.Context) (*imapclient.Clie
 		return nil, ErrConnClosed
 	}
 	m.worker = client
-	m.workerID++
 	m.mu.Unlock()
 	return client, nil
 }
@@ -234,32 +239,21 @@ func (m *AccountConnManager) dropWorker(client *imapclient.Client) {
 	_ = client.Close()
 }
 
-// dial acquires a connection slot, opens the client and releases the slot when
-// the connection is closed. The semaphore is what makes the two-connection cap
-// hold even when the IDLE watcher and the worker race.
-func (m *AccountConnManager) dial(ctx context.Context) (*imapclient.Client, error) {
-	select {
-	case m.slots <- struct{}{}:
-	case <-m.stop:
-		return nil, ErrConnClosed
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-	client, err := m.opts.Dialer(ctx, m.cfg, m.notifyNewMail)
-	if err != nil {
-		<-m.slots
-		m.recordFailure(ctx, err)
-		return nil, err
-	}
-	m.recordSuccess()
-	go func() {
-		<-client.Closed()
-		<-m.slots
-	}()
-	return client, nil
+// Status returns the last account status and error text.
+func (m *AccountConnManager) Status() (string, string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.status, m.lastErr
 }
 
-// recordSuccess clears the failure state after a successful login.
+// AuthFailed reports whether the credential was rejected; reconnects stop.
+func (m *AccountConnManager) AuthFailed() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.authFail
+}
+
+// recordSuccess clears the failure state after a successful dial.
 func (m *AccountConnManager) recordSuccess() {
 	m.mu.Lock()
 	changed := m.status != AccountStatusActive || m.lastErr != ""
@@ -270,25 +264,21 @@ func (m *AccountConnManager) recordSuccess() {
 	}
 }
 
-// recordFailure maps a dial error to the account status. A rejected credential
-// is terminal: the manager stops reconnecting and reports auth_error.
-func (m *AccountConnManager) recordFailure(ctx context.Context, err error) {
+// recordFailure maps a dial error to the account status; a rejected credential
+// is terminal: reconnects stop and the status becomes auth_error.
+func (m *AccountConnManager) recordFailure(err error) {
+	status := AccountStatusNetworkError
 	if IsAuthError(err) {
-		m.mu.Lock()
-		m.authFail = true
-		m.status, m.lastErr = AccountStatusAuthError, err.Error()
-		m.mu.Unlock()
-		m.storeStatus(AccountStatusAuthError, err.Error())
-		return
+		status = AccountStatusAuthError
 	}
 	m.mu.Lock()
-	m.status, m.lastErr = AccountStatusNetworkError, err.Error()
+	m.authFail = m.authFail || status == AccountStatusAuthError
+	m.status, m.lastErr = status, err.Error()
 	m.mu.Unlock()
-	m.storeStatus(AccountStatusNetworkError, err.Error())
+	m.storeStatus(status, err.Error())
 }
 
-// storeStatus persists a status transition. The error text never contains the
-// credential because dial errors are protocol errors only.
+// storeStatus persists a status transition; dial errors carry no credentials.
 func (m *AccountConnManager) storeStatus(status, lastError string) {
 	if m.opts.StatusStore == nil {
 		return
@@ -298,8 +288,8 @@ func (m *AccountConnManager) storeStatus(status, lastError string) {
 	_ = m.opts.StatusStore.UpdateAccountStatus(ctx, m.cfg.UserID, m.cfg.AccountID, status, lastError)
 }
 
-// runWorker keeps the worker connection alive while tasks arrive and closes it
-// after WorkerIdleTimeout without work.
+// runWorker keeps the worker alive while tasks arrive and closes it after
+// WorkerIdleTimeout without work; task start and end wake the loop.
 func (m *AccountConnManager) runWorker() {
 	idle := time.NewTimer(m.opts.WorkerIdle)
 	defer idle.Stop()
@@ -308,43 +298,39 @@ func (m *AccountConnManager) runWorker() {
 		case <-m.stop:
 			return
 		case <-m.wake:
-			if !idle.Stop() {
-				select {
-				case <-idle.C:
-				default:
-				}
-			}
-			idle.Reset(m.opts.WorkerIdle)
+			resetTimer(idle, m.opts.WorkerIdle)
 		case <-idle.C:
-			m.mu.Lock()
-			client := m.worker
-			m.worker = nil
-			m.mu.Unlock()
-			if client != nil {
-				_ = client.Close()
+			// A running task keeps the connection; its end re-arms the timer.
+			if !m.closeIdleWorker() {
+				continue
 			}
 			idle.Reset(m.opts.WorkerIdle)
 		}
 	}
 }
 
-// wakeWorker nudges the worker loop so the idle timer restarts.
+// closeIdleWorker releases the worker connection when nothing runs on it. It
+// reports false when a task is running: the task's own release re-arms the
+// timer, so the connection is never closed under a busy worker.
+func (m *AccountConnManager) closeIdleWorker() bool {
+	m.mu.Lock()
+	if m.busy > 0 {
+		m.mu.Unlock()
+		return false
+	}
+	client := m.worker
+	m.worker = nil
+	m.mu.Unlock()
+	if client != nil {
+		_ = client.Close()
+	}
+	return true
+}
+
+// wakeWorker nudges the worker loop to restart the idle timer.
 func (m *AccountConnManager) wakeWorker() {
 	select {
 	case m.wake <- struct{}{}:
 	default:
 	}
-}
-
-// isConnBroken reports whether err means the connection itself is unusable.
-func isConnBroken(err error) bool {
-	if err == nil {
-		return false
-	}
-	if errors.Is(err, net.ErrClosed) || errors.Is(err, ErrConnClosed) {
-		return true
-	}
-	text := strings.ToLower(err.Error())
-	return strings.Contains(text, "closed") || strings.Contains(text, "broken pipe") ||
-		strings.Contains(text, "connection reset")
 }
