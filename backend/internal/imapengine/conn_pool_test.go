@@ -26,7 +26,7 @@ func TestConnPoolConcurrencyCap(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := manager.Do(context.Background(), selectInbox); err != nil {
+			if err := manager.WithWorker(context.Background(), selectInbox); err != nil {
 				failures.Add(1)
 			}
 		}()
@@ -35,9 +35,11 @@ func TestConnPoolConcurrencyCap(t *testing.T) {
 	if got := failures.Load(); got != 0 {
 		t.Fatalf("%d of 10 worker tasks failed", got)
 	}
-	stats := server.IMAPStats()
-	if stats.Peak > MaxConnectionsPerAccount || stats.Peak < 2 || stats.IDLEStarts < 1 {
-		t.Fatalf("want the IDLE slot plus the worker, got %+v", stats)
+	if peak := server.MaxIMAPConns(); peak > MaxConnectionsPerAccount || peak < 2 {
+		t.Fatalf("MaxIMAPConns() = %d, want 2", peak)
+	}
+	if stats := server.IMAPStats(); stats.IDLEStarts < 1 {
+		t.Fatalf("want IDLE started, got %+v", stats)
 	}
 }
 
@@ -61,11 +63,33 @@ func TestConnPoolIdleWakesWorker(t *testing.T) {
 	if woke.Load() != 1 {
 		t.Fatalf("OnNewMail called %d times, want 1", woke.Load())
 	}
-	if err := manager.Do(context.Background(), selectInbox); err != nil {
+	if err := manager.WithWorker(context.Background(), selectInbox); err != nil {
 		t.Fatalf("worker task after IDLE wake-up: %v", err)
 	}
-	if stats := server.IMAPStats(); stats.Peak > MaxConnectionsPerAccount {
-		t.Fatalf("server saw %d concurrent connections, want <= %d", stats.Peak, MaxConnectionsPerAccount)
+	if peak := server.MaxIMAPConns(); peak > MaxConnectionsPerAccount {
+		t.Fatalf("server saw %d concurrent connections, want <= %d", peak, MaxConnectionsPerAccount)
+	}
+}
+
+// TestConnPoolIdleFetchWakesWorker proves an unsolicited FETCH wakes the worker.
+func TestConnPoolIdleFetchWakesWorker(t *testing.T) {
+	var woke atomic.Int32
+	server, manager := newFakeAccount(t, fakemail.Config{
+		Username: "alice@163.com", Password: "app-password",
+	}, ConnManagerOptions{WorkerIdle: 2 * time.Second, OnNewMail: func(string) { woke.Add(1) }})
+	if !server.WaitIMAPIdle(1, 5*time.Second) {
+		t.Fatal("IDLE watcher never entered IDLE")
+	}
+	if notified := server.NotifyIMAPFetch(1); notified != 1 {
+		t.Fatalf("NotifyIMAPFetch reached %d connections, want 1", notified)
+	}
+	select {
+	case <-manager.NewMail():
+	case <-time.After(5 * time.Second):
+		t.Fatal("IDLE FETCH notification never reached the manager")
+	}
+	if woke.Load() != 1 {
+		t.Fatalf("OnNewMail called %d times, want 1", woke.Load())
 	}
 }
 
@@ -73,25 +97,25 @@ func TestConnPoolWorkerIdleClose(t *testing.T) {
 	server, manager := newFakeAccount(t, fakemail.Config{
 		Username: "alice@163.com", Password: "app-password",
 	}, ConnManagerOptions{WorkerIdle: 150 * time.Millisecond})
-	if err := manager.Do(context.Background(), noopTask); err != nil {
+	if err := manager.WithWorker(context.Background(), noopTask); err != nil {
 		t.Fatalf("first task: %v", err)
 	}
-	opened := server.IMAPStats().Open
+	opened := server.ActiveIMAPConns()
 	if opened < 2 {
 		t.Fatalf("open connections = %d, want the IDLE slot plus the worker", opened)
 	}
 	deadline := time.Now().Add(3 * time.Second)
-	for server.IMAPStats().Open >= opened && time.Now().Before(deadline) {
+	for server.ActiveIMAPConns() >= opened && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if got := server.IMAPStats().Open; got >= opened {
+	if got := server.ActiveIMAPConns(); got >= opened {
 		t.Fatalf("worker connection was not released after the idle timeout: %d open", got)
 	}
-	if err := manager.Do(context.Background(), noopTask); err != nil {
+	if err := manager.WithWorker(context.Background(), noopTask); err != nil {
 		t.Fatalf("task after idle close: %v", err)
 	}
-	if stats := server.IMAPStats(); stats.Peak > MaxConnectionsPerAccount {
-		t.Fatalf("server saw %d concurrent connections, want <= %d", stats.Peak, MaxConnectionsPerAccount)
+	if peak := server.MaxIMAPConns(); peak > MaxConnectionsPerAccount {
+		t.Fatalf("server saw %d concurrent connections, want <= %d", peak, MaxConnectionsPerAccount)
 	}
 }
 

@@ -2,12 +2,6 @@ package imapengine
 
 import (
 	"context"
-	"crypto/tls"
-	"errors"
-	"mime"
-	"net"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -18,14 +12,18 @@ import (
 // NAT sessions and server inactivity timers never drop the connection; when the
 // server has no IDLE extension the watcher closes slot 1 and the worker polls
 // INBOX every 5 minutes instead.
+// IdleStableWindow is the minimum time an IDLE session must stay alive before
+// the reconnect backoff is reset, so a server that accepts IDLE and immediately
+// drops the connection still triggers exponential backoff.
 const (
 	IdleRestartInterval = 14 * time.Minute
+	IdleStableWindow    = 500 * time.Millisecond
 	InboxPollInterval   = 5 * time.Minute
 )
 
 // runIdleWatcher owns slot 1 for the lifetime of the manager. The reconnect
-// delay follows the exponential backoff and is reset as soon as IDLE is
-// established again, so a long healthy run never inherits an old delay.
+// delay follows the exponential backoff and is reset once an IDLE session has
+// stayed alive cleanly, so a long healthy run never inherits an old delay.
 func (m *AccountConnManager) runIdleWatcher() {
 	backoff := NewBackoffWith(m.opts.Backoff.base, m.opts.Backoff.max,
 		m.opts.Backoff.factor, m.opts.Backoff.jitter)
@@ -42,7 +40,7 @@ func (m *AccountConnManager) runIdleWatcher() {
 			m.pollInbox()
 			continue
 		}
-		if IsAuthError(err) {
+		if IsAuthFailed(err) {
 			m.recordFailure(err)
 			return
 		}
@@ -57,21 +55,26 @@ func (m *AccountConnManager) runIdleWatcher() {
 
 // watchInbox opens slot 1, selects INBOX and idles until the connection dies or
 // the manager stops. A nil error means the server does not support IDLE. The
-// backoff is reset once IDLE is running, so the next unrelated failure starts
-// again from the base delay.
+// backoff is reset only after an IDLE cycle completes or survives past
+// IdleStableWindow without dropping.
 func (m *AccountConnManager) watchInbox(backoff *Backoff) (time.Duration, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), DialTimeout)
+	ctx, cancel := m.stopContext(m.opts.DialTimeout)
 	client, err := m.dial(ctx)
-	cancel()
 	if err != nil {
+		cancel()
 		return 0, err
 	}
 	defer func() { _ = client.Close() }()
 
 	if !supportsIDLE(client) {
+		cancel()
 		return 0, nil
 	}
-	if _, err := client.Select("INBOX", nil).Wait(); err != nil {
+	unhook := closeOnCancel(ctx, client)
+	_, err = client.Select("INBOX", nil).Wait()
+	unhook()
+	cancel()
+	if err != nil {
 		return 0, err
 	}
 
@@ -79,14 +82,25 @@ func (m *AccountConnManager) watchInbox(backoff *Backoff) (time.Duration, error)
 		if m.stopping() {
 			return 0, nil
 		}
+		started := time.Now()
+		idleCtx, idleCancel := m.stopContext(m.opts.DialTimeout)
+		unhookIdle := closeOnCancel(idleCtx, client)
 		idle, err := client.Idle()
+		unhookIdle()
+		idleCancel()
 		if err != nil {
 			return 0, err
 		}
-		backoff.Reset()
-		if !m.sleep(m.opts.IdleRestart) {
-			stopIdle(idle)
-			return 0, nil
+		if !m.waitIdle(client, m.opts.IdleRestart) {
+			if m.stopping() {
+				stopIdle(idle)
+				return 0, nil
+			}
+			err := idle.Wait()
+			if time.Since(started) >= minDuration(m.opts.IdleRestart, IdleStableWindow) {
+				backoff.Reset()
+			}
+			return 0, err
 		}
 		// Close writes DONE and releases the client; Wait reads the tagged OK.
 		closeErr := idle.Close()
@@ -97,6 +111,49 @@ func (m *AccountConnManager) watchInbox(backoff *Backoff) (time.Duration, error)
 		if waitErr != nil {
 			return 0, waitErr
 		}
+		backoff.Reset()
+	}
+}
+
+// waitIdle blocks until d elapses (returns true) or the client connection closes
+// early or the manager stops (returns false).
+func (m *AccountConnManager) waitIdle(client *imapclient.Client, d time.Duration) bool {
+	if d <= 0 {
+		return !m.stopping()
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-m.stop:
+		return false
+	case <-client.Closed():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+func minDuration(a, b time.Duration) time.Duration {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// stopContext returns a Context cancelled when timeout expires or m.stop closes.
+func (m *AccountConnManager) stopContext(timeout time.Duration) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-m.stop:
+			cancel()
+		case <-done:
+		}
+	}()
+	return ctx, func() {
+		close(done)
+		cancel()
 	}
 }
 
@@ -125,7 +182,7 @@ func (m *AccountConnManager) pollInbox() {
 		if !m.sleep(m.opts.PollInterval) || m.stopping() {
 			return
 		}
-		err := m.Do(context.Background(), func(client *imapclient.Client) error {
+		err := m.WithWorker(context.Background(), func(client *imapclient.Client) error {
 			if _, err := client.Select("INBOX", nil).Wait(); err != nil {
 				return err
 			}
@@ -143,11 +200,8 @@ func (m *AccountConnManager) pollInbox() {
 		if err != nil && (m.stopping() || m.AuthFailed()) {
 			return
 		}
-		if err != nil {
-			// A broken worker connection must not spin the poll loop.
-			if !m.sleep(m.opts.PollInterval) {
-				return
-			}
+		if err != nil && !m.sleep(m.opts.PollInterval) {
+			return
 		}
 	}
 }
@@ -155,12 +209,12 @@ func (m *AccountConnManager) pollInbox() {
 // notifyNewMail wakes the worker and forwards the event to the sync engine.
 func (m *AccountConnManager) notifyNewMail() {
 	m.wakeWorker()
+	if m.opts.OnNewMail != nil {
+		m.opts.OnNewMail(m.cfg.AccountID)
+	}
 	select {
 	case m.idleCh <- struct{}{}:
 	default:
-	}
-	if m.opts.OnNewMail != nil {
-		m.opts.OnNewMail(m.cfg.AccountID)
 	}
 }
 
@@ -205,6 +259,11 @@ func (m *AccountConnManager) sleep(d time.Duration) bool {
 // dial acquires a connection slot, opens the client and releases the slot when
 // the connection closes; the semaphore enforces the two-connection cap.
 func (m *AccountConnManager) dial(ctx context.Context) (*imapclient.Client, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = m.stopContext(m.opts.DialTimeout)
+		defer cancel()
+	}
 	select {
 	case m.slots <- struct{}{}:
 	case <-m.stop:
@@ -226,68 +285,6 @@ func (m *AccountConnManager) dial(ctx context.Context) (*imapclient.Client, erro
 	return client, nil
 }
 
-// dialAccount opens, identifies and logs in one IMAP connection. NetEase
-// mailboxes need the RFC 2971 ID handshake, which is sent before LOGIN when
-// SendIMAPID is set. onMail receives the unsolicited mailbox updates the IDLE
-// slot relies on; it may be nil.
-func dialAccount(ctx context.Context, cfg AccountConnConfig, onMail func()) (*imapclient.Client, error) {
-	addr := net.JoinHostPort(cfg.IMAPHost, strconv.Itoa(portOf(cfg.IMAPPort, 993)))
-	options := &imapclient.Options{
-		Dialer:      &net.Dialer{Timeout: DialTimeout},
-		TLSConfig:   &tls.Config{ServerName: cfg.IMAPHost, MinVersion: tls.VersionTLS12},
-		WordDecoder: &mime.WordDecoder{CharsetReader: charsetReader},
-	}
-	if onMail != nil {
-		// The handler runs on the client's read goroutine, so it only signals.
-		options.UnilateralDataHandler = &imapclient.UnilateralDataHandler{
-			Mailbox: func(data *imapclient.UnilateralDataMailbox) {
-				if data != nil && data.NumMessages != nil {
-					onMail()
-				}
-			},
-			Expunge: func(uint32) { onMail() },
-		}
-	}
-	var client *imapclient.Client
-	var err error
-	switch strings.ToLower(cfg.IMAPSecurity) {
-	case "starttls":
-		client, err = imapclient.DialStartTLS(addr, options)
-	case "none":
-		client, err = imapclient.DialInsecure(addr, options)
-	default:
-		client, err = imapclient.DialTLS(addr, options)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := ctx.Err(); err != nil {
-		_ = client.Close()
-		return nil, err
-	}
-	if cfg.SendIMAPID {
-		if _, err := client.ID(&imap.IDData{
-			Name: "Unifold", Version: "1.0.0", Vendor: "UnifoldProject",
-			Address: "support@unifold.local",
-		}).Wait(); err != nil {
-			_ = client.Close()
-			return nil, err
-		}
-	}
-	if err := client.Login(usernameOfConn(cfg), cfg.Credential).Wait(); err != nil {
-		_ = client.Close()
-		return nil, err
-	}
-	return client, nil
-}
-
-func usernameOfConn(cfg AccountConnConfig) string {
-	if cfg.IMAPUsername != "" {
-		return cfg.IMAPUsername
-	}
-	return cfg.EmailAddress
-}
-
 // resetTimer restarts t with d, draining a pending tick.
 func resetTimer(t *time.Timer, d time.Duration) {
 	if !t.Stop() {
@@ -297,17 +294,4 @@ func resetTimer(t *time.Timer, d time.Duration) {
 		}
 	}
 	t.Reset(d)
-}
-
-// isConnBroken reports whether err means the connection is unusable.
-func isConnBroken(err error) bool {
-	if err == nil {
-		return false
-	}
-	if errors.Is(err, net.ErrClosed) || errors.Is(err, ErrConnClosed) {
-		return true
-	}
-	text := strings.ToLower(err.Error())
-	return strings.Contains(text, "closed") || strings.Contains(text, "broken pipe") ||
-		strings.Contains(text, "connection reset")
 }
