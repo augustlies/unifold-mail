@@ -157,6 +157,8 @@ func (e *ActionExecutor) apply(ctx context.Context, client *imapclient.Client, g
 		return e.storeOnFolder(client, group, imap.StoreFlagsAdd, imap.FlagFlagged)
 	case repository.ActionUnstar:
 		return e.storeOnFolder(client, group, imap.StoreFlagsDel, imap.FlagFlagged)
+	case repository.ActionMarkAnswered:
+		return e.storeOnFolder(client, group, imap.StoreFlagsAdd, imap.FlagAnswered)
 	case repository.ActionDeletePermanently:
 		return e.deletePermanently(client, group)
 	case repository.ActionArchive, repository.ActionTrash, repository.ActionMove:
