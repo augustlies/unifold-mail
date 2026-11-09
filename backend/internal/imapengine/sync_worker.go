@@ -48,6 +48,7 @@ type fetchedHeader struct {
 	MessageHeader
 	FromName, FromAddress, ToJSON, CcJSON string
 	BccJSON, ReplyToJSON, Snippet         string
+	SentAt                                int64
 }
 
 // NewSyncWorker wires a worker to one account and its connection manager.
@@ -208,7 +209,8 @@ func (w *SyncWorker) fetchBatch(client *imapclient.Client, uids []imap.UID) ([]*
 		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 		BodySection: []*imap.FetchItemBodySection{{
 			Specifier:    imap.PartSpecifierHeader,
-			HeaderFields: []string{"Message-ID", "In-Reply-To", "References"},
+			HeaderFields: []string{"Message-ID", "In-Reply-To", "References",
+				"X-GM-MSGID", "X-GM-THRID"},
 			Peek:         true,
 		}},
 	}
@@ -258,7 +260,7 @@ func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *re
 		IsStarred:  hasFlag(buf.Flags, imap.FlagFlagged),
 		IsAnswered: hasFlag(buf.Flags, imap.FlagAnswered),
 		IsDraft:    hasFlag(buf.Flags, imap.FlagDraft),
-		SizeBytes:  buf.RFC822Size, SentAt: header.ReceivedAt,
+		SizeBytes:  buf.RFC822Size, SentAt: header.SentAt,
 		ReceivedAt: header.ReceivedAt,
 	}
 	attachments := ParseBodyStructure(buf.BodyStructure)

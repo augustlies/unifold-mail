@@ -28,6 +28,10 @@ type Message struct {
 	Subject string // ENVELOPE subject, already decoded
 	From    string // ENVELOPE from, "Name <addr>"
 	To      string // ENVELOPE to, "Name <addr>"
+	// XGMMsgID and XGMThrid carry Gmail's X-GM-MSGID / X-GM-THRID in
+	// BODY[HEADER.FIELDS] responses; empty means the header is absent.
+	XGMMsgID string
+	XGMThrid string
 	// Attachments are the MIME parts a BODY[<part>] fetch answers with. When
 	// they are set, BODYSTRUCTURE reports them and each part returns Data
 	// encoded with Encoding, which is how the streaming tests prove the

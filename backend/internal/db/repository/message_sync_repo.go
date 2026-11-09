@@ -19,17 +19,31 @@ type UIDFlagUpdate struct {
 	ModSeq     int64
 }
 
-// DeleteMessagesByFolder drops every locally cached message of one folder. It is
-// the recovery path for a changed UIDVALIDITY: the cached UIDs no longer address
-// the same messages, so the folder is re-synced from scratch. The bodies and
+// DeleteMessagesByFolder drops every locally cached message of one folder and
+// zeroes the folder counters in the same transaction. It is the recovery path
+// for a changed UIDVALIDITY: the cached UIDs no longer address the same
+// messages, so the folder is re-synced from scratch. The bodies and
 // attachments go with the messages through ON DELETE CASCADE.
 func (r *Repository) DeleteMessagesByFolder(ctx context.Context, userID, folderID string) error {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(folderID) == "" {
 		return fmt.Errorf("%w: user id and folder id are required", ErrInvalidArgument)
 	}
-	if _, err := r.db.ExecContext(ctx,
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("repository: delete folder messages: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM messages WHERE user_id = ? AND folder_id = ?`,
 		userID, folderID); err != nil {
+		return fmt.Errorf("repository: delete folder messages: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE folders SET total_count = 0, unread_count = 0, updated_at = ?
+		WHERE user_id = ? AND id = ?`, nowMillis(), userID, folderID); err != nil {
+		return fmt.Errorf("repository: reset folder counts: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("repository: delete folder messages: %w", err)
 	}
 	return nil

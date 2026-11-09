@@ -130,9 +130,11 @@ func (r *Repository) ListFoldersByAccount(ctx context.Context, userID, accountID
 	return folders, nil
 }
 
-// UpdateFolderSyncState stores the IMAP sync cursors of one folder. A changed
-// uid_validity invalidates the cached UIDs, so uid_next and highest_modseq are
-// reset to the supplied values (the caller re-syncs from scratch).
+// UpdateFolderSyncState stores the IMAP sync cursors of one folder and
+// recomputes its total_count and unread_count from the stored messages, so the
+// sidebar reflects the sync that just ran. A changed uid_validity invalidates
+// the cached UIDs, so uid_next and highest_modseq are reset to the supplied
+// values (the caller re-syncs from scratch).
 func (r *Repository) UpdateFolderSyncState(ctx context.Context, userID, folderID string, uidValidity, uidNext, highestModSeq int64) error {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(folderID) == "" {
 		return fmt.Errorf("%w: user id and folder id are required", ErrInvalidArgument)
@@ -142,6 +144,13 @@ func (r *Repository) UpdateFolderSyncState(ctx context.Context, userID, folderID
 	}
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE folders SET uid_validity = ?, uid_next = ?, highest_modseq = ?,
+			total_count = (SELECT COUNT(*) FROM messages
+				WHERE messages.user_id = folders.user_id
+				  AND messages.folder_id = folders.id),
+			unread_count = (SELECT COUNT(*) FROM messages
+				WHERE messages.user_id = folders.user_id
+				  AND messages.folder_id = folders.id
+				  AND messages.is_read = 0),
 			updated_at = ?
 		WHERE user_id = ? AND id = ?`,
 		uidValidity, uidNext, highestModSeq, nowMillis(), userID, folderID)

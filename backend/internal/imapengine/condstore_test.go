@@ -145,6 +145,9 @@ func TestCondstoreUIDValidityChangeRebuilds(t *testing.T) {
 	if inbox.UIDValidity != 10 || countFolderMessages(t, f, inbox.ID) != 2 {
 		t.Fatalf("initial state: validity=%d count=%d", inbox.UIDValidity, countFolderMessages(t, f, inbox.ID))
 	}
+	if inbox.TotalCount != 2 || inbox.UnreadCount != 0 {
+		t.Fatalf("initial counters = total %d unread %d, want 2/0", inbox.TotalCount, inbox.UnreadCount)
+	}
 
 	// Simulate server rebuilding mailbox with new UIDVALIDITY = 25 and 1 message.
 	f.server.SetMailboxUIDValidity("INBOX", 25, true)
@@ -161,6 +164,9 @@ func TestCondstoreUIDValidityChangeRebuilds(t *testing.T) {
 	}
 	if got := countFolderMessages(t, f, inbox.ID); got != 1 {
 		t.Fatalf("expected 1 message after rebuild, got %d", got)
+	}
+	if inbox.TotalCount != 1 || inbox.UnreadCount != 1 {
+		t.Fatalf("rebuilt counters = total %d unread %d, want 1/1", inbox.TotalCount, inbox.UnreadCount)
 	}
 	msg := messageByUID(t, f, inbox.ID, 1)
 	if msg.Subject != "rebuilt-only" || !msg.IsStarred || msg.IsRead {
