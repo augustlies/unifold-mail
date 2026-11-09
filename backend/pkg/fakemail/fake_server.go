@@ -83,6 +83,10 @@ type Server struct {
 	// boxes holds the mailboxes and messages the sync tests read.
 	boxes *mailboxStore
 
+	// smtpData records the messages accepted through SMTP DATA and the IMAP
+	// APPEND uploads, which is how the sent-copy tests assert on both sides.
+	smtpData smtpDataStore
+
 	// Connection accounting for the dual-connection tests.
 	statMu     sync.Mutex
 	imapOpen   int
