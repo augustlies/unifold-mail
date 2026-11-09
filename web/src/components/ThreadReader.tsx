@@ -16,12 +16,48 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** 后端时间戳可能是秒或毫秒（`UnixMilli`），统一归一化为毫秒。 */
+export function toEpochMs(value: number): number {
+  return value > 1e11 ? value : value * 1000
+}
+
 /** 邮件时间：YYYY-MM-DD HH:mm（本地时区）。 */
-export function formatMoment(epochSeconds: number): string {
-  if (!epochSeconds) return ''
-  const date = new Date(epochSeconds * 1000)
+export function formatMoment(epochMsOrSeconds: number): string {
+  if (!epochMsOrSeconds) return ''
+  const date = new Date(toEpochMs(epochMsOrSeconds))
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+interface RecipientLike {
+  name?: string
+  address?: string
+}
+
+function recipientLabel(entry: RecipientLike | string): string {
+  if (typeof entry === 'string') return entry.trim()
+  const address = (entry.address ?? '').trim()
+  const name = (entry.name ?? '').trim()
+  if (name && address) return `${name} <${address}>`
+  return name || address
+}
+
+/** 收件人/抄送人 JSON 数组格式化为 `姓名 <地址>`，以「、」连接；无效输入返回「—」。 */
+export function formatRecipients(rawJson: string): string {
+  if (!rawJson) return '—'
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(rawJson)
+  } catch {
+    return '—'
+  }
+  if (!Array.isArray(parsed)) return '—'
+  const labels = parsed
+    .map((entry) => (typeof entry === 'string' || (entry && typeof entry === 'object')
+      ? recipientLabel(entry as RecipientLike | string)
+      : ''))
+    .filter((label) => label.length > 0)
+  return labels.length > 0 ? labels.join('、') : '—'
 }
 
 function senderLabel(message: MessageDetail['message']): string {
@@ -82,8 +118,8 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
       {expanded ? (
         <div className="border-t border-slate-100 px-3 py-3">
           <p className="text-xs text-slate-500">
-            收件人：{message.to_json || '—'}
-            {message.cc_json && message.cc_json !== '[]' ? ` · 抄送：${message.cc_json}` : ''}
+            收件人：{formatRecipients(message.to_json)}
+            {message.cc_json && message.cc_json !== '[]' ? ` · 抄送：${formatRecipients(message.cc_json)}` : ''}
           </p>
           <div className="mt-2">
             <EmailSandboxFrame

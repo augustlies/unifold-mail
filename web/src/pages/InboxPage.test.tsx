@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { InboxPage } from './InboxPage'
+import { relativeTime } from '../components/MessageList'
 
 const NOW = Math.floor(Date.now() / 1000)
 
@@ -218,5 +219,26 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     await waitFor(() => expect(lastParams(client)).toMatchObject({ cursor: 'cursor-2' }))
     expect(await screen.findByText('第二封')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '加载更多' })).toBeNull()
+  })
+
+  it('毫秒时间戳（UnixMilli）按真实间隔显示相对时间，不再永远「刚刚」', async () => {
+    const client = fakeClient()
+    const nowMs = Date.now()
+    client.listMessages.mockResolvedValue(page([{
+      ...DEDUPED, received_at: nowMs - 5 * 60_000, sent_at: nowMs - 5 * 60_000,
+    }]))
+    renderPage(client)
+
+    expect(await screen.findByText('5 分钟前')).toBeTruthy()
+    expect(screen.queryByText('刚刚')).toBeNull()
+  })
+
+  it('relativeTime 同时兼容秒级与毫秒级时间戳', () => {
+    const nowMs = 1_760_000_000_000
+    expect(relativeTime(nowMs - 5 * 60_000, nowMs)).toBe('5 分钟前')
+    expect(relativeTime(Math.floor(nowMs / 1000) - 5 * 60, nowMs)).toBe('5 分钟前')
+    expect(relativeTime(nowMs - 3 * 3_600_000, nowMs)).toBe('3 小时前')
+    expect(relativeTime(nowMs - 2 * 86_400_000, nowMs)).toBe('2 天前')
+    expect(relativeTime(0, nowMs)).toBe('')
   })
 })
