@@ -3,7 +3,8 @@ info:
   title: Unifold API
   version: 1.0.0
   description: |
-    覆盖 M1 已实现的认证 / TOTP、系统健康检查与邮箱账号接口。
+    覆盖 M1 已实现的认证 / TOTP、系统健康检查与邮箱账号接口，以及 M2 的
+    邮件、会话、搜索、文件夹、手动同步与附件下载接口。
     所有响应统一为成功信封 `{"data": ..., "error": null}` 与错误信封
     `{"data": null, "error": {"code", "message"}}`（docs/BLUEPRINT.md §5.2）。
     凭据字段（encrypted_credential / encrypted_dek）永不出现于任何响应。
@@ -14,6 +15,7 @@ tags:
   - {name: auth, description: 登录、TOTP 与双轨会话}
   - {name: system, description: 健康检查与主密钥备份确认}
   - {name: accounts, description: 邮箱账号与三级自动发现}
+  - {name: mail, description: 统一收件箱、会话、双引擎搜索与附件下载}
 security:
   - cookieAuth: []
   - bearerAuth: []
@@ -174,6 +176,80 @@ paths:
         '200': {description: 已删除, content: {application/json: {schema: {$ref: '#/components/schemas/DeletedEnvelope'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/{id}/folders:
+    get:
+      tags: [mail]
+      operationId: listFolders
+      summary: 某邮箱的文件夹列表与未读计数（Gmail 的 All Mail / Important 已默认不同步）
+      parameters: [{$ref: '#/components/parameters/AccountID'}]
+      responses:
+        '200': {description: 文件夹列表, content: {application/json: {schema: {$ref: '#/components/schemas/FolderListEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/{id}/sync:
+    post:
+      tags: [mail]
+      operationId: syncAccount
+      summary: 手动触发某邮箱的增量同步并返回同步状态摘要
+      parameters: [{$ref: '#/components/parameters/AccountID'}, {$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 同步状态摘要, content: {application/json: {schema: {$ref: '#/components/schemas/SyncAccountEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /api/v1/messages:
+    get:
+      tags: [mail]
+      operationId: listMessages
+      summary: 统一收件箱列表（跨文件夹/跨邮箱去重）；带 q 时走双引擎搜索
+      parameters:
+        - {name: account_id, in: query, description: 邮箱 id 或 all（默认）, schema: {type: string, default: all}}
+        - {name: folder_role, in: query, description: inbox/sent/drafts/starred/trash/junk/archive, schema: {type: string}}
+        - {name: folder_id, in: query, description: 具体文件夹 id, schema: {type: string}}
+        - {name: unread_only, in: query, description: 只看未读, schema: {type: boolean, default: false}}
+        - {name: q, in: query, description: 搜索词；1-2 字走限定范围扫描，3 字以上走 FTS5 trigram, schema: {type: string}}
+        - {name: remote, in: query, description: q 非空且 true 时穿透远端 IMAP SEARCH, schema: {type: boolean, default: false}}
+        - {name: dedup, in: query, description: 是否按 Message-ID / X-GM-MSGID 去重, schema: {type: boolean, default: true}}
+        - {name: cursor, in: query, description: 上一页返回的 next_cursor, schema: {type: string}}
+        - {name: limit, in: query, description: 页大小，默认 50 最大 100, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: 邮件列表或搜索结果, content: {application/json: {schema: {$ref: '#/components/schemas/MessageListEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/messages/{id}:
+    get:
+      tags: [mail]
+      operationId: getMessage
+      summary: 单封邮件详情（正文按需补拉）与附件元数据列表
+      parameters: [{$ref: '#/components/parameters/MessageID'}]
+      responses:
+        '200': {description: 邮件详情, content: {application/json: {schema: {$ref: '#/components/schemas/MessageDetailEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/threads/{thread_id}:
+    get:
+      tags: [mail]
+      operationId: getThread
+      summary: 完整对话串（按时间升序，含每封的正文与附件列表）
+      parameters: [{$ref: '#/components/parameters/ThreadID'}]
+      responses:
+        '200': {description: 对话串详情, content: {application/json: {schema: {$ref: '#/components/schemas/ThreadDetailEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/attachments/{id}/download:
+    get:
+      tags: [mail]
+      operationId: downloadAttachment
+      summary: 附件流式下载（缓存命中走磁盘，未命中经 Worker 连接流式拉取并解码）
+      parameters:
+        - {$ref: '#/components/parameters/AttachmentID'}
+        - {name: inline, in: query, description: 仅安全图片类型可 inline，其余仍为 attachment, schema: {type: boolean, default: false}}
+        - {name: cid, in: query, description: 内嵌图引用，如 logo@unifold；与 message_id 一起使用时按 cid 解析, schema: {type: string}}
+        - {name: message_id, in: query, description: cid 解析所属邮件 id, schema: {type: string}}
+      responses:
+        '200': {description: 附件二进制流, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     cookieAuth: {type: apiKey, in: cookie, name: unifold_session, description: httpOnly 会话 Cookie；非安全方法需 X-CSRF-Token}
@@ -181,6 +257,9 @@ components:
   parameters:
     CSRF: {name: X-CSRF-Token, in: header, required: false, description: Cookie 会话下非 GET/HEAD/OPTIONS 请求必填，与 unifold_csrf Cookie 双提交比对, schema: {type: string}}
     AccountID: {name: id, in: path, required: true, description: 邮箱账号 UUID, schema: {type: string}}
+    MessageID: {name: id, in: path, required: true, description: 邮件 UUID, schema: {type: string}}
+    ThreadID: {name: thread_id, in: path, required: true, description: 对话串 UUID, schema: {type: string}}
+    AttachmentID: {name: id, in: path, required: true, description: 附件 UUID, schema: {type: string}}
   responses:
     Error:
       description: 统一错误信封
@@ -264,3 +343,99 @@ components:
     AccountPayload: {type: object, required: [account], properties: {account: {$ref: '#/components/schemas/Account'}}}
     AccountList: {type: object, required: [accounts, total], properties: {accounts: {type: array, items: {$ref: '#/components/schemas/Account'}}, total: {type: integer}}}
     DeletedPayload: {type: object, required: [deleted, id], properties: {deleted: {const: true}, id: {type: string}}}
+    Folder:
+      type: object
+      additionalProperties: false
+      required: [id, user_id, account_id, remote_name, display_name, role, sync_enabled, uid_validity, uid_next, highest_modseq, unread_count, total_count, created_at, updated_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        account_id: {type: string}
+        remote_name: {type: string}
+        display_name: {type: string}
+        role: {type: string, enum: [inbox, sent, drafts, trash, junk, archive, all, important, custom]}
+        sync_enabled: {type: boolean, description: Gmail 的 All Mail / Important 强制为 false}
+        uid_validity: {type: integer, format: int64}
+        uid_next: {type: integer, format: int64}
+        highest_modseq: {type: integer, format: int64}
+        unread_count: {type: integer}
+        total_count: {type: integer}
+        created_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+    FolderList: {type: object, required: [folders, total], properties: {folders: {type: array, items: {$ref: '#/components/schemas/Folder'}}, total: {type: integer}}}
+    SyncAccountPayload: {type: object, required: [account_id, status, message, synced, started_at], properties: {account_id: {type: string}, status: {type: string, enum: [ok, error]}, message: {type: string}, synced: {type: boolean}, started_at: {type: integer, format: int64}}}
+    MessageLocation: {type: object, required: [account_id, folder_id, folder_role], properties: {account_id: {type: string}, folder_id: {type: string}, folder_role: {type: string}}}
+    MessageSummary:
+      allOf:
+        - {$ref: '#/components/schemas/Message'}
+        - type: object
+          required: [locations, thread_count]
+          properties:
+            locations: {type: array, items: {$ref: '#/components/schemas/MessageLocation'}, description: 该邮件出现的全部邮箱与文件夹}
+            thread_count: {type: integer, description: 同一 thread_id 下的邮件总数}
+    MessageList: {type: object, required: [messages, next_cursor, total], properties: {messages: {type: array, items: {$ref: '#/components/schemas/MessageSummary'}}, next_cursor: {type: string}, total: {type: integer}, engine: {type: string, description: 搜索时为 fts / scan / remote，列表时省略}, remote_skipped: {type: array, items: {type: string}, description: 远端搜索失败的账号 id}}}
+    Message:
+      type: object
+      additionalProperties: false
+      description: 邮件信头（正文不在此表，见 message_bodies）
+      required: [id, user_id, account_id, folder_id, remote_uid, modseq, message_id, x_gm_msgid, x_gm_thrid, thread_id, in_reply_to, references_header, subject, from_name, from_address, to_json, cc_json, bcc_json, reply_to_json, snippet, body_fetched, is_read, is_starred, is_answered, is_draft, has_attachments, attachment_names, size_bytes, sent_at, received_at, created_at, updated_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        account_id: {type: string}
+        folder_id: {type: string}
+        remote_uid: {type: integer, format: int64}
+        modseq: {type: integer, format: int64}
+        message_id: {type: string}
+        x_gm_msgid: {type: string}
+        x_gm_thrid: {type: string}
+        thread_id: {type: string}
+        in_reply_to: {type: string}
+        references_header: {type: string}
+        subject: {type: string}
+        from_name: {type: string}
+        from_address: {type: string}
+        to_json: {type: string, description: JSON 数组字符串}
+        cc_json: {type: string, description: JSON 数组字符串}
+        bcc_json: {type: string, description: JSON 数组字符串}
+        reply_to_json: {type: string, description: JSON 数组字符串}
+        snippet: {type: string, description: 前 150 个字符的预览摘要}
+        body_fetched: {type: boolean}
+        is_read: {type: boolean}
+        is_starred: {type: boolean}
+        is_answered: {type: boolean}
+        is_draft: {type: boolean}
+        has_attachments: {type: boolean}
+        attachment_names: {type: string, description: 逗号分隔的附件名}
+        size_bytes: {type: integer, format: int64}
+        sent_at: {type: integer, format: int64}
+        received_at: {type: integer, format: int64}
+        created_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+    AttachmentMeta:
+      type: object
+      additionalProperties: false
+      required: [id, user_id, message_id, imap_part_id, filename, content_type, encoding, size_bytes, content_id, is_inline, local_cache_path, last_accessed_at, created_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        message_id: {type: string}
+        imap_part_id: {type: string}
+        filename: {type: string}
+        content_type: {type: string}
+        encoding: {type: string, enum: [base64, quoted-printable, 7bit, 8bit, binary, '']}
+        size_bytes: {type: integer, format: int64}
+        content_id: {type: string}
+        is_inline: {type: boolean}
+        local_cache_path: {type: string, description: 本地磁盘缓存相对路径，未缓存时为空}
+        last_accessed_at: {type: [integer, "null"], format: int64}
+        created_at: {type: integer, format: int64}
+    MessageDetail: {type: object, required: [message, body_plain, body_html, attachments], properties: {message: {$ref: '#/components/schemas/Message'}, body_plain: {type: string}, body_html: {type: string}, attachments: {type: array, items: {$ref: '#/components/schemas/AttachmentMeta'}}}}
+    MessageDetailPayload: {type: object, required: [message], properties: {message: {$ref: '#/components/schemas/MessageDetail'}}}
+    ThreadDetail: {type: object, required: [thread_id, messages], properties: {thread_id: {type: string}, messages: {type: array, items: {$ref: '#/components/schemas/MessageDetail'}}}}
+    ThreadDetailPayload: {type: object, required: [thread], properties: {thread: {$ref: '#/components/schemas/ThreadDetail'}}}
+    FolderListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/FolderList'}, error: {type: "null"}}}
+    SyncAccountEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SyncAccountPayload'}, error: {type: "null"}}}
+    MessageListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/MessageList'}, error: {type: "null"}}}
+    MessageDetailEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/MessageDetailPayload'}, error: {type: "null"}}}
+    ThreadDetailEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ThreadDetailPayload'}, error: {type: "null"}}}
