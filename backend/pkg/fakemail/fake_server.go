@@ -32,6 +32,8 @@ type Config struct {
 	UnsafeLogin bool   // every LOGIN answers "Unsafe Login"
 	RejectAuth  bool   // every LOGIN answers AUTHENTICATIONFAILED
 	NoIDLE      bool   // CAPABILITY omits IDLE, forcing clients to poll
+	NoCondStore bool   // CAPABILITY omits CONDSTORE and QRESYNC
+	QResync     bool   // CAPABILITY advertises QRESYNC alongside CONDSTORE
 	Mailbox     uint32 // message count reported by SELECT; zero means 3
 	// DropAfter closes the first n accepted IMAP connections right after the
 	// greeting, which is how the reconnect tests inject a network failure.
