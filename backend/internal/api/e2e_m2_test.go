@@ -38,9 +38,20 @@ func TestMilestone2EndToEnd(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"INBOX", "Work"} {
-		if folder, ok := byName[name]; !ok || folder["sync_enabled"] != true {
-			t.Fatalf("folder %s must be discovered and enabled: %v", name, byName)
+		folder, ok := byName[name]
+		if !ok || folder["sync_enabled"] != true || folder["total_count"] == 0.0 {
+			t.Fatalf("folder %s must be discovered, enabled and synced: %v", name, byName)
 		}
+	}
+	schoolFolders := env.data(env.call(http.MethodGet, "/api/v1/accounts/"+schoolID+"/folders", nil, nil),
+		http.StatusOK)["folders"].([]any)
+	if len(schoolFolders) == 0 {
+		t.Fatal("school folders must be discovered")
+	}
+	schoolInbox := schoolFolders[0].(map[string]any)
+	if schoolInbox["total_count"] != 2.0 || schoolInbox["unread_count"] != 1.0 {
+		t.Fatalf("school INBOX counts = total %v unread %v, want 2 and 1",
+			schoolInbox["total_count"], schoolInbox["unread_count"])
 	}
 
 	// 2. The unified inbox shows one row per Message-ID: the Gmail copy stored

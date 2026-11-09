@@ -199,8 +199,17 @@ func writeAttachmentHeaders(w http.ResponseWriter, att *repository.AttachmentRec
 		map[string]string{"filename": filename}))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, max-age=0, must-revalidate")
-	if att.SizeBytes > 0 {
+	if att.SizeBytes > 0 && isRawTransferEncoding(att.Encoding) {
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", att.SizeBytes))
+	}
+}
+
+func isRawTransferEncoding(encoding string) bool {
+	switch strings.ToLower(strings.TrimSpace(encoding)) {
+	case "", "7bit", "8bit", "binary":
+		return true
+	default:
+		return false
 	}
 }
 
