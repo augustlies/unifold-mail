@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import type { Account, Folder, MessageList, MessageSummary, UnifoldClient } from '@unifold/shared'
+import type {
+  Account, Folder, MessageDetail, MessageList, MessageSummary, ThreadDetail, UnifoldClient,
+} from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -44,6 +46,19 @@ const DEDUPED: MessageSummary = {
   thread_count: 3,
 }
 
+/** 选中会话后右侧 ThreadReader 拉取的对话串（单封，正文为 HTML）。 */
+function threadDetail(): ThreadDetail {
+  return {
+    thread_id: 'thr-1',
+    messages: [{
+      message: { ...DEDUPED, body_fetched: true },
+      body_plain: '您本学期的学费发票已开具，请查收附件。',
+      body_html: '<p>您本学期的学费发票已开具，请查收附件。</p>',
+      attachments: [],
+    } as MessageDetail],
+  }
+}
+
 function page(messages: MessageSummary[], nextCursor = ''): MessageList {
   return { messages, next_cursor: nextCursor, total: messages.length }
 }
@@ -58,6 +73,8 @@ function fakeClient() {
       total: 2,
     })),
     listMessages: vi.fn().mockResolvedValue(page([DEDUPED])),
+    getThread: vi.fn().mockResolvedValue(threadDetail()),
+    attachmentDownloadUrl: vi.fn().mockImplementation((id: string) => `/api/v1/attachments/${id}/download`),
     syncAccount: vi.fn().mockResolvedValue({
       account_id: 'acc-1', status: 'ok', message: '同步完成', synced: true, started_at: NOW,
     }),
@@ -177,14 +194,16 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     await waitFor(() => expect(lastParams(client)).toMatchObject({ unreadOnly: true }))
   })
 
-  it('点击会话后在右侧详情插槽展示选中的 thread_id', async () => {
-    renderPage(fakeClient())
+  it('点击会话后在右侧阅读面板加载该对话串', async () => {
+    const client = fakeClient()
+    renderPage(client)
 
     fireEvent.click(await screen.findByText('增值税电子普通发票通知'))
 
+    await waitFor(() => expect(client.getThread).toHaveBeenCalledWith('thr-1'))
     const detail = screen.getByLabelText('邮件详情')
-    expect(within(detail).getByText('已选中会话')).toBeTruthy()
-    expect(within(detail).getByText('thr-1')).toBeTruthy()
+    expect(await within(detail).findByText('1 封')).toBeTruthy()
+    expect(await within(detail).findByTestId('email-sandbox')).toBeTruthy()
   })
 
   it('存在 next_cursor 时「加载更多」用游标请求下一页', async () => {

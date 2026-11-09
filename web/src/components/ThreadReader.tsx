@@ -1,0 +1,146 @@
+import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
+import { useQuery } from '@tanstack/react-query'
+import { useCallback, useState } from 'react'
+import { EmailSandboxFrame } from './EmailSandboxFrame'
+
+export interface ThreadReaderProps {
+  client: UnifoldClient
+  threadId: string
+}
+
+/** 附件大小：B / KB / MB，保留一位小数。 */
+export function formatSize(bytes: number): string {
+  if (!bytes || bytes < 0) return '0 B'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** 邮件时间：YYYY-MM-DD HH:mm（本地时区）。 */
+export function formatMoment(epochSeconds: number): string {
+  if (!epochSeconds) return ''
+  const date = new Date(epochSeconds * 1000)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function senderLabel(message: MessageDetail['message']): string {
+  return message.from_name || message.from_address || '（未知发件人）'
+}
+
+function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; url: (attachment: AttachmentMeta) => string }) {
+  if (attachments.length === 0) return null
+  return (
+    <ul aria-label="附件列表" className="mt-3 flex flex-wrap gap-2">
+      {attachments.map((attachment) => (
+        <li key={attachment.id}>
+          <a href={url(attachment)} download={attachment.filename || undefined}
+            data-testid="attachment-card"
+            className="flex max-w-xs items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50">
+            <span aria-hidden="true" className="text-base">📎</span>
+            <span className="min-w-0">
+              <span className="block truncate font-medium text-slate-800">{attachment.filename || '未命名附件'}</span>
+              <span className="block text-[11px] text-slate-500">
+                {formatSize(attachment.size_bytes)} · {attachment.content_type || 'application/octet-stream'}
+              </span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+interface EntryProps {
+  client: UnifoldClient
+  detail: MessageDetail
+  expanded: boolean
+  onToggle: () => void
+}
+
+function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
+  const message = detail.message
+  const attachmentUrl = useCallback(
+    (attachment: AttachmentMeta) => client.attachmentDownloadUrl(attachment.id),
+    [client],
+  )
+  const inlineUrl = useCallback(
+    (attachment: AttachmentMeta) => client.attachmentDownloadUrl(attachment.id, { inline: true }),
+    [client],
+  )
+
+  return (
+    <li data-testid="thread-entry" className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <button type="button" onClick={onToggle} aria-expanded={expanded}
+        className="flex w-full items-baseline gap-2 px-3 py-2.5 text-left transition hover:bg-slate-50">
+        <span className="truncate text-sm font-medium text-slate-800">{senderLabel(message)}</span>
+        <span className="ml-auto shrink-0 text-xs text-slate-400">
+          {formatMoment(message.received_at || message.sent_at)}
+        </span>
+      </button>
+
+      {expanded ? (
+        <div className="border-t border-slate-100 px-3 py-3">
+          <p className="text-xs text-slate-500">
+            收件人：{message.to_json || '—'}
+            {message.cc_json && message.cc_json !== '[]' ? ` · 抄送：${message.cc_json}` : ''}
+          </p>
+          <div className="mt-2">
+            <EmailSandboxFrame
+              title={`邮件正文 ${message.id}`}
+              html={detail.body_html}
+              plainText={detail.body_plain}
+              attachments={detail.attachments}
+              attachmentUrl={inlineUrl}
+            />
+          </div>
+          <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
+        </div>
+      ) : (
+        <p className="truncate px-3 pb-2.5 text-xs text-slate-500">{message.snippet || '（无摘要）'}</p>
+      )}
+    </li>
+  )
+}
+
+/** 对话串阅读器：历史邮件折叠为一行，最新一封默认展开，底部附件卡片可流式下载。 */
+export function ThreadReader({ client, threadId }: ThreadReaderProps) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+
+  const query = useQuery({
+    queryKey: ['thread', threadId],
+    queryFn: () => client.getThread(threadId),
+    enabled: Boolean(threadId),
+  })
+
+  const thread: ThreadDetail | undefined = query.data
+  const messages = thread?.messages ?? []
+  const latestId = messages.length > 0 ? messages[messages.length - 1]?.message.id : undefined
+
+  return (
+    <aside aria-label="邮件详情" className="flex min-h-0 flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+      <header className="flex items-baseline gap-2 px-1 py-1">
+        <h2 className="truncate text-sm font-semibold text-slate-800">
+          {messages[0]?.message.subject || '（无主题）'}
+        </h2>
+        <span className="ml-auto shrink-0 text-xs text-slate-500">{messages.length} 封</span>
+      </header>
+
+      {query.isLoading ? <p className="px-2 py-6 text-sm text-slate-500">正在加载对话…</p> : null}
+      {query.isError ? (
+        <p role="alert" className="px-2 py-6 text-sm text-red-600">对话加载失败，请稍后重试。</p>
+      ) : null}
+
+      <ol className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+        {messages.map((detail) => {
+          const id = detail.message.id
+          const expanded = collapsed[id] ?? id === latestId
+          return (
+            <ThreadEntry key={id} client={client} detail={detail} expanded={expanded}
+              onToggle={() => setCollapsed((current) => ({ ...current, [id]: !expanded }))} />
+          )
+        })}
+      </ol>
+    </aside>
+  )
+}

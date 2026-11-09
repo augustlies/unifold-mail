@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { EmailSandboxFrame, sanitizeEmailHtml } from './EmailSandboxFrame'
+import { ThreadReader, formatSize } from './ThreadReader'
+
+const NOW = 1_760_000_000
+
+function attachment(id: string, filename: string, extra: Partial<AttachmentMeta> = {}): AttachmentMeta {
+  return {
+    id, user_id: 'u1', message_id: 'msg-1', imap_part_id: '2', filename, content_type: 'application/pdf',
+    encoding: 'base64', size_bytes: 2048, content_id: '', is_inline: false, local_cache_path: '',
+    last_accessed_at: null, created_at: NOW, ...extra,
+  }
+}
+
+function detail(id: string, subject: string, html: string, attachments: AttachmentMeta[] = []): MessageDetail {
+  return {
+    message: {
+      id, user_id: 'u1', account_id: 'acc-1', folder_id: 'f-1', remote_uid: 7, modseq: 3,
+      message_id: `<${id}@school.edu.cn>`, x_gm_msgid: '', x_gm_thrid: '', thread_id: 'thr-1',
+      in_reply_to: '', references_header: '', subject, from_name: '教务处', from_address: 'office@school.edu.cn',
+      to_json: '["me@school.edu.cn"]', cc_json: '[]', bcc_json: '[]', reply_to_json: '',
+      snippet: `${subject} 的摘要`, body_fetched: true, is_read: true, is_starred: false, is_answered: false,
+      is_draft: false, has_attachments: attachments.length > 0, attachment_names: '', size_bytes: 4096,
+      sent_at: NOW, received_at: NOW, created_at: NOW, updated_at: NOW,
+    },
+    body_plain: `${subject} 纯文本`,
+    body_html: html,
+    attachments,
+  }
+}
+
+const INVOICE = attachment('att-1', '发票.pdf')
+const LOGO = attachment('att-2', 'logo.png', { content_id: '<logo@unifold>', is_inline: true, content_type: 'image/png' })
+
+const THREAD: ThreadDetail = {
+  thread_id: 'thr-1',
+  messages: [
+    detail('msg-1', '第一封：发票通知', '<p>历史正文一</p>'),
+    detail('msg-2', '第二封：回复', '<p>历史正文二</p>'),
+    detail('msg-3', '第三封：最新', '<p>最新正文</p><img src="cid:logo@unifold">', [INVOICE, LOGO]),
+  ],
+}
+
+function fakeClient(thread: ThreadDetail = THREAD) {
+  return {
+    getThread: vi.fn().mockResolvedValue(thread),
+    attachmentDownloadUrl: vi.fn().mockImplementation((id: string, opts?: { inline?: boolean }) =>
+      opts?.inline ? `/api/v1/attachments/${id}/download?inline=1` : `/api/v1/attachments/${id}/download`),
+  }
+}
+
+type FakeClient = ReturnType<typeof fakeClient>
+
+function renderReader(client: FakeClient) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ThreadReader client={client as unknown as UnifoldClient} threadId="thr-1" />
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(cleanup)
+
+describe('EmailSandboxFrame 安全清洗', () => {
+  it('移除 script、on* 事件属性与 iframe/form 等危险节点', () => {
+    const { html } = sanitizeEmailHtml(
+      '<p>正文</p><script>alert(1)</script><img src="x" onerror="alert(2)">'
+      + '<iframe src="https://evil.test"></iframe><form action="/steal"><input name="p"></form>',
+    )
+    expect(html).not.toContain('<script')
+    expect(html).not.toContain('alert(1)')
+    expect(html).not.toContain('onerror')
+    expect(html).not.toContain('<iframe')
+    expect(html).not.toContain('<form')
+    expect(html).toContain('正文')
+  })
+
+  it('外部追踪像素默认改写为 data-original-src 且不保留 src', () => {
+    const result = sanitizeEmailHtml('<p>hi</p><img src="https://tracker.evil/pixel.gif">')
+    expect(result.blockedImages).toBe(1)
+    expect(result.html).toContain('data-original-src="https://tracker.evil/pixel.gif"')
+    expect(result.html).not.toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
+  })
+
+  it('showImages 为 true 时恢复外部图片地址', () => {
+    const result = sanitizeEmailHtml('<img src="https://cdn.test/a.png">', { showImages: true })
+    expect(result.html).toMatch(/\ssrc="https:\/\/cdn\.test\/a\.png"/)
+  })
+
+  it('cid 内嵌图映射为附件 inline 下载地址，未知 cid 不保留 src', () => {
+    const urls: string[] = []
+    const result = sanitizeEmailHtml('<img src="cid:logo@unifold"><img src="cid:missing@x">', {
+      attachments: [LOGO],
+      attachmentUrl: (item) => {
+        urls.push(item.id)
+        return `/api/v1/attachments/${item.id}/download?inline=1`
+      },
+    })
+    expect(urls).toEqual(['att-2'])
+    expect(result.html).toMatch(/\ssrc="\/api\/v1\/attachments\/att-2\/download\?inline=1"/)
+    expect(result.html).not.toContain('cid:missing@x')
+  })
+
+  it('超链接强制 target=_blank 与 rel=noopener noreferrer', () => {
+    const { html } = sanitizeEmailHtml('<a href="https://example.test">链接</a>')
+    expect(html).toContain('target="_blank"')
+    expect(html).toContain('rel="noopener noreferrer"')
+  })
+
+  it('iframe 使用受限 sandbox，严禁 allow-scripts 与 allow-same-origin', () => {
+    render(<EmailSandboxFrame html="<p>正文</p>" />)
+    const frame = screen.getByTestId('email-sandbox') as HTMLIFrameElement
+    const sandbox = frame.getAttribute('sandbox') ?? ''
+    expect(sandbox).toBe('allow-popups allow-popups-to-escape-sandbox')
+    expect(sandbox).not.toContain('allow-scripts')
+    expect(sandbox).not.toContain('allow-same-origin')
+    expect(frame.getAttribute('srcdoc')).toContain('正文')
+  })
+
+  it('点击「点击显示本次图片」后才恢复图片地址', () => {
+    render(<EmailSandboxFrame html='<p>hi</p><img src="https://tracker.evil/pixel.gif">' />)
+    const frame = screen.getByTestId('email-sandbox')
+    expect(screen.getByText('为保护隐私已拦截外部图片')).toBeTruthy()
+    expect(frame.getAttribute('srcdoc')).not.toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
+
+    fireEvent.click(screen.getByRole('button', { name: '点击显示本次图片' }))
+
+    expect(screen.queryByText('为保护隐私已拦截外部图片')).toBeNull()
+    expect(screen.getByTestId('email-sandbox').getAttribute('srcdoc')).toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
+  })
+})
+
+describe('ThreadReader 对话串阅读器', () => {
+  it('历史邮件默认折叠为一行，最新一封默认展开', async () => {
+    const client = fakeClient()
+    renderReader(client)
+
+    await waitFor(() => expect(client.getThread).toHaveBeenCalledWith('thr-1'))
+    const entries = await screen.findAllByTestId('thread-entry')
+    expect(entries).toHaveLength(3)
+
+    const [first, second, latest] = entries as [HTMLElement, HTMLElement, HTMLElement]
+    expect(within(first).getByRole('button').getAttribute('aria-expanded')).toBe('false')
+    expect(within(second).getByRole('button').getAttribute('aria-expanded')).toBe('false')
+    expect(within(latest).getByRole('button').getAttribute('aria-expanded')).toBe('true')
+
+    expect(within(first).getByText('第一封：发票通知 的摘要')).toBeTruthy()
+    expect(within(first).queryByTestId('email-sandbox')).toBeNull()
+    expect(within(latest).getByTestId('email-sandbox').getAttribute('srcdoc')).toContain('最新正文')
+  })
+
+  it('点击折叠行可展开，再次点击可收起', async () => {
+    renderReader(fakeClient())
+
+    const entries = await screen.findAllByTestId('thread-entry')
+    const first = entries[0] as HTMLElement
+    fireEvent.click(within(first).getByRole('button'))
+
+    expect(within(first).getByTestId('email-sandbox').getAttribute('srcdoc')).toContain('历史正文一')
+
+    fireEvent.click(within(first).getByRole('button'))
+    expect(within(first).queryByTestId('email-sandbox')).toBeNull()
+  })
+
+  it('附件卡片展示文件名、大小与类型，并链接到流式下载地址', async () => {
+    const client = fakeClient()
+    renderReader(client)
+
+    const cards = await screen.findAllByTestId('attachment-card')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]?.getAttribute('href')).toBe('/api/v1/attachments/att-1/download')
+    expect(cards[1]?.getAttribute('href')).toBe('/api/v1/attachments/att-2/download')
+    expect(cards[0]?.textContent).toContain('发票.pdf')
+    expect(cards[0]?.textContent).toContain('2.0 KB')
+    expect(cards[0]?.textContent).toContain('application/pdf')
+    expect(client.attachmentDownloadUrl).toHaveBeenCalledWith('att-1')
+  })
+
+  it('内嵌 cid 图片使用 inline 下载地址', async () => {
+    const client = fakeClient()
+    renderReader(client)
+
+    const latest = (await screen.findAllByTestId('thread-entry'))[2] as HTMLElement
+    const srcdoc = within(latest).getByTestId('email-sandbox').getAttribute('srcdoc') ?? ''
+    expect(srcdoc).toContain('/api/v1/attachments/att-2/download?inline=1')
+    expect(client.attachmentDownloadUrl).toHaveBeenCalledWith('att-2', { inline: true })
+  })
+
+  it('对话加载失败时给出错误提示', async () => {
+    const client = fakeClient()
+    client.getThread.mockRejectedValueOnce(new Error('boom'))
+    renderReader(client)
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByText('对话加载失败，请稍后重试。')).toBeTruthy()
+  })
+
+  it('formatSize 覆盖 B / KB / MB 三档', () => {
+    expect(formatSize(0)).toBe('0 B')
+    expect(formatSize(512)).toBe('512 B')
+    expect(formatSize(2048)).toBe('2.0 KB')
+    expect(formatSize(5 * 1024 * 1024)).toBe('5.0 MB')
+  })
+})
