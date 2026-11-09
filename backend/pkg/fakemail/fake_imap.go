@@ -85,6 +85,8 @@ func (s *Server) handleIMAP(raw net.Conn) {
 			c.handleCopy(tag, rest)
 		case "MOVE":
 			c.handleMove(tag, rest)
+		case "APPEND":
+			c.handleAppend(tag, rest)
 		case "IDLE":
 			if !c.idle(tag) {
 				return
