@@ -17,6 +17,9 @@ type imapConn struct {
 	idSeen bool
 	wmu    sync.Mutex
 	closed bool
+	// mu guards selected, the mailbox of the last SELECT.
+	mu       sync.Mutex
+	selected string
 }
 
 // capabilities is the CAPABILITY list this server advertises.
@@ -62,7 +65,11 @@ func (s *Server) handleIMAP(raw net.Conn) {
 		case "NOOP":
 			c.reply(tag + " OK NOOP completed")
 		case "SELECT", "EXAMINE":
-			c.selectMailbox(tag, rest)
+			c.handleSelect(tag, rest)
+		case "LIST":
+			c.handleList(tag, rest)
+		case "UID":
+			c.handleUID(tag, rest)
 		case "IDLE":
 			if !c.idle(tag) {
 				return
@@ -76,6 +83,24 @@ func (s *Server) handleIMAP(raw net.Conn) {
 		default:
 			c.reply(tag + " BAD Unsupported command")
 		}
+	}
+}
+
+// handleUID dispatches the UID subcommands the sync engine sends.
+func (c *imapConn) handleUID(tag, rest string) {
+	fields := strings.SplitN(strings.TrimSpace(rest), " ", 2)
+	sub := strings.ToUpper(fields[0])
+	args := ""
+	if len(fields) == 2 {
+		args = fields[1]
+	}
+	switch sub {
+	case "SEARCH":
+		c.handleUIDSearch(tag, args)
+	case "FETCH":
+		c.handleUIDFetch(tag, args)
+	default:
+		c.reply(tag + " BAD Unsupported UID command")
 	}
 }
 
@@ -168,5 +193,20 @@ func (c *imapConn) reply(line string) {
 		return
 	}
 	_, _ = c.w.WriteString(line + "\r\n")
+	_ = c.w.Flush()
+}
+
+// replyLiteral sends one response whose trailing value is an IMAP literal. A
+// body section carries CRLF, which a quoted string cannot hold, so the value is
+// announced as {n} and written verbatim after the line.
+func (c *imapConn) replyLiteral(prefix, body string) {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	if c.closed {
+		return
+	}
+	_, _ = fmt.Fprintf(c.w, "%s {%d}\r\n", prefix, len(body))
+	_, _ = c.w.WriteString(body)
+	_, _ = c.w.WriteString(")\r\n")
 	_ = c.w.Flush()
 }
