@@ -71,6 +71,9 @@ type Server struct {
 	dropped     int
 	idleDropped int
 
+	// boxes holds the mailboxes and messages the sync tests read.
+	boxes *mailboxStore
+
 	// Connection accounting for the dual-connection tests.
 	statMu     sync.Mutex
 	imapOpen   int
@@ -92,7 +95,8 @@ func New(cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("fakemail: listen smtp: %w", err)
 	}
 	s := &Server{cfg: cfg, imapLn: imapLn, smtpLn: smtpLn,
-		conns: make(map[net.Conn]struct{}), idles: make(map[*imapConn]struct{})}
+		conns: make(map[net.Conn]struct{}), idles: make(map[*imapConn]struct{}),
+		boxes: newMailboxStore()}
 	s.wg.Add(2)
 	go s.acceptLoop(imapLn, s.handleIMAP)
 	go s.acceptLoop(smtpLn, s.handleSMTP)
