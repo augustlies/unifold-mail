@@ -1,0 +1,206 @@
+package fakemail
+
+import (
+	"encoding/base64"
+	"mime/quotedprintable"
+	"strconv"
+	"strings"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
+)
+
+// This file renders the BODYSTRUCTURE and the BODY[...] sections of a stored
+// message. A message with Attachments reports a multipart/mixed tree whose parts
+// answer BODY[<part>] with the bytes encoded exactly as the part claims, which is
+// what the streaming download tests need to prove the decoder runs on the wire.
+
+// bodyStructureOf renders a BODYSTRUCTURE for the message. A message with
+// Attachments is reported as a multipart/mixed with one text part and one part
+// per attachment; a message whose raw bytes carry multipart/mixed but no
+// attachments keeps the legacy GBK PDF part the sync tests rely on; anything
+// else is a plain text message.
+func bodyStructureOf(msg Message) string {
+	if len(msg.Attachments) > 0 {
+		return attachmentBodyStructure(msg)
+	}
+	raw := strings.ToLower(string(msg.Raw))
+	if !strings.Contains(raw, "multipart/mixed") {
+		return `("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" ` +
+			strconv.Itoa(len(msg.Raw)) + ` 1 NIL NIL NIL NIL)`
+	}
+	return `(("TEXT" "PLAIN" ("CHARSET" "GBK") NIL NIL "BASE64" 4096 20 NIL NIL NIL NIL)` +
+		`("APPLICATION" "PDF" ("NAME" "=?GBK?B?MjAyNMTqtsjAzc7xus/NrC5wZGY=?=") NIL NIL "BASE64" 51200 NIL ` +
+		`("ATTACHMENT" ("FILENAME" "=?GBK?B?MjAyNMTqtsjAzc7xus/NrC5wZGY=?=")) NIL NIL) "MIXED")`
+}
+
+// attachmentBodyStructure renders the multipart tree of a message with explicit
+// attachment parts. The text part is part 1 and the attachments follow, so the
+// part ids match the AttachmentPart.PartID values the test seeds.
+func attachmentBodyStructure(msg Message) string {
+	var b strings.Builder
+	b.WriteString(`(("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" `)
+	b.WriteString(strconv.Itoa(len(msg.Raw)))
+	b.WriteString(` 1 NIL NIL NIL NIL)`)
+	for _, part := range msg.Attachments {
+		b.WriteString(`(` + mediaTypeOf(part.ContentType) + ` ("NAME" ` + quoteNString(part.Filename) +
+			`) NIL ` + contentIDOf(part) + ` ` + encodingOf(part) + ` ` +
+			strconv.Itoa(len(part.Data)) + ` NIL ` + dispositionOf(part) + ` NIL NIL)`)
+	}
+	b.WriteString(` "MIXED")`)
+	return b.String()
+}
+
+// mediaTypeOf splits "application/pdf" into the BODYSTRUCTURE type pair.
+func mediaTypeOf(contentType string) string {
+	value := strings.TrimSpace(contentType)
+	if value == "" {
+		value = "application/octet-stream"
+	}
+	slash := strings.IndexByte(value, '/')
+	if slash < 0 {
+		return `"APPLICATION" "OCTET-STREAM"`
+	}
+	return quoteNString(strings.ToUpper(value[:slash])) + " " +
+		quoteNString(strings.ToUpper(value[slash+1:]))
+}
+
+// encodingOf renders the transfer encoding of one part, defaulting to 7BIT.
+func encodingOf(part AttachmentPart) string {
+	value := strings.ToUpper(strings.TrimSpace(part.Encoding))
+	if value == "" {
+		value = "7BIT"
+	}
+	return quoteNString(value)
+}
+
+// contentIDOf renders the Content-ID of one part, or NIL when it has none.
+func contentIDOf(part AttachmentPart) string {
+	if strings.TrimSpace(part.ContentID) == "" {
+		return "NIL"
+	}
+	return quoteNString("<" + strings.Trim(strings.TrimSpace(part.ContentID), "<>") + ">")
+}
+
+// dispositionOf renders the Content-Disposition of one part.
+func dispositionOf(part AttachmentPart) string {
+	kind := "ATTACHMENT"
+	if part.Inline {
+		kind = "INLINE"
+	}
+	return `("` + kind + `" ("FILENAME" ` + quoteNString(part.Filename) + `))`
+}
+
+// bodySection is one requested BODY[...] item: the response name and the bytes
+// the fake server answers with.
+type bodySection struct {
+	name string
+	body string
+}
+
+// bodySections renders the BODY[...] items of a FETCH, honouring the header
+// field list and the part the engine asks for.
+func bodySections(msg Message, items string) []bodySection {
+	var out []bodySection
+	for _, item := range splitItems(items) {
+		if !strings.HasPrefix(item, "BODY") {
+			continue
+		}
+		open := strings.IndexByte(item, '[')
+		closeIdx := strings.LastIndexByte(item, ']')
+		if open < 0 || closeIdx < open {
+			continue
+		}
+		section := item[open+1 : closeIdx]
+		out = append(out, bodySection{
+			name: "BODY[" + section + "]",
+			body: sectionBody(msg, section),
+		})
+	}
+	return out
+}
+
+// splitItems splits a FETCH item list on spaces that are outside brackets.
+func splitItems(items string) []string {
+	var out []string
+	depth, start := 0, 0
+	for i := 0; i < len(items); i++ {
+		switch items[i] {
+		case '[':
+			depth++
+		case ']':
+			depth--
+		case ' ':
+			if depth == 0 {
+				out = append(out, items[start:i])
+				start = i + 1
+			}
+		}
+	}
+	if start < len(items) {
+		out = append(out, items[start:])
+	}
+	return out
+}
+
+// sectionBody returns the bytes of one BODY[...] section: a header block, an
+// attachment part encoded as it claims, or the stored preview text as GBK.
+func sectionBody(msg Message, section string) string {
+	upper := strings.ToUpper(section)
+	switch {
+	case strings.HasPrefix(upper, "HEADER.FIELDS"):
+		return "Message-ID: " + messageIDOf(msg) + "\r\n" +
+			"In-Reply-To: <parent@example.com>\r\n" +
+			"References: <parent@example.com>\r\n\r\n"
+	case strings.HasPrefix(upper, "HEADER"):
+		return "Subject: preview\r\n\r\n"
+	}
+	if body, ok := attachmentSection(msg, section); ok {
+		return body
+	}
+	return gbkText("增值税电子普通发票通知 价税合计 人民币壹佰元整")
+}
+
+// attachmentSection returns the encoded bytes of one attachment part. The part
+// path is compared without the "BODY.PEEK" prefix and without a partial range.
+func attachmentSection(msg Message, section string) (string, bool) {
+	partID := strings.TrimSpace(section)
+	if open := strings.IndexByte(partID, '<'); open >= 0 {
+		partID = strings.TrimSpace(partID[:open])
+	}
+	for _, part := range msg.Attachments {
+		if strings.TrimSpace(part.PartID) != partID {
+			continue
+		}
+		return encodePart(part), true
+	}
+	return "", false
+}
+
+// encodePart applies the transfer encoding the part claims, so the client has to
+// decode it to recover Data.
+func encodePart(part AttachmentPart) string {
+	switch strings.ToLower(strings.TrimSpace(part.Encoding)) {
+	case "base64":
+		return base64.StdEncoding.EncodeToString(part.Data)
+	case "quoted-printable":
+		var b strings.Builder
+		writer := quotedprintable.NewWriter(&b)
+		_, _ = writer.Write(part.Data)
+		// Close flushes the final line; the writer normalises line endings to
+		// CRLF, which is what a real quoted-printable part carries.
+		_ = writer.Close()
+		return b.String()
+	default:
+		return string(part.Data)
+	}
+}
+
+// gbkText encodes text as GBK, falling back to the UTF-8 bytes when the
+// encoding fails so a test never sees an empty body.
+func gbkText(text string) string {
+	encoded, err := simplifiedchinese.GBK.NewEncoder().String(text)
+	if err != nil {
+		return text
+	}
+	return encoded
+}

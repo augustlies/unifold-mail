@@ -2,7 +2,6 @@ package fakemail
 
 import (
 	"sort"
-	"strings"
 	"sync"
 )
 
@@ -29,6 +28,23 @@ type Message struct {
 	Subject string // ENVELOPE subject, already decoded
 	From    string // ENVELOPE from, "Name <addr>"
 	To      string // ENVELOPE to, "Name <addr>"
+	// Attachments are the MIME parts a BODY[<part>] fetch answers with. When
+	// they are set, BODYSTRUCTURE reports them and each part returns Data
+	// encoded with Encoding, which is how the streaming tests prove the
+	// decoder runs on the wire bytes.
+	Attachments []AttachmentPart
+}
+
+// AttachmentPart is one attachment of a fake message: the IMAP part path, the
+// transfer encoding the server claims and the raw (decoded) bytes it holds.
+type AttachmentPart struct {
+	PartID      string
+	Filename    string
+	ContentType string
+	Encoding    string // "base64", "quoted-printable" or "" for 7bit
+	Data        []byte
+	ContentID   string
+	Inline      bool
 }
 
 // mailboxStore is the mailbox set of one fake server. It is guarded by its own
@@ -170,6 +186,18 @@ func (m *mailboxStore) list() []Mailbox {
 	return out
 }
 
+// messageCount returns the number of messages in one mailbox under the store
+// lock, so a SELECT never races with a test that seeds mail concurrently.
+func (m *mailboxStore) messageCount(name string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	box, ok := m.boxes[name]
+	if !ok {
+		return 0
+	}
+	return len(box.Messages)
+}
+
 // mailbox returns one mailbox by name.
 func (m *mailboxStore) mailbox(name string) *Mailbox {
 	m.mu.Lock()
@@ -222,40 +250,6 @@ func (m *mailboxStore) search(name, criteria string) []uint32 {
 	return uids
 }
 
-func parseSearchKeyword(criteria, key string) string {
-	upper := strings.ToUpper(criteria)
-	marker := strings.ToUpper(key) + " "
-	idx := strings.Index(upper, marker)
-	if idx < 0 {
-		return ""
-	}
-	rest := strings.TrimSpace(criteria[idx+len(marker):])
-	if rest == "" {
-		return ""
-	}
-	if rest[0] == '"' {
-		val, _, ok := parseQuoted(rest)
-		if ok {
-			return val
-		}
-	}
-	if sp := strings.IndexByte(rest, ' '); sp >= 0 {
-		rest = rest[:sp]
-	}
-	return strings.Trim(rest, `"`)
-}
-
-func messageContainsTerm(msg Message, term string, includeRaw bool) bool {
-	needle := strings.ToLower(term)
-	if strings.Contains(strings.ToLower(msg.Subject), needle) {
-		return true
-	}
-	if includeRaw && strings.Contains(strings.ToLower(string(msg.Raw)), needle) {
-		return true
-	}
-	return false
-}
-
 // messages returns the messages of one mailbox whose UID is in the set and
 // whose ModSeq exceeds changedSince.
 func (m *mailboxStore) messages(name, rawArgs string, uids []uint32, changedSince uint64) []Message {
@@ -286,62 +280,4 @@ func (m *mailboxStore) messages(name, rawArgs string, uids []uint32, changedSinc
 		out = append(out, *msg)
 	}
 	return out
-}
-
-// parseSearchUIDRange extracts a "UID start:stop" criterion from SEARCH args.
-func parseSearchUIDRange(criteria string) (minUID, maxUID uint32, ok bool) {
-	fields := strings.Fields(criteria)
-	for i, field := range fields {
-		if strings.EqualFold(field, "UID") && i+1 < len(fields) {
-			return parseUIDBounds(fields[i+1])
-		}
-	}
-	return 0, 0, false
-}
-
-// parseSince extracts the date of a SINCE criterion, e.g. "SINCE 9-Nov-2026".
-func parseSince(criteria string) string {
-	fields := strings.Fields(criteria)
-	for i, field := range fields {
-		if strings.EqualFold(field, "SINCE") && i+1 < len(fields) {
-			return strings.Trim(fields[i+1], `"`)
-		}
-	}
-	return ""
-}
-
-// dateOnOrAfter compares an INTERNALDATE with a SINCE date, both in the
-// "8-Nov-2026" form IMAP uses. Only the day matters, so the time is dropped.
-func dateOnOrAfter(internalDate, since string) bool {
-	day := internalDate
-	if idx := strings.IndexByte(day, ' '); idx > 0 {
-		day = day[:idx]
-	}
-	return dayKey(day) >= dayKey(since)
-}
-
-// dayKey turns "8-Nov-2026" into a sortable "2026-11-08" key.
-func dayKey(value string) string {
-	parts := strings.Split(strings.TrimSpace(value), "-")
-	if len(parts) != 3 {
-		return value
-	}
-	day := parts[0]
-	if len(day) == 1 {
-		day = "0" + day
-	}
-	return parts[2] + "-" + monthKey(parts[1]) + "-" + day
-}
-
-func monthKey(name string) string {
-	months := []string{"jan", "feb", "mar", "apr", "may", "jun",
-		"jul", "aug", "sep", "oct", "nov", "dec"}
-	lower := strings.ToLower(strings.TrimSpace(name))
-	for i, month := range months {
-		if lower == month {
-			return []string{"01", "02", "03", "04", "05", "06",
-				"07", "08", "09", "10", "11", "12"}[i]
-		}
-	}
-	return "01"
 }
