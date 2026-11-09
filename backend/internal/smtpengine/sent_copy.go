@@ -13,6 +13,7 @@ import (
 	"net/mail"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
@@ -22,17 +23,15 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
 )
 
-var ErrSentFolderMissing = errors.New("smtpengine: account has no sent folder")
+var (
+	ErrSentFolderMissing = errors.New("smtpengine: account has no sent folder")
+	localSentUIDSeq      atomic.Int64
+	autoSaveProviders    = map[string]bool{"gmail": true, "qq": true, "tencent_exmail": true, "outlook": true}
+	autoSaveHosts        = []string{"gmail.com", "qq.com", "outlook.com", "office365.com"}
+)
 
 const SentCopyDelay = 2 * time.Second
 
-var autoSaveProviders = map[string]bool{
-	"gmail": true, "qq": true, "tencent_exmail": true, "outlook": true,
-}
-
-var autoSaveHosts = []string{"gmail.com", "qq.com", "outlook.com", "office365.com"}
-
-// ShouldSkipImapAppend reports whether the provider files the sent copy itself.
 func ShouldSkipImapAppend(providerCode, smtpHost string) bool {
 	if autoSaveProviders[strings.ToLower(strings.TrimSpace(providerCode))] {
 		return true
@@ -49,23 +48,24 @@ func ShouldSkipImapAppend(providerCode, smtpHost string) bool {
 type SentFolderStore interface {
 	ListFoldersByAccount(ctx context.Context, userID, accountID string) ([]repository.Folder, error)
 }
-
 type SentAppender interface {
 	AppendToMailbox(ctx context.Context, userID, accountID, mailbox string, flags []string, raw []byte) error
 }
-
 type LocalSentStore interface {
 	StoreSentCopy(ctx context.Context, userID string, account *repository.Account, folder *repository.Folder, rawRFC822 []byte) error
 }
-
 type SentFolderPuller interface {
 	PullSentFolder(ctx context.Context, userID, accountID, folderID string) error
 }
-
 type SentCopyRepository interface {
 	SentFolderStore
 	InsertMessage(ctx context.Context, userID string, msg repository.MessageHeader) (*repository.MessageHeader, error)
 	SaveMessageBody(ctx context.Context, userID, messageID, plainUTF8, htmlUTF8 string) error
+}
+type sentSyncStateStore interface {
+	UpdateFolderSyncState(ctx context.Context, userID, folderID string, uidValidity, uidNext, highestModSeq int64) error
+	ListThreadCandidates(ctx context.Context, userID, accountID string, limit int) ([]repository.ThreadCandidate, error)
+	ListThreadCandidatesByMessageIDs(ctx context.Context, userID string, ids []string) ([]repository.ThreadCandidate, error)
 }
 
 type SentCopyOptions struct {
@@ -84,7 +84,7 @@ func NewSentCopyHandler(opts SentCopyOptions) *SentCopyHandler {
 	}
 	if opts.Local == nil {
 		if repo, ok := opts.Store.(SentCopyRepository); ok {
-			opts.Local = &RepoSentStore{Repo: repo}
+			opts.Local = &RepoSentStore{Repo: repo, Appender: opts.Appender}
 		}
 	}
 	return &SentCopyHandler{opts: opts}
@@ -140,8 +140,7 @@ func (h *SentCopyHandler) appendSentCopy(ctx context.Context, userID string, acc
 	if h.opts.Appender == nil {
 		return fmt.Errorf("smtpengine: no IMAP appender configured for account %s", account.ID)
 	}
-	if err := h.opts.Appender.AppendToMailbox(ctx, userID, account.ID, folder.RemoteName,
-		[]string{`\Seen`}, rawRFC822); err != nil {
+	if err := h.opts.Appender.AppendToMailbox(ctx, userID, account.ID, folder.RemoteName, []string{`\Seen`}, rawRFC822); err != nil {
 		return fmt.Errorf("smtpengine: append sent copy of account %s: %w", account.ID, err)
 	}
 	if h.opts.Local == nil {
@@ -169,7 +168,11 @@ func (h *SentCopyHandler) sentFolder(ctx context.Context, userID, accountID stri
 	return nil, fmt.Errorf("%w: account %s", ErrSentFolderMissing, accountID)
 }
 
-type WorkerAppender struct{ Managers map[string]imapengine.BodyFetcher }
+type WorkerAppender struct {
+	Managers    map[string]imapengine.BodyFetcher
+	mu          sync.Mutex
+	appendedUID map[string]int64
+}
 
 func (w *WorkerAppender) AppendToMailbox(ctx context.Context, _, accountID, mailbox string, flags []string, raw []byte) error {
 	fetcher := w.Managers[accountID]
@@ -189,28 +192,86 @@ func (w *WorkerAppender) AppendToMailbox(ctx context.Context, _, accountID, mail
 		if err := cmd.Close(); err != nil {
 			return err
 		}
-		_, err := cmd.Wait()
+		data, err := cmd.Wait()
+		if err == nil && data != nil && data.UID > 0 {
+			w.mu.Lock()
+			if w.appendedUID == nil {
+				w.appendedUID = make(map[string]int64)
+			}
+			w.appendedUID[accountID] = int64(data.UID)
+			w.mu.Unlock()
+		}
 		return err
 	})
 }
 
-type RepoSentStore struct{ Repo SentCopyRepository }
+type RepoSentStore struct {
+	Repo     SentCopyRepository
+	Appender SentAppender
+}
 
 func (s *RepoSentStore) StoreSentCopy(ctx context.Context, userID string, account *repository.Account, folder *repository.Folder, rawRFC822 []byte) error {
 	hdr, plain, html := parseSentRFC822(account, folder, rawRFC822)
-	hdr.ThreadID, _ = imapengine.NewThreadID()
+	if wa, ok := s.Appender.(*WorkerAppender); ok {
+		wa.mu.Lock()
+		if uid := wa.appendedUID[account.ID]; uid > 0 {
+			hdr.RemoteUID = uid
+			delete(wa.appendedUID, account.ID)
+		}
+		wa.mu.Unlock()
+	}
+	if sr, ok := s.Repo.(sentSyncStateStore); ok {
+		hdr.ThreadID, _ = imapengine.ResolveThreadID(ctx, sentThreadAdapter{sr}, userID, account.ID, &imapengine.MessageHeader{
+			MessageID: hdr.MessageID, InReplyTo: hdr.InReplyTo,
+			ReferencesHeader: hdr.ReferencesHeader, Subject: hdr.Subject, ReceivedAt: hdr.ReceivedAt,
+		})
+	}
+	if hdr.ThreadID == "" {
+		hdr.ThreadID, _ = imapengine.NewThreadID()
+	}
 	stored, err := s.Repo.InsertMessage(ctx, userID, hdr)
 	if err != nil {
 		return err
 	}
-	return s.Repo.SaveMessageBody(ctx, userID, stored.ID, plain, html)
+	if err := s.Repo.SaveMessageBody(ctx, userID, stored.ID, plain, html); err != nil {
+		return err
+	}
+	if sr, ok := s.Repo.(sentSyncStateStore); ok {
+		nextUID := folder.UIDNext
+		if (folder.UIDNext > 0 || hdr.RemoteUID < 1_000_000_000) && hdr.RemoteUID >= nextUID {
+			nextUID = hdr.RemoteUID + 1
+		}
+		_ = sr.UpdateFolderSyncState(ctx, userID, folder.ID, folder.UIDValidity, nextUID, folder.HighestModSeq)
+	}
+	return nil
+}
+
+type sentThreadAdapter struct{ repo sentSyncStateStore }
+
+func (a sentThreadAdapter) ListThreadCandidates(ctx context.Context, userID, accountID string, limit int) ([]imapengine.ThreadCandidate, error) {
+	rows, err := a.repo.ListThreadCandidates(ctx, userID, accountID, limit)
+	return convertThreadCandidates(rows), err
+}
+func (a sentThreadAdapter) ListThreadCandidatesByMessageIDs(ctx context.Context, userID string, ids []string) ([]imapengine.ThreadCandidate, error) {
+	rows, err := a.repo.ListThreadCandidatesByMessageIDs(ctx, userID, ids)
+	return convertThreadCandidates(rows), err
+}
+func convertThreadCandidates(rows []repository.ThreadCandidate) []imapengine.ThreadCandidate {
+	out := make([]imapengine.ThreadCandidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, imapengine.ThreadCandidate{
+			MessageID: r.MessageID, XGMThrid: r.XGMThrid, ThreadID: r.ThreadID,
+			InReplyTo: r.InReplyTo, ReferencesHeader: r.ReferencesHeader, Subject: r.Subject, ReceivedAt: r.ReceivedAt,
+		})
+	}
+	return out
 }
 
 func parseSentRFC822(account *repository.Account, folder *repository.Folder, raw []byte) (repository.MessageHeader, string, string) {
 	now := time.Now().UnixMilli()
 	uid := folder.UIDNext
 	if uid <= 0 {
-		uid = now
+		uid = now*1000 + localSentUIDSeq.Add(1)%1000
 	}
 	hdr := repository.MessageHeader{
 		AccountID: account.ID, FolderID: folder.ID, RemoteUID: uid,
@@ -224,11 +285,9 @@ func parseSentRFC822(account *repository.Account, folder *repository.Folder, raw
 	}
 	h := parsed.Header
 	hdr.MessageID = imapengine.NormalizeMessageID(h.Get("Message-ID"))
-	hdr.InReplyTo = strings.TrimSpace(h.Get("In-Reply-To"))
-	hdr.ReferencesHeader = strings.TrimSpace(h.Get("References"))
+	hdr.InReplyTo, hdr.ReferencesHeader = strings.TrimSpace(h.Get("In-Reply-To")), strings.TrimSpace(h.Get("References"))
 	hdr.Subject = imapengine.DecodeRFC2047Header(h.Get("Subject"))
-	hdr.ToJSON = formatAddrListJSON(h.Get("To"))
-	hdr.CcJSON = formatAddrListJSON(h.Get("Cc"))
+	hdr.ToJSON, hdr.CcJSON = formatAddrListJSON(h.Get("To")), formatAddrListJSON(h.Get("Cc"))
 	if d, err := h.Date(); err == nil && !d.IsZero() {
 		hdr.SentAt, hdr.ReceivedAt = d.UnixMilli(), d.UnixMilli()
 	}
@@ -285,63 +344,4 @@ func extractMIMEBodies(contentType, transferEnc string, r io.Reader) (plain, htm
 		return "", string(b)
 	}
 	return string(b), ""
-}
-
-type tokenBucket struct {
-	mu     sync.Mutex
-	limit  int
-	period time.Duration
-	tokens float64
-	last   time.Time
-}
-
-func (b *tokenBucket) take(now time.Time) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.last.IsZero() {
-		b.last = now
-	}
-	if elapsed := now.Sub(b.last); elapsed > 0 {
-		b.tokens += elapsed.Seconds() * float64(b.limit) / b.period.Seconds()
-		if b.tokens > float64(b.limit) {
-			b.tokens = float64(b.limit)
-		}
-		b.last = now
-	}
-	if b.tokens < 1 {
-		return false
-	}
-	b.tokens--
-	return true
-}
-
-func (s *Sender) waitForToken(ctx context.Context, account *repository.Account) error {
-	limit := s.RateLimit
-	if limit <= 0 {
-		if !rateLimitedProviders[strings.ToLower(strings.TrimSpace(account.ProviderCode))] {
-			return nil
-		}
-		limit = DefaultRateLimit
-	}
-	wait := s.RateWait
-	if wait <= 0 {
-		wait = DefaultRateWait
-	}
-	bucket := s.bucketOf(account.ID, limit)
-	deadline := s.now().Add(wait)
-	for {
-		if bucket.take(s.now()) {
-			return nil
-		}
-		if s.now().After(deadline) {
-			return fmt.Errorf("%w: account %s allows %d messages per minute", ErrRateLimited, account.ID, limit)
-		}
-		timer := time.NewTimer(50 * time.Millisecond)
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			timer.Stop()
-			return ctx.Err()
-		}
-	}
 }

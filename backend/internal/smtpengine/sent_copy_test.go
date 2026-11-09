@@ -228,16 +228,44 @@ func TestHandleSentCopyWithWorkerAppenderAndSQLite(t *testing.T) {
 	}, imapengine.ConnManagerOptions{})
 	t.Cleanup(func() { _ = mgr.Close() })
 
-	sender := NewSender(repo, nil, kek)
+	sender := NewSender(repo, repo, kek)
+	origMsg, err := repo.InsertMessage(ctx, user.ID, repository.MessageHeader{
+		AccountID: account.ID, FolderID: folders[0].ID, RemoteUID: 100,
+		MessageID: "orig-rfc-id@example.org", ThreadID: "thread-conv-1",
+		ReferencesHeader: "<root-id@example.org>", Subject: "季度汇总",
+		FromAddress: "bob@example.org", ToJSON: "[]", CcJSON: "[]", BccJSON: "[]", ReplyToJSON: "[]",
+	})
+	if err != nil {
+		t.Fatalf("InsertMessage(orig): %v", err)
+	}
+	if err := repo.UpdateFolderSyncState(ctx, user.ID, folders[0].ID, 1, 1, 0); err != nil {
+		t.Fatalf("UpdateFolderSyncState: %v", err)
+	}
 	res, err := sender.SendEmail(ctx, user.ID, SendRequest{
 		AccountID: account.ID,
 		To:        []string{"bob@example.org"},
-		Subject:   "网易已发送副本测试",
+		Subject:   "Re: 网易已发送副本测试",
 		BodyText:  "纯文本内容",
 		BodyHTML:  "<p>HTML内容</p>",
+		InReplyToMessageID: origMsg.ID,
 	})
 	if err != nil {
 		t.Fatalf("SendEmail: %v", err)
+	}
+	rawStr := string(res.Raw)
+	if !strings.Contains(rawStr, "In-Reply-To: <orig-rfc-id@example.org>") {
+		t.Fatalf("reply missing RFC 5322 In-Reply-To:\n%s", rawStr)
+	}
+	if !strings.Contains(rawStr, "References: <root-id@example.org> <orig-rfc-id@example.org>") {
+		t.Fatalf("reply missing chained References:\n%s", rawStr)
+	}
+	updatedOrig, err := repo.GetMessage(ctx, user.ID, origMsg.ID)
+	if err != nil || !updatedOrig.IsAnswered {
+		t.Fatalf("orig message IsAnswered = %v, err = %v", updatedOrig.IsAnswered, err)
+	}
+	actions, err := repo.ListSyncActions(ctx, user.ID, account.ID, 10)
+	if err != nil || len(actions) != 1 || actions[0].ActionType != repository.ActionMarkAnswered {
+		t.Fatalf("sync_actions = %+v, err = %v", actions, err)
 	}
 
 	handler := NewSentCopyHandler(SentCopyOptions{
@@ -248,21 +276,35 @@ func TestHandleSentCopyWithWorkerAppenderAndSQLite(t *testing.T) {
 	if err := handler.HandleSentCopy(ctx, user.ID, account, res.Raw); err != nil {
 		t.Fatalf("HandleSentCopy: %v", err)
 	}
-	if server.AppendCount() != 1 {
-		t.Fatalf("AppendCount = %d, want 1", server.AppendCount())
+	res2, err := sender.SendEmail(ctx, user.ID, SendRequest{
+		AccountID: account.ID, To: []string{"bob@example.org"}, Subject: "第二封信", BodyText: "第二封",
+	})
+	if err != nil {
+		t.Fatalf("SendEmail(2): %v", err)
+	}
+	if err := handler.HandleSentCopy(ctx, user.ID, account, res2.Raw); err != nil {
+		t.Fatalf("HandleSentCopy(2): %v", err)
+	}
+	if server.AppendCount() != 2 {
+		t.Fatalf("AppendCount = %d, want 2", server.AppendCount())
 	}
 
 	list, err := repo.ListMessages(ctx, user.ID, repository.MessageFilter{
-		AccountID: account.ID, FolderID: folders[0].ID, Limit: 10,
+		AccountID: account.ID, FolderID: folders[0].ID, Limit: 10, Dedup: new(bool),
 	})
 	if err != nil {
 		t.Fatalf("ListMessages: %v", err)
 	}
-	if len(list.Messages) != 1 {
-		t.Fatalf("stored sent messages = %d, want 1", len(list.Messages))
+	if len(list.Messages) != 3 {
+		t.Fatalf("stored sent messages = %d, want 3", len(list.Messages))
 	}
-	stored := list.Messages[0]
-	if stored.MessageID != res.MessageID || !stored.IsRead || !stored.BodyFetched {
+	var stored *repository.MessageSummary
+	for i := range list.Messages {
+		if list.Messages[i].MessageID == res.MessageID {
+			stored = &list.Messages[i]
+		}
+	}
+	if stored == nil || !stored.IsRead || !stored.BodyFetched || stored.ThreadID != "thread-conv-1" {
 		t.Fatalf("unexpected stored message: %+v", stored)
 	}
 	plain, html, found, err := repo.GetMessageBody(ctx, user.ID, stored.ID)
