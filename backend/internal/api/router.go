@@ -16,6 +16,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
 	"github.com/unifold-project/unifold/backend/internal/search"
 )
@@ -49,6 +50,9 @@ type Options struct {
 	// AttachmentStreamer streams attachment bytes; nil reports the download
 	// route as unavailable.
 	AttachmentStreamer handlers.AttachmentStreamer
+	// Events is the real-time bus behind GET /api/v1/events; nil builds a
+	// private hub, which is what a single-process deployment wants.
+	Events *events.Hub
 }
 
 // New builds the router. It fails fast on unusable security material rather
@@ -79,6 +83,7 @@ func New(opts Options) (http.Handler, error) {
 		mailReader(opts), mailSearcher(opts))
 	attachmentHandler := handlers.NewAttachmentHandler(opts.Repo, authn,
 		folderLister(opts), opts.Syncer, opts.AttachmentStreamer)
+	eventsHandler := handlers.NewEventsHandler(authn, opts.Events)
 
 	mux := http.NewServeMux()
 	authHandler.RegisterPublic(mux)
@@ -88,6 +93,7 @@ func New(opts Options) (http.Handler, error) {
 	accountHandler.RegisterProtected(mux)
 	messageHandler.RegisterProtected(mux)
 	attachmentHandler.RegisterProtected(mux)
+	eventsHandler.RegisterProtected(mux)
 	return mux, nil
 }
 

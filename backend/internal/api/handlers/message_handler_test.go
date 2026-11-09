@@ -5,14 +5,17 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
 	"github.com/unifold-project/unifold/backend/internal/api"
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
+	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
 	"github.com/unifold-project/unifold/backend/internal/search"
 )
@@ -20,22 +23,26 @@ import (
 // mailFixture is one migrated database with two tenants, two mailboxes of the
 // first tenant and the production router wired to fake mail services.
 type mailFixture struct {
-	t        *testing.T
-	handler  http.Handler
-	repo     *repository.Repository
-	userID   string
-	otherID  string
-	account  *repository.Account
-	inbox    repository.Folder
-	work     repository.Folder
-	message  *repository.MessageHeader
-	reply    *repository.MessageHeader
-	attach   *repository.AttachmentRecord
-	reader   *fakeReader
-	searcher *fakeSearcher
-	syncer   *fakeSyncer
-	streamer *fakeStreamer
-	cookies  map[string]string
+	t          *testing.T
+	handler    http.Handler
+	server     *httptest.Server
+	hub        *events.Hub
+	auth       *middleware.Authenticator
+	signingKey []byte
+	repo       *repository.Repository
+	userID     string
+	otherID    string
+	account    *repository.Account
+	inbox      repository.Folder
+	work       repository.Folder
+	message    *repository.MessageHeader
+	reply      *repository.MessageHeader
+	attach     *repository.AttachmentRecord
+	reader     *fakeReader
+	searcher   *fakeSearcher
+	syncer     *fakeSyncer
+	streamer   *fakeStreamer
+	cookies    map[string]string
 }
 
 // fakeReader serves the read interface from memory and records the calls.
@@ -182,16 +189,27 @@ func newMailFixture(t *testing.T) *mailFixture {
 		{Message: *reply, BodyPlain: "收到，谢谢"},
 	}
 
+	f.hub = events.NewHub()
+	t.Cleanup(f.hub.Close)
+	f.signingKey = bytes.Repeat([]byte{0x42}, 32)
+	issuer, err := middleware.NewTokenIssuer(f.signingKey)
+	if err != nil {
+		t.Fatalf("NewTokenIssuer: %v", err)
+	}
+	f.auth = middleware.NewAuthenticator(repo, issuer)
 	handler, err := api.New(api.Options{
-		Repo: repo, KEK: kek, SigningKey: bytes.Repeat([]byte{0x42}, 32),
+		Repo: repo, KEK: kek, SigningKey: f.signingKey,
 		Database: database, MasterKeyPath: filepath.Join(t.TempDir(), "master.key"),
 		MailReader: f.reader, Searcher: f.searcher, FolderLister: repo,
-		Syncer: f.syncer, AttachmentStreamer: f.streamer,
+		Syncer: f.syncer, AttachmentStreamer: f.streamer, Events: f.hub,
 	})
 	if err != nil {
 		t.Fatalf("api.New: %v", err)
 	}
 	f.handler = handler
+	// The SSE route needs a real connection: a recorder cannot stream.
+	f.server = httptest.NewServer(handler)
+	t.Cleanup(f.server.Close)
 	f.login(user)
 	return f
 }
@@ -303,4 +321,3 @@ func TestThreadReturnsConversation(t *testing.T) {
 		t.Fatalf("unknown thread code = %s", code)
 	}
 }
-
