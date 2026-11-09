@@ -2,6 +2,12 @@
 // `make gen-api` (openapi-typescript) and are intentionally not committed.
 import type { components } from '../types/openapi';
 import {
+  batchAction as postBatchAction, deleteDraft as removeDraft, listDrafts as fetchDrafts,
+  saveDraft as persistDraft, sendMessage as postMessage, subscribeEvents as openEventStream,
+  type BatchActionPayload, type BatchActionType, type Draft, type DraftList, type DraftRequest,
+  type EventSubscription, type SendMessageRequest, type SendResultPayload, type SubscribeEventsOptions,
+} from './m3-actions';
+import {
   attachmentDownloadUrl as buildAttachmentDownloadUrl, getMessage as fetchMessage,
   getThread as fetchThread, listFolders as fetchFolders, listMessages as fetchMessages,
   syncAccount as triggerSync, type AttachmentDownloadOptions, type FolderList,
@@ -16,6 +22,12 @@ export type {
 } from './mail';
 
 export { attachmentDownloadPath, listMessagesPath } from './mail';
+export {
+  parseEventBlock, reconnectDelay, splitEventBlocks, subscribeEvents, type BatchActionPayload,
+  type BatchActionType, type Draft, type DraftList, type DraftRequest, type EventFrame,
+  type EventSubscription, type EventType, type ParsedEvent, type SendMessageRequest,
+  type SendResultPayload, type SubscribeEventsOptions,
+} from './m3-actions';
 
 type S = components['schemas'];
 
@@ -160,20 +172,13 @@ export class UnifoldClient {
       const csrf = this.csrfToken ?? readCookie(CSRF_COOKIE);
       if (csrf) headers['X-CSRF-Token'] = csrf;
     }
+    const init = { method, headers, credentials: 'include' as const };
     return this.fetcher(`${this.baseUrl}${path}`, {
-      method,
-      headers,
-      credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...init, body: body === undefined ? undefined : JSON.stringify(body),
     });
   }
 
-  private async request<T>(
-    path: string,
-    method: HttpMethod,
-    body?: unknown,
-    allowRefresh = true,
-  ): Promise<T> {
+  private async request<T>(path: string, method: HttpMethod, body?: unknown, allowRefresh = true): Promise<T> {
     const res = await this.send(path, method, body);
     const envelope = await readEnvelope<T>(res);
 
@@ -197,23 +202,16 @@ export class UnifoldClient {
 
   private rotateTokens(): Promise<SessionPayload> {
     if (!this.refreshing) {
-      this.refreshing = this.doRefresh().finally(() => {
-        this.refreshing = undefined;
-      });
+      this.refreshing = this.doRefresh().finally(() => { this.refreshing = undefined; });
     }
     return this.refreshing;
   }
 
   private async doRefresh(): Promise<SessionPayload> {
     const refreshToken = this.refreshToken;
-    if (!refreshToken) {
-      throw new UnifoldApiError('UNAUTHORIZED', 'no refresh token available', 401);
-    }
+    if (!refreshToken) throw new UnifoldApiError('UNAUTHORIZED', 'no refresh token available', 401);
     const payload = await this.request<SessionPayload>(
-      '/api/v1/auth/refresh',
-      'POST',
-      { refresh_token: refreshToken },
-      false,
+      '/api/v1/auth/refresh', 'POST', { refresh_token: refreshToken }, false,
     );
     this.applySession(payload);
     return payload;
@@ -228,31 +226,24 @@ export class UnifoldClient {
   }
 
   async verifyTOTP(input: TotpVerifyRequest): Promise<SessionPayload> {
-    const payload = await this.request<SessionPayload>(
-      '/api/v1/auth/totp/verify',
-      'POST',
-      input,
-      false,
-    );
+    const payload = await this.request<SessionPayload>('/api/v1/auth/totp/verify', 'POST', input, false);
     this.applySession(payload);
     return payload;
   }
 
-  async setupTOTP(): Promise<TotpSetupPayload> {
+  setupTOTP(): Promise<TotpSetupPayload> {
     return this.request<TotpSetupPayload>('/api/v1/auth/totp/setup', 'POST');
   }
 
-  async enableTOTP(input: TotpEnableRequest): Promise<TotpEnablePayload> {
+  enableTOTP(input: TotpEnableRequest): Promise<TotpEnablePayload> {
     return this.request<TotpEnablePayload>('/api/v1/auth/totp/enable', 'POST', input);
   }
 
-  async disableTOTP(input: TotpDisableRequest): Promise<TotpStatusPayload> {
+  disableTOTP(input: TotpDisableRequest): Promise<TotpStatusPayload> {
     return this.request<TotpStatusPayload>('/api/v1/auth/totp/disable', 'POST', input);
   }
 
-  async refresh(): Promise<SessionPayload> {
-    return this.rotateTokens();
-  }
+  refresh(): Promise<SessionPayload> { return this.rotateTokens(); }
 
   async logout(): Promise<LogoutPayload> {
     try {
@@ -267,32 +258,26 @@ export class UnifoldClient {
 
   // ---- system ----
 
-  async health(): Promise<HealthPayload> {
-    return this.request<HealthPayload>('/api/v1/system/health', 'GET');
-  }
+  health(): Promise<HealthPayload> { return this.request<HealthPayload>('/api/v1/system/health', 'GET'); }
 
-  async ackMasterKeyBackup(): Promise<AckBackupPayload> {
+  ackMasterKeyBackup(): Promise<AckBackupPayload> {
     return this.request<AckBackupPayload>('/api/v1/system/master-key/ack-backup', 'POST');
   }
 
   // ---- accounts ----
 
   async autodiscover(emailAddress: string): Promise<DiscoveryConfig> {
-    const payload = await this.request<DiscoveryPayload>(
-      '/api/v1/accounts/autodiscover',
-      'POST',
-      { email_address: emailAddress },
-    );
+    const payload = await this.request<DiscoveryPayload>('/api/v1/accounts/autodiscover', 'POST', {
+      email_address: emailAddress,
+    });
     return payload.config;
   }
 
-  async testConnection(input: ConnectionRequest): Promise<ProbeResult> {
+  testConnection(input: ConnectionRequest): Promise<ProbeResult> {
     return this.request<ProbeResult>('/api/v1/accounts/test', 'POST', input);
   }
 
-  async listAccounts(): Promise<AccountList> {
-    return this.request<AccountList>('/api/v1/accounts', 'GET');
-  }
+  listAccounts(): Promise<AccountList> { return this.request<AccountList>('/api/v1/accounts', 'GET'); }
 
   async createAccount(input: CreateAccountRequest): Promise<Account> {
     const payload = await this.request<AccountPayload>('/api/v1/accounts', 'POST', input);
@@ -300,11 +285,8 @@ export class UnifoldClient {
   }
 
   async updateAccount(id: string, input: PatchAccountRequest): Promise<Account> {
-    const payload = await this.request<AccountPayload>(
-      `/api/v1/accounts/${encodeURIComponent(id)}`,
-      'PATCH',
-      input,
-    );
+    const path = `/api/v1/accounts/${encodeURIComponent(id)}`;
+    const payload = await this.request<AccountPayload>(path, 'PATCH', input);
     return payload.account;
   }
 
@@ -313,38 +295,56 @@ export class UnifoldClient {
   }
 
   // ---- mail (M2) ----
-  async listFolders(accountId: string): Promise<FolderList> {
-    return fetchFolders(this, accountId);
-  }
+  listFolders(accountId: string): Promise<FolderList> { return fetchFolders(this, accountId); }
 
-  async syncAccount(accountId: string): Promise<SyncAccountPayload> {
-    return triggerSync(this, accountId);
-  }
+  syncAccount(accountId: string): Promise<SyncAccountPayload> { return triggerSync(this, accountId); }
 
-  async listMessages(params: ListMessagesParams = {}): Promise<MessageList> {
+  listMessages(params: ListMessagesParams = {}): Promise<MessageList> {
     return fetchMessages(this, params);
   }
 
-  async getMessage(id: string): Promise<MessageDetail> {
-    return fetchMessage(this, id);
-  }
+  getMessage(id: string): Promise<MessageDetail> { return fetchMessage(this, id); }
 
-  async getThread(threadId: string): Promise<ThreadDetail> {
-    return fetchThread(this, threadId);
-  }
+  getThread(threadId: string): Promise<ThreadDetail> { return fetchThread(this, threadId); }
 
   /** Absolute URL of one attachment, for <a> and <img> tags. */
   attachmentDownloadUrl(id: string, opts: AttachmentDownloadOptions = {}): string {
     return buildAttachmentDownloadUrl(this.baseUrl, id, opts);
   }
 
-  /** MailTransport.get: the GET the M2 helpers in mail.ts build on. */
-  get<T>(path: string): Promise<T> {
-    return this.request<T>(path, 'GET');
+  // ---- organise, drafts, send & events (M3) ----
+
+  /** Applies one organise action to a set of messages (optimistic + queued). */
+  batchAction(messageIds: string[], action: BatchActionType, targetFolderId?: string) {
+    return postBatchAction(this, messageIds, action, targetFolderId);
   }
 
-  /** MailTransport.post: the POST the M2 helpers in mail.ts build on. */
-  post<T>(path: string): Promise<T> {
-    return this.request<T>(path, 'POST');
+  listDrafts(): Promise<DraftList> { return fetchDrafts(this); }
+
+  /** Creates a draft, or updates it when `draft.id` is set (autosave). */
+  saveDraft(draft: DraftRequest): Promise<Draft> { return persistDraft(this, draft); }
+
+  deleteDraft(id: string): Promise<{ deleted: true; id: string }> { return removeDraft(this, id); }
+
+  sendMessage(request: SendMessageRequest): Promise<SendResultPayload> {
+    return postMessage(this, request);
   }
+
+  /** Opens the SSE stream of this user; the caller closes it on unmount. */
+  subscribeEvents(
+    onEvent: Parameters<typeof openEventStream>[1],
+    options: Omit<SubscribeEventsOptions, 'baseUrl' | 'fetch' | 'token'> = {},
+  ): EventSubscription {
+    const base = { ...options, baseUrl: this.baseUrl, fetch: this.fetcher, token: this.token };
+    return openEventStream(base, onEvent);
+  }
+
+  /** MailTransport.get: the GET the M2 helpers in mail.ts build on. */
+  get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
+
+  /** MailTransport.post: the POST the M2 helpers in mail.ts build on. */
+  post<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'POST', body); }
+
+  /** M3Transport.delete: the DELETE the draft helper builds on. */
+  delete<T>(path: string): Promise<T> { return this.request<T>(path, 'DELETE'); }
 }

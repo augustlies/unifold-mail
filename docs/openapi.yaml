@@ -3,8 +3,9 @@ info:
   title: Unifold API
   version: 1.0.0
   description: |
-    覆盖 M1 已实现的认证 / TOTP、系统健康检查与邮箱账号接口，以及 M2 的
-    邮件、会话、搜索、文件夹、手动同步与附件下载接口。
+    覆盖 M1 已实现的认证 / TOTP、系统健康检查与邮箱账号接口，M2 的
+    邮件、会话、搜索、文件夹、手动同步与附件下载接口，以及 M3 的 SSE 实时
+    事件流、批量整理、草稿箱与多身份发信接口。
     所有响应统一为成功信封 `{"data": ..., "error": null}` 与错误信封
     `{"data": null, "error": {"code", "message"}}`（docs/BLUEPRINT.md §5.2）。
     凭据字段（encrypted_credential / encrypted_dek）永不出现于任何响应。
@@ -16,6 +17,10 @@ tags:
   - {name: system, description: 健康检查与主密钥备份确认}
   - {name: accounts, description: 邮箱账号与三级自动发现}
   - {name: mail, description: 统一收件箱、会话、双引擎搜索与附件下载}
+  - {name: events, description: SSE 实时事件流（多端已读状态与新邮件秒级同步）}
+  - {name: actions, description: 批量整理（乐观更新 + sync_actions 离线队列）}
+  - {name: drafts, description: 草稿箱（写信自动保存）}
+  - {name: send, description: 多身份发信与「已发送」副本去重}
 security:
   - cookieAuth: []
   - bearerAuth: []
@@ -250,6 +255,74 @@ paths:
         '200': {description: 附件二进制流, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /api/v1/events:
+    get:
+      tags: [events]
+      operationId: subscribeEvents
+      summary: 当前用户的 SSE 实时事件流（message.new / message.updated / account.status / approval.pending / resync_required）
+      description: |
+        长连接响应，`Content-Type: text/event-stream`。每帧为 `event: <type>` 加一行
+        `data: <JSON>`，JSON 结构见 `EventFrame`；每 25 秒发送一次 `: ping` 保活注释帧。
+        慢客户端缓冲区（32 帧）满时丢弃旧帧并补发一条 `resync_required`，客户端应重新拉取状态。
+      parameters: [{$ref: '#/components/parameters/LastEventID'}]
+      responses:
+        '200': {description: 事件流（不结束，直到客户端断开）, content: {text/event-stream: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/messages/batch-action:
+    post:
+      tags: [actions]
+      operationId: batchAction
+      summary: 批量整理邮件（本地乐观更新 + sync_actions 入队 + 广播 message.updated）
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BatchActionRequest'}}}}
+      responses:
+        '200': {description: 已应用, content: {application/json: {schema: {$ref: '#/components/schemas/BatchActionEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/drafts:
+    get:
+      tags: [drafts]
+      operationId: listDrafts
+      summary: 当前用户的草稿列表（最近编辑在前）
+      responses:
+        '200': {description: 草稿列表, content: {application/json: {schema: {$ref: '#/components/schemas/DraftListEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [drafts]
+      operationId: saveDraft
+      summary: 新建草稿（无 id）或幂等更新已有草稿（带 id），供写信自动保存调用
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DraftRequest'}}}}
+      responses:
+        '200': {description: 已更新, content: {application/json: {schema: {$ref: '#/components/schemas/DraftEnvelope'}}}}
+        '201': {description: 已新建, content: {application/json: {schema: {$ref: '#/components/schemas/DraftEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/drafts/{id}:
+    delete:
+      tags: [drafts]
+      operationId: deleteDraft
+      summary: 删除一封草稿
+      parameters: [{$ref: '#/components/parameters/DraftID'}, {$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 已删除, content: {application/json: {schema: {$ref: '#/components/schemas/DeletedEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /api/v1/messages/send:
+    post:
+      tags: [send]
+      operationId: sendMessage
+      summary: 用指定身份发信，按服务商去重存「已发送」副本，并清理关联草稿
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SendMessageRequest'}}}}
+      responses:
+        '200': {description: 已发送, content: {application/json: {schema: {$ref: '#/components/schemas/SendResultEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     cookieAuth: {type: apiKey, in: cookie, name: unifold_session, description: httpOnly 会话 Cookie；非安全方法需 X-CSRF-Token}
@@ -260,6 +333,8 @@ components:
     MessageID: {name: id, in: path, required: true, description: 邮件 UUID, schema: {type: string}}
     ThreadID: {name: thread_id, in: path, required: true, description: 对话串 UUID, schema: {type: string}}
     AttachmentID: {name: id, in: path, required: true, description: 附件 UUID, schema: {type: string}}
+    DraftID: {name: id, in: path, required: true, description: 草稿 UUID, schema: {type: string}}
+    LastEventID: {name: Last-Event-ID, in: header, required: false, description: 断线重连时浏览器自动回传的最后事件 id；服务端不重放历史，客户端收到 resync_required 后应重新拉取, schema: {type: string}}
   responses:
     Error:
       description: 统一错误信封
@@ -439,3 +514,83 @@ components:
     MessageListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/MessageList'}, error: {type: "null"}}}
     MessageDetailEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/MessageDetailPayload'}, error: {type: "null"}}}
     ThreadDetailEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ThreadDetailPayload'}, error: {type: "null"}}}
+    EventFrame:
+      type: object
+      additionalProperties: false
+      description: SSE 帧 data 行的 JSON 结构；永不包含任何凭据字段
+      required: [type, at]
+      properties:
+        type: {type: string, enum: [message.new, message.updated, account.status, approval.pending, resync_required]}
+        user_id: {type: string}
+        account_id: {type: string}
+        message_id: {type: string}
+        thread_id: {type: string}
+        data: {type: object, additionalProperties: true, description: '事件负载，如 message.updated 的 {message_ids, action, target_folder_id}'}
+        at: {type: string, format: date-time}
+    BatchActionRequest:
+      type: object
+      additionalProperties: false
+      required: [message_ids, action]
+      properties:
+        message_ids: {type: array, minItems: 1, items: {type: string}, description: 待整理的邮件 id 列表}
+        action: {type: string, enum: [mark_read, mark_unread, star, unstar, archive, trash, move, delete_permanently]}
+        target_folder_id: {type: string, description: action=move 时必填}
+    BatchActionPayload: {type: object, required: [applied, action, count], properties: {applied: {const: true}, action: {type: string}, count: {type: integer}}}
+    DraftRequest:
+      type: object
+      additionalProperties: false
+      required: [account_id]
+      properties:
+        id: {type: string, description: 省略时新建草稿，传入时幂等更新该草稿}
+        account_id: {type: string, description: 发件邮箱 id，必须属于当前用户}
+        in_reply_to_message_id: {type: string, description: 回复的原邮件 id}
+        to: {type: array, items: {type: string, format: email}}
+        cc: {type: array, items: {type: string, format: email}}
+        bcc: {type: array, items: {type: string, format: email}}
+        subject: {type: string}
+        body_text: {type: string}
+        body_html: {type: string}
+    Draft:
+      type: object
+      additionalProperties: false
+      required: [id, user_id, account_id, in_reply_to_message_id, to, cc, bcc, subject, body_text, body_html, created_at, updated_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        account_id: {type: string}
+        in_reply_to_message_id: {type: string}
+        to: {type: array, items: {type: string}}
+        cc: {type: array, items: {type: string}}
+        bcc: {type: array, items: {type: string}}
+        subject: {type: string}
+        body_text: {type: string}
+        body_html: {type: string}
+        created_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+    DraftList: {type: object, required: [drafts, total], properties: {drafts: {type: array, items: {$ref: '#/components/schemas/Draft'}}, total: {type: integer}}}
+    SendMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [account_id, to]
+      properties:
+        account_id: {type: string, description: 发件邮箱 id；receive_only 邮箱会被拒绝（ERR_ACCOUNT_RECEIVE_ONLY）}
+        draft_id: {type: string, description: 发信成功后自动删除的草稿 id}
+        in_reply_to_message_id: {type: string, description: 回复的原邮件 id，用于生成 In-Reply-To / References 并标记已回复}
+        to: {type: array, minItems: 1, items: {type: string, format: email}}
+        cc: {type: array, items: {type: string, format: email}}
+        bcc: {type: array, items: {type: string, format: email}}
+        subject: {type: string}
+        body_text: {type: string}
+        body_html: {type: string}
+    SendResultPayload:
+      type: object
+      required: [sent, message_id, answered_message_id, skipped_append]
+      properties:
+        sent: {const: true}
+        message_id: {type: string, description: 生成的 RFC 5322 Message-ID}
+        answered_message_id: {type: string, description: 被标记为已回复的原邮件 id，非回复时为空}
+        skipped_append: {type: boolean, description: true 表示服务商自动存副本，未执行 IMAP APPEND}
+    BatchActionEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/BatchActionPayload'}, error: {type: "null"}}}
+    DraftEnvelope: {type: object, required: [data], properties: {data: {type: object, required: [draft], properties: {draft: {$ref: '#/components/schemas/Draft'}}}, error: {type: "null"}}}
+    DraftListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/DraftList'}, error: {type: "null"}}}
+    SendResultEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SendResultPayload'}, error: {type: "null"}}}
