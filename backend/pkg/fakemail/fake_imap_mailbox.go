@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 // This file implements the read-only mailbox commands the sync engine needs:
@@ -45,7 +43,7 @@ func (c *imapConn) handleSelect(tag, rest string) {
 	c.mu.Lock()
 	c.selected = name
 	c.mu.Unlock()
-	c.reply(fmt.Sprintf("* %d EXISTS", len(box.Messages)))
+	c.reply(fmt.Sprintf("* %d EXISTS", c.srv.boxes.messageCount(name)))
 	c.reply("* 0 RECENT")
 	c.reply(`* FLAGS (\Seen \Answered \Flagged \Deleted \Draft)`)
 	c.reply(`* OK [PERMANENTFLAGS (\Seen \Answered \Flagged \Deleted \Draft \*)] Flags permitted`)
@@ -257,93 +255,4 @@ func addressListOf(raw string) string {
 		return "NIL"
 	}
 	return addressOf(raw)
-}
-
-// bodyStructureOf renders a BODYSTRUCTURE for the message. A message whose raw
-// bytes carry a Content-Type with a filename is reported as a multipart with a
-// text part and one attachment, which is what the sync tests need.
-func bodyStructureOf(msg Message) string {
-	raw := strings.ToLower(string(msg.Raw))
-	if !strings.Contains(raw, "multipart/mixed") {
-		return `("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" ` +
-			strconv.Itoa(len(msg.Raw)) + ` 1 NIL NIL NIL NIL)`
-	}
-	return `(("TEXT" "PLAIN" ("CHARSET" "GBK") NIL NIL "BASE64" 4096 20 NIL NIL NIL NIL)` +
-		`("APPLICATION" "PDF" ("NAME" "=?GBK?B?MjAyNMTqtsjAzc7xus/NrC5wZGY=?=") NIL NIL "BASE64" 51200 NIL ` +
-		`("ATTACHMENT" ("FILENAME" "=?GBK?B?MjAyNMTqtsjAzc7xus/NrC5wZGY=?=")) NIL NIL) "MIXED")`
-}
-
-// bodySection is one requested BODY[...] item: the response name and the bytes
-// the fake server answers with.
-type bodySection struct {
-	name string
-	body string
-}
-
-func bodySections(msg Message, items string) []bodySection {
-	var out []bodySection
-	for _, item := range splitItems(items) {
-		if !strings.HasPrefix(item, "BODY") {
-			continue
-		}
-		open := strings.IndexByte(item, '[')
-		closeIdx := strings.LastIndexByte(item, ']')
-		if open < 0 || closeIdx < open {
-			continue
-		}
-		section := item[open+1 : closeIdx]
-		out = append(out, bodySection{
-			name: "BODY[" + section + "]",
-			body: sectionBody(msg, section),
-		})
-	}
-	return out
-}
-
-// splitItems splits a FETCH item list on spaces that are outside brackets.
-func splitItems(items string) []string {
-	var out []string
-	depth, start := 0, 0
-	for i := 0; i < len(items); i++ {
-		switch items[i] {
-		case '[':
-			depth++
-		case ']':
-			depth--
-		case ' ':
-			if depth == 0 {
-				out = append(out, items[start:i])
-				start = i + 1
-			}
-		}
-	}
-	if start < len(items) {
-		out = append(out, items[start:])
-	}
-	return out
-}
-
-// sectionBody returns the bytes of one BODY[...] section.
-func sectionBody(msg Message, section string) string {
-	upper := strings.ToUpper(section)
-	switch {
-	case strings.HasPrefix(upper, "HEADER.FIELDS"):
-		return "Message-ID: " + messageIDOf(msg) + "\r\n" +
-			"In-Reply-To: <parent@example.com>\r\n" +
-			"References: <parent@example.com>\r\n\r\n"
-	case strings.HasPrefix(upper, "HEADER"):
-		return "Subject: preview\r\n\r\n"
-	default:
-		return gbkText("增值税电子普通发票通知 价税合计 人民币壹佰元整")
-	}
-}
-
-// gbkText encodes text as GBK, falling back to the UTF-8 bytes when the
-// encoding fails so a test never sees an empty body.
-func gbkText(text string) string {
-	encoded, err := simplifiedchinese.GBK.NewEncoder().String(text)
-	if err != nil {
-		return text
-	}
-	return encoded
 }
