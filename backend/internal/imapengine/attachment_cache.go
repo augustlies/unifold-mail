@@ -135,9 +135,6 @@ func (c *AttachmentCache) Reserve(ctx context.Context, sizeBytes int64) error {
 	if err != nil {
 		return err
 	}
-	if used+sizeBytes <= c.maxBytes {
-		return nil
-	}
 	entries, err := c.store.ListCachedAttachmentsByLRU(ctx)
 	if err != nil {
 		return err
@@ -163,6 +160,9 @@ func (c *AttachmentCache) Reserve(ctx context.Context, sizeBytes int64) error {
 				}
 			}
 		}
+	}
+	if used+sizeBytes <= c.maxBytes {
+		return nil
 	}
 	for _, entry := range entries {
 		if used+sizeBytes <= c.maxBytes {

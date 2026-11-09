@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -100,6 +101,7 @@ func newM2Env(t *testing.T) *m2Env {
 	if closer, ok := handler.(io.Closer); ok {
 		t.Cleanup(func() { _ = closer.Close() })
 	}
+	t.Cleanup(func() { _ = os.RemoveAll("data") })
 	env.handler = handler
 	env.login()
 	return env
