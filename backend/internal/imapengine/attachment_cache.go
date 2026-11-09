@@ -142,6 +142,28 @@ func (c *AttachmentCache) Reserve(ctx context.Context, sizeBytes int64) error {
 	if err != nil {
 		return err
 	}
+	known := make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		if name, err := cacheFileName(entry.ID); err == nil {
+			known[name] = struct{}{}
+		}
+	}
+	if dirEntries, err := os.ReadDir(c.root); err == nil {
+		for _, de := range dirEntries {
+			if de.IsDir() || !strings.HasSuffix(de.Name(), attachmentCacheFileExt) {
+				continue
+			}
+			if _, ok := known[de.Name()]; ok {
+				continue
+			}
+			path := filepath.Join(c.root, de.Name())
+			if info, err := de.Info(); err == nil {
+				if os.Remove(path) == nil {
+					used -= info.Size()
+				}
+			}
+		}
+	}
 	for _, entry := range entries {
 		if used+sizeBytes <= c.maxBytes {
 			return nil
@@ -175,12 +197,11 @@ func (c *AttachmentCache) TempFile(attachmentID string) (*os.File, string, error
 	if err != nil {
 		return nil, "", err
 	}
-	path := filepath.Join(c.root, name+attachmentTempExt)
-	file, err := os.Create(path)
+	file, err := os.CreateTemp(c.root, name+".*"+attachmentTempExt)
 	if err != nil {
 		return nil, "", fmt.Errorf("imapengine: create attachment temp file: %w", err)
 	}
-	return file, path, nil
+	return file, file.Name(), nil
 }
 
 // Commit moves a finished staging file into the cache and records its relative

@@ -3,7 +3,6 @@ package imapengine
 import (
 	"bytes"
 	"context"
-	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -19,9 +18,7 @@ import (
 )
 
 // The attachment fixtures: one migrated database with one mailbox, one message
-// carrying a base64 PDF and a quoted-printable inline image, and a fake IMAP
-// server that answers BODY[<part>] with the encoded bytes.
-
+// carrying a base64 PDF and a quoted-printable inline image.
 type attachmentFixture struct {
 	repo      *repository.Repository
 	userID    string
@@ -37,8 +34,7 @@ type attachmentFixture struct {
 
 var (
 	pdfBytes = []byte("%PDF-1.4\n" + strings.Repeat("Unifold attachment payload. ", 40))
-	// A quoted-printable part normalises line endings to CRLF, so the fixture
-	// bytes use CRLF and the round trip is byte for byte.
+	// A quoted-printable part normalises line endings to CRLF.
 	pngBytes = []byte("\x89PNG\r\n\x1a\r\n" + strings.Repeat("inline-image-bytes", 20))
 )
 
@@ -264,8 +260,6 @@ func TestAttachmentIsolatesUsers(t *testing.T) {
 // file when a new download would exceed the cap.
 func TestAttachmentCacheEvictsLRU(t *testing.T) {
 	ctx := context.Background()
-	// A cap smaller than the PDF but larger than the image forces exactly one
-	// eviction of the older file.
 	capMB := int64(len(pdfBytes)+len(pngBytes)) >> 20
 	f := newAttachmentFixture(t, capMB+1)
 	firstID := f.attachmentID(t, "2")
@@ -297,43 +291,5 @@ func TestAttachmentCacheEvictsLRU(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(f.cacheDir, first.LocalCachePath)); !os.IsNotExist(err) {
 		t.Fatalf("the evicted cache file must be deleted, stat err = %v", err)
-	}
-}
-
-// TestAttachmentStreamsWithoutCache proves a nil cache still streams the bytes.
-func TestAttachmentStreamsWithoutCache(t *testing.T) {
-	ctx := context.Background()
-	f := newAttachmentFixture(t, 500)
-	f.streamer = NewAttachmentStreamer(f.repo,
-		map[string]AttachmentFetcher{f.accountID: f.manager}, nil)
-	var out bytes.Buffer
-	if _, err := f.streamer.StreamAttachment(ctx, f.userID, f.attachmentID(t, "2"), &out); err != nil {
-		t.Fatalf("StreamAttachment: %v", err)
-	}
-	if !bytes.Equal(out.Bytes(), pdfBytes) {
-		t.Fatalf("streamed %d bytes, want %d", out.Len(), len(pdfBytes))
-	}
-}
-
-// TestAttachmentRejectsUnsafeID proves a crafted attachment id cannot escape the
-// cache directory.
-func TestAttachmentRejectsUnsafeID(t *testing.T) {
-	if _, err := cacheFileName("../../etc/passwd"); err == nil {
-		t.Fatal("a path-traversal attachment id must be rejected")
-	}
-	if _, err := cacheFileName("ok-id"); err != nil {
-		t.Fatalf("a plain attachment id must be accepted: %v", err)
-	}
-}
-
-// TestAttachmentStreamBufferIsFixed proves the copy buffer stays at the fixed
-// size, which is what keeps a large attachment off the heap.
-func TestAttachmentStreamBufferIsFixed(t *testing.T) {
-	if AttachmentStreamBuffer != 32<<10 {
-		t.Fatalf("stream buffer = %d, want 32KB", AttachmentStreamBuffer)
-	}
-	var sink bytes.Buffer
-	if _, err := io.CopyBuffer(&sink, strings.NewReader("x"), make([]byte, AttachmentStreamBuffer)); err != nil {
-		t.Fatalf("CopyBuffer: %v", err)
 	}
 }

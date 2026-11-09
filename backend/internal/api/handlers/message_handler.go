@@ -107,9 +107,10 @@ func (h *MessageHandler) search(w http.ResponseWriter, r *http.Request, userID, 
 		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "search is not configured")
 	}
 	result, err := h.Searcher.SearchMessages(r.Context(), userID, search.SearchRequest{
-		Query: query, AccountID: filter.AccountID, FolderRole: filter.FolderRole,
-		UnreadOnly: filter.UnreadOnly, Remote: queryBool(r.URL.Query(), "remote", false),
-		Dedup: filter.Dedup, Limit: filter.Limit,
+		Query: query, AccountID: filter.AccountID, FolderID: filter.FolderID,
+		FolderRole: filter.FolderRole, UnreadOnly: filter.UnreadOnly,
+		Remote: queryBool(r.URL.Query(), "remote", false),
+		Dedup:  filter.Dedup, Limit: filter.Limit,
 	})
 	if err != nil {
 		if errors.Is(err, search.ErrInvalidSearch) {

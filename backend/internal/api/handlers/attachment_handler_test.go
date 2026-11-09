@@ -182,6 +182,41 @@ func TestAttachmentDownloadHeaders(t *testing.T) {
 	if !strings.HasPrefix(rec.Header().Get("Content-Disposition"), "attachment;") {
 		t.Fatalf("inline pdf disposition = %q", rec.Header().Get("Content-Disposition"))
 	}
+	// A base64-encoded attachment must not advertise the pre-decoded SizeBytes
+	// as Content-Length, because the streamed bytes are the decoded payload.
+	if got := rec.Header().Get("Content-Length"); got != "" {
+		t.Fatalf("base64 attachment Content-Length = %q, want empty", got)
+	}
+}
+
+// TestSearchForwardsFolderIDAndRawAttachmentContentLength proves FolderID is
+// forwarded to the search engine and a raw 8bit attachment sets Content-Length.
+func TestSearchForwardsFolderIDAndRawAttachmentContentLength(t *testing.T) {
+	f := newMailFixture(t)
+	f.data(f.call(http.MethodGet,
+		"/api/v1/messages?q=%E5%8F%91%E7%A5%A8&folder_id="+f.work.ID, nil), http.StatusOK)
+	req := f.searcher.requests[len(f.searcher.requests)-1]
+	if req.FolderID != f.work.ID {
+		t.Fatalf("search FolderID = %q, want %q", req.FolderID, f.work.ID)
+	}
+
+	if err := f.repo.ReplaceMessageAttachments(context.Background(), f.userID, f.message.ID, []repository.AttachmentRecord{{
+		PartID: "2", Filename: "plain.txt", ContentType: "text/plain",
+		Encoding: "8bit", SizeBytes: int64(len(f.streamer.payload)),
+	}}); err != nil {
+		t.Fatalf("ReplaceMessageAttachments: %v", err)
+	}
+	stored, err := f.repo.ListAttachmentsByMessage(context.Background(), f.userID, f.message.ID)
+	if err != nil || len(stored) != 1 {
+		t.Fatalf("ListAttachmentsByMessage = %d, %v", len(stored), err)
+	}
+	rec := f.call(http.MethodGet, "/api/v1/attachments/"+stored[0].ID+"/download", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if got := rec.Header().Get("Content-Length"); got == "" {
+		t.Fatal("8bit attachment must keep Content-Length")
+	}
 }
 
 // TestMailRoutesIsolateTenants proves another user's ids look missing.
