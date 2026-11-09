@@ -1,6 +1,9 @@
 package fakemail
 
-import "strings"
+import (
+	"bufio"
+	"strings"
+)
 
 // splitCommand splits "T1 LOGIN ..." into tag, command and arguments.
 func splitCommand(line string) (tag, command, rest string, ok bool) {
@@ -129,4 +132,64 @@ func quoteNString(value string) string {
 	return `"` + strings.ReplaceAll(strings.ReplaceAll(value, `\`, `\\`), `"`, `\"`) + `"`
 }
 
+// parseTrailingLiteral detects a trailing IMAP literal marker "{N}" or "{N+}"
+// at the end of a command line and returns the byte count, the line prefix
+// before the brace, and whether it is a non-synchronising literal.
+func parseTrailingLiteral(line string) (n int, prefix string, hasPlus, ok bool) {
+	trimmed := strings.TrimRight(line, " \t")
+	if !strings.HasSuffix(trimmed, "}") {
+		return 0, "", false, false
+	}
+	open := strings.LastIndexByte(trimmed, '{')
+	if open < 0 {
+		return 0, "", false, false
+	}
+	spec := trimmed[open+1 : len(trimmed)-1]
+	if strings.HasSuffix(spec, "+") {
+		hasPlus = true
+		spec = strings.TrimSuffix(spec, "+")
+	}
+	if spec == "" {
+		return 0, "", false, false
+	}
+	for i := 0; i < len(spec); i++ {
+		if spec[i] < '0' || spec[i] > '9' {
+			return 0, "", false, false
+		}
+		n = n*10 + int(spec[i]-'0')
+	}
+	return n, trimmed[:open], hasPlus, true
+}
 
+// readCommandLiterals expands any trailing IMAP literals ({N} or {N+}) on r.
+func readCommandLiterals(r *bufio.Reader, rest string, reply func(string)) (string, bool) {
+	var b strings.Builder
+	cur := rest
+	for {
+		n, prefix, hasPlus, ok := parseTrailingLiteral(cur)
+		if !ok {
+			b.WriteString(cur)
+			return b.String(), true
+		}
+		b.WriteString(prefix)
+		if !hasPlus {
+			reply("+ Ready for literal data")
+		}
+		buf := make([]byte, n)
+		for read := 0; read < n; {
+			m, err := r.Read(buf[read:])
+			if m > 0 {
+				read += m
+			}
+			if err != nil {
+				return "", false
+			}
+		}
+		b.WriteString(`"` + string(buf) + `"`)
+		next, err := r.ReadString('\n')
+		if err != nil && next == "" {
+			return "", false
+		}
+		cur = strings.TrimRight(next, "\r\n")
+	}
+}

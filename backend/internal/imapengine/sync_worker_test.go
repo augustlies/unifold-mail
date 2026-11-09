@@ -109,7 +109,7 @@ func seedGmailMailbox(server *fakemail.Server) {
 	server.AddMailbox("[Gmail]/Sent Mail", []string{`\Sent`}, 1)
 	invoice := fakemail.Message{
 		Flags:   []string{`\Seen`},
-		Raw:     []byte("Subject: " + gbkInvoiceSubject + "\r\nContent-Type: multipart/mixed\r\n\r\n"),
+		Raw:     []byte("Message-ID: <invoice-2026@example.com>\r\nSubject: " + gbkInvoiceSubject + "\r\nContent-Type: multipart/mixed\r\n\r\n"),
 		Subject: "增值税电子普通发票通知",
 		From:    "张三 <zhangsan@163.com>",
 		To:      "alice@gmail.com",
