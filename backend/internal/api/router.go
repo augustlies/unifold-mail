@@ -19,6 +19,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
 	"github.com/unifold-project/unifold/backend/internal/search"
+	"github.com/unifold-project/unifold/backend/internal/smtpengine"
 )
 
 // Options holds the wired dependencies of the router.
@@ -41,6 +42,9 @@ type Options struct {
 	AttachmentStreamer handlers.AttachmentStreamer // nil uses the runtime streamer
 	Events             *events.Hub                 // nil builds a private hub
 	DraftStore         handlers.DraftStore         // nil uses the repository
+	Sender             handlers.EmailSender        // nil builds the SMTP engine
+	SentCopy           handlers.SentCopyHandler    // nil builds the sent-copy handler
+	BatchActionStore   handlers.BatchActionStore   // nil uses the repository
 }
 
 // New builds the router, failing fast on unusable security material.
@@ -73,6 +77,10 @@ func New(opts Options) (http.Handler, error) {
 		folderLister(opts), accountSyncer(opts, runtime), attachmentStreamer(opts, runtime))
 	eventsHandler := handlers.NewEventsHandler(authn, opts.Events)
 	draftHandler := handlers.NewDraftHandler(opts.Repo, authn, draftStore(opts))
+	actionHandler := handlers.NewActionHandler(opts.Repo, authn,
+		batchActionStore(opts), eventsHub(opts))
+	sendHandler := handlers.NewSendHandler(opts.Repo, authn,
+		sender(opts, runtime), sentCopy(opts, runtime), draftStore(opts), opts.Repo)
 
 	mux := http.NewServeMux()
 	authHandler.RegisterPublic(mux)
@@ -84,6 +92,8 @@ func New(opts Options) (http.Handler, error) {
 	attachmentHandler.RegisterProtected(mux)
 	eventsHandler.RegisterProtected(mux)
 	draftHandler.RegisterProtected(mux)
+	actionHandler.RegisterProtected(mux)
+	sendHandler.RegisterProtected(mux)
 	return &routerWithCloser{Handler: mux, closeFn: runtime.Close}, nil
 }
 
@@ -113,6 +123,17 @@ func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMai
 		managers:  make(map[string]*imapengine.AccountConnManager),
 		syncLocks: make(map[string]*sync.Mutex),
 	}
+}
+
+// managerMap exposes the live connection managers to the sent-copy appender.
+func (r *runtimeMailServices) managerMap() map[string]imapengine.BodyFetcher {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[string]imapengine.BodyFetcher, len(r.managers))
+	for id, mgr := range r.managers {
+		out[id] = mgr
+	}
+	return out
 }
 
 func (r *runtimeMailServices) syncLock(accountID string) *sync.Mutex {
@@ -279,6 +300,46 @@ func draftStore(opts Options) handlers.DraftStore {
 		return opts.DraftStore
 	}
 	return opts.Repo
+}
+
+// eventsHub returns the injected hub, or a private one the SSE handler shares
+// with the action handler.
+func eventsHub(opts Options) *events.Hub {
+	if opts.Events != nil {
+		return opts.Events
+	}
+	return events.NewHub()
+}
+
+// batchActionStore returns the injected store, or the repository itself.
+func batchActionStore(opts Options) handlers.BatchActionStore {
+	if opts.BatchActionStore != nil {
+		return opts.BatchActionStore
+	}
+	return opts.Repo
+}
+
+// sender returns the injected sender, or the SMTP engine over the repository.
+// The engine marks the replied-to message answered through the same
+// repository, which is also the MessageGetter it needs for reply headers.
+func sender(opts Options, runtime *runtimeMailServices) handlers.EmailSender {
+	if opts.Sender != nil {
+		return opts.Sender
+	}
+	return smtpengine.NewSender(opts.Repo, opts.Repo, opts.KEK)
+}
+
+// sentCopy returns the injected handler, or the provider-aware sent-copy
+// handler. The IMAP appender is the runtime's Worker connections, so an
+// APPEND goes through the same two-connection budget as every other write.
+func sentCopy(opts Options, runtime *runtimeMailServices) handlers.SentCopyHandler {
+	if opts.SentCopy != nil {
+		return opts.SentCopy
+	}
+	return smtpengine.NewSentCopyHandler(smtpengine.SentCopyOptions{
+		Store:    opts.Repo,
+		Appender: &smtpengine.WorkerAppender{Managers: runtime.managerMap()},
+	})
 }
 
 func accountSyncer(opts Options, runtime *runtimeMailServices) handlers.AccountSyncer {
