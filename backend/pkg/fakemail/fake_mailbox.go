@@ -107,6 +107,26 @@ func (m *mailboxStore) append(mailbox string, msg Message) uint32 {
 	return uid
 }
 
+// Mailbox returns a copy of one mailbox and its messages, or nil when the
+// mailbox was never registered. Tests use it to assert on the remote state the
+// write commands left behind.
+func (s *Server) Mailbox(name string) *Mailbox {
+	s.boxes.mu.Lock()
+	defer s.boxes.mu.Unlock()
+	box, ok := s.boxes.boxes[name]
+	if !ok {
+		return nil
+	}
+	copied := *box
+	copied.Messages = make([]*Message, 0, len(box.Messages))
+	for _, msg := range box.Messages {
+		clone := *msg
+		clone.Flags = append([]string(nil), msg.Flags...)
+		copied.Messages = append(copied.Messages, &clone)
+	}
+	return &copied
+}
+
 // SetMessageFlags replaces the flags of one stored message and advances the
 // server's modification sequence, which is how a CONDSTORE test simulates a
 // flag change made by another client.

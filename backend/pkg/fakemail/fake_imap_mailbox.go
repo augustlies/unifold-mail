@@ -69,6 +69,10 @@ func (c *imapConn) handleUIDSearch(tag, rest string) {
 		c.reply(tag + " NO [BADCHARSET] TEXT search is not supported")
 		return
 	}
+	if isDeletedSearch(criteria) {
+		c.handleUIDSearchDeleted(tag)
+		return
+	}
 	name := c.selectedMailbox()
 	uids := c.srv.boxes.search(name, criteria)
 	parts := make([]string, 0, len(uids))

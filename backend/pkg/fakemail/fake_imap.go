@@ -35,6 +35,7 @@ func (s *Server) capabilities() string {
 			caps = append(caps, "CONDSTORE")
 		}
 	}
+	caps = append(caps, s.writeCapabilities()...)
 	return strings.Join(caps, " ")
 }
 
@@ -78,6 +79,12 @@ func (s *Server) handleIMAP(raw net.Conn) {
 			c.handleList(tag, rest)
 		case "UID":
 			c.handleUID(tag, rest)
+		case "EXPUNGE":
+			c.handleExpunge(tag)
+		case "COPY":
+			c.handleCopy(tag, rest)
+		case "MOVE":
+			c.handleMove(tag, rest)
 		case "IDLE":
 			if !c.idle(tag) {
 				return
@@ -108,7 +115,9 @@ func (c *imapConn) handleUID(tag, rest string) {
 	case "FETCH":
 		c.handleUIDFetch(tag, args)
 	default:
-		c.reply(tag + " BAD Unsupported UID command")
+		if !c.handleUIDWrite(tag, sub, args) {
+			c.reply(tag + " BAD Unsupported UID command")
+		}
 	}
 }
 
