@@ -43,10 +43,11 @@ const folderColumns = `id, user_id, account_id, remote_name, display_name, role,
 // UpsertFolders inserts or refreshes the folders of one account and returns the
 // stored rows ordered by role then name. A folder that already exists keeps its
 // sync state (uid_validity, uid_next, highest_modseq), its counters, its
-// sync_enabled flag and a role the user picked in the settings screen, so a
-// rediscovery run never overrules UpdateFolderOptions; only the display name is
-// refreshed, and the role only while the user has not overridden it. The
-// account must belong to userID.
+// sync_enabled flag and a non-custom role (or one the user picked in the
+// settings screen), so a rediscovery run never overrules UpdateFolderOptions;
+// only the display name is refreshed, and the role only when the existing row
+// is still 'custom' and the incoming classification is specific. The account
+// must belong to userID.
 func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string, folders []NewFolder) ([]Folder, error) {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
 		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
@@ -77,8 +78,8 @@ func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string
 			VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)
 			ON CONFLICT(account_id, remote_name) DO UPDATE SET
 				display_name = excluded.display_name,
-				role = CASE WHEN folders.role_overridden = 1
-					THEN folders.role ELSE excluded.role END,
+				role = CASE WHEN folders.role = 'custom' AND excluded.role != 'custom'
+					THEN excluded.role ELSE folders.role END,
 				updated_at = excluded.updated_at
 			WHERE folders.user_id = excluded.user_id`,
 			newID(), userID, accountID, remoteName, displayName, role,
@@ -198,11 +199,10 @@ func (r *Repository) UpdateFolderOptions(ctx context.Context, userID, accountID,
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE folders SET
 			role = CASE WHEN ? = '' THEN role ELSE ? END,
-			role_overridden = CASE WHEN ? = '' THEN role_overridden ELSE 1 END,
 			sync_enabled = CASE WHEN ? < 0 THEN sync_enabled ELSE ? END,
 			updated_at = ?
 		WHERE user_id = ? AND account_id = ? AND id = ?`,
-		normalizedRole, normalizedRole, normalizedRole,
+		normalizedRole, normalizedRole,
 		syncFlag(syncEnabled), syncFlag(syncEnabled),
 		nowMillis(), userID, accountID, folderID)
 	if err != nil {
