@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -258,6 +259,11 @@ func TestDraftRejectsForeignMailbox(t *testing.T) {
 	if code := f.errorCode(f.call(http.MethodPost, "/api/v1/drafts",
 		[]byte(`{not json`)), http.StatusBadRequest); code != "INVALID_REQUEST" {
 		t.Fatalf("broken body code = %s", code)
+	}
+	oversized := `{"account_id":"` + f.account.ID + `","body_text":"` + strings.Repeat("a", (1<<20)+64) + `"}`
+	if code := f.errorCode(f.call(http.MethodPost, "/api/v1/drafts",
+		[]byte(oversized)), http.StatusBadRequest); code != "INVALID_REQUEST" {
+		t.Fatalf("oversized body code = %s", code)
 	}
 }
 

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -80,8 +79,8 @@ func (h *DraftHandler) Save(w http.ResponseWriter, r *http.Request) *apiError {
 		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "drafts are not configured")
 	}
 	var input DraftRequest
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		return fail(http.StatusBadRequest, "INVALID_REQUEST", "the draft body is not valid JSON")
+	if !middleware.DecodeJSON(w, r, &input) {
+		return nil
 	}
 	draft, err := h.Store.CreateOrUpdateDraft(r.Context(), middleware.UserID(r), repository.Draft{
 		ID:                 strings.TrimSpace(input.ID),
