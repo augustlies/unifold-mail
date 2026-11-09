@@ -180,3 +180,42 @@ func TestEventMarshal(t *testing.T) {
 		t.Fatalf("frame = %q, want the type in the JSON payload too", text)
 	}
 }
+
+// TestHubPublishCancelCloseConcurrent is the regression test for the
+// "send on closed channel" race: Publish must never send on a channel that a
+// racing Cancel, context cancellation or Hub.Close is about to close.
+// Run with -race.
+func TestHubPublishCancelCloseConcurrent(t *testing.T) {
+	hub := NewHub()
+	defer hub.Close()
+
+	const rounds = 200
+	for i := 0; i < rounds; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		sub := hub.Subscribe(ctx, "user-race")
+		go func() {
+			hub.Publish(Event{Type: TypeMessageNew, UserID: "user-race"})
+		}()
+		go func() {
+			cancel()
+		}()
+		go func() {
+			sub.Cancel()
+		}()
+		go func() {
+			hub.Publish(Event{Type: TypeMessageUpdated, UserID: "user-race"})
+		}()
+		// Drain whatever arrived; the channel close ends the loop.
+		for range sub.Frames {
+		}
+	}
+
+	// Same storm against Hub.Close itself.
+	for i := 0; i < rounds; i++ {
+		sub := hub.Subscribe(context.Background(), "user-close")
+		go hub.Publish(Event{Type: TypeMessageNew, UserID: "user-close"})
+		go hub.Close()
+		for range sub.Frames {
+		}
+	}
+}

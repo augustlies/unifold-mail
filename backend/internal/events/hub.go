@@ -214,14 +214,18 @@ func (h *Hub) remove(sub *subscription) {
 	h.shutdown(sub)
 }
 
-// deliver queues one frame without ever blocking the publisher. When the
-// buffer is full the oldest frame is dropped and a resync_required frame takes
-// its place, so the client learns on the wire that it must re-read its state.
+// deliver queues one frame without ever blocking the publisher. The
+// closed-check, the non-blocking sends and the channel close in shutdown all
+// happen under the hub mutex, so a concurrent Cancel/Close can never close
+// the channel between the check and the send (send on closed channel).
+// When the buffer is full the oldest frame is dropped and a resync_required
+// frame takes its place, so the client learns on the wire that it must
+// re-read its state.
 func (h *Hub) deliver(sub *subscription, frame []byte) {
-	select {
-	case <-sub.done:
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if sub.closed {
 		return
-	default:
 	}
 	select {
 	case sub.frames <- frame:
@@ -233,9 +237,7 @@ func (h *Hub) deliver(sub *subscription, frame []byte) {
 	case <-sub.frames:
 	default:
 	}
-	h.mu.Lock()
 	sub.resync = true
-	h.mu.Unlock()
 	select {
 	case sub.frames <- resyncFrame():
 	default:
@@ -253,15 +255,15 @@ func resyncFrame() []byte {
 
 // shutdown closes the channel once, however many paths reach it. The flag is
 // read and written under the hub mutex, so two racing callers cannot both
-// close the channel.
+// close the channel, and deliver — which sends under the same mutex — can
+// never observe a closed-but-not-yet-marked channel.
 func (h *Hub) shutdown(sub *subscription) {
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	if sub.closed {
-		h.mu.Unlock()
 		return
 	}
 	sub.closed = true
-	h.mu.Unlock()
 	close(sub.done)
 	close(sub.frames)
 }
