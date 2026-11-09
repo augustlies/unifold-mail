@@ -24,7 +24,7 @@ const (
 	DefaultRateLimit   = 10
 	DefaultSendTimeout = 60 * time.Second
 	DefaultRateWait    = 60 * time.Second
-	actionMarkAnswered = repository.ActionMarkAnswered
+	actionMarkAnswered = "MARK_ANSWERED"
 )
 
 var (
@@ -35,8 +35,7 @@ var (
 	ErrInvalidRequest     = errors.New("smtpengine: invalid send request")
 	rateLimitedProviders  = map[string]bool{
 		"163": true, "126": true, "yeah": true, "qq": true, "tencent_exmail": true,
-		"netease": true, "netease_163": true, "netease_126": true,
-		"netease_yeah": true, "netease_qiye": true,
+		"netease": true, "netease_163": true, "netease_126": true, "netease_yeah": true, "netease_qiye": true,
 	}
 )
 
@@ -49,18 +48,19 @@ type MessageGetter interface {
 type AnswerMarker interface {
 	ApplyBatchAction(ctx context.Context, userID string, messageIDs []string, actionType string, targetFolderID string) error
 }
+type flagBatchUpdater interface {
+	UpdateMessageFlagsBatch(ctx context.Context, userID, folderID string, changes []repository.UIDFlagUpdate) error
+}
 
 type SendRequest struct {
 	AccountID, Subject, BodyText, BodyHTML, InReplyToMessageID string
 	To, CC, BCC                                                []string
 }
-
 type SendResult struct {
 	MessageID, AnsweredMessageID string
 	Raw                          []byte
 	SkippedAppend                bool
 }
-
 type tokenBucket struct {
 	mu     sync.Mutex
 	limit  int
@@ -68,7 +68,6 @@ type tokenBucket struct {
 	tokens float64
 	last   time.Time
 }
-
 type Sender struct {
 	accounts          AccountStore
 	marker            AnswerMarker
@@ -83,9 +82,8 @@ type Sender struct {
 
 func NewSender(accounts AccountStore, marker AnswerMarker, kek []byte) *Sender {
 	return &Sender{
-		accounts: accounts, marker: marker, kek: kek,
-		RateWait: DefaultRateWait, Timeout: DefaultSendTimeout,
-		Now: time.Now, buckets: make(map[string]*tokenBucket),
+		accounts: accounts, marker: marker, kek: kek, RateWait: DefaultRateWait,
+		Timeout: DefaultSendTimeout, Now: time.Now, buckets: make(map[string]*tokenBucket),
 	}
 }
 
@@ -109,11 +107,9 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	if account.ReceiveOnly {
 		return nil, fmt.Errorf("%w: account %s", ErrAccountReceiveOnly, account.ID)
 	}
-	if len(trimAll(req.To))+len(trimAll(req.CC))+len(trimAll(req.BCC)) == 0 {
-		return nil, fmt.Errorf("%w: at least one recipient is required", ErrInvalidRequest)
-	}
-	if strings.TrimSpace(req.BodyText) == "" && strings.TrimSpace(req.BodyHTML) == "" {
-		return nil, fmt.Errorf("%w: a text or HTML body is required", ErrInvalidRequest)
+	if len(trimAll(req.To))+len(trimAll(req.CC))+len(trimAll(req.BCC)) == 0 ||
+		(strings.TrimSpace(req.BodyText) == "" && strings.TrimSpace(req.BodyHTML) == "") {
+		return nil, fmt.Errorf("%w: recipient and body are required", ErrInvalidRequest)
 	}
 	if err := s.waitForToken(ctx, account); err != nil {
 		return nil, err
@@ -122,7 +118,7 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	if err != nil {
 		return nil, err
 	}
-	inReplyTo, references := s.resolveReplyHeaders(ctx, userID, req.InReplyToMessageID)
+	inReplyTo, references, orig := s.resolveReplyHeaders(ctx, userID, req.InReplyToMessageID)
 	msg, messageID, err := s.buildMessage(account, req, inReplyTo, references)
 	if err != nil {
 		return nil, err
@@ -134,20 +130,15 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	if err := s.submit(ctx, account, credential, msg); err != nil {
 		return nil, err
 	}
-	result := &SendResult{
-		MessageID:     messageID,
-		Raw:           raw.Bytes(),
-		SkippedAppend: ShouldSkipImapAppend(account.ProviderCode, account.SMTPHost),
-	}
 	if req.InReplyToMessageID != "" {
-		if s.marker != nil {
-			if err := s.marker.ApplyBatchAction(ctx, userID, []string{req.InReplyToMessageID}, actionMarkAnswered, ""); err != nil {
-				return nil, fmt.Errorf("smtpengine: mark message %s answered: %w", req.InReplyToMessageID, err)
-			}
+		if err := s.markAnswered(ctx, userID, req.InReplyToMessageID, orig); err != nil {
+			return nil, fmt.Errorf("smtpengine: mark message %s answered: %w", req.InReplyToMessageID, err)
 		}
-		result.AnsweredMessageID = req.InReplyToMessageID
 	}
-	return result, nil
+	return &SendResult{
+		MessageID: messageID, AnsweredMessageID: req.InReplyToMessageID,
+		Raw: raw.Bytes(), SkippedAppend: ShouldSkipImapAppend(account.ProviderCode, account.SMTPHost),
+	}, nil
 }
 
 func (s *Sender) credential(account *repository.Account) (string, error) {
@@ -181,9 +172,7 @@ func (s *Sender) buildMessage(account *repository.Account, req SendRequest, inRe
 	for _, grp := range []struct {
 		vals []string
 		fn   func(...string) error
-	}{
-		{req.To, msg.To}, {req.CC, msg.Cc}, {req.BCC, msg.Bcc},
-	} {
+	}{{req.To, msg.To}, {req.CC, msg.Cc}, {req.BCC, msg.Bcc}} {
 		if addrs := trimAll(grp.vals); len(addrs) > 0 {
 			if err := grp.fn(addrs...); err != nil {
 				return nil, "", fmt.Errorf("%w: recipient address: %v", ErrInvalidRequest, err)
@@ -192,11 +181,7 @@ func (s *Sender) buildMessage(account *repository.Account, req SendRequest, inRe
 	}
 	msg.Subject(req.Subject)
 	msg.SetMessageIDWithValue(messageID)
-	if s.Now != nil {
-		msg.SetDateWithValue(s.Now())
-	} else {
-		msg.SetDateWithValue(time.Now())
-	}
+	msg.SetDateWithValue(s.now())
 	msg.SetGenHeader(mail.HeaderXMailer, "Unifold")
 	if inReplyTo != "" {
 		msg.SetGenHeader(mail.HeaderInReplyTo, inReplyTo)
@@ -209,50 +194,71 @@ func (s *Sender) buildMessage(account *repository.Account, req SendRequest, inRe
 	return msg, messageID, nil
 }
 
-func (s *Sender) resolveReplyHeaders(ctx context.Context, userID, replyToID string) (string, string) {
-	replyToID = strings.Trim(strings.TrimSpace(replyToID), "<>")
-	if replyToID == "" {
-		return "", ""
+func (s *Sender) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
 	}
+	return time.Now()
+}
+func (s *Sender) resolveReplyHeaders(ctx context.Context, userID, replyToID string) (string, string, *repository.MessageHeader) {
+	if replyToID = strings.Trim(strings.TrimSpace(replyToID), "<>"); replyToID == "" {
+		return "", "", nil
+	}
+	fallback := "<" + replyToID + ">"
 	for _, candidate := range []any{s.accounts, s.marker} {
 		if g, ok := candidate.(MessageGetter); ok && g != nil {
 			if orig, err := g.GetMessage(ctx, userID, replyToID); err == nil && orig != nil {
 				if rfcID := strings.Trim(strings.TrimSpace(orig.MessageID), "<>"); rfcID != "" {
-					bracketed := "<" + rfcID + ">"
-					refs := strings.TrimSpace(orig.ReferencesHeader)
+					b, refs := "<"+rfcID+">", strings.TrimSpace(orig.ReferencesHeader)
 					if refs == "" {
-						return bracketed, bracketed
+						return b, b, orig
 					}
 					if !strings.Contains(refs, rfcID) {
-						refs += " " + bracketed
+						refs += " " + b
 					}
-					return bracketed, refs
+					return b, refs, orig
 				}
+				return fallback, fallback, orig
 			}
 		}
 	}
-	return "<" + replyToID + ">", "<" + replyToID + ">"
+	return fallback, fallback, nil
 }
 
+func (s *Sender) markAnswered(ctx context.Context, userID, replyToID string, orig *repository.MessageHeader) error {
+	if s.marker == nil {
+		return nil
+	}
+	if err := s.marker.ApplyBatchAction(ctx, userID, []string{replyToID}, actionMarkAnswered, ""); err == nil || !errors.Is(err, repository.ErrInvalidArgument) {
+		return err
+	}
+	if orig != nil {
+		if u, ok := s.marker.(flagBatchUpdater); ok {
+			change := repository.UIDFlagUpdate{UID: orig.RemoteUID, IsRead: true, IsStarred: orig.IsStarred, IsAnswered: true, ModSeq: orig.ModSeq}
+			if err := u.UpdateMessageFlagsBatch(ctx, userID, orig.FolderID, []repository.UIDFlagUpdate{change}); err != nil {
+				return err
+			}
+		}
+	}
+	return s.marker.ApplyBatchAction(ctx, userID, []string{replyToID}, repository.ActionMarkRead, "")
+}
 func (s *Sender) submit(ctx context.Context, account *repository.Account, credential string, msg *mail.Msg) error {
-	timeout := s.Timeout
+	timeout, send := s.Timeout, s.SendFunc
 	if timeout <= 0 {
 		timeout = DefaultSendTimeout
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	send := s.SendFunc
 	if send == nil {
 		send = dialAndSend
 	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	if err := send(ctx, account, credential, msg); err != nil {
 		return fmt.Errorf("smtpengine: send via %s: %w", account.SMTPHost, err)
 	}
 	return nil
 }
 
-func trimAll(values []string) []string {
-	out := make([]string, 0, len(values))
+func trimAll(values []string) (out []string) {
 	for _, value := range values {
 		if trimmed := strings.TrimSpace(value); trimmed != "" {
 			out = append(out, trimmed)
@@ -262,12 +268,11 @@ func trimAll(values []string) []string {
 }
 
 func dialAndSend(ctx context.Context, account *repository.Account, credential string, msg *mail.Msg) error {
-	host := strings.TrimSpace(account.SMTPHost)
+	host, port, username := strings.TrimSpace(account.SMTPHost), max(account.SMTPPort, 0), strings.TrimSpace(account.SMTPUsername)
 	if host == "" {
 		return fmt.Errorf("%w: account %s has no SMTP host", ErrInvalidRequest, account.ID)
 	}
-	port, username := account.SMTPPort, strings.TrimSpace(account.SMTPUsername)
-	if port <= 0 {
+	if port == 0 {
 		port = 465
 	}
 	if username == "" {
@@ -275,8 +280,7 @@ func dialAndSend(ctx context.Context, account *repository.Account, credential st
 	}
 	opts := []mail.Option{
 		mail.WithPort(port), mail.WithTimeout(DefaultSendTimeout),
-		mail.WithUsername(username), mail.WithPassword(credential),
-		mail.WithSMTPAuth(mail.SMTPAuthPlain),
+		mail.WithUsername(username), mail.WithPassword(credential), mail.WithSMTPAuth(mail.SMTPAuthPlain),
 		mail.WithTLSConfig(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}),
 	}
 	switch strings.ToLower(strings.TrimSpace(account.SMTPSecurity)) {
@@ -311,19 +315,15 @@ func (b *tokenBucket) take(now time.Time) bool {
 }
 
 func (s *Sender) waitForToken(ctx context.Context, account *repository.Account) error {
-	now, limit := time.Now, s.RateLimit
-	if s.Now != nil {
-		now = s.Now
+	limit, wait := s.RateLimit, DefaultRateWait
+	if s.RateWait > 0 {
+		wait = s.RateWait
 	}
 	if limit <= 0 && rateLimitedProviders[strings.ToLower(strings.TrimSpace(account.ProviderCode))] {
 		limit = DefaultRateLimit
 	}
 	if limit <= 0 {
 		return nil
-	}
-	wait := max(s.RateWait, time.Duration(0))
-	if wait == 0 {
-		wait = DefaultRateWait
 	}
 	s.mu.Lock()
 	if s.buckets == nil {
@@ -335,8 +335,8 @@ func (s *Sender) waitForToken(ctx context.Context, account *repository.Account) 
 		s.buckets[account.ID] = bucket
 	}
 	s.mu.Unlock()
-	for deadline := now().Add(wait); !bucket.take(now()); {
-		if now().After(deadline) {
+	for deadline := s.now().Add(wait); !bucket.take(s.now()); {
+		if s.now().After(deadline) {
 			return fmt.Errorf("%w: account %s allows %d messages per minute", ErrRateLimited, account.ID, limit)
 		}
 		select {

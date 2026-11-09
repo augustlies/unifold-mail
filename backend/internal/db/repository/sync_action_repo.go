@@ -15,7 +15,6 @@ const (
 	ActionMarkUnread        = "MARK_UNREAD"
 	ActionStar              = "STAR"
 	ActionUnstar            = "UNSTAR"
-	ActionMarkAnswered      = "MARK_ANSWERED"
 	ActionArchive           = "ARCHIVE"
 	ActionTrash             = "TRASH"
 	ActionMove              = "MOVE"

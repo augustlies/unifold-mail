@@ -215,7 +215,6 @@ func TestMoveFallbackProfiles(t *testing.T) {
 				target string
 			}{
 				{ids[:1], repository.ActionMarkRead, ""},
-				{ids[:1], repository.ActionMarkAnswered, ""},
 				{ids[1:2], repository.ActionStar, ""},
 				{ids[2:], repository.ActionArchive, archive.ID},
 			} {
@@ -223,10 +222,10 @@ func TestMoveFallbackProfiles(t *testing.T) {
 					t.Fatalf("ApplyBatchAction %s: %v", op.action, err)
 				}
 			}
-			if done := f.runActions(t); done != 4 || len(f.pendingActions(t)) != 0 {
+			if done := f.runActions(t); done != 3 || len(f.pendingActions(t)) != 0 {
 				t.Fatalf("delivered %d actions, pending %+v", done, f.pendingActions(t))
 			}
-			if !f.hasRemoteFlag(t, "INBOX", uids[0], `\Seen`) || !f.hasRemoteFlag(t, "INBOX", uids[0], `\Answered`) || !f.hasRemoteFlag(t, "INBOX", uids[1], `\Flagged`) {
+			if !f.hasRemoteFlag(t, "INBOX", uids[0], `\Seen`) || !f.hasRemoteFlag(t, "INBOX", uids[1], `\Flagged`) {
 				t.Fatalf("remote flags not synced on INBOX")
 			}
 			if len(f.remoteUIDs(t, "Archive")) != 1 || len(f.remoteUIDs(t, "INBOX")) != 2 {
@@ -324,7 +323,8 @@ func TestMoveFallbackDeletePermanently(t *testing.T) {
 	}
 }
 
-// TestMoveFallbackFailureAndIsolation checks failed action retry and isolation.
+// TestMoveFallbackFailureAndIsolation checks that a rejected remote write is
+// recorded as failed with retry_count=1 and that another tenant is rejected.
 func TestMoveFallbackFailureAndIsolation(t *testing.T) {
 	ctx := context.Background()
 	f := newMoveFixture(t, fakemail.Config{})
