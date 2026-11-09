@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import type { Account, Folder, MessageList, MessageSummary, UnifoldClient } from '@unifold/shared'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { InboxPage } from './InboxPage'
+
+const NOW = Math.floor(Date.now() / 1000)
+
+function account(id: string, email: string, color: string): Account {
+  return {
+    id, user_id: 'u1', email_address: email, display_name: email, color, provider_code: 'custom',
+    auth_type: 'password', imap_host: 'imap.example.test', imap_port: 993, imap_security: 'tls',
+    imap_username: email, send_imap_id: false, receive_only: false, smtp_host: '', smtp_port: 465,
+    smtp_security: 'tls', smtp_username: '', key_version: 1, sync_days: 30, sync_enabled: true,
+    status: 'active', last_error: '', last_synced_at: NOW, created_at: NOW, updated_at: NOW,
+  }
+}
+
+function folder(id: string, accountId: string, role: Folder['role'], name: string, unread: number): Folder {
+  return {
+    id, user_id: 'u1', account_id: accountId, remote_name: name, display_name: name, role,
+    sync_enabled: true, uid_validity: 1, uid_next: 10, highest_modseq: 10,
+    unread_count: unread, total_count: 10, created_at: NOW, updated_at: NOW,
+  }
+}
+
+const ACCOUNTS = [account('acc-1', 'me@gmail.com', '#EA4335'), account('acc-2', 'me@school.edu.cn', '#3B82F6')]
+
+/** 一封同时出现在两个邮箱的转发邮件：去重后只返回一条代表记录。 */
+const DEDUPED: MessageSummary = {
+  id: 'msg-1', user_id: 'u1', account_id: 'acc-1', folder_id: 'f-1', remote_uid: 7, modseq: 3,
+  message_id: '<invoice-1@school.edu.cn>', x_gm_msgid: '', x_gm_thrid: '', thread_id: 'thr-1',
+  in_reply_to: '', references_header: '', subject: '增值税电子普通发票通知', from_name: '教务处',
+  from_address: 'office@school.edu.cn', to_json: '[]', cc_json: '[]', bcc_json: '[]', reply_to_json: '[]',
+  snippet: '您本学期的学费发票已开具，请查收附件。', body_fetched: false, is_read: false,
+  is_starred: false, is_answered: false, is_draft: false, has_attachments: true,
+  attachment_names: '发票.pdf', size_bytes: 2048, sent_at: NOW - 120, received_at: NOW - 120,
+  created_at: NOW, updated_at: NOW,
+  locations: [
+    { account_id: 'acc-1', folder_id: 'f-1', folder_role: 'inbox' },
+    { account_id: 'acc-2', folder_id: 'f-9', folder_role: 'inbox' },
+  ],
+  thread_count: 3,
+}
+
+function page(messages: MessageSummary[], nextCursor = ''): MessageList {
+  return { messages, next_cursor: nextCursor, total: messages.length }
+}
+
+function fakeClient() {
+  return {
+    listAccounts: vi.fn().mockResolvedValue({ accounts: ACCOUNTS, total: ACCOUNTS.length }),
+    listFolders: vi.fn().mockImplementation((accountId: string) => Promise.resolve({
+      folders: accountId === 'acc-1'
+        ? [folder('f-1', 'acc-1', 'inbox', '收件箱', 2), folder('f-2', 'acc-1', 'sent', '已发送', 0)]
+        : [folder('f-9', 'acc-2', 'inbox', '收件箱', 5)],
+      total: 2,
+    })),
+    listMessages: vi.fn().mockResolvedValue(page([DEDUPED])),
+    syncAccount: vi.fn().mockResolvedValue({
+      account_id: 'acc-1', status: 'ok', message: '同步完成', synced: true, started_at: NOW,
+    }),
+  }
+}
+
+type FakeClient = ReturnType<typeof fakeClient>
+
+function renderPage(client: FakeClient) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <InboxPage client={client as unknown as UnifoldClient} />
+    </QueryClientProvider>,
+  )
+}
+
+function lastParams(client: FakeClient): Record<string, unknown> {
+  const calls = client.listMessages.mock.calls
+  return (calls[calls.length - 1] as unknown[])[0] as Record<string, unknown>
+}
+
+afterEach(cleanup)
+
+describe('InboxPage 左侧导航与去重会话列表', () => {
+  it('默认展示所有收件箱，并列出聚合视图与每个邮箱的文件夹', async () => {
+    const client = fakeClient()
+    renderPage(client)
+
+    expect(await screen.findByText('所有收件箱')).toBeTruthy()
+    expect(screen.getByText('星标邮件')).toBeTruthy()
+    expect(screen.getByText('废纸篓')).toBeTruthy()
+    expect(await screen.findByText('me@gmail.com')).toBeTruthy()
+    expect(await screen.findByText('me@school.edu.cn')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '已发送 sent' })).toBeTruthy()
+
+    await waitFor(() => expect(client.listFolders).toHaveBeenCalledWith('acc-1'))
+    expect(client.listFolders).toHaveBeenCalledWith('acc-2')
+    expect(lastParams(client)).toMatchObject({ accountId: 'all', folderRole: 'inbox' })
+  })
+
+  it('去重邮件只显示一条，并带颜色胶囊、会话封数与附件图标', async () => {
+    renderPage(fakeClient())
+
+    expect(await screen.findByText('增值税电子普通发票通知')).toBeTruthy()
+    expect(screen.getAllByText('增值税电子普通发票通知')).toHaveLength(1)
+    expect(screen.getByText('您本学期的学费发票已开具，请查收附件。')).toBeTruthy()
+    expect(screen.getByText('[3]')).toBeTruthy()
+    expect(screen.getByLabelText('含附件')).toBeTruthy()
+
+    const pills = screen.getAllByTestId('location-pill')
+    expect(pills).toHaveLength(2)
+    expect(pills[0]?.textContent).toContain('me@gmail.com · 收件箱')
+    expect(pills[1]?.textContent).toContain('me@school.edu.cn · 收件箱')
+    expect(within(pills[0] as HTMLElement).getByText('me@gmail.com · 收件箱')).toBeTruthy()
+  })
+
+  it('点击某个邮箱的文件夹后按该邮箱与文件夹重新查询', async () => {
+    const client = fakeClient()
+    renderPage(client)
+
+    const sent = await screen.findByRole('button', { name: '已发送 sent' })
+    await waitFor(() => expect(client.listFolders).toHaveBeenCalledWith('acc-1'))
+    fireEvent.click(sent)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    const nav = document.querySelector('nav[aria-label="邮箱导航"]') as HTMLElement
+    const pressed = Array.from(nav.querySelectorAll('button[aria-pressed="true"]')).map((b) => b.textContent)
+    console.log('DEBUG901', JSON.stringify(pressed))
+    console.log('DEBUG1036', JSON.stringify(client.listMessages.mock.calls))
+
+    await waitFor(() => expect(lastParams(client)).toMatchObject({
+      accountId: 'acc-1', folderRole: 'sent', folderId: 'f-2',
+    }))
+    expect(sent.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('点击聚合视图「星标邮件」切回跨邮箱视图', async () => {
+    const client = fakeClient()
+    renderPage(client)
+
+    fireEvent.click(await screen.findByRole('button', { name: /星标邮件/ }))
+
+    await waitFor(() => expect(lastParams(client)).toMatchObject({
+      accountId: 'all', folderRole: 'starred',
+    }))
+  })
+
+  it('手动刷新按钮调用 syncAccount 并提示同步结果', async () => {
+    const client = fakeClient()
+    renderPage(client)
+
+    fireEvent.click(await screen.findByRole('button', { name: '刷新 me@gmail.com' }))
+
+    await waitFor(() => expect(client.syncAccount).toHaveBeenCalledWith('acc-1'))
+    expect(await screen.findByText('同步完成')).toBeTruthy()
+  })
+
+  it('输入 2 字词「发票」搜索，再点击按钮触发 remote=true 远端穿透', async () => {
+    const client = fakeClient()
+    renderPage(client)
+
+    const input = await screen.findByLabelText('搜索邮件')
+    fireEvent.change(input, { target: { value: '发票' } })
+    fireEvent.click(screen.getByRole('button', { name: '搜索' }))
+
+    await waitFor(() => expect(lastParams(client)).toMatchObject({ q: '发票' }))
+    expect(lastParams(client).remote).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('button', { name: '未找到？点击穿透搜索远端服务器历史邮件' }))
+
+    await waitFor(() => expect(lastParams(client)).toMatchObject({ q: '发票', remote: true }))
+    expect(screen.getByRole('button', { name: '已穿透远端搜索' })).toBeTruthy()
+  })
+
+  it('勾选「只看未读」后请求带上 unreadOnly', async () => {
+    const client = fakeClient()
+    renderPage(client)
+
+    fireEvent.click(await screen.findByLabelText('只看未读'))
+
+    await waitFor(() => expect(lastParams(client)).toMatchObject({ unreadOnly: true }))
+  })
+
+  it('点击会话后在右侧详情插槽展示选中的 thread_id', async () => {
+    renderPage(fakeClient())
+
+    fireEvent.click(await screen.findByText('增值税电子普通发票通知'))
+
+    const detail = screen.getByLabelText('邮件详情')
+    expect(within(detail).getByText('已选中会话')).toBeTruthy()
+    expect(within(detail).getByText('thr-1')).toBeTruthy()
+  })
+
+  it('存在 next_cursor 时「加载更多」用游标请求下一页', async () => {
+    const client = fakeClient()
+    client.listMessages
+      .mockResolvedValueOnce(page([DEDUPED], 'cursor-2'))
+      .mockResolvedValueOnce(page([{ ...DEDUPED, id: 'msg-2', thread_id: 'thr-2', subject: '第二封' }]))
+    renderPage(client)
+
+    fireEvent.click(await screen.findByRole('button', { name: '加载更多' }))
+
+    await waitFor(() => expect(lastParams(client)).toMatchObject({ cursor: 'cursor-2' }))
+    expect(await screen.findByText('第二封')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '加载更多' })).toBeNull()
+  })
+})
