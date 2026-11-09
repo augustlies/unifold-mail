@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
@@ -244,3 +246,32 @@ func TestSearchRemoteSubjectFallback(t *testing.T) {
 		t.Fatalf("expected Special Report from remote search, got %v (err=%v)", subjects(result2.Messages), err)
 	}
 }
+
+// TestSyncBuildRemoteRowEpochAndPre1970Times proves buildRemoteRow uses IsZero()
+// instead of <= 0 for fallback checks, preserving Unix Epoch and pre-1970 timestamps.
+func TestSyncBuildRemoteRowEpochAndPre1970Times(t *testing.T) {
+	epoch := time.Unix(0, 0).UTC()
+	pre1970 := time.Date(1969, 12, 31, 12, 0, 0, 0, time.UTC)
+
+	r1 := buildRemoteRow("acc-1", "fld-1", &imapclient.FetchMessageBuffer{
+		UID: 1, InternalDate: epoch, Envelope: &imap.Envelope{Date: pre1970},
+	})
+	if r1.ReceivedAt != 0 || r1.SentAt != pre1970.UnixMilli() {
+		t.Fatalf("r1 got recv=%d sent=%d, want 0/%d", r1.ReceivedAt, r1.SentAt, pre1970.UnixMilli())
+	}
+
+	r2 := buildRemoteRow("acc-1", "fld-1", &imapclient.FetchMessageBuffer{
+		UID: 2, Envelope: &imap.Envelope{Date: epoch},
+	})
+	if r2.ReceivedAt != 0 || r2.SentAt != 0 {
+		t.Fatalf("r2 got recv=%d sent=%d, want 0/0", r2.ReceivedAt, r2.SentAt)
+	}
+
+	r3 := buildRemoteRow("acc-1", "fld-1", &imapclient.FetchMessageBuffer{
+		UID: 3, InternalDate: pre1970, Envelope: &imap.Envelope{},
+	})
+	if r3.ReceivedAt != pre1970.UnixMilli() || r3.SentAt != pre1970.UnixMilli() {
+		t.Fatalf("r3 got recv=%d sent=%d, want %d", r3.ReceivedAt, r3.SentAt, pre1970.UnixMilli())
+	}
+}
+

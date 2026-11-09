@@ -221,14 +221,15 @@ func (s *WorkerRemoteSearcher) storeRemoteBuffer(ctx context.Context, userID, ac
 	}
 	return stored, s.Repo.ReplaceMessageAttachments(ctx, userID, stored.ID, records)
 }
-
 // buildRemoteRow maps one FETCH buffer onto a messages row.
 func buildRemoteRow(accountID, folderID string, buf *imapclient.FetchMessageBuffer) repository.MessageHeader {
-	receivedAt := buf.InternalDate.UnixMilli()
 	row := repository.MessageHeader{
 		AccountID: accountID, FolderID: folderID, RemoteUID: int64(buf.UID),
 		ModSeq: int64(buf.ModSeq), SizeBytes: buf.RFC822Size,
-		SentAt: receivedAt, ReceivedAt: receivedAt,
+	}
+	hasInternal, hasEnvDate := !buf.InternalDate.IsZero(), false
+	if hasInternal {
+		row.ReceivedAt = buf.InternalDate.UnixMilli()
 	}
 	for _, flag := range buf.Flags {
 		switch strings.ToLower(string(flag)) {
@@ -255,16 +256,16 @@ func buildRemoteRow(accountID, folderID string, buf *imapclient.FetchMessageBuff
 		row.ToJSON, row.CcJSON = remoteAddrJSON(env.To), remoteAddrJSON(env.Cc)
 		row.BccJSON, row.ReplyToJSON = remoteAddrJSON(env.Bcc), remoteAddrJSON(env.ReplyTo)
 		if !env.Date.IsZero() {
-			row.SentAt = env.Date.UnixMilli()
-			if row.ReceivedAt <= 0 {
+			row.SentAt, hasEnvDate = env.Date.UnixMilli(), true
+			if !hasInternal {
 				row.ReceivedAt = row.SentAt
 			}
 		}
 	}
-	if row.ReceivedAt <= 0 {
+	if !hasInternal && !hasEnvDate {
 		row.ReceivedAt = time.Now().UnixMilli()
 	}
-	if row.SentAt <= 0 {
+	if !hasEnvDate {
 		row.SentAt = row.ReceivedAt
 	}
 	for _, sec := range buf.BodySection {
@@ -297,7 +298,6 @@ func applyRemoteHeaderFields(row *repository.MessageHeader, raw []byte) {
 		}
 	}
 }
-
 func remoteAddrJSON(addrs []imap.Address) string {
 	type item struct {
 		Name    string `json:"name"`

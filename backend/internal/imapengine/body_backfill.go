@@ -115,8 +115,12 @@ func plainTextPart(bs imap.BodyStructure) (BodyPart, bool) {
 // messageHeader maps the FETCH envelope onto a fetchedHeader; ReceivedAt uses
 // INTERNALDATE while SentAt uses Envelope.Date.
 func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHeader {
-	header := fetchedHeader{MessageHeader: MessageHeader{ReceivedAt: buf.InternalDate.UnixMilli()}}
-	header.SentAt = header.ReceivedAt
+	var header fetchedHeader
+	hasInternalDate := !buf.InternalDate.IsZero()
+	if hasInternalDate {
+		header.ReceivedAt = buf.InternalDate.UnixMilli()
+	}
+	hasEnvDate := false
 	if env := buf.Envelope; env != nil {
 		header.Subject = env.Subject
 		header.MessageID = NormalizeMessageID(env.MessageID)
@@ -128,15 +132,16 @@ func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHe
 		header.ReplyToJSON = addressJSON(env.ReplyTo)
 		if !env.Date.IsZero() {
 			header.SentAt = env.Date.UnixMilli()
-			if header.ReceivedAt <= 0 {
+			hasEnvDate = true
+			if !hasInternalDate {
 				header.ReceivedAt = header.SentAt
 			}
 		}
 	}
-	if header.ReceivedAt <= 0 {
+	if !hasInternalDate && !hasEnvDate {
 		header.ReceivedAt = w.now().UnixMilli()
 	}
-	if header.SentAt <= 0 {
+	if !hasEnvDate {
 		header.SentAt = header.ReceivedAt
 	}
 	for _, section := range buf.BodySection {
