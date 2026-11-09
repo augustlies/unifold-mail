@@ -164,7 +164,16 @@ func (r *Repository) InsertMessage(ctx context.Context, userID string, msg Messa
 	if err != nil {
 		return nil, fmt.Errorf("repository: insert message: %w", err)
 	}
-	return r.getMessageByFolderUID(ctx, userID, msg.FolderID, msg.RemoteUID)
+	stored, err := r.getMessageByFolderUID(ctx, userID, msg.FolderID, msg.RemoteUID)
+	if err != nil {
+		return nil, err
+	}
+	if !stored.BodyFetched {
+		if err := r.indexMessageEnvelopeFTS(ctx, userID, stored.ID); err != nil {
+			return nil, err
+		}
+	}
+	return stored, nil
 }
 
 // GetMessage returns one message of userID.

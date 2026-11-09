@@ -9,10 +9,12 @@
 package search
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -46,6 +48,7 @@ var ErrInvalidSearch = errors.New("search: invalid request")
 type SearchRequest struct {
 	Query      string
 	AccountID  string
+	FolderID   string
 	FolderRole string
 	UnreadOnly bool
 	// SinceMillis and UntilMillis bound received_at; zero means "no bound".
@@ -179,11 +182,18 @@ func (e *Engine) filterClause(userID string, req SearchRequest) (string, []any, 
 		clauses = append(clauses, "m.account_id = ?")
 		args = append(args, accountID)
 	}
+	if folderID := strings.TrimSpace(req.FolderID); folderID != "" {
+		clauses = append(clauses, "m.folder_id = ?")
+		args = append(args, folderID)
+	}
 	role := strings.ToLower(strings.TrimSpace(req.FolderRole))
 	switch role {
 	case "":
-		// The unified view hides the folders a user does not want in a list.
-		clauses = append(clauses, "f.role NOT IN ('trash', 'junk', 'drafts')")
+		// The unified view hides the folders a user does not want in a list,
+		// unless a concrete folder was requested.
+		if strings.TrimSpace(req.FolderID) == "" {
+			clauses = append(clauses, "f.role NOT IN ('trash', 'junk', 'drafts')")
+		}
 	case repository.RoleStarred:
 		clauses = append(clauses, "m.is_starred = 1", "f.role NOT IN ('trash', 'junk')")
 	case "inbox", "sent", "drafts", "trash", "junk", "archive", "all", "important", "custom":
@@ -272,6 +282,13 @@ func groupHits(hits []hit) (map[string]repository.MessageSummary, []string) {
 			roles[h.key] = h.location.FolderRole
 		}
 	}
+	slices.SortStableFunc(order, func(a, b string) int {
+		ga, gb := groups[a], groups[b]
+		if c := cmp.Compare(gb.ReceivedAt, ga.ReceivedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(gb.ID, ga.ID)
+	})
 	return groups, order
 }
 

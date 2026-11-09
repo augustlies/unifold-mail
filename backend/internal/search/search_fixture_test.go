@@ -19,10 +19,7 @@ import (
 	"github.com/unifold-project/unifold/backend/pkg/fakemail"
 )
 
-// searchFixture is one migrated database with two mailboxes of one user, plus a
-// fake IMAP server for the remote pass. It reproduces the layout the search
-// tests need: a Gmail account whose invoice sits in INBOX and in two label
-// folders, and a school account holding a contract.
+// searchFixture is one migrated database with two mailboxes of one user and a fake IMAP server.
 type searchFixture struct {
 	repo      *repository.Repository
 	db        *sql.DB
@@ -38,7 +35,6 @@ type searchFixture struct {
 	nowMillis int64
 }
 
-// gbkInvoiceSubject is the GBK encoded-word of 增值税电子普通发票通知.
 const gbkInvoiceSubject = "=?GBK?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?="
 
 func newSearchFixture(t *testing.T) *searchFixture {
@@ -272,6 +268,82 @@ func TestSyncBuildRemoteRowEpochAndPre1970Times(t *testing.T) {
 	})
 	if r3.ReceivedAt != pre1970.UnixMilli() || r3.SentAt != pre1970.UnixMilli() {
 		t.Fatalf("r3 got recv=%d sent=%d, want %d", r3.ReceivedAt, r3.SentAt, pre1970.UnixMilli())
+	}
+}
+
+// TestSearchEnvelopeFTSAndCleanRecipients proves that body_fetched=0 messages are
+// indexed in FTS5 on InsertMessage and JSON keys do not pollute to_text.
+func TestSearchEnvelopeFTSAndCleanRecipients(t *testing.T) {
+	ctx := context.Background()
+	f := newSearchFixture(t)
+	f.insert(t, repository.MessageHeader{
+		AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 50,
+		MessageID: "unfetched@example.com", Subject: "季度财务审计报告",
+		FromName: "王会计", FromAddress: "audit@corp.example",
+		ToJSON:  `[{"name":"李总监","address":"director@corp.example"}]`,
+		Snippet: "请查阅本季度核心经营指标摘要",
+	})
+	for _, q := range []string{"财务审计", "王会计", "李总监", "核心经营指标"} {
+		res, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: q})
+		if err != nil || res.Engine != "fts" || !contains(res.Messages, "季度财务审计报告") {
+			t.Fatalf("query %q should hit unfetched envelope via fts, got %v (err=%v)", q, subjects(res.Messages), err)
+		}
+	}
+	for _, bogus := range []string{"address", "name"} {
+		res, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: bogus})
+		if err != nil || len(res.Messages) != 0 {
+			t.Fatalf("JSON key %q must not match recipient field, got %v (err=%v)", bogus, subjects(res.Messages), err)
+		}
+	}
+}
+
+// TestSearchShortWildcardEscapeAndFolderIDFilter proves short queries escape LIKE
+// wildcards, FolderID restricts results, and groupHits re-orders representatives.
+func TestSearchShortWildcardEscapeAndFolderIDFilter(t *testing.T) {
+	ctx := context.Background()
+	f := newSearchFixture(t)
+	seedLocalMail(t, f)
+	trashID := f.addFolder(t, f.gmailID, "[Gmail]/Trash", "trash")
+	f.insertWithBody(t, repository.MessageHeader{
+		AccountID: f.gmailID, FolderID: trashID, RemoteUID: 1,
+		MessageID: "trash-note@example.com", Subject: "已删除归档备忘录",
+		Snippet: "折扣率 50% 明细_v1",
+	}, "归档备忘录正文")
+
+	for _, wildcard := range []string{"%", "_"} {
+		res, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: wildcard})
+		if err != nil || len(res.Messages) != 0 {
+			t.Fatalf("wildcard %q must not match general mail, got %v (err=%v)", wildcard, subjects(res.Messages), err)
+		}
+	}
+	inTrash, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: "0%", FolderID: trashID})
+	if err != nil || len(inTrash.Messages) != 1 || inTrash.Messages[0].Subject != "已删除归档备忘录" {
+		t.Fatalf("FolderID trash search = %v (err=%v)", subjects(inTrash.Messages), err)
+	}
+	inWork, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{
+		Query: "电子普通发票", FolderID: f.workID, Dedup: new(bool),
+	})
+	if err != nil || len(inWork.Messages) != 1 || inWork.Messages[0].FolderID != f.workID {
+		t.Fatalf("FolderID work search = %+v (err=%v)", inWork.Messages, err)
+	}
+
+	// Verify groupHits re-orders representatives by received_at DESC when a newer
+	// non-inbox copy is replaced by an older inbox copy.
+	f.insert(t, repository.MessageHeader{
+		AccountID: f.gmailID, FolderID: f.workID, RemoteUID: 60,
+		MessageID: "reord-a@example.com", Subject: "专项进度通报 A", ReceivedAt: f.nowMillis + 3000,
+	})
+	f.insert(t, repository.MessageHeader{
+		AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 61,
+		MessageID: "reord-b@example.com", Subject: "专项进度通报 B", ReceivedAt: f.nowMillis + 2000,
+	})
+	f.insert(t, repository.MessageHeader{
+		AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 62,
+		MessageID: "reord-a@example.com", Subject: "专项进度通报 A", ReceivedAt: f.nowMillis + 1000,
+	})
+	reord, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: "专项进度通报"})
+	if err != nil || len(reord.Messages) != 2 || reord.Messages[0].Subject != "专项进度通报 B" {
+		t.Fatalf("reordered search = %v (err=%v), want [专项进度通报 B, 专项进度通报 A]", subjects(reord.Messages), err)
 	}
 }
 

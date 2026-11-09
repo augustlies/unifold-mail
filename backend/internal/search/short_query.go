@@ -70,7 +70,8 @@ func (e *Engine) searchShort(ctx context.Context, userID string, req SearchReque
 	if err != nil {
 		return nil, err
 	}
-	pat := "%" + query + "%"
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
+	pat := "%" + escaped + "%"
 	sqlMatched, err := e.queryShortSQL(ctx, where, args, pat)
 	if err != nil {
 		return nil, err
@@ -98,7 +99,7 @@ func (e *Engine) queryShortSQL(ctx context.Context, where string, args []any, pa
 	rows, err := e.db.QueryContext(ctx,
 		`SELECT `+shortQueryColumns+` FROM messages m
 		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
-		 WHERE `+where+` AND (m.subject LIKE ? OR m.from_name LIKE ? OR m.from_address LIKE ? OR m.snippet LIKE ? OR m.attachment_names LIKE ?)
+		 WHERE `+where+` AND (m.subject LIKE ? ESCAPE '\' OR m.from_name LIKE ? ESCAPE '\' OR m.from_address LIKE ? ESCAPE '\' OR m.snippet LIKE ? ESCAPE '\' OR m.attachment_names LIKE ? ESCAPE '\')
 		 ORDER BY m.received_at DESC, m.id DESC
 		 LIMIT ?`, all...)
 	if err != nil {
