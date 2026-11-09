@@ -53,6 +53,8 @@ type Options struct {
 	// Events is the real-time bus behind GET /api/v1/events; nil builds a
 	// private hub, which is what a single-process deployment wants.
 	Events *events.Hub
+	// DraftStore persists compose buffers; nil uses the repository.
+	DraftStore handlers.DraftStore
 }
 
 // New builds the router. It fails fast on unusable security material rather
@@ -84,6 +86,7 @@ func New(opts Options) (http.Handler, error) {
 	attachmentHandler := handlers.NewAttachmentHandler(opts.Repo, authn,
 		folderLister(opts), opts.Syncer, opts.AttachmentStreamer)
 	eventsHandler := handlers.NewEventsHandler(authn, opts.Events)
+	draftHandler := handlers.NewDraftHandler(opts.Repo, authn, draftStore(opts))
 
 	mux := http.NewServeMux()
 	authHandler.RegisterPublic(mux)
@@ -94,7 +97,16 @@ func New(opts Options) (http.Handler, error) {
 	messageHandler.RegisterProtected(mux)
 	attachmentHandler.RegisterProtected(mux)
 	eventsHandler.RegisterProtected(mux)
+	draftHandler.RegisterProtected(mux)
 	return mux, nil
+}
+
+// draftStore returns the injected store, or the repository itself.
+func draftStore(opts Options) handlers.DraftStore {
+	if opts.DraftStore != nil {
+		return opts.DraftStore
+	}
+	return opts.Repo
 }
 
 // mailReader returns the injected reader, or the on-demand body service over
