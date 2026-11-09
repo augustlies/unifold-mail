@@ -33,8 +33,10 @@ type Config struct {
 	RejectAuth  bool   // every LOGIN answers AUTHENTICATIONFAILED
 	NoIDLE      bool   // CAPABILITY omits IDLE, forcing clients to poll
 	NoCondStore bool   // CAPABILITY omits CONDSTORE and QRESYNC
-	QResync     bool   // CAPABILITY advertises QRESYNC alongside CONDSTORE
-	Mailbox     uint32 // message count reported by SELECT; zero means 3
+	QResync       bool   // CAPABILITY advertises QRESYNC alongside CONDSTORE
+	RejectCharset bool   // UID SEARCH rejects CHARSET UTF-8, forcing SUBJECT fallback
+	RejectText    bool   // UID SEARCH rejects TEXT criterion, forcing SUBJECT fallback
+	Mailbox       uint32 // message count reported by SELECT; zero means 3
 	// DropAfter closes the first n accepted IMAP connections right after the
 	// greeting, which is how the reconnect tests inject a network failure.
 	DropAfter int

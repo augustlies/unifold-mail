@@ -200,6 +200,8 @@ func (m *mailboxStore) search(name, criteria string) []uint32 {
 	}
 	since := parseSince(criteria)
 	minUID, maxUID, hasUID := parseSearchUIDRange(criteria)
+	textTerm := parseSearchKeyword(criteria, "TEXT")
+	subjTerm := parseSearchKeyword(criteria, "SUBJECT")
 	uids := make([]uint32, 0, len(box.Messages))
 	for _, msg := range box.Messages {
 		if since != "" && !dateOnOrAfter(msg.Date, since) {
@@ -208,10 +210,50 @@ func (m *mailboxStore) search(name, criteria string) []uint32 {
 		if hasUID && (msg.UID < minUID || (maxUID > 0 && msg.UID > maxUID)) {
 			continue
 		}
+		if textTerm != "" && !messageContainsTerm(*msg, textTerm, true) {
+			continue
+		}
+		if subjTerm != "" && !messageContainsTerm(*msg, subjTerm, false) {
+			continue
+		}
 		uids = append(uids, msg.UID)
 	}
 	sort.Slice(uids, func(i, j int) bool { return uids[i] < uids[j] })
 	return uids
+}
+
+func parseSearchKeyword(criteria, key string) string {
+	upper := strings.ToUpper(criteria)
+	marker := strings.ToUpper(key) + " "
+	idx := strings.Index(upper, marker)
+	if idx < 0 {
+		return ""
+	}
+	rest := strings.TrimSpace(criteria[idx+len(marker):])
+	if rest == "" {
+		return ""
+	}
+	if rest[0] == '"' {
+		val, _, ok := parseQuoted(rest)
+		if ok {
+			return val
+		}
+	}
+	if sp := strings.IndexByte(rest, ' '); sp >= 0 {
+		rest = rest[:sp]
+	}
+	return strings.Trim(rest, `"`)
+}
+
+func messageContainsTerm(msg Message, term string, includeRaw bool) bool {
+	needle := strings.ToLower(term)
+	if strings.Contains(strings.ToLower(msg.Subject), needle) {
+		return true
+	}
+	if includeRaw && strings.Contains(strings.ToLower(string(msg.Raw)), needle) {
+		return true
+	}
+	return false
 }
 
 // messages returns the messages of one mailbox whose UID is in the set and

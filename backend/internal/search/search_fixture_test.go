@@ -1,0 +1,246 @@
+package search
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"net"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/unifold-project/unifold/backend/internal/crypto"
+	"github.com/unifold-project/unifold/backend/internal/db"
+	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/imapengine"
+	"github.com/unifold-project/unifold/backend/pkg/fakemail"
+)
+
+// searchFixture is one migrated database with two mailboxes of one user, plus a
+// fake IMAP server for the remote pass. It reproduces the layout the search
+// tests need: a Gmail account whose invoice sits in INBOX and in two label
+// folders, and a school account holding a contract.
+type searchFixture struct {
+	repo      *repository.Repository
+	db        *sql.DB
+	userID    string
+	gmailID   string
+	schoolID  string
+	inboxID   string
+	workID    string
+	sentID    string
+	server    *fakemail.Server
+	manager   *imapengine.AccountConnManager
+	engine    *Engine
+	nowMillis int64
+}
+
+// gbkInvoiceSubject is the GBK encoded-word of 增值税电子普通发票通知.
+const gbkInvoiceSubject = "=?GBK?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?="
+
+func newSearchFixture(t *testing.T) *searchFixture {
+	t.Helper()
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "unifold.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	if err := database.Migrate(ctx); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	repo := repository.New(database.SQLDB())
+	user, err := repo.CreateUser(ctx, "alice", "argon2-hash", repository.RoleMember)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	kek := bytes.Repeat([]byte{7}, crypto.KeySize)
+	gmail := createAccount(t, repo, user.ID, kek, "alice@gmail.com", "gmail")
+	school := createAccount(t, repo, user.ID, kek, "alice@school.edu.cn", "netease")
+
+	f := &searchFixture{repo: repo, db: database.SQLDB(), userID: user.ID,
+		gmailID: gmail.ID, schoolID: school.ID, nowMillis: time.Now().UnixMilli()}
+	f.inboxID = f.addFolder(t, gmail.ID, "INBOX", "inbox")
+	f.workID = f.addFolder(t, gmail.ID, "Work", "custom")
+	f.sentID = f.addFolder(t, gmail.ID, "[Gmail]/Sent Mail", "sent")
+	f.addFolder(t, school.ID, "INBOX", "inbox")
+
+	f.server = newFakeServer(t)
+	f.manager = newManager(t, f.server, user.ID, gmail.ID)
+	f.engine = NewEngine(repo, database.SQLDB())
+	f.engine.Remote = &WorkerRemoteSearcher{Repo: repo,
+		Managers: map[string]*imapengine.AccountConnManager{f.gmailID: f.manager}}
+	return f
+}
+
+// createAccount stores one mailbox with a sealed credential.
+func createAccount(t *testing.T, repo *repository.Repository, userID string, kek []byte, email, provider string) *repository.Account {
+	t.Helper()
+	cred, dek, _, err := crypto.SealCredential(kek, 1, []byte("app-password"))
+	if err != nil {
+		t.Fatalf("SealCredential: %v", err)
+	}
+	account, err := repo.CreateAccount(context.Background(), userID, repository.NewAccount{
+		EmailAddress: email, DisplayName: provider, ProviderCode: provider,
+		IMAPHost: "imap.example.com", IMAPUsername: email, SendIMAPID: true,
+		SMTPHost: "smtp.example.com", SMTPUsername: email, SyncDays: -1,
+		EncryptedCredential: cred, EncryptedDEK: dek, KeyVersion: 1,
+	})
+	if err != nil {
+		t.Fatalf("CreateAccount(%s): %v", email, err)
+	}
+	return account
+}
+
+// addFolder upserts one folder and returns its id.
+func (f *searchFixture) addFolder(t *testing.T, accountID, remoteName, role string) string {
+	t.Helper()
+	folders, err := f.repo.UpsertFolders(context.Background(), f.userID, accountID,
+		[]repository.NewFolder{{RemoteName: remoteName, Role: role, SyncEnabled: true}})
+	if err != nil {
+		t.Fatalf("UpsertFolders(%s): %v", remoteName, err)
+	}
+	for _, folder := range folders {
+		if folder.RemoteName == remoteName {
+			return folder.ID
+		}
+	}
+	t.Fatalf("folder %s was not stored", remoteName)
+	return ""
+}
+
+// insert stores one message envelope and returns the stored row.
+func (f *searchFixture) insert(t *testing.T, msg repository.MessageHeader) *repository.MessageHeader {
+	t.Helper()
+	if msg.ThreadID == "" {
+		msg.ThreadID = "thread-" + msg.Subject
+	}
+	if msg.ReceivedAt == 0 {
+		msg.ReceivedAt = f.nowMillis
+	}
+	stored, err := f.repo.InsertMessage(context.Background(), f.userID, msg)
+	if err != nil {
+		t.Fatalf("InsertMessage(%s): %v", msg.Subject, err)
+	}
+	return stored
+}
+
+// insertWithBody stores one message and its compressed body, which is what the
+// background backfill does in production.
+func (f *searchFixture) insertWithBody(t *testing.T, msg repository.MessageHeader, plain string) *repository.MessageHeader {
+	t.Helper()
+	stored := f.insert(t, msg)
+	if err := f.repo.SaveMessageBody(context.Background(), f.userID, stored.ID, plain, ""); err != nil {
+		t.Fatalf("SaveMessageBody(%s): %v", msg.Subject, err)
+	}
+	return stored
+}
+
+// newFakeServer starts the fake IMAP server the remote pass talks to.
+func newFakeServer(t *testing.T) *fakemail.Server {
+	t.Helper()
+	server, err := fakemail.New(fakemail.Config{Username: "alice@gmail.com", Password: "app-password"})
+	if err != nil {
+		t.Fatalf("fakemail.New: %v", err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	server.AddMailbox("INBOX", nil, 1)
+	return server
+}
+
+// newManager wires an AccountConnManager to the fake listener.
+func newManager(t *testing.T, server *fakemail.Server, userID, accountID string) *imapengine.AccountConnManager {
+	t.Helper()
+	host, portText, err := net.SplitHostPort(server.IMAPAddr())
+	if err != nil {
+		t.Fatalf("split %q: %v", server.IMAPAddr(), err)
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatalf("port %q: %v", portText, err)
+	}
+	manager := imapengine.NewAccountConnManager(imapengine.AccountConnConfig{
+		UserID: userID, AccountID: accountID,
+		EmailAddress: "alice@gmail.com", IMAPHost: host, IMAPPort: port,
+		IMAPSecurity: "none", IMAPUsername: "alice@gmail.com",
+		Credential: "app-password", SendIMAPID: true,
+	}, imapengine.ConnManagerOptions{WorkerIdle: 2 * time.Second})
+	manager.Start()
+	t.Cleanup(func() { _ = manager.Close() })
+	return manager
+}
+
+// subjects returns the subjects of a result, in order.
+func subjects(messages []repository.MessageSummary) []string {
+	out := make([]string, 0, len(messages))
+	for _, msg := range messages {
+		out = append(out, msg.Subject)
+	}
+	return out
+}
+
+// contains reports whether the result holds one message with the subject.
+func contains(messages []repository.MessageSummary, subject string) bool {
+	for _, msg := range messages {
+		if msg.Subject == subject {
+			return true
+		}
+	}
+	return false
+}
+
+// schoolFolderID returns the INBOX folder of the school account.
+func (f *searchFixture) schoolFolderID(t *testing.T) string {
+	t.Helper()
+	folders, err := f.repo.ListFoldersByAccount(context.Background(), f.userID, f.schoolID)
+	if err != nil {
+		t.Fatalf("ListFoldersByAccount: %v", err)
+	}
+	for _, folder := range folders {
+		if folder.RemoteName == "INBOX" {
+			return folder.ID
+		}
+	}
+	t.Fatal("the school INBOX was not stored")
+	return ""
+}
+
+// TestSearchRemoteSubjectFallback verifies that when a server rejects
+// UID SEARCH CHARSET UTF-8, WorkerRemoteSearcher falls back to SEARCH SUBJECT.
+func TestSearchRemoteSubjectFallback(t *testing.T) {
+	ctx := context.Background()
+	f := newSearchFixture(t)
+	srv, err := fakemail.New(fakemail.Config{
+		Username: "alice@gmail.com", Password: "app-password", RejectText: true,
+	})
+	if err != nil {
+		t.Fatalf("fakemail.New: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	srv.AddMailbox("INBOX", nil, 1)
+	srv.AddMessage("INBOX", fakemail.Message{
+		Raw:     []byte("Message-ID: <fallback-2026@example.com>\r\nSubject: Special Report\r\n\r\n"),
+		Subject: "Special Report", From: "Bob <bob@example.com>", To: "alice@gmail.com",
+	})
+	mgr := newManager(t, srv, f.userID, f.gmailID)
+	f.engine.Remote = &WorkerRemoteSearcher{
+		Repo:     f.repo,
+		Managers: map[string]*imapengine.AccountConnManager{f.gmailID: mgr},
+	}
+	result, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{
+		Query: "发票", Remote: true, AccountID: f.gmailID,
+	})
+	if err != nil {
+		t.Fatalf("SearchMessages(fallback): %v", err)
+	}
+	if len(result.RemoteSkipped) != 0 {
+		t.Fatalf("expected fallback to succeed without skipping, got %v", result.RemoteSkipped)
+	}
+	result2, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{
+		Query: "Special", Remote: true, AccountID: f.gmailID,
+	})
+	if err != nil || !contains(result2.Messages, "Special Report") {
+		t.Fatalf("expected Special Report from remote search, got %v (err=%v)", subjects(result2.Messages), err)
+	}
+}

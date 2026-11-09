@@ -59,8 +59,20 @@ func (c *imapConn) handleSelect(tag, rest string) {
 
 // handleUIDSearch answers UID SEARCH with the matching UIDs.
 func (c *imapConn) handleUIDSearch(tag, rest string) {
+	criteria, ok := readCommandLiterals(c.r, rest, c.reply)
+	if !ok {
+		return
+	}
+	if c.srv.cfg.RejectCharset && strings.Contains(strings.ToUpper(criteria), "CHARSET") {
+		c.reply(tag + " NO [BADCHARSET] UTF-8 search is not supported")
+		return
+	}
+	if c.srv.cfg.RejectText && strings.Contains(strings.ToUpper(criteria), "TEXT") {
+		c.reply(tag + " NO [BADCHARSET] TEXT search is not supported")
+		return
+	}
 	name := c.selectedMailbox()
-	uids := c.srv.boxes.search(name, rest)
+	uids := c.srv.boxes.search(name, criteria)
 	parts := make([]string, 0, len(uids))
 	for _, uid := range uids {
 		parts = append(parts, strconv.FormatUint(uint64(uid), 10))
@@ -191,7 +203,7 @@ func fetchResponse(msg Message, items string, includeModSeq bool) (prefix, liter
 	if strings.Contains(items, "BODYSTRUCTURE") {
 		b.WriteString(" BODYSTRUCTURE " + bodyStructureOf(msg))
 	}
-	for _, section := range bodySections(items) {
+	for _, section := range bodySections(msg, items) {
 		b.WriteString(" " + section.name)
 		return b.String(), section.body, true
 	}
@@ -199,16 +211,24 @@ func fetchResponse(msg Message, items string, includeModSeq bool) (prefix, liter
 	return b.String(), "", false
 }
 
-// envelopeOf renders the ENVELOPE of a message from its stored fields.
 func envelopeOf(msg Message) string {
 	from := addressListOf(msg.From)
 	to := addressListOf(msg.To)
-	// The ENVELOPE date is an IMAP date-time ("08-Nov-2026 10:00:00 +0800"),
-	// not the RFC 5322 form used in the Date header. The six address lists are
-	// from, sender, reply-to, to, cc and bcc, in that order.
 	return fmt.Sprintf(`("%s" %s %s %s %s %s %s %s %s %s)`,
 		msg.Date, quoteNString(msg.Subject), from, from, from, to, to, to,
-		quoteNString("<parent@example.com>"), quoteNString("<invoice-2026@example.com>"))
+		quoteNString("<parent@example.com>"), quoteNString(messageIDOf(msg)))
+}
+
+func messageIDOf(msg Message) string {
+	for _, line := range strings.Split(string(msg.Raw), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if len(line) >= 11 && strings.EqualFold(line[:11], "Message-ID:") {
+			if v := strings.TrimSpace(line[11:]); v != "" {
+				return v
+			}
+		}
+	}
+	return fmt.Sprintf("<msg-%d@example.com>", msg.UID)
 }
 
 // addressOf renders "Name <addr>" as an ENVELOPE address list.
@@ -260,9 +280,7 @@ type bodySection struct {
 	body string
 }
 
-// bodySections renders the BODY[...] items of a FETCH, honouring the header
-// field list and the partial range the engine asks for.
-func bodySections(items string) []bodySection {
+func bodySections(msg Message, items string) []bodySection {
 	var out []bodySection
 	for _, item := range splitItems(items) {
 		if !strings.HasPrefix(item, "BODY") {
@@ -276,7 +294,7 @@ func bodySections(items string) []bodySection {
 		section := item[open+1 : closeIdx]
 		out = append(out, bodySection{
 			name: "BODY[" + section + "]",
-			body: sectionBody(section),
+			body: sectionBody(msg, section),
 		})
 	}
 	return out
@@ -305,16 +323,12 @@ func splitItems(items string) []string {
 	return out
 }
 
-// sectionBody returns the bytes of one BODY[...] section. The fake server keeps
-// no MIME tree, so a part section returns the stored preview text and a header
-// section returns the raw header block. The text part is declared as GBK in the
-// BODYSTRUCTURE, so it is returned as real GBK bytes: the engine has to
-// transcode it to UTF-8, which is what the Chinese-mail tests prove.
-func sectionBody(section string) string {
+// sectionBody returns the bytes of one BODY[...] section.
+func sectionBody(msg Message, section string) string {
 	upper := strings.ToUpper(section)
 	switch {
 	case strings.HasPrefix(upper, "HEADER.FIELDS"):
-		return "Message-ID: <invoice-2026@example.com>\r\n" +
+		return "Message-ID: " + messageIDOf(msg) + "\r\n" +
 			"In-Reply-To: <parent@example.com>\r\n" +
 			"References: <parent@example.com>\r\n\r\n"
 	case strings.HasPrefix(upper, "HEADER"):
