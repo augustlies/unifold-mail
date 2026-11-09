@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -121,7 +122,7 @@ func (r *Repository) GetDraft(ctx context.Context, userID, id string) (*Draft, e
 		`SELECT `+draftColumns+` FROM drafts WHERE user_id = ? AND id = ?`, userID, id)
 	draft, err := scanDraft(row)
 	if err != nil {
-		if err == ErrNotFound {
+		if errors.Is(err, ErrNotFound) {
 			return nil, fmt.Errorf("draft %s: %w", id, ErrNotFound)
 		}
 		return nil, fmt.Errorf("repository: get draft: %w", err)
@@ -187,6 +188,9 @@ func scanDraft(row rowScanner) (*Draft, error) {
 	if err := row.Scan(&draft.ID, &draft.UserID, &draft.AccountID, &inReplyTo,
 		&toJSON, &ccJSON, &bccJSON, &draft.Subject, &draft.BodyText, &draft.BodyHTML,
 		&draft.CreatedAt, &draft.UpdatedAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 	draft.InReplyToMessageID = strings.TrimSpace(inReplyTo.String)

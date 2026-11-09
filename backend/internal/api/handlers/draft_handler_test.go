@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -272,21 +273,25 @@ func TestDraftIsolatesUsers(t *testing.T) {
 	}, http.StatusCreated)
 	id := created["id"].(string)
 
-	// The repository view: bob sees nothing of alice's.
-	if _, err := f.repo.GetDraft(context.Background(), f.otherID, id); err == nil {
-		t.Fatal("bob must not read alice's draft")
+	// The repository view: missing and foreign drafts both return ErrNotFound.
+	if _, err := f.repo.GetDraft(context.Background(), f.userID, "no-such-draft"); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("GetDraft(no-such-draft) err = %v, want ErrNotFound", err)
+	}
+	if _, err := f.repo.GetDraft(context.Background(), f.otherID, id); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("bob GetDraft(alice) err = %v, want ErrNotFound", err)
 	}
 	if drafts, err := f.repo.ListDrafts(context.Background(), f.otherID); err != nil || len(drafts) != 0 {
 		t.Fatalf("bob's drafts = %d, err %v", len(drafts), err)
 	}
-	if err := f.repo.DeleteDraft(context.Background(), f.otherID, id); err == nil {
-		t.Fatal("bob must not delete alice's draft")
+	if err := f.repo.DeleteDraft(context.Background(), f.otherID, id); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("bob DeleteDraft(alice) err = %v, want ErrNotFound", err)
 	}
-	// Bob cannot update alice's draft either: the update matches no row of his.
+	// Bob cannot update alice's draft either, even when supplying his own mailbox:
+	// the UPDATE WHERE user_id = ? AND id = ? matches no row of his.
 	if _, err := f.repo.CreateOrUpdateDraft(context.Background(), f.otherID, repository.Draft{
-		ID: id, AccountID: f.account.ID, Subject: "篡改",
-	}); err == nil {
-		t.Fatal("bob must not update alice's draft")
+		ID: id, AccountID: f.otherAcc.ID, Subject: "篡改",
+	}); !errors.Is(err, repository.ErrNotFound) {
+		t.Fatalf("bob CreateOrUpdateDraft(alice) err = %v, want ErrNotFound", err)
 	}
 
 	// Alice's draft is untouched.
@@ -294,10 +299,10 @@ func TestDraftIsolatesUsers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetDraft: %v", err)
 	}
-	if stored.Subject != "alice 的草稿" || stored.BodyText != "保密内容" {
+	if stored.Subject != "alice 的草稿" || stored.BodyText != "保密内容" || stored.AccountID != f.account.ID {
 		t.Fatalf("alice's draft changed: %+v", stored)
 	}
-	// And bob's own list over HTTP stays empty.
+	// And bob's own list over HTTP stays empty, and HTTP update/delete return 404.
 	bob, err := f.repo.GetUserByID(context.Background(), f.otherID)
 	if err != nil {
 		t.Fatalf("GetUserByID: %v", err)
@@ -307,6 +312,11 @@ func TestDraftIsolatesUsers(t *testing.T) {
 	list := f.data(f.callAs(http.MethodGet, "/api/v1/drafts", nil, bobCookies), http.StatusOK)
 	if list["total"] != float64(0) {
 		t.Fatalf("bob's HTTP list = %v", list)
+	}
+	if code := f.errorCode(f.callAs(http.MethodPost, "/api/v1/drafts",
+		[]byte(`{"id":"`+id+`","account_id":"`+f.otherAcc.ID+`","subject":"篡改"}`), bobCookies),
+		http.StatusNotFound); code != "NOT_FOUND" {
+		t.Fatalf("bob's update code = %s", code)
 	}
 	if code := f.errorCode(f.callAs(http.MethodDelete, "/api/v1/drafts/"+id, nil, bobCookies),
 		http.StatusNotFound); code != "NOT_FOUND" {
