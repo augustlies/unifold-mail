@@ -94,7 +94,7 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     expect(screen.getByText('废纸篓')).toBeTruthy()
     expect(await screen.findByText('me@gmail.com')).toBeTruthy()
     expect(await screen.findByText('me@school.edu.cn')).toBeTruthy()
-    expect(await screen.findByRole('button', { name: '已发送 sent' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '已发送' })).toBeTruthy()
 
     await waitFor(() => expect(client.listFolders).toHaveBeenCalledWith('acc-1'))
     expect(client.listFolders).toHaveBeenCalledWith('acc-2')
@@ -121,14 +121,8 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     const client = fakeClient()
     renderPage(client)
 
-    const sent = await screen.findByRole('button', { name: '已发送 sent' })
-    await waitFor(() => expect(client.listFolders).toHaveBeenCalledWith('acc-1'))
+    const sent = await screen.findByRole('button', { name: '已发送' })
     fireEvent.click(sent)
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    const nav = document.querySelector('nav[aria-label="邮箱导航"]') as HTMLElement
-    const pressed = Array.from(nav.querySelectorAll('button[aria-pressed="true"]')).map((b) => b.textContent)
-    console.log('DEBUG901', JSON.stringify(pressed))
-    console.log('DEBUG1036', JSON.stringify(client.listMessages.mock.calls))
 
     await waitFor(() => expect(lastParams(client)).toMatchObject({
       accountId: 'acc-1', folderRole: 'sent', folderId: 'f-2',
