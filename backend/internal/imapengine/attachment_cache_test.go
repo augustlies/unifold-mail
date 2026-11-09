@@ -15,10 +15,24 @@ import (
 func TestAttachmentCacheReclaimsOrphanAndConcurrentTemp(t *testing.T) {
 	ctx := context.Background()
 	f := newAttachmentFixture(t, 500)
-	f.cache = NewAttachmentCache(f.cacheDir, int64(len(pdfBytes))+10, f.repo)
 	if err := os.MkdirAll(f.cacheDir, 0o750); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
+	// 1. Even when plenty of capacity remains (500MB), Reserve must still
+	// scan and delete orphan .bin files.
+	orphanPlenty := filepath.Join(f.cacheDir, "orphan-plenty.bin")
+	if err := os.WriteFile(orphanPlenty, []byte("orphan"), 0o600); err != nil {
+		t.Fatalf("WriteFile(orphan-plenty): %v", err)
+	}
+	if err := f.cache.Reserve(ctx, 1); err != nil {
+		t.Fatalf("Reserve(plenty): %v", err)
+	}
+	if _, err := os.Stat(orphanPlenty); !os.IsNotExist(err) {
+		t.Fatalf("orphan .bin file must be removed even when space is sufficient, stat err = %v", err)
+	}
+	// 2. When near the cap, reclaiming an orphan frees enough room without
+	// evicting tracked files.
+	f.cache = NewAttachmentCache(f.cacheDir, int64(len(pdfBytes))+10, f.repo)
 	orphan := filepath.Join(f.cacheDir, "orphan-id.bin")
 	if err := os.WriteFile(orphan, pdfBytes, 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
