@@ -33,6 +33,11 @@ type Config struct {
 	RejectAuth  bool   // every LOGIN answers AUTHENTICATIONFAILED
 	NoIDLE      bool   // CAPABILITY omits IDLE, forcing clients to poll
 	NoCondStore bool   // CAPABILITY omits CONDSTORE and QRESYNC
+	// NoMove omits the MOVE extension (RFC 6851), forcing the COPY fallback.
+	NoMove bool
+	// NoUIDPlus omits the UIDPLUS extension (RFC 4315), so UID EXPUNGE is
+	// rejected and the client must fall back to a plain EXPUNGE.
+	NoUIDPlus     bool
 	QResync       bool   // CAPABILITY advertises QRESYNC alongside CONDSTORE
 	RejectCharset bool   // UID SEARCH rejects CHARSET UTF-8, forcing SUBJECT fallback
 	RejectText    bool   // UID SEARCH rejects TEXT criterion, forcing SUBJECT fallback
