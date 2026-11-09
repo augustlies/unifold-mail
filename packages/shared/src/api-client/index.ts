@@ -1,6 +1,21 @@
 // Types under ../types/openapi.d.ts are generated from docs/openapi.yaml by
 // `make gen-api` (openapi-typescript) and are intentionally not committed.
 import type { components } from '../types/openapi';
+import {
+  attachmentDownloadUrl as buildAttachmentDownloadUrl, getMessage as fetchMessage,
+  getThread as fetchThread, listFolders as fetchFolders, listMessages as fetchMessages,
+  syncAccount as triggerSync, type AttachmentDownloadOptions, type FolderList,
+  type ListMessagesParams, type MessageDetail, type MessageList,
+  type SyncAccountPayload, type ThreadDetail,
+} from './mail';
+
+export type {
+  AttachmentDownloadOptions, AttachmentMeta, Folder, FolderList, ListMessagesParams,
+  Message, MessageDetail, MessageList, MessageLocation, MessageSummary,
+  SyncAccountPayload, ThreadDetail,
+} from './mail';
+
+export { attachmentDownloadPath, listMessagesPath } from './mail';
 
 type S = components['schemas'];
 
@@ -26,6 +41,7 @@ export type TotpStatusPayload = S['TotpStatusPayload'];
 export type TotpVerifyRequest = S['TotpVerifyRequest'];
 export type AckBackupPayload = S['AckBackupPayload'];
 export type LogoutPayload = S['LogoutPayload'];
+// The M2 mail types are re-exported from mail.ts above.
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -293,9 +309,42 @@ export class UnifoldClient {
   }
 
   async deleteAccount(id: string): Promise<DeletedPayload> {
-    return this.request<DeletedPayload>(
-      `/api/v1/accounts/${encodeURIComponent(id)}`,
-      'DELETE',
-    );
+    return this.request<DeletedPayload>(`/api/v1/accounts/${encodeURIComponent(id)}`, 'DELETE');
+  }
+
+  // ---- mail (M2) ----
+  async listFolders(accountId: string): Promise<FolderList> {
+    return fetchFolders(this, accountId);
+  }
+
+  async syncAccount(accountId: string): Promise<SyncAccountPayload> {
+    return triggerSync(this, accountId);
+  }
+
+  async listMessages(params: ListMessagesParams = {}): Promise<MessageList> {
+    return fetchMessages(this, params);
+  }
+
+  async getMessage(id: string): Promise<MessageDetail> {
+    return fetchMessage(this, id);
+  }
+
+  async getThread(threadId: string): Promise<ThreadDetail> {
+    return fetchThread(this, threadId);
+  }
+
+  /** Absolute URL of one attachment, for <a> and <img> tags. */
+  attachmentDownloadUrl(id: string, opts: AttachmentDownloadOptions = {}): string {
+    return buildAttachmentDownloadUrl(this.baseUrl, id, opts);
+  }
+
+  /** MailTransport.get: the GET the M2 helpers in mail.ts build on. */
+  get<T>(path: string): Promise<T> {
+    return this.request<T>(path, 'GET');
+  }
+
+  /** MailTransport.post: the POST the M2 helpers in mail.ts build on. */
+  post<T>(path: string): Promise<T> {
+    return this.request<T>(path, 'POST');
   }
 }
