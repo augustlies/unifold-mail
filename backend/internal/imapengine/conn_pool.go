@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/emersion/go-imap/v2/imapclient"
+
+	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
 
 // Dual-connection model (docs/BLUEPRINT.md §2.1): slot 1 is the INBOX IDLE
@@ -31,9 +33,12 @@ type AccountConnConfig struct {
 	SendIMAPID                           bool
 }
 
-// AccountStatusStore persists status transitions (the repository implements it).
+// AccountStatusStore persists status transitions. The repository implements it
+// through UpdateAccount, which rewrites the editable settings of one mailbox
+// and leaves the sealed credential columns untouched.
 type AccountStatusStore interface {
-	UpdateAccountStatus(ctx context.Context, userID, accountID, status, lastError string) error
+	GetAccount(ctx context.Context, userID, accountID string) (*repository.Account, error)
+	UpdateAccount(ctx context.Context, userID string, account *repository.Account) (*repository.Account, error)
 }
 
 // ConnManagerOptions tunes the manager; zero values select the defaults.
@@ -285,7 +290,12 @@ func (m *AccountConnManager) storeStatus(status, lastError string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = m.opts.StatusStore.UpdateAccountStatus(ctx, m.cfg.UserID, m.cfg.AccountID, status, lastError)
+	account, err := m.opts.StatusStore.GetAccount(ctx, m.cfg.UserID, m.cfg.AccountID)
+	if err != nil {
+		return
+	}
+	account.Status, account.LastError = status, lastError
+	_, _ = m.opts.StatusStore.UpdateAccount(ctx, m.cfg.UserID, account)
 }
 
 // runWorker keeps the worker alive while tasks arrive and closes it after
