@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: backend/go.sum
+      - name: go vet
+        working-directory: backend
+        run: go vet ./...
+      - name: go test -race
+        working-directory: backend
+        run: go test -race -count=1 -timeout 10m ./...
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: pnpm install
+        run: pnpm install --no-frozen-lockfile
+      - name: typecheck
+        run: |
+          if [ -f packages/shared/package.json ]; then pnpm --filter @unifold/shared typecheck; fi
+          if [ -f web/package.json ]; then pnpm --filter @unifold/web typecheck; fi
+      - name: test
+        run: |
+          if [ -f packages/shared/package.json ]; then pnpm --filter @unifold/shared test; fi
+          if [ -f web/package.json ]; then pnpm --filter @unifold/web test; fi
