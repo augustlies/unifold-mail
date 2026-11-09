@@ -1,0 +1,163 @@
+import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import type { MailSelection } from './Sidebar'
+
+export interface MessageListProps {
+  client: UnifoldClient
+  accounts: Account[]
+  selection: MailSelection
+  searchQuery: string
+  remoteSearch: boolean
+  unreadOnly: boolean
+  activeThreadId: string | null
+  onSelectThread: (threadId: string) => void
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  inbox: '收件箱', sent: '已发送', drafts: '草稿箱', trash: '废纸篓',
+  junk: '垃圾箱', archive: '归档', all: '所有邮件', important: '重要', custom: '自定义',
+}
+
+const PAGE_SIZE = 50
+
+/** 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 日期。 */
+export function relativeTime(epochSeconds: number, now: number = Date.now()): string {
+  if (!epochSeconds) return ''
+  const diff = Math.max(0, Math.floor(now / 1000) - epochSeconds)
+  if (diff < 60) return '刚刚'
+  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`
+  if (diff < 86_400) return `${Math.floor(diff / 3600)} 小时前`
+  if (diff < 7 * 86_400) return `${Math.floor(diff / 86_400)} 天前`
+  const date = new Date(epochSeconds * 1000)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function senderName(message: MessageSummary): string {
+  return message.from_name || message.from_address || '（未知发件人）'
+}
+
+/** 去重后的邮件可能同时出现在多个邮箱/文件夹，用颜色胶囊逐条标出。 */
+function LocationPills({ message, accounts }: { message: MessageSummary; accounts: Account[] }) {
+  const locations = message.locations ?? []
+  if (locations.length === 0) return null
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {locations.map((location) => {
+        const account = accounts.find((item) => item.id === location.account_id)
+        const label = account?.display_name || account?.email_address || location.account_id
+        return (
+          <span key={`${location.account_id}:${location.folder_id}`}
+            data-testid="location-pill"
+            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: account?.color ?? '#94a3b8' }} />
+            {label} · {ROLE_LABELS[location.folder_role] ?? location.folder_role}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+interface RowProps {
+  message: MessageSummary
+  accounts: Account[]
+  active: boolean
+  onSelect: () => void
+}
+
+function MessageRow({ message, accounts, active, onSelect }: RowProps) {
+  const threadCount = message.thread_count ?? 0
+  return (
+    <li>
+      <button type="button" onClick={onSelect} aria-pressed={active}
+        className={`w-full border-b border-slate-100 px-3 py-2.5 text-left transition ${
+          active ? 'bg-indigo-50' : 'hover:bg-slate-50'
+        }`}>
+        <div className="flex items-baseline gap-2">
+          <span className={message.is_read ? 'truncate text-sm text-slate-600' : 'truncate text-sm font-semibold text-slate-900'}>
+            {senderName(message)}
+          </span>
+          {threadCount > 1 ? (
+            <span className="shrink-0 rounded bg-slate-200 px-1 text-[11px] font-medium text-slate-700">
+              [{threadCount}]
+            </span>
+          ) : null}
+          {message.has_attachments ? (
+            <span title="含附件" aria-label="含附件" className="shrink-0 text-xs text-slate-400">📎</span>
+          ) : null}
+          <span className="ml-auto shrink-0 text-xs text-slate-400">
+            {relativeTime(message.received_at || message.sent_at)}
+          </span>
+        </div>
+        <p className="mt-0.5 truncate text-sm text-slate-800">{message.subject || '（无主题）'}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-500">{message.snippet}</p>
+        <div className="mt-1">
+          <LocationPills message={message} accounts={accounts} />
+        </div>
+      </button>
+    </li>
+  )
+}
+
+/** 邮件/会话列表：去重摘要、颜色胶囊、会话封数、附件图标与游标分页。 */
+export function MessageList({
+  client, accounts, selection, searchQuery, remoteSearch, unreadOnly, activeThreadId, onSelectThread,
+}: MessageListProps) {
+  const query = useInfiniteQuery({
+    queryKey: ['messages', selection, searchQuery, remoteSearch, unreadOnly],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => client.listMessages({
+      accountId: selection.accountId,
+      folderRole: selection.folderRole || undefined,
+      folderId: selection.folderId || undefined,
+      q: searchQuery || undefined,
+      remote: remoteSearch || undefined,
+      unreadOnly: unreadOnly || undefined,
+      cursor: pageParam || undefined,
+      limit: PAGE_SIZE,
+    }),
+    getNextPageParam: (last) => last.next_cursor || undefined,
+  })
+
+  const messages = query.data?.pages.flatMap((page) => page.messages) ?? []
+  const total = query.data?.pages[0]?.total ?? 0
+  const engine = query.data?.pages[0]?.engine
+
+  return (
+    <section aria-label="邮件列表" className="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
+      <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 text-xs text-slate-500">
+        <span>共 {total} 封</span>
+        {searchQuery ? <span>· 搜索「{searchQuery}」</span> : null}
+        {engine ? <span>· 引擎 {engine}</span> : null}
+        {remoteSearch ? <span>· 已穿透远端</span> : null}
+      </header>
+
+      {query.isLoading ? <p className="px-3 py-6 text-sm text-slate-500">正在加载邮件…</p> : null}
+      {query.isError ? (
+        <p role="alert" className="px-3 py-6 text-sm text-red-600">邮件加载失败，请稍后重试。</p>
+      ) : null}
+      {!query.isLoading && !query.isError && messages.length === 0 ? (
+        <p className="px-3 py-10 text-center text-sm text-slate-500">这里还没有邮件</p>
+      ) : null}
+
+      <ul className="min-h-0 flex-1 overflow-y-auto">
+        {messages.map((message) => (
+          <MessageRow key={message.id} message={message} accounts={accounts}
+            active={activeThreadId !== null && message.thread_id === activeThreadId}
+            onSelect={() => onSelectThread(message.thread_id || message.id)} />
+        ))}
+      </ul>
+
+      {query.hasNextPage ? (
+        <div className="border-t border-slate-200 p-2 text-center">
+          <button type="button" disabled={query.isFetchingNextPage}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+            onClick={() => void query.fetchNextPage()}>
+            {query.isFetchingNextPage ? '正在加载…' : '加载更多'}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  )
+}
