@@ -71,8 +71,30 @@ type SendHandler struct {
 // NewSendHandler wires the handler; tests may replace the services with fakes.
 func NewSendHandler(repo *repository.Repository, auth *middleware.Authenticator,
 	sender EmailSender, sentCopy SentCopyHandler, drafts DraftCleaner, accounts AccountLookup) *SendHandler {
+	if drafts == nil && repo != nil {
+		drafts = repo
+	}
+	if accounts == nil && repo != nil {
+		accounts = repo
+	}
 	return &SendHandler{Repo: repo, Auth: auth, Limiter: middleware.NewGeneralLimiter(),
 		Sender: sender, SentCopy: sentCopy, Drafts: drafts, Accounts: accounts}
+}
+
+// NewSendHandlerWithDefaults wires the handler and constructs default SMTP
+// sender and sent-copy handlers when nil.
+func NewSendHandlerWithDefaults(repo *repository.Repository, kek []byte, auth *middleware.Authenticator,
+	sender EmailSender, sentCopy SentCopyHandler, drafts DraftCleaner,
+	appender smtpengine.SentAppender, puller smtpengine.SentFolderPuller) *SendHandler {
+	if sender == nil && repo != nil {
+		sender = smtpengine.NewSender(repo, repo, kek)
+	}
+	if sentCopy == nil && repo != nil {
+		sentCopy = smtpengine.NewSentCopyHandler(smtpengine.SentCopyOptions{
+			Store: repo, Appender: appender, Puller: puller,
+		})
+	}
+	return NewSendHandler(repo, auth, sender, sentCopy, drafts, repo)
 }
 
 // RegisterProtected mounts the send route behind session/JWT auth and the
