@@ -56,7 +56,7 @@ func (r *Repository) ApplyBatchAction(ctx context.Context, userID string, messag
 	}
 	now := nowMillis()
 	switch action {
-	case ActionMarkRead, ActionMarkUnread, ActionStar, ActionUnstar, ActionMarkAnswered:
+	case ActionMarkRead, ActionMarkUnread, ActionStar, ActionUnstar:
 		if err := updateMessageFlags(ctx, tx, userID, ids, action, now); err != nil {
 			return err
 		}
@@ -85,7 +85,7 @@ func (r *Repository) ApplyBatchAction(ctx context.Context, userID string, messag
 func normalizeActionType(actionType string) (string, error) {
 	action := strings.ToUpper(strings.TrimSpace(actionType))
 	switch action {
-	case ActionMarkRead, ActionMarkUnread, ActionStar, ActionUnstar, ActionMarkAnswered,
+	case ActionMarkRead, ActionMarkUnread, ActionStar, ActionUnstar,
 		ActionArchive, ActionTrash, ActionMove, ActionDeletePermanently:
 		return action, nil
 	}
@@ -138,8 +138,6 @@ func updateMessageFlags(ctx context.Context, tx *sql.Tx, userID string, ids []st
 		column = "is_starred"
 	case ActionUnstar:
 		column, value = "is_starred", 0
-	case ActionMarkAnswered:
-		column = "is_answered"
 	}
 	args := []any{now, userID}
 	for _, id := range ids {
@@ -263,8 +261,6 @@ func supersededActions(action string) []string {
 		return []string{ActionUnstar}
 	case ActionUnstar:
 		return []string{ActionStar}
-	case ActionMarkAnswered:
-		return []string{ActionMarkAnswered}
 	case ActionArchive, ActionTrash, ActionMove:
 		return []string{ActionArchive, ActionTrash, ActionMove}
 	}

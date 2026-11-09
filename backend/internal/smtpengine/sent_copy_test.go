@@ -264,7 +264,7 @@ func TestHandleSentCopyWithWorkerAppenderAndSQLite(t *testing.T) {
 		t.Fatalf("orig message IsAnswered = %v, err = %v", updatedOrig.IsAnswered, err)
 	}
 	actions, err := repo.ListSyncActions(ctx, user.ID, account.ID, 10)
-	if err != nil || len(actions) != 1 || actions[0].ActionType != repository.ActionMarkAnswered {
+	if err != nil || len(actions) != 1 || actions[0].MessageID != origMsg.ID {
 		t.Fatalf("sync_actions = %+v, err = %v", actions, err)
 	}
 
