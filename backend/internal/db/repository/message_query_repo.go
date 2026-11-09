@@ -1,10 +1,12 @@
 package repository
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -193,6 +195,13 @@ func (r *Repository) listDedupedMessages(ctx context.Context, where string, args
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("repository: list messages: %w", err)
 	}
+	slices.SortStableFunc(order, func(a, b string) int {
+		ga, gb := groups[a], groups[b]
+		if c := cmp.Compare(gb.ReceivedAt, ga.ReceivedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(gb.ID, ga.ID)
+	})
 
 	result := &MessageListResult{Messages: make([]MessageSummary, 0, limit)}
 	keys := make([]string, 0, limit)

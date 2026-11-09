@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -179,24 +180,64 @@ func (r *Repository) GetMessageBody(ctx context.Context, userID, messageID strin
 	return plainUTF8, htmlUTF8, true, nil
 }
 
+// indexMessageEnvelopeFTS writes an envelope-level FTS5 row (using snippet as
+// body_plain) for a newly inserted message whose full body has not been fetched
+// yet, so >=3-character FTS5 searches immediately find its headers and snippet.
+func (r *Repository) indexMessageEnvelopeFTS(ctx context.Context, userID, messageID string) error {
+	var rowid int64
+	var subject, fromName, fromAddress, toJSON, snippet, attachmentNames string
+	var bodyFetched int
+	err := r.db.QueryRowContext(ctx,
+		`SELECT rowid, subject, from_name, from_address, to_json, snippet, attachment_names, body_fetched
+		 FROM messages WHERE user_id = ? AND id = ?`, userID, messageID).
+		Scan(&rowid, &subject, &fromName, &fromAddress, &toJSON, &snippet, &attachmentNames, &bodyFetched)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("message %s: %w", messageID, ErrNotFound)
+		}
+		return fmt.Errorf("repository: lookup message for fts: %w", err)
+	}
+	if bodyFetched != 0 {
+		return nil
+	}
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM messages_fts WHERE rowid = ?`, rowid); err != nil {
+		return fmt.Errorf("repository: clear envelope fts: %w", err)
+	}
+	if _, err := r.db.ExecContext(ctx, `
+		INSERT INTO messages_fts (rowid, message_id, user_id, subject, from_text,
+			to_text, body_plain, attachment_names)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		rowid, messageID, userID, subject, fromName+" "+fromAddress,
+		recipientText(toJSON), snippet, attachmentNames); err != nil {
+		return fmt.Errorf("repository: index envelope fts: %w", err)
+	}
+	return nil
+}
+
 // recipientText flattens the to_json array into the plain text indexed in
-// messages_fts.to_text. The JSON is only scanned for its string values, so a
-// malformed array degrades to an empty string instead of failing the save.
+// messages_fts.to_text without leaking JSON field names ("name", "address").
 func recipientText(toJSON string) string {
 	if toJSON == "" || toJSON == "[]" {
 		return ""
 	}
+	var items []struct {
+		Name    string `json:"name"`
+		Address string `json:"address"`
+	}
+	if err := json.Unmarshal([]byte(toJSON), &items); err != nil {
+		return ""
+	}
 	var b strings.Builder
-	for _, chunk := range strings.Split(toJSON, `"`) {
-		value := strings.TrimSpace(chunk)
-		if value == "" || value == "[" || value == "]" || value == "," ||
-			strings.HasPrefix(value, "{") || strings.HasPrefix(value, "}") {
-			continue
+	for _, item := range items {
+		for _, val := range []string{strings.TrimSpace(item.Name), strings.TrimSpace(item.Address)} {
+			if val == "" {
+				continue
+			}
+			if b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(val)
 		}
-		if b.Len() > 0 {
-			b.WriteByte(' ')
-		}
-		b.WriteString(value)
 	}
 	return b.String()
 }
