@@ -15,21 +15,14 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
 
-// Background body backfill policy (docs/BLUEPRINT.md §2.3): the first sync only
-// stores envelopes and a preview, this pass fills the newest bodies.
+// Background body backfill policy (docs/BLUEPRINT.md §2.3).
 const (
-	// BackfillWindow is how far back the backfill looks.
-	BackfillWindow = 7 * 24 * time.Hour
-	// BackfillRate caps the bodies fetched per second so the backfill never
-	// saturates the single vCPU of the target machine.
-	BackfillRate = 2
-	// BackfillBatch is how many messages one pass considers.
-	BackfillBatch = 20
-	// BackfillBodyLimit truncates one fetched body at 2MB.
+	BackfillWindow    = 7 * 24 * time.Hour
+	BackfillRate      = 2
+	BackfillBatch     = 20
 	BackfillBodyLimit = 2 << 20
 )
 
-// attachmentRecords converts parsed MIME metadata into repository rows.
 func attachmentRecords(items []AttachmentMeta) []repository.AttachmentRecord {
 	records := make([]repository.AttachmentRecord, 0, len(items))
 	for _, item := range items {
@@ -43,8 +36,6 @@ func attachmentRecords(items []AttachmentMeta) []repository.AttachmentRecord {
 	return records
 }
 
-// attachmentNames joins the attachment filenames into the space-separated
-// redundancy stored in messages.attachment_names.
 func attachmentNames(items []AttachmentMeta) string {
 	names := make([]string, 0, len(items))
 	for _, item := range items {
@@ -66,13 +57,10 @@ func toSyncCandidates(rows []repository.ThreadCandidate) []ThreadCandidate {
 	return out
 }
 
-// sortUIDs orders a UID list ascending so the oldest message is stored first.
 func sortUIDs(uids []imap.UID) {
 	sort.Slice(uids, func(i, j int) bool { return uids[i] < uids[j] })
 }
 
-// parseHeaderFields splits a fetched header block into lower-cased field names
-// and their unfolded values; continuation lines are joined with a space.
 func parseHeaderFields(raw []byte) map[string]string {
 	fields := make(map[string]string, 4)
 	key := ""
@@ -105,8 +93,6 @@ func (a syncThreadRepo) ListThreadCandidatesByMessageIDs(ctx context.Context, us
 	return toSyncCandidates(rows), err
 }
 
-// firstAddress returns the display name and address of the first envelope
-// address, skipping the group markers.
 func firstAddress(addrs []imap.Address) (name, address string) {
 	for i := range addrs {
 		if addrs[i].IsGroupStart() || addrs[i].IsGroupEnd() {
@@ -117,7 +103,6 @@ func firstAddress(addrs []imap.Address) (name, address string) {
 	return "", ""
 }
 
-// plainTextPart returns the text/plain part the 150-character preview uses.
 func plainTextPart(bs imap.BodyStructure) (BodyPart, bool) {
 	for _, part := range ParseBodyParts(bs) {
 		if part.ContentType == "text/plain" {
@@ -127,13 +112,11 @@ func plainTextPart(bs imap.BodyStructure) (BodyPart, bool) {
 	return BodyPart{}, false
 }
 
-// messageHeader maps the FETCH envelope onto a fetchedHeader; the fetched
-// headers are the fallback for servers that omit them from the envelope.
+// messageHeader maps the FETCH envelope onto a fetchedHeader; ReceivedAt uses
+// INTERNALDATE while SentAt uses Envelope.Date.
 func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHeader {
 	header := fetchedHeader{MessageHeader: MessageHeader{ReceivedAt: buf.InternalDate.UnixMilli()}}
-	if header.ReceivedAt <= 0 {
-		header.ReceivedAt = w.now().UnixMilli()
-	}
+	header.SentAt = header.ReceivedAt
 	if env := buf.Envelope; env != nil {
 		header.Subject = env.Subject
 		header.MessageID = NormalizeMessageID(env.MessageID)
@@ -144,8 +127,17 @@ func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHe
 		header.BccJSON = addressJSON(env.Bcc)
 		header.ReplyToJSON = addressJSON(env.ReplyTo)
 		if !env.Date.IsZero() {
-			header.ReceivedAt = env.Date.UnixMilli()
+			header.SentAt = env.Date.UnixMilli()
+			if header.ReceivedAt <= 0 {
+				header.ReceivedAt = header.SentAt
+			}
 		}
+	}
+	if header.ReceivedAt <= 0 {
+		header.ReceivedAt = w.now().UnixMilli()
+	}
+	if header.SentAt <= 0 {
+		header.SentAt = header.ReceivedAt
 	}
 	for _, section := range buf.BodySection {
 		if section.Section == nil || section.Section.Specifier != imap.PartSpecifierHeader {
@@ -159,6 +151,8 @@ func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHe
 			header.InReplyTo = strings.TrimSpace(fields["in-reply-to"])
 		}
 		header.ReferencesHeader = strings.TrimSpace(fields["references"])
+		header.XGMMsgID = strings.TrimSpace(fields["x-gm-msgid"])
+		header.XGMThrid = strings.TrimSpace(fields["x-gm-thrid"])
 	}
 	for _, section := range buf.BodySection {
 		if section.Section == nil || len(section.Section.Part) == 0 {

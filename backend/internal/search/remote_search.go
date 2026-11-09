@@ -19,8 +19,7 @@ const (
 	RemoteSearchTimeout = 30 * time.Second
 )
 
-// RemoteSearcher runs the IMAP pass of a remote search on the account's worker
-// connection (AGENTS.md 铁律 2).
+// RemoteSearcher runs the IMAP pass of a remote search on the account's worker connection.
 type RemoteSearcher interface {
 	SearchRemote(ctx context.Context, userID, accountID, folderID, query string) ([]int64, error)
 	FetchRemoteHeaders(ctx context.Context, userID, accountID, folderID string, uids []int64) ([]repository.MessageHeader, error)
@@ -62,18 +61,11 @@ func (e *Engine) searchRemote(ctx context.Context, userID string, req SearchRequ
 				}
 				seen[key] = struct{}{}
 			}
-			result.Messages = append(result.Messages, repository.MessageSummary{
-				MessageHeader: msg,
-				Locations: []repository.MessageLocation{{
-					AccountID: msg.AccountID, FolderID: msg.FolderID, FolderRole: "inbox",
-				}},
-			})
+			loc := repository.MessageLocation{AccountID: msg.AccountID, FolderID: msg.FolderID, FolderRole: "inbox"}
+			result.Messages = append(result.Messages, repository.MessageSummary{MessageHeader: msg, Locations: []repository.MessageLocation{loc}})
 		}
 	}
-	if err := e.fillLocationsAndThreads(ctx, userID, result.Messages, req.dedupEnabled()); err != nil {
-		return nil, err
-	}
-	return result, nil
+	return result, e.fillLocationsAndThreads(ctx, userID, result.Messages, req.dedupEnabled())
 }
 
 func (e *Engine) remoteAccounts(ctx context.Context, userID, accountID string) ([]repository.Account, error) {
@@ -116,8 +108,7 @@ func (e *Engine) remoteAccount(ctx context.Context, userID, accountID, query str
 	return stored, nil
 }
 
-// WorkerRemoteSearcher executes UID SEARCH and header FETCH on the account's
-// worker connection.
+// WorkerRemoteSearcher executes UID SEARCH and header FETCH on the account's worker connection.
 type WorkerRemoteSearcher struct {
 	Repo     *repository.Repository
 	Managers map[string]*imapengine.AccountConnManager
@@ -135,9 +126,8 @@ func (s *WorkerRemoteSearcher) SearchRemote(ctx context.Context, userID, account
 		}
 		data, err := client.UIDSearch(&imap.SearchCriteria{Text: []string{query}}, nil).Wait()
 		if err != nil {
-			data, err = client.UIDSearch(&imap.SearchCriteria{
-				Header: []imap.SearchCriteriaHeaderField{{Key: "Subject", Value: query}},
-			}, nil).Wait()
+			hdr := []imap.SearchCriteriaHeaderField{{Key: "Subject", Value: query}}
+			data, err = client.UIDSearch(&imap.SearchCriteria{Header: hdr}, nil).Wait()
 		}
 		if err != nil {
 			return fmt.Errorf("search: remote search: %w", err)
@@ -174,12 +164,11 @@ func (s *WorkerRemoteSearcher) FetchRemoteHeaders(ctx context.Context, userID, a
 		}
 		var fetchErr error
 		buffers, fetchErr = client.Fetch(set, &imap.FetchOptions{
-			UID: true, Flags: true, InternalDate: true, RFC822Size: true,
-			Envelope:      true,
+			UID: true, Flags: true, InternalDate: true, RFC822Size: true, Envelope: true,
 			BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 			BodySection: []*imap.FetchItemBodySection{{
 				Specifier:    imap.PartSpecifierHeader,
-				HeaderFields: []string{"Message-ID", "In-Reply-To", "References"},
+				HeaderFields: []string{"Message-ID", "In-Reply-To", "References", "X-GM-MSGID", "X-GM-THRID"},
 				Peek:         true,
 			}},
 		}).Collect()
@@ -233,18 +222,16 @@ func (s *WorkerRemoteSearcher) storeRemoteBuffer(ctx context.Context, userID, ac
 	return stored, s.Repo.ReplaceMessageAttachments(ctx, userID, stored.ID, records)
 }
 
+// buildRemoteRow maps one FETCH buffer onto a messages row.
 func buildRemoteRow(accountID, folderID string, buf *imapclient.FetchMessageBuffer) repository.MessageHeader {
 	receivedAt := buf.InternalDate.UnixMilli()
-	if receivedAt <= 0 {
-		receivedAt = time.Now().UnixMilli()
-	}
 	row := repository.MessageHeader{
 		AccountID: accountID, FolderID: folderID, RemoteUID: int64(buf.UID),
 		ModSeq: int64(buf.ModSeq), SizeBytes: buf.RFC822Size,
 		SentAt: receivedAt, ReceivedAt: receivedAt,
 	}
 	for _, flag := range buf.Flags {
-		switch f := strings.ToLower(string(flag)); f {
+		switch strings.ToLower(string(flag)) {
 		case strings.ToLower(string(imap.FlagSeen)):
 			row.IsRead = true
 		case strings.ToLower(string(imap.FlagFlagged)):
@@ -268,30 +255,47 @@ func buildRemoteRow(accountID, folderID string, buf *imapclient.FetchMessageBuff
 		row.ToJSON, row.CcJSON = remoteAddrJSON(env.To), remoteAddrJSON(env.Cc)
 		row.BccJSON, row.ReplyToJSON = remoteAddrJSON(env.Bcc), remoteAddrJSON(env.ReplyTo)
 		if !env.Date.IsZero() {
-			row.ReceivedAt = env.Date.UnixMilli()
+			row.SentAt = env.Date.UnixMilli()
+			if row.ReceivedAt <= 0 {
+				row.ReceivedAt = row.SentAt
+			}
 		}
 	}
+	if row.ReceivedAt <= 0 {
+		row.ReceivedAt = time.Now().UnixMilli()
+	}
+	if row.SentAt <= 0 {
+		row.SentAt = row.ReceivedAt
+	}
 	for _, sec := range buf.BodySection {
-		if sec.Section == nil || sec.Section.Specifier != imap.PartSpecifierHeader {
-			continue
-		}
-		for _, line := range strings.Split(string(sec.Bytes), "\n") {
-			line = strings.TrimRight(line, "\r")
-			colon := strings.IndexByte(line, ':')
-			if colon <= 0 {
-				continue
-			}
-			k, v := strings.ToLower(strings.TrimSpace(line[:colon])), strings.TrimSpace(line[colon+1:])
-			if k == "message-id" && row.MessageID == "" {
-				row.MessageID = imapengine.NormalizeMessageID(v)
-			} else if k == "in-reply-to" && row.InReplyTo == "" {
-				row.InReplyTo = v
-			} else if k == "references" {
-				row.ReferencesHeader = v
-			}
+		if sec.Section != nil && sec.Section.Specifier == imap.PartSpecifierHeader {
+			applyRemoteHeaderFields(&row, sec.Bytes)
 		}
 	}
 	return row
+}
+func applyRemoteHeaderFields(row *repository.MessageHeader, raw []byte) {
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if colon := strings.IndexByte(line, ':'); colon > 0 {
+			switch k, v := strings.ToLower(strings.TrimSpace(line[:colon])), strings.TrimSpace(line[colon+1:]); k {
+			case "message-id":
+				if row.MessageID == "" {
+					row.MessageID = imapengine.NormalizeMessageID(v)
+				}
+			case "in-reply-to":
+				if row.InReplyTo == "" {
+					row.InReplyTo = v
+				}
+			case "references":
+				row.ReferencesHeader = v
+			case "x-gm-msgid":
+				row.XGMMsgID = v
+			case "x-gm-thrid":
+				row.XGMThrid = v
+			}
+		}
+	}
 }
 
 func remoteAddrJSON(addrs []imap.Address) string {
@@ -308,9 +312,7 @@ func remoteAddrJSON(addrs []imap.Address) string {
 	raw, _ := json.Marshal(out)
 	return string(raw)
 }
-
 type remoteThreadRepo struct{ repo *repository.Repository }
-
 func (r remoteThreadRepo) ListThreadCandidates(ctx context.Context, userID, accountID string, limit int) ([]imapengine.ThreadCandidate, error) {
 	rows, err := r.repo.ListThreadCandidates(ctx, userID, accountID, limit)
 	return convertThreadCandidates(rows), err

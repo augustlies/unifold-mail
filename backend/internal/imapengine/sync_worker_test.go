@@ -17,8 +17,7 @@ import (
 	"github.com/unifold-project/unifold/backend/pkg/fakemail"
 )
 
-// syncFixture is one migrated database plus a fake Gmail mailbox, i.e. the
-// minimum the initial-sync tests need.
+// syncFixture is one migrated database plus a fake Gmail mailbox.
 type syncFixture struct {
 	repo      *repository.Repository
 	sqlDB     *sql.DB
@@ -29,8 +28,7 @@ type syncFixture struct {
 	worker    *SyncWorker
 }
 
-// gbkInvoiceSubject is the GBK encoded-word of 增值税电子普通发票通知, the subject
-// the fake mailbox stores so the test can prove the preview is decoded.
+// gbkInvoiceSubject is the GBK encoded-word of 增值税电子普通发票通知.
 const gbkInvoiceSubject = "=?GBK?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?="
 
 func newSyncFixture(t *testing.T) *syncFixture {
@@ -57,8 +55,7 @@ func newSyncFixture(t *testing.T) *syncFixture {
 		EmailAddress: "alice@gmail.com", DisplayName: "Gmail", ProviderCode: "gmail",
 		IMAPHost: "imap.gmail.com", IMAPUsername: "alice@gmail.com", SendIMAPID: true,
 		SMTPHost: "smtp.gmail.com", SMTPUsername: "alice@gmail.com", SyncDays: -1,
-		EncryptedCredential: cred, EncryptedDEK: dek, KeyVersion: 1,
-	})
+		EncryptedCredential: cred, EncryptedDEK: dek, KeyVersion: 1})
 	if err != nil {
 		t.Fatalf("CreateAccount: %v", err)
 	}
@@ -100,8 +97,8 @@ func syncConnConfig(t *testing.T, server *fakemail.Server) AccountConnConfig {
 	}
 }
 
-// seedGmailMailbox reproduces a Gmail label layout: INBOX holds one invoice, and
-// the same message is mirrored in [Gmail]/All Mail and [Gmail]/Important.
+// seedGmailMailbox reproduces a Gmail label layout: one invoice in INBOX,
+// mirrored in [Gmail]/All Mail and [Gmail]/Important.
 func seedGmailMailbox(server *fakemail.Server) {
 	server.AddMailbox("INBOX", nil, 1)
 	server.AddMailbox("[Gmail]/All Mail", []string{`\All`}, 1)
@@ -120,8 +117,7 @@ func seedGmailMailbox(server *fakemail.Server) {
 }
 
 // TestSyncInitialHeaderBodySplit proves the first sync stores envelopes only:
-// Gmail's duplicate labels are skipped, body_fetched stays 0, the 150-character
-// Chinese preview and the attachment metadata are stored.
+// duplicate labels are skipped and the preview and attachment metadata land.
 func TestSyncInitialHeaderBodySplit(t *testing.T) {
 	ctx := context.Background()
 	f := newSyncFixture(t)
@@ -153,8 +149,8 @@ func TestSyncInitialHeaderBodySplit(t *testing.T) {
 	if !ok || !inbox.SyncEnabled {
 		t.Fatalf("INBOX must be discovered and enabled: %+v", folders)
 	}
-	if inbox.UIDValidity != 1 || inbox.UIDNext != 2 {
-		t.Fatalf("INBOX sync cursors = %d/%d, want 1/2", inbox.UIDValidity, inbox.UIDNext)
+	if inbox.UIDValidity != 1 || inbox.UIDNext != 2 || inbox.TotalCount != 1 || inbox.UnreadCount != 0 {
+		t.Fatalf("INBOX state = %+v, want validity=1 next=2 total=1 unread=0", inbox)
 	}
 
 	messages, err := f.repo.ListRecentUnfetchedMessages(ctx, f.userID, f.accountID, 0, 0)
@@ -210,9 +206,8 @@ func TestSyncInitialHeaderBodySplit(t *testing.T) {
 	}
 }
 
-// TestSyncInitialBackfillFetchesRecentBodies proves the background backfill
-// flips body_fetched to 1 for the mail of the last seven days and stores the
-// body compressed in message_bodies.
+// TestSyncInitialBackfillFetchesRecentBodies proves the backfill flips
+// body_fetched to 1 and stores the body compressed in message_bodies.
 func TestSyncInitialBackfillFetchesRecentBodies(t *testing.T) {
 	ctx := context.Background()
 	f := newSyncFixture(t)
@@ -257,8 +252,7 @@ func TestSyncInitialBackfillFetchesRecentBodies(t *testing.T) {
 	}
 }
 
-// TestSyncInitialSkipsOldMail proves the SINCE window of the account is applied:
-// a message older than sync_days is never fetched.
+// TestSyncInitialSkipsOldMail proves a message older than sync_days is skipped.
 func TestSyncInitialSkipsOldMail(t *testing.T) {
 	ctx := context.Background()
 	f := newSyncFixture(t)
@@ -279,8 +273,7 @@ func TestSyncInitialSkipsOldMail(t *testing.T) {
 	}
 }
 
-// TestSyncInitialRejectsForeignAccount proves a worker cannot sync a mailbox it
-// was not wired to.
+// TestSyncInitialRejectsForeignAccount proves a worker cannot sync a foreign mailbox.
 func TestSyncInitialRejectsForeignAccount(t *testing.T) {
 	ctx := context.Background()
 	f := newSyncFixture(t)
@@ -295,7 +288,53 @@ func TestSyncInitialRejectsForeignAccount(t *testing.T) {
 	}
 }
 
-// firstMessageID returns the id of the only stored message of the fixture.
+// TestSyncGmailXGMHeadersAndTimes proves X-GM-MSGID / X-GM-THRID are stored and
+// merge same-thread Gmail mail, and that received_at keeps the INTERNALDATE
+// while sent_at keeps the Envelope.Date.
+func TestSyncGmailXGMHeadersAndTimes(t *testing.T) {
+	ctx := context.Background()
+	f := newSyncFixture(t)
+	f.server.AddMessage("INBOX", fakemail.Message{Subject: "gm-a",
+		From: "a@example.com", To: "alice@gmail.com",
+		Raw:      []byte("Message-ID: <gm-a@example.com>\r\nDate: Sat, 07 Nov 2026 18:00:00 +0000\r\nSubject: gm-a\r\n\r\n"),
+		XGMMsgID: "1001", XGMThrid: "777",
+		Date: "08-Nov-2026 10:00:00 +0800"})
+	f.server.AddMessage("INBOX", fakemail.Message{Flags: []string{`\Seen`},
+		Subject: "gm-b", From: "b@example.com", To: "alice@gmail.com",
+		Raw:      []byte("Message-ID: <gm-b@example.com>\r\nSubject: gm-b\r\n\r\n"),
+		XGMMsgID: "1002", XGMThrid: "777"})
+	if err := f.worker.SyncAccount(ctx, f.userID, f.accountID); err != nil {
+		t.Fatalf("SyncAccount: %v", err)
+	}
+	messages, err := f.repo.ListRecentUnfetchedMessages(ctx, f.userID, f.accountID, 0, 0)
+	if err != nil {
+		t.Fatalf("ListRecentUnfetchedMessages: %v", err)
+	}
+	stored := map[string]repository.MessageHeader{}
+	for _, msg := range messages {
+		if msg.MessageID == "gm-a@example.com" || msg.MessageID == "gm-b@example.com" {
+			stored[msg.MessageID] = msg
+		}
+	}
+	if len(stored) != 2 {
+		t.Fatalf("got %d gm messages, want 2: %+v", len(stored), stored)
+	}
+	a, b := stored["gm-a@example.com"], stored["gm-b@example.com"]
+	if a.XGMMsgID != "1001" || a.XGMThrid != "777" || b.XGMMsgID != "1002" || b.XGMThrid != "777" {
+		t.Fatalf("x-gm fields = a(%q,%q) b(%q,%q)", a.XGMMsgID, a.XGMThrid, b.XGMMsgID, b.XGMThrid)
+	}
+	if a.ThreadID == "" || a.ThreadID != b.ThreadID {
+		t.Fatalf("same X-GM-THRID must merge threads: %q vs %q", a.ThreadID, b.ThreadID)
+	}
+	wantRecv := time.Date(2026, 11, 8, 2, 0, 0, 0, time.UTC).UnixMilli()
+	wantSent := time.Date(2026, 11, 7, 18, 0, 0, 0, time.UTC).UnixMilli()
+	if a.ReceivedAt != wantRecv || a.SentAt != wantSent {
+		t.Fatalf("gm-a times = received %d sent %d, want %d/%d",
+			a.ReceivedAt, a.SentAt, wantRecv, wantSent)
+	}
+}
+
+// firstMessageID returns the id of the newest stored message of the fixture.
 func firstMessageID(t *testing.T, f *syncFixture) string {
 	t.Helper()
 	var id string

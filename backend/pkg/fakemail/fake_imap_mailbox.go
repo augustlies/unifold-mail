@@ -220,8 +220,12 @@ func envelopeOf(msg Message) string {
 	if strings.Contains(strings.ToLower(string(msg.Raw)), "in-reply-to:") {
 		inReplyTo = quoteNString("<parent@example.com>")
 	}
+	envDate := rawHeader(msg, "Date")
+	if envDate == "" {
+		envDate = msg.Date
+	}
 	return fmt.Sprintf(`("%s" %s %s %s %s %s %s %s %s %s)`,
-		msg.Date, quoteNString(msg.Subject), from, from, from, to, to, to,
+		envDate, quoteNString(msg.Subject), from, from, from, to, to, to,
 		inReplyTo, quoteNString(messageIDOf(msg)))
 }
 

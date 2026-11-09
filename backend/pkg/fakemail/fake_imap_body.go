@@ -123,15 +123,15 @@ func bodySections(msg Message, items string) []bodySection {
 	return out
 }
 
-// splitItems splits a FETCH item list on spaces that are outside brackets.
+// splitItems splits a FETCH item list on spaces that are outside brackets and parentheses.
 func splitItems(items string) []string {
 	var out []string
 	depth, start := 0, 0
 	for i := 0; i < len(items); i++ {
 		switch items[i] {
-		case '[':
+		case '[', '(':
 			depth++
-		case ']':
+		case ']', ')':
 			depth--
 		case ' ':
 			if depth == 0 {
@@ -152,11 +152,7 @@ func sectionBody(msg Message, section string) string {
 	upper := strings.ToUpper(section)
 	switch {
 	case strings.HasPrefix(upper, "HEADER.FIELDS"):
-		hdr := "Message-ID: " + messageIDOf(msg) + "\r\n"
-		if strings.Contains(strings.ToLower(string(msg.Raw)), "in-reply-to:") {
-			hdr += "In-Reply-To: <parent@example.com>\r\nReferences: <parent@example.com>\r\n"
-		}
-		return hdr + "\r\n"
+		return headerFieldsSection(msg, section)
 	case strings.HasPrefix(upper, "HEADER"):
 		return "Subject: preview\r\n\r\n"
 	}
@@ -164,6 +160,66 @@ func sectionBody(msg Message, section string) string {
 		return body
 	}
 	return gbkText("增值税电子普通发票通知 价税合计 人民币壹佰元整")
+}
+
+// headerFieldsSection answers BODY[HEADER.FIELDS (...)] with exactly the
+// requested fields: Message-ID always resolves, In-Reply-To/References come
+// from the raw headers, and X-GM-MSGID/X-GM-THRID come from the message fields
+// or the raw headers, so a non-Gmail server simply omits them.
+func headerFieldsSection(msg Message, section string) string {
+	open := strings.IndexByte(section, '(')
+	closeIdx := strings.LastIndexByte(section, ')')
+	if open < 0 || closeIdx < open {
+		return "\r\n"
+	}
+	var b strings.Builder
+	for _, rawName := range strings.Fields(section[open+1 : closeIdx]) {
+		name := strings.Trim(strings.TrimSpace(rawName), `"`)
+		var value string
+		switch strings.ToUpper(name) {
+		case "MESSAGE-ID":
+			value = messageIDOf(msg)
+		case "IN-REPLY-TO":
+			value = defaultString(rawHeader(msg, "In-Reply-To"), inReplyToFallback(msg))
+		case "REFERENCES":
+			value = defaultString(rawHeader(msg, "References"), inReplyToFallback(msg))
+		case "X-GM-MSGID":
+			value = defaultString(msg.XGMMsgID, rawHeader(msg, "X-GM-MSGID"))
+		case "X-GM-THRID":
+			value = defaultString(msg.XGMThrid, rawHeader(msg, "X-GM-THRID"))
+		}
+		if value != "" {
+			b.WriteString(strings.ToUpper(name) + ": " + value + "\r\n")
+		}
+	}
+	b.WriteString("\r\n")
+	return b.String()
+}
+
+func inReplyToFallback(msg Message) string {
+	if strings.Contains(strings.ToLower(string(msg.Raw)), "in-reply-to:") {
+		return "<parent@example.com>"
+	}
+	return ""
+}
+
+// rawHeader extracts one header line of the raw message, or "" when absent.
+func rawHeader(msg Message, name string) string {
+	for _, line := range strings.Split(string(msg.Raw), "\n") {
+		line = strings.TrimRight(line, "\r")
+		if len(line) > len(name) && strings.EqualFold(line[:len(name)], name) && line[len(name)] == ':' {
+			return strings.TrimSpace(line[len(name)+1:])
+		}
+	}
+	return ""
+}
+
+// defaultString returns value when it is not empty, otherwise fallback.
+func defaultString(value, fallback string) string {
+	if strings.TrimSpace(value) != "" {
+		return value
+	}
+	return fallback
 }
 
 // attachmentSection returns the encoded bytes of one attachment part. The part
