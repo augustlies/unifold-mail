@@ -17,7 +17,10 @@ export interface EmailSandboxFrameProps {
 /** 邮件正文 iframe 的沙箱能力：只允许弹窗，严禁脚本与同源访问。 */
 export const SANDBOX_ATTRS = 'allow-popups allow-popups-to-escape-sandbox'
 
-const BLOCKED_TAGS = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'base', 'link', 'meta']
+const BLOCKED_TAGS = [
+  'script', 'style', 'iframe', 'object', 'embed', 'form', 'base', 'link', 'meta',
+  'svg', 'math', 'video', 'audio',
+]
 
 const PURIFY_CONFIG = {
   FORBID_TAGS: BLOCKED_TAGS,
@@ -27,6 +30,9 @@ const PURIFY_CONFIG = {
 }
 
 const EXTERNAL_IMAGE = /^\s*(?:https?:)?\/\//i
+
+/** 内联样式里的外部 `url(...)`（含协议相对写法），用于拦截 CSS 追踪图。 */
+const EXTERNAL_CSS_URL = /url\(\s*['"]?\s*(?:https?:)?\/\//i
 
 /** 去掉 `cid:` 前缀与尖括号，得到可比较的 Content-ID。 */
 export function normalizeContentId(value: string): string {
@@ -72,10 +78,9 @@ export function sanitizeEmailHtml(
   }
 
   let blockedImages = 0
-  const clean = DOMPurify.sanitize(rawHtml, PURIFY_CONFIG)
-
-  // 在惰性文档里做属性改写：DOMPurify 已移除脚本与事件属性，这里只处理图片与链接。
-  const doc = new DOMParser().parseFromString(`<body>${clean}</body>`, 'text/html')
+  // 单次清洗直接拿到惰性 DOM 节点，避免「序列化再解析」引入的 mXSS 面。
+  const clean = DOMPurify.sanitize(rawHtml, { ...PURIFY_CONFIG, RETURN_DOM: true })
+  const doc = clean.ownerDocument ?? document
 
   for (const image of Array.from(doc.querySelectorAll('img'))) {
     const src = image.getAttribute('src') ?? ''
@@ -92,6 +97,17 @@ export function sanitizeEmailHtml(
       if (showImages) image.setAttribute('src', src)
       else image.removeAttribute('src')
     }
+  }
+
+  // 内联样式里的外部 url(...) 同样是追踪像素，默认剥离并计入拦截数。
+  for (const element of Array.from(doc.querySelectorAll('[style]'))) {
+    const style = element.getAttribute('style') ?? ''
+    if (!EXTERNAL_CSS_URL.test(style)) continue
+    blockedImages += 1
+    if (showImages) continue
+    const stripped = style.replace(/url\(\s*['"]?[^)]*\)/gi, 'none')
+    if (stripped.trim()) element.setAttribute('style', stripped)
+    else element.removeAttribute('style')
   }
 
   for (const link of Array.from(doc.querySelectorAll('a'))) {

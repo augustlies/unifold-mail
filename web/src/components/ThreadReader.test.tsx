@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EmailSandboxFrame, sanitizeEmailHtml } from './EmailSandboxFrame'
-import { ThreadReader, formatSize } from './ThreadReader'
+import { ThreadReader, formatMoment, formatRecipients, formatSize } from './ThreadReader'
 
 const NOW = 1_760_000_000
 
@@ -112,6 +112,37 @@ describe('EmailSandboxFrame 安全清洗', () => {
     expect(html).toContain('rel="noopener noreferrer"')
   })
 
+  it('内联样式里的外部 url() 追踪图默认被拦截并计入 blockedImages', () => {
+    const result = sanitizeEmailHtml(
+      '<div style="background-image:url(\'https://tracker.evil/p.gif\')">正文</div>',
+    )
+    expect(result.blockedImages).toBe(1)
+    expect(result.html).not.toContain('tracker.evil')
+    expect(result.html).toContain('正文')
+  })
+
+  it('showImages 为 true 时保留内联样式的外部 url()', () => {
+    const result = sanitizeEmailHtml(
+      '<div style="background-image:url(\'https://tracker.evil/p.gif\')">正文</div>',
+      { showImages: true },
+    )
+    expect(result.blockedImages).toBe(1)
+    expect(result.html).toContain('tracker.evil')
+  })
+
+  it('svg / math / video / audio 等危险节点被整体移除', () => {
+    const { html } = sanitizeEmailHtml(
+      '<p>正文</p><svg><script>alert(1)</script></svg><math><mi>x</mi></math>'
+      + '<video src="https://evil.test/a.mp4"></video><audio src="https://evil.test/a.mp3"></audio>',
+    )
+    expect(html).not.toContain('<svg')
+    expect(html).not.toContain('alert(1)')
+    expect(html).not.toContain('<math')
+    expect(html).not.toContain('<video')
+    expect(html).not.toContain('<audio')
+    expect(html).toContain('正文')
+  })
+
   it('iframe 使用受限 sandbox，严禁 allow-scripts 与 allow-same-origin', () => {
     render(<EmailSandboxFrame html="<p>正文</p>" />)
     const frame = screen.getByTestId('email-sandbox') as HTMLIFrameElement
@@ -205,5 +236,40 @@ describe('ThreadReader 对话串阅读器', () => {
     expect(formatSize(512)).toBe('512 B')
     expect(formatSize(2048)).toBe('2.0 KB')
     expect(formatSize(5 * 1024 * 1024)).toBe('5.0 MB')
+  })
+
+  it('formatMoment 兼容毫秒时间戳并输出本地日期时间', () => {
+    const formatted = formatMoment(1_762_653_600_000)
+    expect(formatted.startsWith('2025-')).toBe(true)
+    expect(formatted).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+    // 秒级旧数据与毫秒级新数据必须得到同一结果。
+    expect(formatMoment(1_762_653_600)).toBe(formatted)
+    expect(formatMoment(0)).toBe('')
+  })
+
+  it('formatRecipients 把收件人 JSON 格式化为可读文本', () => {
+    expect(formatRecipients('[{"name":"张三","address":"zs@example.com"}]')).toBe('张三 <zs@example.com>')
+    expect(formatRecipients('[{"address":"ls@example.com"}]')).toBe('ls@example.com')
+    expect(formatRecipients('["me@school.edu.cn"]')).toBe('me@school.edu.cn')
+    expect(formatRecipients('[{"name":"张三","address":"zs@example.com"},"ls@example.com"]'))
+      .toBe('张三 <zs@example.com>、ls@example.com')
+    expect(formatRecipients('[]')).toBe('—')
+    expect(formatRecipients('')).toBe('—')
+    expect(formatRecipients('not-json')).toBe('—')
+  })
+
+  it('展开的邮件把 to_json 渲染为可读收件人文本', async () => {
+    const thread: ThreadDetail = {
+      thread_id: 'thr-1',
+      messages: [detail('msg-1', '发票通知', '<p>正文</p>')],
+    }
+    thread.messages[0]!.message.to_json = '[{"name":"张三","address":"zs@example.com"}]'
+    thread.messages[0]!.message.cc_json = '[{"name":"李四","address":"ls@example.com"}]'
+    renderReader(fakeClient(thread))
+
+    const entry = (await screen.findAllByTestId('thread-entry'))[0] as HTMLElement
+    expect(within(entry).getByText(/收件人：张三 <zs@example\.com>/)).toBeTruthy()
+    expect(within(entry).getByText(/抄送：李四 <ls@example\.com>/)).toBeTruthy()
+    expect(within(entry).queryByText(/\[\{/)).toBeNull()
   })
 })

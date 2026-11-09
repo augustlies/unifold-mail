@@ -20,15 +20,21 @@ const ROLE_LABELS: Record<string, string> = {
 
 const PAGE_SIZE = 50
 
+/** 后端时间戳可能是秒或毫秒（`UnixMilli`），统一归一化为毫秒。 */
+export function toEpochMs(value: number): number {
+  return value > 1e11 ? value : value * 1000
+}
+
 /** 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 日期。 */
-export function relativeTime(epochSeconds: number, now: number = Date.now()): string {
-  if (!epochSeconds) return ''
-  const diff = Math.max(0, Math.floor(now / 1000) - epochSeconds)
+export function relativeTime(epochMsOrSeconds: number, now: number = Date.now()): string {
+  if (!epochMsOrSeconds) return ''
+  const ms = toEpochMs(epochMsOrSeconds)
+  const diff = Math.max(0, Math.floor((now - ms) / 1000))
   if (diff < 60) return '刚刚'
   if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`
   if (diff < 86_400) return `${Math.floor(diff / 3600)} 小时前`
   if (diff < 7 * 86_400) return `${Math.floor(diff / 86_400)} 天前`
-  const date = new Date(epochSeconds * 1000)
+  const date = new Date(ms)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
