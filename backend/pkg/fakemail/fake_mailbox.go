@@ -91,6 +91,72 @@ func (m *mailboxStore) append(mailbox string, msg Message) uint32 {
 	return uid
 }
 
+// SetMessageFlags replaces the flags of one stored message and advances the
+// server's modification sequence, which is how a CONDSTORE test simulates a
+// flag change made by another client.
+func (s *Server) SetMessageFlags(mailbox string, uid uint32, flags []string) uint64 {
+	s.boxes.mu.Lock()
+	defer s.boxes.mu.Unlock()
+	box, ok := s.boxes.boxes[mailbox]
+	if !ok {
+		return 0
+	}
+	for _, msg := range box.Messages {
+		if msg.UID == uid {
+			s.boxes.modSeq++
+			msg.Flags = append([]string(nil), flags...)
+			msg.ModSeq = s.boxes.modSeq
+			return msg.ModSeq
+		}
+	}
+	return 0
+}
+
+// SetMailboxUIDValidity changes the UIDVALIDITY of a mailbox and optionally
+// clears its messages, reproducing a server that rebuilt its index.
+func (s *Server) SetMailboxUIDValidity(mailbox string, uidValidity uint32, clear bool) {
+	s.boxes.mu.Lock()
+	defer s.boxes.mu.Unlock()
+	box := s.boxes.add(mailbox, nil, uidValidity)
+	box.UIDValidity = uidValidity
+	if clear {
+		box.Messages = nil
+		s.boxes.uidNext[mailbox] = 1
+	}
+}
+
+// FetchCount returns the number of UID FETCH commands the server has answered.
+func (s *Server) FetchCount() int {
+	s.boxes.mu.Lock()
+	defer s.boxes.mu.Unlock()
+	return s.boxes.fetches
+}
+
+// LastFetch returns the raw arguments of the most recent UID FETCH command.
+func (s *Server) LastFetch() string {
+	s.boxes.mu.Lock()
+	defer s.boxes.mu.Unlock()
+	return s.boxes.lastFetch
+}
+
+// highestModSeqOf returns the highest ModSeq of any message in a mailbox, or 1
+// when the mailbox is empty so a CONDSTORE SELECT always reports a positive value.
+func (m *mailboxStore) highestModSeqOf(name string) uint64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	box, ok := m.boxes[name]
+	if !ok {
+		return 1
+	}
+	var highest uint64 = 1
+	for _, msg := range box.Messages {
+		if msg.ModSeq > highest {
+			highest = msg.ModSeq
+		}
+	}
+	return highest
+}
+
 // list returns the mailboxes in registration order.
 func (m *mailboxStore) list() []Mailbox {
 	m.mu.Lock()
@@ -133,9 +199,13 @@ func (m *mailboxStore) search(name, criteria string) []uint32 {
 		return nil
 	}
 	since := parseSince(criteria)
+	minUID, maxUID, hasUID := parseSearchUIDRange(criteria)
 	uids := make([]uint32, 0, len(box.Messages))
 	for _, msg := range box.Messages {
 		if since != "" && !dateOnOrAfter(msg.Date, since) {
+			continue
+		}
+		if hasUID && (msg.UID < minUID || (maxUID > 0 && msg.UID > maxUID)) {
 			continue
 		}
 		uids = append(uids, msg.UID)
@@ -144,25 +214,47 @@ func (m *mailboxStore) search(name, criteria string) []uint32 {
 	return uids
 }
 
-// messages returns the messages of one mailbox whose UID is in the set.
-func (m *mailboxStore) messages(name string, uids []uint32) []Message {
+// messages returns the messages of one mailbox whose UID is in the set and
+// whose ModSeq exceeds changedSince.
+func (m *mailboxStore) messages(name, rawArgs string, uids []uint32, changedSince uint64) []Message {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.fetches++
+	m.lastFetch = rawArgs
 	box, ok := m.boxes[name]
 	if !ok {
 		return nil
 	}
-	want := make(map[uint32]bool, len(uids))
+	want, openStart := make(map[uint32]bool, len(uids)), uint32(0)
 	for _, uid := range uids {
+		if uid == 0 {
+			openStart = 1
+			continue
+		}
 		want[uid] = true
 	}
 	out := make([]Message, 0, len(uids))
 	for _, msg := range box.Messages {
-		if want[msg.UID] {
-			out = append(out, *msg)
+		if !want[msg.UID] && (openStart == 0 || msg.UID < openStart) {
+			continue
 		}
+		if changedSince > 0 && msg.ModSeq <= changedSince {
+			continue
+		}
+		out = append(out, *msg)
 	}
 	return out
+}
+
+// parseSearchUIDRange extracts a "UID start:stop" criterion from SEARCH args.
+func parseSearchUIDRange(criteria string) (minUID, maxUID uint32, ok bool) {
+	fields := strings.Fields(criteria)
+	for i, field := range fields {
+		if strings.EqualFold(field, "UID") && i+1 < len(fields) {
+			return parseUIDBounds(fields[i+1])
+		}
+	}
+	return 0, 0, false
 }
 
 // parseSince extracts the date of a SINCE criterion, e.g. "SINCE 9-Nov-2026".

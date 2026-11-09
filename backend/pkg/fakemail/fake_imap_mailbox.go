@@ -32,7 +32,11 @@ func (c *imapConn) handleList(tag, rest string) {
 // handleSelect answers SELECT/EXAMINE from the mailbox store, falling back to
 // the legacy counters when the mailbox was never registered.
 func (c *imapConn) handleSelect(tag, rest string) {
-	name := unquoteMailbox(strings.TrimSpace(rest))
+	raw := strings.TrimSpace(rest)
+	if idx := strings.Index(raw, " ("); idx >= 0 {
+		raw = strings.TrimSpace(raw[:idx])
+	}
+	name := unquoteMailbox(raw)
 	box := c.srv.boxes.mailbox(name)
 	if box == nil {
 		c.selectMailbox(tag, rest)
@@ -47,6 +51,9 @@ func (c *imapConn) handleSelect(tag, rest string) {
 	c.reply(`* OK [PERMANENTFLAGS (\Seen \Answered \Flagged \Deleted \Draft \*)] Flags permitted`)
 	c.reply(fmt.Sprintf("* OK [UIDVALIDITY %d] UIDs valid", box.UIDValidity))
 	c.reply(fmt.Sprintf("* OK [UIDNEXT %d] Predicted next UID", c.srv.boxes.uidNextOf(name)))
+	if !c.srv.cfg.NoCondStore {
+		c.reply(fmt.Sprintf("* OK [HIGHESTMODSEQ %d] Highest", c.srv.boxes.highestModSeqOf(name)))
+	}
 	c.reply(tag + " OK [READ-WRITE] SELECT completed")
 }
 
@@ -66,14 +73,15 @@ func (c *imapConn) handleUIDSearch(tag, rest string) {
 // UID, FLAGS, INTERNALDATE, RFC822.SIZE, ENVELOPE, BODYSTRUCTURE and
 // BODY.PEEK[...] sections (whole message, header fields or a part).
 func (c *imapConn) handleUIDFetch(tag, rest string) {
-	uidSet, items, ok := splitFetchArgs(rest)
+	uidSet, items, changedSince, ok := splitFetchArgs(rest)
 	if !ok {
 		c.reply(tag + " BAD UID FETCH expects a uid set and items")
 		return
 	}
 	name := c.selectedMailbox()
-	for _, msg := range c.srv.boxes.messages(name, uidSet) {
-		prefix, body, ok := fetchResponse(msg, items)
+	includeModSeq := strings.Contains(items, "MODSEQ") || (changedSince > 0 && !c.srv.cfg.NoCondStore)
+	for _, msg := range c.srv.boxes.messages(name, rest, uidSet, changedSince) {
+		prefix, body, ok := fetchResponse(msg, items, includeModSeq)
 		if ok {
 			c.replyLiteral(prefix, body)
 			continue
@@ -93,24 +101,33 @@ func (c *imapConn) selectedMailbox() string {
 	return c.selected
 }
 
-// splitFetchArgs parses "1:3 (UID FLAGS BODY.PEEK[...])" into the UID list and
-// the upper-cased item list.
-func splitFetchArgs(rest string) ([]uint32, string, bool) {
+// splitFetchArgs parses "1:3 (UID FLAGS ...) (CHANGEDSINCE 5)" into the UID
+// list, the upper-cased item list and the optional CHANGEDSINCE mod-sequence.
+func splitFetchArgs(rest string) ([]uint32, string, uint64, bool) {
 	rest = strings.TrimSpace(rest)
 	open := strings.IndexByte(rest, '(')
 	if open < 0 {
-		return nil, "", false
+		return nil, "", 0, false
 	}
 	uids, ok := parseUIDSet(rest[:open])
 	if !ok {
-		return nil, "", false
+		return nil, "", 0, false
 	}
-	items := strings.TrimSpace(rest[open:])
-	items = strings.TrimSuffix(strings.TrimPrefix(items, "("), ")")
-	return uids, strings.ToUpper(items), true
+	tail := strings.ToUpper(strings.TrimSpace(rest[open:]))
+	var changedSince uint64
+	if idx := strings.Index(tail, "(CHANGEDSINCE "); idx >= 0 {
+		modPart := strings.TrimSpace(tail[idx+len("(CHANGEDSINCE "):])
+		if end := strings.IndexByte(modPart, ')'); end >= 0 {
+			changedSince, _ = strconv.ParseUint(strings.TrimSpace(modPart[:end]), 10, 64)
+		}
+		tail = strings.TrimSpace(tail[:idx])
+	}
+	items := strings.TrimSuffix(strings.TrimPrefix(tail, "("), ")")
+	return uids, items, changedSince, true
 }
 
-// parseUIDSet expands "1,3:5" into the UID list it denotes.
+// parseUIDSet expands "1,3:5" into the UID list it denotes. A trailing ":*"
+// appends a zero sentinel so the caller matches every UID >= start.
 func parseUIDSet(raw string) ([]uint32, bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -123,9 +140,17 @@ func parseUIDSet(raw string) ([]uint32, bool) {
 			continue
 		}
 		if colon := strings.IndexByte(chunk, ':'); colon >= 0 {
-			start, err1 := strconv.ParseUint(strings.TrimSpace(chunk[:colon]), 10, 32)
-			stop, err2 := strconv.ParseUint(strings.TrimSpace(chunk[colon+1:]), 10, 32)
-			if err1 != nil || err2 != nil || stop < start {
+			left, right := strings.TrimSpace(chunk[:colon]), strings.TrimSpace(chunk[colon+1:])
+			start, err1 := strconv.ParseUint(left, 10, 32)
+			if err1 != nil {
+				return nil, false
+			}
+			if right == "*" {
+				uids = append(uids, uint32(start), 0)
+				continue
+			}
+			stop, err2 := strconv.ParseUint(right, 10, 32)
+			if err2 != nil || stop < start {
 				return nil, false
 			}
 			for uid := start; uid <= stop; uid++ {
@@ -145,15 +170,14 @@ func parseUIDSet(raw string) ([]uint32, bool) {
 // fetchResponse renders one untagged FETCH response for the requested items. It
 // returns the response prefix and, when a body section was requested, the bytes
 // of that section, which the caller sends as an IMAP literal.
-func fetchResponse(msg Message, items string) (prefix, literal string, hasLiteral bool) {
+func fetchResponse(msg Message, items string, includeModSeq bool) (prefix, literal string, hasLiteral bool) {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("* %d FETCH (UID %d", msg.UID, msg.UID))
 	if strings.Contains(items, "FLAGS") {
-		flags := msg.Flags
-		if len(flags) == 0 {
-			flags = []string{`\Seen`}
-		}
-		b.WriteString(" FLAGS (" + strings.Join(flags, " ") + ")")
+		b.WriteString(" FLAGS (" + strings.Join(msg.Flags, " ") + ")")
+	}
+	if includeModSeq && msg.ModSeq > 0 {
+		b.WriteString(fmt.Sprintf(" MODSEQ (%d)", msg.ModSeq))
 	}
 	if strings.Contains(items, "INTERNALDATE") {
 		b.WriteString(` INTERNALDATE "` + msg.Date + `"`)
@@ -308,28 +332,4 @@ func gbkText(text string) string {
 		return text
 	}
 	return encoded
-}
-
-// quoteMailbox quotes a mailbox name for a LIST response.
-func quoteMailbox(name string) string {
-	if strings.ContainsAny(name, " ()[]{}%*\"\\") {
-		return `"` + strings.ReplaceAll(name, `"`, `\"`) + `"`
-	}
-	return name
-}
-
-// unquoteMailbox strips the quotes of a SELECT argument.
-func unquoteMailbox(name string) string {
-	if len(name) >= 2 && name[0] == '"' && name[len(name)-1] == '"' {
-		return strings.ReplaceAll(name[1:len(name)-1], `\"`, `"`)
-	}
-	return name
-}
-
-// quoteNString renders an IMAP nstring, using NIL for the empty value.
-func quoteNString(value string) string {
-	if value == "" {
-		return "NIL"
-	}
-	return `"` + strings.ReplaceAll(strings.ReplaceAll(value, `\`, `\\`), `"`, `\"`) + `"`
 }

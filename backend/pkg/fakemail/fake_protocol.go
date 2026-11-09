@@ -59,3 +59,74 @@ func parseQuoted(input string) (value, rest string, ok bool) {
 	}
 	return "", "", false
 }
+
+// parseUIDBounds parses "5:*" or "5:10" or "5" into inclusive UID bounds (max=0 means "*").
+func parseUIDBounds(raw string) (minUID, maxUID uint32, ok bool) {
+	raw = strings.TrimSpace(raw)
+	if colon := strings.IndexByte(raw, ':'); colon >= 0 {
+		left, right := strings.TrimSpace(raw[:colon]), strings.TrimSpace(raw[colon+1:])
+		start, err := parseUIDAtom(left)
+		if err != nil {
+			return 0, 0, false
+		}
+		stop, err := parseUIDAtom(right)
+		if err != nil {
+			return 0, 0, false
+		}
+		return start, stop, true
+	}
+	v, err := parseUIDAtom(raw)
+	if err != nil {
+		return 0, 0, false
+	}
+	return v, v, true
+}
+
+func parseUIDAtom(s string) (uint32, error) {
+	if s == "*" {
+		return 0, nil
+	}
+	var n uint32
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, errInvalidUID
+		}
+		n = n*10 + uint32(s[i]-'0')
+	}
+	if len(s) == 0 {
+		return 0, errInvalidUID
+	}
+	return n, nil
+}
+
+type uidParseError string
+
+func (e uidParseError) Error() string { return string(e) }
+
+const errInvalidUID = uidParseError("invalid uid")
+
+// quoteMailbox quotes a mailbox name for a LIST response.
+func quoteMailbox(name string) string {
+	if strings.ContainsAny(name, " ()[]{}%*\"\\") {
+		return `"` + strings.ReplaceAll(name, `"`, `\"`) + `"`
+	}
+	return name
+}
+
+// unquoteMailbox strips the quotes of a SELECT argument.
+func unquoteMailbox(name string) string {
+	if len(name) >= 2 && name[0] == '"' && name[len(name)-1] == '"' {
+		return strings.ReplaceAll(name[1:len(name)-1], `\"`, `"`)
+	}
+	return name
+}
+
+// quoteNString renders an IMAP nstring, using NIL for the empty value.
+func quoteNString(value string) string {
+	if value == "" {
+		return "NIL"
+	}
+	return `"` + strings.ReplaceAll(strings.ReplaceAll(value, `\`, `\\`), `"`, `\"`) + `"`
+}
+
+

@@ -24,10 +24,18 @@ type imapConn struct {
 
 // capabilities is the CAPABILITY list this server advertises.
 func (s *Server) capabilities() string {
-	if s.cfg.NoIDLE {
-		return "IMAP4rev1 ID"
+	caps := []string{"IMAP4rev1", "ID"}
+	if !s.cfg.NoIDLE {
+		caps = append(caps, "IDLE")
 	}
-	return "IMAP4rev1 ID IDLE"
+	if !s.cfg.NoCondStore {
+		if s.cfg.QResync {
+			caps = append(caps, "QRESYNC")
+		} else {
+			caps = append(caps, "CONDSTORE")
+		}
+	}
+	return strings.Join(caps, " ")
 }
 
 // handleIMAP serves one IMAP connection until the client logs out or the

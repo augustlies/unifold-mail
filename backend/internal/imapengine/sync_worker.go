@@ -13,25 +13,15 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
 
-// Initial-sync policy (docs/BLUEPRINT.md §2.3). The first sync of a folder only
-// pulls envelopes and a short preview; the body is fetched later by the
-// background backfill, keeping the first run inside the 1 vCPU / 1GB budget.
+// Initial-sync policy (docs/BLUEPRINT.md §2.3).
 const (
-	// DefaultSyncDays is the window used when an account leaves sync_days at
-	// its -1 default; 0 means "everything the server has".
-	DefaultSyncDays = 30
-	// SyncBatchSize is how many UIDs one FETCH round trip covers.
-	SyncBatchSize = 50
-	// SnippetPartBytes is how much of the plain-text part is fetched for the
-	// 150-character preview.
-	SnippetPartBytes = 4096
-	// SnippetFetchTimeout bounds the optional preview fetch of one batch, so a
-	// server that ignores BODY.PEEK[<part>]<0.4096> cannot stall the sync.
+	DefaultSyncDays     = 30
+	SyncBatchSize       = 50
+	SnippetPartBytes    = 4096
 	SnippetFetchTimeout = 5 * time.Second
 )
 
-// SyncRepository is the slice of the repository the sync engine writes through.
-// Every method is scoped to one user (AGENTS.md 铁律 3).
+// SyncRepository is the repository slice the sync engine writes through (AGENTS.md 铁律 3).
 type SyncRepository interface {
 	ListThreadCandidates(ctx context.Context, userID, accountID string, limit int) ([]repository.ThreadCandidate, error)
 	ListThreadCandidatesByMessageIDs(ctx context.Context, userID string, ids []string) ([]repository.ThreadCandidate, error)
@@ -42,27 +32,22 @@ type SyncRepository interface {
 	ReplaceMessageAttachments(ctx context.Context, userID, messageID string, items []repository.AttachmentRecord) error
 	SaveMessageBody(ctx context.Context, userID, messageID, plainUTF8, htmlUTF8 string) error
 	ListRecentUnfetchedMessages(ctx context.Context, userID, accountID string, sinceMillis int64, limit int) ([]repository.MessageHeader, error)
+	DeleteMessagesByFolder(ctx context.Context, userID, folderID string) error
+	UpdateMessageFlagsBatch(ctx context.Context, userID, folderID string, changes []repository.UIDFlagUpdate) error
 }
 
-// SyncWorker runs the IMAP sync of one mailbox account. The connection manager
-// owns the two connections; the worker only borrows the worker slot.
+// SyncWorker runs the IMAP sync of one mailbox account.
 type SyncWorker struct {
 	repo    SyncRepository
 	manager *AccountConnManager
 	account *repository.Account
-	// Now is the clock used for the SINCE window and the backfill cutoff; the
-	// tests replace it to keep the fixtures deterministic.
-	Now func() time.Time
+	Now     func() time.Time
 }
 
-// fetchedHeader is one message as the sync engine reads it: the threading
-// identifiers the resolver needs plus the envelope fields stored in messages.
 type fetchedHeader struct {
 	MessageHeader
-	FromName, FromAddress string
-	ToJSON, CcJSON        string
-	BccJSON, ReplyToJSON  string
-	Snippet               string
+	FromName, FromAddress, ToJSON, CcJSON string
+	BccJSON, ReplyToJSON, Snippet         string
 }
 
 // NewSyncWorker wires a worker to one account and its connection manager.
@@ -70,11 +55,8 @@ func NewSyncWorker(repo SyncRepository, manager *AccountConnManager, account *re
 	return &SyncWorker{repo: repo, manager: manager, account: account, Now: time.Now}
 }
 
-// SyncAccount is the entry point of one account sync: it discovers the folders,
-// stores them with their role and sync flag, then runs the initial sync of every
-// folder that is enabled. Gmail's All Mail and Important labels arrive with
-// sync_enabled = 0 and are skipped, which is what keeps a message from being
-// stored three times.
+// SyncAccount discovers folders and runs initial sync (UIDValidity <= 0) or
+// incremental sync (UIDValidity > 0) on every enabled folder.
 func (w *SyncWorker) SyncAccount(ctx context.Context, userID, accountID string) error {
 	if err := w.validate(userID, accountID); err != nil {
 		return err
@@ -87,6 +69,12 @@ func (w *SyncWorker) SyncAccount(ctx context.Context, userID, accountID string) 
 		if !folders[i].SyncEnabled {
 			continue
 		}
+		if folders[i].UIDValidity > 0 {
+			if err := w.SyncFolderIncremental(ctx, userID, w.account, &folders[i]); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := w.SyncInitialFolder(ctx, userID, &folders[i]); err != nil {
 			return err
 		}
@@ -94,8 +82,6 @@ func (w *SyncWorker) SyncAccount(ctx context.Context, userID, accountID string) 
 	return nil
 }
 
-// validate rejects a worker that was wired to another account, so a caller
-// cannot sync one mailbox through another mailbox's connections.
 func (w *SyncWorker) validate(userID, accountID string) error {
 	if w == nil || w.repo == nil || w.manager == nil || w.account == nil {
 		return fmt.Errorf("imapengine: sync worker is not configured")
@@ -109,9 +95,6 @@ func (w *SyncWorker) validate(userID, accountID string) error {
 	return nil
 }
 
-// discoverFolders lists the remote mailboxes and stores them with their role and
-// sync flag. The classification happens once, here, so the Gmail duplicate
-// filter is decided at discovery time.
 func (w *SyncWorker) discoverFolders(ctx context.Context, userID, accountID string) ([]repository.Folder, error) {
 	var list []imap.ListData
 	err := w.manager.WithWorker(ctx, func(client *imapclient.Client) error {
@@ -140,10 +123,7 @@ func (w *SyncWorker) discoverFolders(ctx context.Context, userID, accountID stri
 	return w.repo.UpsertFolders(ctx, userID, accountID, folders)
 }
 
-// SyncInitialFolder runs the first sync of one folder: it selects the mailbox,
-// searches the UIDs inside the account's sync window and stores the envelopes in
-// batches of SyncBatchSize. Only headers, flags and a short preview are fetched;
-// the body stays in message_bodies until the backfill or the reader asks for it.
+// SyncInitialFolder runs the first sync of one folder in batches of SyncBatchSize.
 func (w *SyncWorker) SyncInitialFolder(ctx context.Context, userID string, folder *repository.Folder) error {
 	if err := w.validate(userID, w.account.ID); err != nil {
 		return err
@@ -152,26 +132,37 @@ func (w *SyncWorker) SyncInitialFolder(ctx context.Context, userID string, folde
 		return fmt.Errorf("imapengine: folder is required")
 	}
 	return w.manager.WithWorker(ctx, func(client *imapclient.Client) error {
-		selected, err := client.Select(folder.RemoteName, nil).Wait()
-		if err != nil {
-			return fmt.Errorf("imapengine: select %s: %w", folder.RemoteName, err)
+		return w.syncInitialOnClient(ctx, client, userID, folder)
+	})
+}
+
+func (w *SyncWorker) syncInitialOnClient(ctx context.Context, client *imapclient.Client, userID string, folder *repository.Folder) error {
+	selected, err := client.Select(folder.RemoteName, selectOptions(client)).Wait()
+	if err != nil {
+		return fmt.Errorf("imapengine: select %s: %w", folder.RemoteName, err)
+	}
+	uids, err := w.searchUIDs(client)
+	if err != nil {
+		return err
+	}
+	if err := w.syncUIDBatches(ctx, client, userID, folder, uids); err != nil {
+		return err
+	}
+	return w.repo.UpdateFolderSyncState(ctx, userID, folder.ID,
+		int64(selected.UIDValidity), int64(selected.UIDNext), int64(selected.HighestModSeq))
+}
+
+func (w *SyncWorker) syncUIDBatches(ctx context.Context, client *imapclient.Client, userID string, folder *repository.Folder, uids []imap.UID) error {
+	for start := 0; start < len(uids); start += SyncBatchSize {
+		end := start + SyncBatchSize
+		if end > len(uids) {
+			end = len(uids)
 		}
-		uids, err := w.searchUIDs(client)
-		if err != nil {
+		if err := w.syncBatch(ctx, client, userID, folder, uids[start:end]); err != nil {
 			return err
 		}
-		for start := 0; start < len(uids); start += SyncBatchSize {
-			end := start + SyncBatchSize
-			if end > len(uids) {
-				end = len(uids)
-			}
-			if err := w.syncBatch(ctx, client, userID, folder, uids[start:end]); err != nil {
-				return err
-			}
-		}
-		return w.repo.UpdateFolderSyncState(ctx, userID, folder.ID,
-			int64(selected.UIDValidity), int64(selected.UIDNext), int64(selected.HighestModSeq))
-	})
+	}
+	return nil
 }
 
 // searchUIDs returns the UIDs of the folder inside the account's sync window,
