@@ -1,12 +1,18 @@
 package imapengine
 
 import (
+	"context"
+	"crypto/tls"
 	"errors"
 	"math/rand"
+	"mime"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapclient"
 )
 
 // Reconnect policy fixed by docs/BLUEPRINT.md §2.1: 5s -> 15s -> 1m -> ... up
@@ -34,12 +40,10 @@ var ErrAuthFailed = errors.New("imapengine: authentication failed")
 // Backoff produces the delay before the next reconnect attempt. It is not safe
 // for concurrent use; each connection slot owns one.
 type Backoff struct {
-	base   time.Duration
-	max    time.Duration
-	factor float64
-	jitter float64
-	rand   *rand.Rand
-	next   time.Duration
+	base, max      time.Duration
+	factor, jitter float64
+	rand           *rand.Rand
+	next           time.Duration
 }
 
 // NewBackoff returns the production policy: 5s base, 2.0 multiplier, 15m cap
@@ -68,15 +72,11 @@ func NewBackoffWith(base, max time.Duration, factor, jitter float64) *Backoff {
 }
 
 // Next returns the delay for the upcoming attempt and advances the schedule.
-// The first call returns roughly the base delay, then 2x, 4x ... capped at max.
 func (b *Backoff) Next() time.Duration {
 	if b.next == 0 {
 		b.next = b.base
-	} else {
-		b.next = time.Duration(float64(b.next) * b.factor)
-		if b.next > b.max {
-			b.next = b.max
-		}
+	} else if b.next = time.Duration(float64(b.next) * b.factor); b.next > b.max {
+		b.next = b.max
 	}
 	return b.jittered(b.next)
 }
@@ -91,17 +91,16 @@ func (b *Backoff) jittered(d time.Duration) time.Duration {
 	}
 	spread := float64(d) * b.jitter
 	offset := (b.rand.Float64()*2 - 1) * spread
-	out := time.Duration(float64(d) + offset)
-	if out < 0 {
-		out = 0
+	if out := time.Duration(float64(d) + offset); out >= 0 {
+		return out
 	}
-	return out
+	return 0
 }
 
-// IsAuthError reports whether err is a rejected credential: an IMAP
+// IsAuthFailed reports whether err is a rejected credential: an IMAP
 // AUTHENTICATIONFAILED / AUTHORIZATIONFAILED response code, or the text NetEase
 // and QQ use when an authorization code has been revoked.
-func IsAuthError(err error) bool {
+func IsAuthFailed(err error) bool {
 	if err == nil {
 		return false
 	}
@@ -125,4 +124,112 @@ func IsAuthError(err error) bool {
 		}
 	}
 	return false
+}
+
+// IsAuthError is an alias for IsAuthFailed.
+func IsAuthError(err error) bool { return IsAuthFailed(err) }
+
+// isConnBroken reports whether err means the connection is unusable.
+func isConnBroken(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, net.ErrClosed) || errors.Is(err, ErrConnClosed) {
+		return true
+	}
+	text := strings.ToLower(err.Error())
+	return strings.Contains(text, "closed") || strings.Contains(text, "broken pipe") ||
+		strings.Contains(text, "connection reset")
+}
+
+// dialAccount opens, identifies and logs in one IMAP connection. NetEase
+// mailboxes need the RFC 2971 ID handshake, which is sent before LOGIN when
+// SendIMAPID is set or the address belongs to a NetEase domain. onMail receives
+// the unsolicited mailbox updates (EXISTS, EXPUNGE, FETCH) the IDLE slot relies
+// on; it may be nil.
+func dialAccount(ctx context.Context, cfg AccountConnConfig, onMail func()) (*imapclient.Client, error) {
+	addr := net.JoinHostPort(cfg.IMAPHost, strconv.Itoa(portOf(cfg.IMAPPort, 993)))
+	options := &imapclient.Options{
+		TLSConfig:   &tls.Config{ServerName: cfg.IMAPHost, MinVersion: tls.VersionTLS12},
+		WordDecoder: &mime.WordDecoder{CharsetReader: charsetReader},
+	}
+	if onMail != nil {
+		options.UnilateralDataHandler = &imapclient.UnilateralDataHandler{
+			Mailbox: func(data *imapclient.UnilateralDataMailbox) {
+				if data != nil && data.NumMessages != nil {
+					onMail()
+				}
+			},
+			Expunge: func(uint32) { onMail() },
+			Fetch:   func(*imapclient.FetchMessageData) { onMail() },
+		}
+	}
+	conn, err := dialRawConn(ctx, addr, cfg.IMAPSecurity, options.TLSConfig)
+	if err != nil {
+		return nil, err
+	}
+	unhook := closeOnCancel(ctx, conn)
+	defer unhook()
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(deadline)
+	} else {
+		_ = conn.SetDeadline(time.Now().Add(DialTimeout))
+	}
+
+	var client *imapclient.Client
+	if strings.EqualFold(cfg.IMAPSecurity, "starttls") {
+		if client, err = imapclient.NewStartTLS(conn, options); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+	} else {
+		client = imapclient.New(conn, options)
+		if err := client.WaitGreeting(); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+	}
+	if cfg.SendIMAPID || isNeteaseAddress(cfg.EmailAddress) {
+		if err := sendID(client); err != nil {
+			_ = client.Close()
+			return nil, err
+		}
+	}
+	if err := client.Login(usernameOfConn(cfg), cfg.Credential).Wait(); err != nil {
+		_ = client.Close()
+		return nil, err
+	}
+	_ = conn.SetDeadline(time.Time{})
+	return client, nil
+}
+
+func dialRawConn(ctx context.Context, addr, security string, tlsCfg *tls.Config) (net.Conn, error) {
+	dialer := &net.Dialer{Timeout: DialTimeout}
+	switch strings.ToLower(security) {
+	case "starttls", "none":
+		return dialer.DialContext(ctx, "tcp", addr)
+	default:
+		tlsDialer := &tls.Dialer{NetDialer: dialer, Config: tlsCfg}
+		return tlsDialer.DialContext(ctx, "tcp", addr)
+	}
+}
+
+func usernameOfConn(cfg AccountConnConfig) string {
+	if cfg.IMAPUsername != "" {
+		return cfg.IMAPUsername
+	}
+	return cfg.EmailAddress
+}
+
+// closeOnCancel closes c if ctx is cancelled before the returned function runs.
+func closeOnCancel(ctx context.Context, c interface{ Close() error }) func() {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = c.Close()
+		case <-done:
+		}
+	}()
+	return func() { close(done) }
 }

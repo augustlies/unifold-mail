@@ -18,9 +18,9 @@ func TestConnPoolAuthErrorStopsReconnect(t *testing.T) {
 	server, manager := newFakeAccount(t, fakemail.Config{
 		Username: "alice@163.com", Password: "app-password", RejectAuth: true,
 	}, ConnManagerOptions{StatusStore: recorder, WorkerIdle: time.Second})
-	err := manager.Do(context.Background(), func(*imapclient.Client) error { return nil })
-	if !errors.Is(err, ErrAuthFailed) && !IsAuthError(err) {
-		t.Fatalf("Do() = %v, want an authentication error", err)
+	err := manager.WithWorker(context.Background(), func(*imapclient.Client) error { return nil })
+	if !errors.Is(err, ErrAuthFailed) && !IsAuthFailed(err) {
+		t.Fatalf("WithWorker() = %v, want an authentication error", err)
 	}
 	if !manager.AuthFailed() {
 		t.Fatal("manager did not latch the authentication failure")
@@ -30,12 +30,42 @@ func TestConnPoolAuthErrorStopsReconnect(t *testing.T) {
 	}
 	// Every later attempt fails fast without dialling again.
 	before := server.IMAPStats().Total
-	if err := manager.Do(context.Background(), func(*imapclient.Client) error { return nil }); !errors.Is(err, ErrAuthFailed) {
-		t.Fatalf("second Do() = %v, want ErrAuthFailed", err)
+	if err := manager.WithWorker(context.Background(), func(*imapclient.Client) error { return nil }); !errors.Is(err, ErrAuthFailed) {
+		t.Fatalf("second WithWorker() = %v, want ErrAuthFailed", err)
 	}
 	time.Sleep(100 * time.Millisecond)
 	if after := server.IMAPStats().Total; after != before {
 		t.Fatalf("manager kept reconnecting after auth_error: %d -> %d connections", before, after)
+	}
+}
+
+// TestConnPoolNeteaseAutoSendID proves a NetEase domain (163.com, 126.com,
+// yeah.net, 188.com) automatically sends RFC 2971 ID even when SendIMAPID is false.
+func TestConnPoolNeteaseAutoSendID(t *testing.T) {
+	server, err := fakemail.New(fakemail.Config{
+		Username: "alice@163.com", Password: "app-password", RequireID: true,
+	})
+	if err != nil {
+		t.Fatalf("fakemail.New: %v", err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	cfg := connConfig(t, server, fakemail.Config{Username: "alice@163.com", Password: "app-password"})
+	cfg.SendIMAPID = false
+	manager := NewAccountConnManager(cfg, ConnManagerOptions{WorkerIdle: time.Second})
+	manager.Start()
+	t.Cleanup(func() { _ = manager.Close() })
+
+	if !server.WaitIMAPIdle(1, 5*time.Second) {
+		t.Fatal("IDLE watcher failed to log in with SendIMAPID=false on 163.com")
+	}
+	if err := manager.WithWorker(context.Background(), selectInbox); err != nil {
+		t.Fatalf("WithWorker with SendIMAPID=false on 163.com: %v", err)
+	}
+	if manager.AuthFailed() {
+		t.Fatal("NetEase account with SendIMAPID=false was falsely marked auth_error")
+	}
+	if ids := server.IDPayloads(); len(ids) < 2 {
+		t.Fatalf("IDPayloads = %d, want at least 2 (IDLE + worker)", len(ids))
 	}
 }
 
@@ -53,8 +83,8 @@ func TestConnPoolAuthErrorPersistsToSQLite(t *testing.T) {
 	manager.Start()
 	t.Cleanup(func() { _ = manager.Close() })
 
-	if err := manager.Do(ctx, func(*imapclient.Client) error { return nil }); !IsAuthError(err) {
-		t.Fatalf("Do() = %v, want an authentication error", err)
+	if err := manager.WithWorker(ctx, func(*imapclient.Client) error { return nil }); !IsAuthFailed(err) {
+		t.Fatalf("WithWorker() = %v, want an authentication error", err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {

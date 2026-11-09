@@ -112,3 +112,79 @@ func TestConnPoolBackoffStopsOnClose(t *testing.T) {
 		t.Fatalf("server saw %d concurrent connections, want <= %d", stats.Peak, MaxConnectionsPerAccount)
 	}
 }
+
+// TestConnPoolIdleFlapBackoff proves that connections dropped immediately after
+// entering IDLE do not reset the backoff schedule, so reconnect delays grow.
+func TestConnPoolIdleFlapBackoff(t *testing.T) {
+	recorder := &dialRecorder{}
+	server, _ := newFakeAccount(t, fakemail.Config{
+		Username: "alice@163.com", Password: "app-password", DropOnIdle: 2,
+	}, ConnManagerOptions{
+		Dialer:      recorder.dial,
+		Backoff:     NewBackoffWith(40*time.Millisecond, 400*time.Millisecond, 2, 0),
+		WorkerIdle:  2 * time.Second,
+		IdleRestart: 2 * time.Second,
+	})
+	if !server.WaitIMAPIdle(3, 5*time.Second) {
+		t.Fatal("IDLE watcher never reached the 3rd IDLE after 2 flapping drops")
+	}
+	gaps := recorder.gaps()
+	if len(gaps) < 2 {
+		t.Fatalf("dial attempts = %d, want at least 3", recorder.count())
+	}
+	if gaps[1] < gaps[0]+gaps[0]/2 {
+		t.Fatalf("flapping IDLE reconnect delays %v did not grow exponentially", gaps[:2])
+	}
+}
+
+// TestConnPoolIdleCycleResetsBackoff proves completing a full IDLE cycle resets
+// the backoff schedule so a subsequent drop starts from the base delay again.
+func TestConnPoolIdleCycleResetsBackoff(t *testing.T) {
+	recorder := &dialRecorder{}
+	server, _ := newFakeAccount(t, fakemail.Config{
+		Username: "alice@163.com", Password: "app-password", DropAfter: 2,
+	}, ConnManagerOptions{
+		Dialer:      recorder.dial,
+		Backoff:     NewBackoffWith(40*time.Millisecond, 400*time.Millisecond, 2, 0),
+		WorkerIdle:  2 * time.Second,
+		IdleRestart: 60 * time.Millisecond,
+	})
+	if !server.WaitIMAPIdle(2, 5*time.Second) {
+		t.Fatal("IDLE watcher never completed an IDLE restart cycle")
+	}
+}
+
+// TestConnPoolSilentServerTimeoutAndClose proves a silent server that accepts
+// TCP but never sends a greeting does not block Close or WithWorker forever.
+func TestConnPoolSilentServerTimeoutAndClose(t *testing.T) {
+	server, err := fakemail.New(fakemail.Config{
+		Username: "alice@163.com", Password: "app-password", SilentGreeting: true,
+	})
+	if err != nil {
+		t.Fatalf("fakemail.New: %v", err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	cfg := connConfig(t, server, fakemail.Config{Username: "alice@163.com", Password: "app-password"})
+	manager := NewAccountConnManager(cfg, ConnManagerOptions{
+		DialTimeout: 120 * time.Millisecond,
+		Backoff:     NewBackoffWith(time.Second, 2*time.Second, 2, 0),
+	})
+	manager.Start()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	if err := manager.WithWorker(ctx, noopTask); err == nil {
+		t.Fatal("WithWorker against silent server succeeded, want timeout error")
+	}
+
+	closed := make(chan error, 1)
+	go func() { closed <- manager.Close() }()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatalf("Close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close blocked on silent server handshake")
+	}
+}

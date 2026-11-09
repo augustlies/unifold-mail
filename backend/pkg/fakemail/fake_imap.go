@@ -34,6 +34,10 @@ func (s *Server) handleIMAP(raw net.Conn) {
 	s.trackIMAP()
 	defer s.untrackIMAP(c)
 	defer c.markClosed()
+	if s.cfg.SilentGreeting {
+		_, _ = c.readLine()
+		return
+	}
 	c.reply("* OK [CAPABILITY " + s.capabilities() + "] Unifold fake IMAP ready")
 	if s.dropConnection() {
 		return
@@ -96,6 +100,9 @@ func (c *imapConn) idle(tag string) bool {
 	c.reply("+ idling")
 	c.srv.markIdle(c, true)
 	defer c.srv.markIdle(c, false)
+	if c.srv.dropIdleConnection() {
+		return false
+	}
 	for {
 		line, err := c.readLine()
 		if err != nil {

@@ -36,6 +36,10 @@ type Config struct {
 	// DropAfter closes the first n accepted IMAP connections right after the
 	// greeting, which is how the reconnect tests inject a network failure.
 	DropAfter int
+	// DropOnIdle closes the first n IDLE sessions immediately after "+ idling".
+	DropOnIdle int
+	// SilentGreeting accepts TCP connections without sending a greeting.
+	SilentGreeting bool
 }
 
 // IMAPStats is a snapshot of the IMAP connection accounting.
@@ -63,8 +67,9 @@ type Server struct {
 	conns  map[net.Conn]struct{}
 	wg     sync.WaitGroup
 
-	// dropped counts the connections closed by DropAfter.
-	dropped int
+	// dropped counts the connections closed by DropAfter / DropOnIdle.
+	dropped     int
+	idleDropped int
 
 	// Connection accounting for the dual-connection tests.
 	statMu     sync.Mutex
@@ -185,6 +190,17 @@ func (s *Server) dropConnection() bool {
 	return true
 }
 
+// dropIdleConnection reports whether this IDLE command must be closed at once.
+func (s *Server) dropIdleConnection() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.idleDropped >= s.cfg.DropOnIdle {
+		return false
+	}
+	s.idleDropped++
+	return true
+}
+
 // track registers a new connection and reports false once the server closed.
 func (s *Server) track(conn net.Conn) bool {
 	s.mu.Lock()
@@ -200,6 +216,20 @@ func (s *Server) untrack(conn net.Conn) {
 	s.mu.Lock()
 	delete(s.conns, conn)
 	s.mu.Unlock()
+}
+
+// ActiveIMAPConns returns the number of currently open IMAP connections.
+func (s *Server) ActiveIMAPConns() int {
+	s.statMu.Lock()
+	defer s.statMu.Unlock()
+	return s.imapOpen
+}
+
+// MaxIMAPConns returns the peak number of simultaneously open IMAP connections.
+func (s *Server) MaxIMAPConns() int {
+	s.statMu.Lock()
+	defer s.statMu.Unlock()
+	return s.imapPeak
 }
 
 // IMAPStats returns the current connection accounting.
@@ -224,6 +254,15 @@ func (s *Server) WaitIMAPIdle(n int, timeout time.Duration) bool {
 
 // NotifyIMAP sends an unsolicited EXISTS to every connection in IDLE.
 func (s *Server) NotifyIMAP() int {
+	return s.notifyIdle(fmt.Sprintf("* %d EXISTS", s.mailboxCount()))
+}
+
+// NotifyIMAPFetch sends an unsolicited FETCH flag update to every connection in IDLE.
+func (s *Server) NotifyIMAPFetch(seqNum uint32) int {
+	return s.notifyIdle(fmt.Sprintf("* %d FETCH (FLAGS (\\Seen \\Flagged))", seqNum))
+}
+
+func (s *Server) notifyIdle(line string) int {
 	s.statMu.Lock()
 	idle := make([]*imapConn, 0, len(s.idles))
 	for c := range s.idles {
@@ -231,7 +270,7 @@ func (s *Server) NotifyIMAP() int {
 	}
 	s.statMu.Unlock()
 	for _, c := range idle {
-		c.notify()
+		c.reply(line)
 	}
 	return len(idle)
 }

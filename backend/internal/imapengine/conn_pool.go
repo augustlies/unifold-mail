@@ -43,42 +43,31 @@ type AccountStatusStore interface {
 
 // ConnManagerOptions tunes the manager; zero values select the defaults.
 type ConnManagerOptions struct {
-	// Dialer opens a logged-in client; defaults to dialAccount.
-	Dialer func(ctx context.Context, cfg AccountConnConfig, onMail func()) (*imapclient.Client, error)
-	// StatusStore receives auth_error / network_error transitions.
-	StatusStore AccountStatusStore
-	// Backoff is the reconnect policy; defaults to NewBackoff().
-	Backoff *Backoff
-	// WorkerIdle, IdleRestart, PollInterval default to the package policy.
-	WorkerIdle, IdleRestart, PollInterval time.Duration
-	// OnNewMail is called when the watcher sees new mail.
-	OnNewMail func(accountID string)
+	Dialer       func(ctx context.Context, cfg AccountConnConfig, onMail func()) (*imapclient.Client, error)
+	StatusStore  AccountStatusStore
+	Backoff      *Backoff
+	DialTimeout  time.Duration
+	WorkerIdle   time.Duration
+	IdleRestart  time.Duration
+	PollInterval time.Duration
+	OnNewMail    func(accountID string)
 }
 
 // AccountConnManager owns the two connection slots of one mailbox account.
 type AccountConnManager struct {
-	cfg  AccountConnConfig
-	opts ConnManagerOptions
-
-	// slots hard-caps the account at two connections.
-	slots chan struct{}
-
-	mu     sync.Mutex
-	closed bool
-	worker *imapclient.Client
-	// busy counts running tasks; the idle timer never closes a busy connection.
+	cfg      AccountConnConfig
+	opts     ConnManagerOptions
+	slots    chan struct{}
+	mu       sync.Mutex
+	closed   bool
+	worker   *imapclient.Client
 	busy     int
 	authFail bool
 	status   string
 	lastErr  string
-
-	// tasks serialises worker usage: one command at a time.
-	tasks chan struct{}
-	// wake asks the worker to restart the idle timer.
-	wake chan struct{}
-	// idleCh carries the IDLE watcher's new-mail notifications.
-	idleCh chan struct{}
-
+	tasks    chan struct{}
+	wake     chan struct{}
+	idleCh   chan struct{}
 	stop     chan struct{}
 	stopOnce sync.Once
 	wg       sync.WaitGroup
@@ -105,6 +94,9 @@ func (o ConnManagerOptions) withDefaults() ConnManagerOptions {
 	}
 	if o.Backoff == nil {
 		o.Backoff = NewBackoff()
+	}
+	if o.DialTimeout <= 0 {
+		o.DialTimeout = DialTimeout
 	}
 	if o.WorkerIdle <= 0 {
 		o.WorkerIdle = WorkerIdleTimeout
@@ -143,9 +135,14 @@ func (m *AccountConnManager) Close() error {
 	return nil
 }
 
-// Do runs fn on the worker connection. Tasks are serialised, the connection is
-// opened on demand and closed after WorkerIdleTimeout without work; the timer
-// restarts on task start and end, so a busy worker is never closed.
+// WithWorker runs fn on the worker connection. Tasks are serialised, the
+// connection is opened on demand and closed after WorkerIdleTimeout without
+// work; the timer restarts on task start and end, so a busy worker is never closed.
+func (m *AccountConnManager) WithWorker(ctx context.Context, fn func(client *imapclient.Client) error) error {
+	return m.Do(ctx, fn)
+}
+
+// Do is an alias for WithWorker.
 func (m *AccountConnManager) Do(ctx context.Context, fn func(*imapclient.Client) error) error {
 	if fn == nil {
 		return fmt.Errorf("%w: nil task", ErrConnClosed)
@@ -273,7 +270,7 @@ func (m *AccountConnManager) recordSuccess() {
 // is terminal: reconnects stop and the status becomes auth_error.
 func (m *AccountConnManager) recordFailure(err error) {
 	status := AccountStatusNetworkError
-	if IsAuthError(err) {
+	if IsAuthFailed(err) {
 		status = AccountStatusAuthError
 	}
 	m.mu.Lock()
