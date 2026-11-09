@@ -3,32 +3,19 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
-// Unified-inbox query policy (docs/BLUEPRINT.md §2.5, docs/DECISIONS.md D-09):
-// one message that lives in several folders or mailboxes is listed once, and the
-// list carries every place it was found.
 const (
-	// MessageListDefaultLimit is the page size when the caller asks for none.
 	MessageListDefaultLimit = 50
-	// MessageListMaxLimit caps one page so a client cannot ask for the mailbox.
-	MessageListMaxLimit = 100
-	// AccountFilterAll selects every mailbox of the user.
-	AccountFilterAll = "all"
-	// RoleStarred is a virtual folder role: starred mail of every folder.
-	RoleStarred = "starred"
+	MessageListMaxLimit     = 100
+	AccountFilterAll        = "all"
+	RoleStarred             = "starred"
 )
 
-// MessageFilter is one unified-inbox query. AccountID "all" (or empty) spans
-// every mailbox of the user, FolderRole selects a role such as inbox or starred,
-// Cursor is the NextCursor of the previous page and Dedup collapses the copies of
-// one message.
-//
-// Dedup is a pointer because collapsing the copies of one message is the default
-// of the unified inbox: a nil Dedup means "dedup", and only an explicit
-// Dedup: &false lists every stored row, which is what a single-folder view wants.
 type MessageFilter struct {
 	AccountID  string
 	FolderID   string
@@ -39,35 +26,25 @@ type MessageFilter struct {
 	Limit      int
 }
 
-// dedupEnabled reports whether the filter asks for the deduplicated view.
 func (f MessageFilter) dedupEnabled() bool { return f.Dedup == nil || *f.Dedup }
 
-// MessageLocation is one place a message was found: the mailbox, the folder and
-// the role of that folder, so the UI can show a Gmail label next to the row of a
-// message that also sits in INBOX.
 type MessageLocation struct {
 	AccountID  string `json:"account_id"`
 	FolderID   string `json:"folder_id"`
 	FolderRole string `json:"folder_role"`
 }
 
-// MessageSummary is one row of the unified inbox: the representative message,
-// every location it was found in and the size of its conversation.
 type MessageSummary struct {
 	MessageHeader
 	Locations   []MessageLocation `json:"locations"`
 	ThreadCount int               `json:"thread_count"`
 }
 
-// MessageListResult is one page of the unified inbox; NextCursor is empty on the
-// last page.
 type MessageListResult struct {
 	Messages   []MessageSummary `json:"messages"`
 	NextCursor string           `json:"next_cursor"`
 }
 
-// messageQueryColumns is the projection of one candidate row, with the dedup key
-// computed in SQL.
 const messageQueryColumns = `m.id, m.user_id, m.account_id, m.folder_id,
 	m.remote_uid, m.modseq, m.message_id, m.x_gm_msgid, m.x_gm_thrid,
 	m.thread_id, m.in_reply_to, m.references_header, m.subject, m.from_name,
@@ -77,18 +54,50 @@ const messageQueryColumns = `m.id, m.user_id, m.account_id, m.folder_id,
 	m.sent_at, m.received_at, m.created_at, m.updated_at,
 	f.role, ` + dedupKeySQL
 
-// dedupKeySQL is the identity of one physical message: Gmail's X-GM-MSGID when
-// present, else the RFC 5322 Message-ID, else the row id. Two rows with the same
-// key are the same mail seen through two folders or two mailboxes.
 const dedupKeySQL = `COALESCE(NULLIF(m.x_gm_msgid, ''), NULLIF(m.message_id, ''), m.id)`
+
+type messageCursor struct {
+	receivedAt int64
+	id         string
+}
+
+func (c messageCursor) before(receivedAt int64, id string) bool {
+	if c.id == "" {
+		return true
+	}
+	if receivedAt != c.receivedAt {
+		return receivedAt < c.receivedAt
+	}
+	return id < c.id
+}
+
+func encodeMessageCursor(receivedAt int64, id string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(receivedAt, 10) + ":" + id))
+}
+
+func decodeMessageCursor(cursor string) (messageCursor, error) {
+	cursor = strings.TrimSpace(cursor)
+	if cursor == "" {
+		return messageCursor{}, nil
+	}
+	malformed := fmt.Errorf("%w: malformed cursor", ErrInvalidArgument)
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return messageCursor{}, malformed
+	}
+	parts := strings.SplitN(string(raw), ":", 2)
+	if len(parts) != 2 {
+		return messageCursor{}, malformed
+	}
+	receivedAt, err := strconv.ParseInt(parts[0], 10, 64)
+	if err != nil || parts[1] == "" {
+		return messageCursor{}, malformed
+	}
+	return messageCursor{receivedAt: receivedAt, id: parts[1]}, nil
+}
 
 // ListMessages returns one page of the unified inbox of userID. Every SQL
 // statement is scoped to userID (AGENTS.md 铁律 3).
-//
-// With Dedup a message stored in several folders or mailboxes is returned once:
-// the representative row prefers the INBOX copy, then the newest copy, and
-// Locations lists every place it was found. Without Dedup every stored row is
-// returned, which is what a single-folder view wants.
 func (r *Repository) ListMessages(ctx context.Context, userID string, filter MessageFilter) (*MessageListResult, error) {
 	if strings.TrimSpace(userID) == "" {
 		return nil, fmt.Errorf("%w: user id is required", ErrInvalidArgument)
@@ -104,8 +113,6 @@ func (r *Repository) ListMessages(ctx context.Context, userID string, filter Mes
 	if err != nil {
 		return nil, err
 	}
-	// Dedup is the default: a zero MessageFilter must still collapse the copies
-	// of one message, so only an explicit Dedup: &false lists every stored row.
 	if !filter.dedupEnabled() {
 		return r.listRawMessages(ctx, where, args, filter.Cursor, limit)
 	}
