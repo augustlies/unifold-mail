@@ -16,6 +16,12 @@ import {
   type SyncAccountPayload, type ThreadDetail,
 } from './mail';
 import {
+  createAgentToken as issueAgentToken, listAgentTokens as fetchAgentTokens,
+  revokeAgentToken as dropAgentToken, updateAgentToken as patchAgentToken,
+  type AgentToken, type AgentTokenList, type CreateAgentTokenInput,
+  type CreateAgentTokenResult, type UpdateAgentTokenInput,
+} from './agent';
+import {
   UnifoldTransport,
   type AckBackupPayload, type Account, type AccountList, type AccountPayload,
   type ConnectionRequest, type CreateAccountRequest, type DeletedPayload,
@@ -51,6 +57,11 @@ export {
   type SendMessageRequest, type SendResultPayload, type SubscribeEventsOptions,
   updateAccountFolder,
 } from './m3-actions';
+export {
+  createAgentToken, listAgentTokens, revokeAgentToken, updateAgentToken,
+  type AgentPermissionLevel, type AgentToken, type AgentTokenList, type AgentTransport,
+  type CreateAgentTokenInput, type CreateAgentTokenResult, type UpdateAgentTokenInput,
+} from './agent';
 
 /**
  * Zero-dependency, strongly typed API client for the Unifold M1 contract.
@@ -179,7 +190,13 @@ export class UnifoldClient extends UnifoldTransport {
     return openEventStream(base, onEvent);
   }
 
-  // The transport surface the helpers in mail.ts and m3-actions.ts build on.
+  // ---- AI agent tokens (M4, human session only) ----
+  listAgentTokens(): Promise<AgentTokenList> { return fetchAgentTokens(this); }
+  createAgentToken(input: CreateAgentTokenInput): Promise<CreateAgentTokenResult> { return issueAgentToken(this, input); }
+  updateAgentToken(id: string, patch: UpdateAgentTokenInput): Promise<AgentToken> { return patchAgentToken(this, id, patch); }
+  revokeAgentToken(id: string): Promise<AgentToken> { return dropAgentToken(this, id); }
+
+  // The transport surface the helpers in mail.ts, m3-actions.ts and agent.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
   post<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'POST', body); }
   patch<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'PATCH', body); }
