@@ -1,0 +1,136 @@
+# CODE_MAP —— 「归一」(Unifold) 代码地图
+
+> 新增公共函数时在本文件对应位置补一行。
+
+规矩以根目录 `AGENTS.md` 为准；架构细节见 `docs/BLUEPRINT.md`。以下条目均已 grep 核对（未列出的包，如 `internal/mcpserver/`、`mobile/`，当前仓库中尚不存在）。
+
+## 一、目录职责
+
+- `backend/cmd/unifold/` 唯一入口：`serve` 与 `rotate-master-key` 子命令、首个管理员引导
+- `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入（`spa_embed.go`）、E2E 测试
+- `backend/internal/api/handlers/` 各 REST 处理器：认证/TOTP、账号、文件夹/附件、消息/线程、草稿、批量动作、发信、SSE、健康检查
+- `backend/internal/api/middleware/` 会话 JWT/Cookie 鉴权、Agent 令牌鉴权与权限范围、审计、限流、JSON 读写工具
+- `backend/internal/autodiscover/` 三级自动发现：内置服务商表 + Thunderbird ISPDB + DNS MX
+- `backend/internal/config/` 环境变量与主密钥（KEK）加载
+- `backend/internal/crypto/` AES-256-GCM 信封加密、Argon2id 密码哈希、TOTP 与恢复码
+- `backend/internal/db/` SQLite 打开、WAL、迁移执行器（`db.go`、`migrate.go`）
+- `backend/internal/db/migrations/` 只加不删的增量 SQL 迁移（`001_init.sql`、`002_...sql`）
+- `backend/internal/db/repository/` 全部业务表的数据访问层（方法首参为 `ctx, userID`）
+- `backend/internal/events/` SSE 用的进程内按用户分发事件中心
+- `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker）、同步、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测
+- `backend/internal/sanitizer/` 邮件 HTML 转纯文本、隐藏/欺骗性节点过滤（供 Agent 读取前清洗）
+- `backend/internal/search/` 双引擎搜索：FTS5 trigram、1-2 字短查询扫描、远端 IMAP SEARCH
+- `backend/internal/smtpengine/` SMTP 发信、限速、回复头、「已发送」副本按服务商去重
+- `backend/pkg/fakemail/` 测试用内存假 IMAP/SMTP 服务器
+- `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名
+- `packages/shared/src/types/` 由 `make gen-api` 从 `docs/openapi.yaml` 生成的 `openapi.d.ts`（已 gitignore，不提交）
+- `web/src/`（根文件）`App.tsx` 路由壳、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
+- `web/src/components/` 界面组件：侧栏、邮件列表、线程阅读器、沙箱 iframe、工具栏、收件人输入、添加账号弹窗、搜索栏
+- `web/src/hooks/` 实时事件订阅与 React Query 缓存的乐观更新/回滚
+- `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置
+- `docs/` 蓝图、决定、问题、OpenAPI 契约；`docs/milestones/` M1–M6 任务卡
+
+## 二、公共函数/工具在哪
+
+### 鉴权：会话（人类用户）
+- 会话鉴权中间件 → backend/internal/api/middleware/auth.go : `Authenticator.Middleware`（构造 `NewAuthenticator`）
+- 登录签发会话与 Cookie → backend/internal/api/middleware/auth.go : `Authenticator.StartSession` / `SessionTokens`
+- 刷新令牌 / 清 Cookie → backend/internal/api/middleware/auth.go : `Authenticator.Refresh` / `Authenticator.ClearCookies`
+- JWT 签发与校验 → backend/internal/api/middleware/token.go : `NewTokenIssuer`、`TokenIssuer.Issue`、`TokenIssuer.Verify`、`Claims`
+- 取当前身份 → backend/internal/api/middleware/identity.go : `UserID`、`Role`、`SessionID`、`IsAdmin`
+- 会话持久化 → backend/internal/db/repository/user_session_repo.go : `CreateSession`、`SessionByTokenHash`、`RevokeSession`、`RevokeAllSessions`
+- 登录接口 → backend/internal/api/handlers/auth_handler.go : `AuthHandler.Login`、`AuthHandler.VerifyTOTP`；会话刷新/登出在 auth_handler_session.go : `Refresh`、`Logout`
+
+### 鉴权：Agent 令牌
+- Agent Bearer 令牌中间件 → backend/internal/api/middleware/agent_auth.go : `AgentAuthenticator.Middleware`（构造 `NewAgentAuthenticator`）
+- Agent 身份与上下文 → backend/internal/api/middleware/agent_auth.go : `AgentIdentity`、`AgentFromContext`、`AgentFromCtx`、`WithAgentIdentity`
+- 人类或 Agent 二选一鉴权 → backend/internal/api/middleware/agent_either.go : `NewEitherAuthenticator`、`EitherAuthenticator.Middleware`、`CurrentUserID`、`IsAgentCall`
+- 权限等级检查 → backend/internal/api/middleware/agent_scope.go : `RequireAgentPermission`、`CheckAgentPermission`、`AgentPermissionAllows`
+- 账号范围检查 → backend/internal/api/middleware/agent_scope.go : `CheckAccountAllowed(Ctx)`、`FilterAllowedAccountIDs(Ctx)`
+- 禁止 Agent 永久删除 → backend/internal/api/middleware/agent_scope.go : `RejectAgentPermanentDelete`
+- Agent 文件夹角色过滤 → backend/internal/api/middleware/agent_scope.go : `AgentFolderFilter` / `AgentFolderGuard`（`CheckRole`、`Clause`、`FilterSummaries`）
+- 范围错误写回 → backend/internal/api/middleware/agent_scope.go : `WriteAgentScopeError`
+- Agent 调用审计与脱敏 → backend/internal/api/middleware/agent_audit.go : `AgentAuditor.AuditAgentCall(Ctx)`、`SanitizeAuditDetail`
+- 令牌持久化 → backend/internal/db/repository/agent_token_repo.go : `CreateAgentToken`、`AgentTokenByHash`、`TouchAgentTokenLastUsed`；管理在 agent_token_admin.go : `ListAgentTokens`、`UpdateAgentToken`、`RevokeAgentToken`；发信计数在 agent_token_stats.go : `CountTodaySentByToken`
+- 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
+
+### 限流
+- 限流器 → backend/internal/api/middleware/ratelimit.go : `NewLimiter`、`NewLoginLimiter`、`NewGeneralLimiter`、`Limiter.Allow/Failure/Success/Middleware`、`ClientIP`
+
+### HTTP 错误返回 / JSON 响应
+- 写 JSON 成功响应 → backend/internal/api/middleware/ratelimit.go : `WriteJSON`
+- 写 JSON 错误信封 → backend/internal/api/middleware/ratelimit.go : `WriteError`
+- 解析请求体 JSON → backend/internal/api/middleware/ratelimit.go : `DecodeJSON`
+- 处理器错误类型与包装（handlers 包内私有）→ backend/internal/api/handlers/system_handler.go : `apiError`、`fail`、`handle`
+- 各处理器的领域错误映射 → handlers/message_handler.go : `messageError`；draft_handler.go : `draftError`；action_handler.go : `actionError`；send_handler.go : `sendError`
+
+### 数据库调用
+- 打开 SQLite / 迁移 → backend/internal/db/db.go : `Open`、`DB.SQLDB`、`DB.Ping`；backend/internal/db/migrate.go : `DB.Migrate`
+- repository 入口 → backend/internal/db/repository/user_repo.go : `New(sqlDB) *Repository`
+- 用户 → user_repo.go : `CreateUser`、`GetUserByID`、`GetUserByUsername`、`UpdatePassword`、`EnableTOTP`、`DisableTOTP`、`EnsureAdmin`
+- 邮箱账号 → account_repo.go : `CreateAccount`、`ListAccounts`、`GetAccount`、`UpdateAccount`、`UpdateAccountCredential`、`DeleteAccount`
+- 文件夹 → folder_repo.go : `UpsertFolders`、`ListFoldersByAccount`、`UpdateFolderSyncState`、`UpdateFolderOptions`
+- 消息 → message_repo.go : `InsertMessage`、`GetMessage`；message_query_repo.go : `ListMessages`；message_sync_repo.go : `UpdateMessageFlagsBatch`、`DeleteMessagesByFolder`
+- 正文（zstd）→ body_repo.go : `SaveMessageBody`、`GetMessageBody`
+- 线程 → message_thread_repo.go : `ListThreadCandidates`、`ListThreadCandidatesByMessageIDs`；thread_query_repo.go : `GetThreadMessages`
+- 附件 → attachment_repo.go : `ReplaceMessageAttachments`、`ListAttachmentsByMessage`、`GetAttachment`、`GetInlineAttachmentByCID`、`UpdateAttachmentCache`、`TouchAttachmentAccess`、`ListCachedAttachmentsByLRU`、`ClearAttachmentCachePath`
+- 同步动作队列 → sync_action_repo.go : `ClaimPendingActions`、`MarkActionDone`、`MarkActionFailed`、`ListSyncActions`；批量 → sync_action_batch.go : `ApplyBatchAction`（事务内私有 helper 在 sync_action_queue.go : `queueSyncActions`）
+- 草稿 → draft_repo.go : `CreateOrUpdateDraft`、`GetDraft`、`ListDrafts`、`DeleteDraft`
+- 发信审批 → approval_repo.go : `CreateApproval`、`GetApproval`、`ListApprovals`；approval_status.go : `UpdateApprovalStatus`
+- 审计日志 → audit_repo.go : `InsertAuditLog`、`ListAuditLogs`
+- 主密钥轮换重包 DEK → account_key_rotation.go : `RotateAllAccountDEKs`
+- 事务：无通用 helper，各方法内直接 `r.db.BeginTx`，示例见 `UpsertFolders`、`SaveMessageBody`、`ApplyBatchAction`、`ClaimPendingActions`、`ReplaceMessageAttachments`
+
+### 邮件解析与清洗
+- BODYSTRUCTURE 解析附件/正文分段 → backend/internal/imapengine/mime_parser.go : `ParseBodyStructure`、`ParseBodyParts`、`AttachmentMeta`、`BodyPart`
+- RFC 2047 头与文件名解码 → backend/internal/imapengine/mime_filename.go : `DecodeRFC2047Header`、`DecodeMIMEFilename`
+- 字符集（GBK 等）→ backend/internal/imapengine/charset.go : `CanonicalCharset`（包内私有 `charsetReader`、`decodeCharset`、`decodeCharsetString`）
+- 摘要提取 → backend/internal/imapengine/mime_snippet.go : `ExtractSnippet`
+- 线程归并 → backend/internal/imapengine/threading.go : `ResolveThreadID`、`NormalizeThreadSubject`、`NormalizeMessageID`、`ReferenceMessageIDs`
+- 已发送副本 RFC822 解析（私有）→ backend/internal/smtpengine/sent_copy_parse.go : `parseSentRFC822`、`extractMIMEBodies`
+- HTML 转安全纯文本 → backend/internal/sanitizer/html_to_text.go : `SanitizeHTMLToText`
+- 隐藏/欺骗性节点判定 → backend/internal/sanitizer/style_filter.go : `IsHiddenOrDeceptiveNode`
+- `<untrusted_email_content>` 包裹：仓库中尚无实现函数，仅 style_filter.go 注释提及
+- 前端 HTML 消毒（DOMPurify）→ web/src/components/EmailSandboxFrame.tsx : `sanitizeEmailHtml`、`EmailSandboxFrame`、`SANDBOX_ATTRS`
+
+### IMAP 引擎
+- 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`
+- 同步 → sync_worker.go : `NewSyncWorker`、`SyncWorker.SyncAccount`、`SyncInitialFolder`；condstore.go : `SyncFolderIncremental`；body_backfill.go : `BackfillRecentBodies`
+- 文件夹分类 → folders.go : `ClassifyFolder`、`ClassifyListData`
+- 动作执行与 MOVE 回落 → action_executor.go : `NewActionExecutor`、`RunPendingActions`；move_fallback.go : `MoveMessagesWithFallback`
+- 按需拉正文 → on_demand_body.go : `NewBodyService`、`EnsureMessageBody`、`EnsureThreadBodies`
+- 附件流式与缓存 → attachment_stream.go : `NewAttachmentStreamer`、`StreamAttachment`、`StreamInlineByCID`；attachment_cache.go : `NewAttachmentCache`、`NewDefaultAttachmentCache`
+- 连接探测 → probe.go : `TestAccountConnection`；退避与鉴权错误 → backoff.go : `NewBackoff`、`IsAuthFailed`
+- 运行时聚合（API 层调用入口）→ backend/internal/api/runtime_mail.go : `runtimeMailServices`（`SyncAccount`、`EnsureMessageBody`、`StreamAttachment`、`SearchRemote` 等）
+
+### SMTP 引擎与搜索
+- 发信 → backend/internal/smtpengine/sender.go : `NewSender`、`Sender.SendEmail`、`SendRequest`、`SendResult`
+- 已发送去重 → backend/internal/smtpengine/sent_copy.go : `ShouldSkipImapAppend`、`NewSentCopyHandler`、`HandleSentCopy`；sent_copy_store.go : `WorkerAppender`、`RepoSentStore`
+- 本地搜索 → backend/internal/search/engine.go : `NewEngine`、`Engine.SearchMessages`；远端 → remote_search.go : `WorkerRemoteSearcher.SearchRemote/FetchRemoteHeaders`
+- 自动发现 → backend/internal/autodiscover/autodiscover.go : `New`、`Service.Discover`、`SplitEmail`；providers.go : `LookupProvider`
+
+### 事件发布
+- 事件中心 → backend/internal/events/hub.go : `NewHub`、`Hub.Publish`、`Hub.Subscribe`、`Hub.SubscriberCount`、`Hub.Close`
+- 事件类型与序列化 → backend/internal/events/hub.go : `Event`、`Event.Marshal`、`TypeMessageNew`、`TypeMessageUpdated`、`TypeAccountStatus`、`TypeApprovalPending`、`TypeResyncRequired`
+- SSE 端点 → backend/internal/api/handlers/events_handler.go : `NewEventsHandler`、`EventsHandler.Stream`；现有发布点 → action_handler.go : `BatchAction`
+
+### 加密
+- 信封加密 → backend/internal/crypto/envelope.go : `SealCredential`、`OpenCredential`、`RewrapDEK`、`GenerateDEK`、`SealWithKey`、`OpenWithKey`
+- 密码哈希 → backend/internal/crypto/password.go : `HashPassword`、`VerifyPassword`
+- TOTP → backend/internal/crypto/totp.go : `GenerateTOTPSecret`、`TOTPURI`、`ValidateTOTP`、`GenerateRecoveryCodes`、`HashRecoveryCode`、`VerifyRecoveryCode`
+
+### 配置
+- 加载配置与主密钥 → backend/internal/config/config.go : `Load`、`NewLoader`、`Loader.Load`、`Config`、`MasterKeySource`
+- 主密钥解析与默认文件路径 → backend/internal/config/config.go : `ParseMasterKey`、`DefaultMasterKeyFilePaths`
+
+### 前端 API 客户端与共享类型
+- 底层传输（会话、CSRF、自动刷新）→ packages/shared/src/api-client/core.ts : `UnifoldTransport`（`request`、`setSession`）、`UnifoldApiError`、`readEnvelope`、`readCookie`、`CSRF_COOKIE`
+- 完整客户端 → packages/shared/src/api-client/index.ts : `UnifoldClient`（`login`、`listAccounts`、`listMessages`、`getThread`、`sendMessage`、`subscribeEvents` 等）
+- 邮件读取函数 → packages/shared/src/api-client/mail.ts : `listMessagesPath`、`attachmentDownloadPath`、`listFolders`、`getMessage`、`getThread`
+- 动作/草稿/发信/SSE 解析 → packages/shared/src/api-client/m3-actions.ts : `batchAction`、`saveDraft`、`sendMessage`、`subscribeEvents`、`parseEventBlock`、`reconnectDelay`
+- 共享类型 → core.ts / mail.ts / m3-actions.ts 中 `export type X = S['X']` 别名（来源：生成的 `src/types/openapi.d.ts`）
+- Web 全局客户端与登录状态 → web/src/auth.ts : `api`、`useAuthStore`、`AuthPhase`
+- Web 实时事件与缓存 → web/src/hooks/useRealtimeEvents.ts : `useRealtimeEvents`、`snapshotBatchCache`、`restoreBatchCache`；realtimeEvents.ts : `handleRealtimeEvent`；batchCache.ts : `applyBatchActionToCache`
+- Web 翻译 → web/src/appI18n.ts : `t`
+
+DONE
