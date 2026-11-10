@@ -63,6 +63,7 @@
 - Agent 可达路由的构造与挂载（在此构造 `ApprovalHandler` 并注入 `Either`/`SendCore`，挂审批三条路由，结果存入 `appRoutes.ApprovalHandler`；构造并注册 `AgentTokenHandler`；构造 MCP Server 并挂 /mcp、/mcp/sse、/mcp/message）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`、`mcpDeps`（从 appRoutes 一次性装配 `mcpserver.Deps`）
 - MCP 服务端骨架 → backend/internal/mcpserver/server.go : `New`、`Deps`（窄接口 `Repo`/`Reader`/`Searcher`/`AgentSender` + `Auth`/`Hub`/`Wake`）、`Server.MCP`（注册工具用）、`Server.StreamableHandler`/`SSEHandler`/`SSEMessageHandler`（均强制 gy_pat_，否则 401；SSE 会话只接受开它的令牌）；常量 `PathStreamable`/`PathSSE`/`PathSSEMessage`；tools/list 与每次 tools/call（含失败）经 `AgentAuditor.AuditAgentCallCtx` 写 audit_logs（私有 `audit`）；工具里用 `middleware.AgentFromCtx(ctx)` 取身份
 - MCP 只读工具注册与 list_accounts（白名单邮箱 + 文件夹概要，显式 DTO 不含凭据，trash/junk 不计入）→ backend/internal/mcpserver/tools_read.go : `registerReadTools`（私有，后续只读工具在此加注册）、`ToolListAccounts`
+- MCP 只读工具 search_emails（经 `Deps.Searcher` 双引擎搜索，按邮箱/发件人/未读/时间筛选与 offset 分页；白名单外 account_id 拒绝、未指定时逐个白名单邮箱搜索；folder_role 为 trash/junk 拒绝；只回摘要 DTO 不含正文）→ backend/internal/mcpserver/tools_search.go : `ToolSearchEmails`；MCP 工具里 Agent 范围错误转「ERR_AGENT_FORBIDDEN_*: 说明」工具错误 → 同文件私有 `toolScopeError`
 - 发信路由鉴权链 → backend/internal/api/handlers/send_handler.go : `SendHandler.Either`（非 nil 时链为 `EitherAuthenticator.Middleware` + `RequireAgentPermission(send)` + 限流；nil 时仅人类会话）
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 
