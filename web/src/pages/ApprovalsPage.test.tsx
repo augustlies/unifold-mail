@@ -57,7 +57,7 @@ function fakeServer(routes: Record<string, Reply[]>) {
   return { fetch, calls, client: new UnifoldClient({ fetch: fetch as typeof globalThis.fetch }) }
 }
 
-const LIST = 'GET /api/v1/approvals?status=pending'
+const LIST = 'GET /api/v1/approvals?status=pending&limit=20'
 const APPROVE = 'POST /api/v1/approvals/apr-1/approve'
 const REJECT = 'POST /api/v1/approvals/apr-1/reject'
 

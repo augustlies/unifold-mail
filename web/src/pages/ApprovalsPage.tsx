@@ -1,8 +1,11 @@
 import {
   UnifoldApiError, agentErrorKind, type ApprovalListItem, type UnifoldClient,
 } from '@unifold/shared'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import {
+  APPROVAL_STATUS_LABELS, ApprovalStatusFilter, LoadMoreButton, type ApprovalFilter,
+} from './ApprovalStatusFilter'
 
 export interface ApprovalsPageProps {
   client: UnifoldClient
@@ -10,7 +13,19 @@ export interface ApprovalsPageProps {
 
 type Decision = 'approve' | 'reject'
 
-const PENDING_KEY = ['approvals', 'pending'] as const
+/** 所有审批列表缓存的公共前缀；批准/驳回后按前缀失效，当前筛选立即重拉。 */
+const APPROVALS_KEY = ['approvals', 'list'] as const
+
+/** 每页条数（后端默认 50、上限 200）。 */
+export const APPROVALS_PAGE_SIZE = 20
+
+const badgeTone: Record<ApprovalListItem['status'], string> = {
+  pending: 'bg-amber-50 text-amber-700 ring-amber-200',
+  approved_sent: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  auto_sent: 'bg-sky-50 text-sky-700 ring-sky-200',
+  rejected: 'bg-slate-100 text-slate-600 ring-slate-200',
+  failed: 'bg-red-50 text-red-700 ring-red-200',
+}
 
 const primary =
   'inline-flex items-center justify-center rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60'
@@ -58,15 +73,25 @@ function ApprovalCard({ item, busy, locked, onDecide }: CardProps) {
   return (
     <li data-testid="approval-card" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-semibold text-slate-900">{item.subject || '（无主题）'}</p>
-        <div className="flex gap-2">
-          <button type="button" className={primary} disabled={locked} onClick={() => onDecide(item, 'approve')}>
-            {busy === 'approve' ? '正在批准…' : '批准'}
-          </button>
-          <button type="button" className={danger} disabled={locked} onClick={() => onDecide(item, 'reject')}>
-            {busy === 'reject' ? '正在驳回…' : '驳回'}
-          </button>
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            data-testid="approval-status"
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${badgeTone[item.status]}`}
+          >
+            {APPROVAL_STATUS_LABELS[item.status]}
+          </span>
+          <p className="min-w-0 truncate text-sm font-semibold text-slate-900">{item.subject || '（无主题）'}</p>
         </div>
+        {item.status === 'pending' ? (
+          <div className="flex gap-2">
+            <button type="button" className={primary} disabled={locked} onClick={() => onDecide(item, 'approve')}>
+              {busy === 'approve' ? '正在批准…' : '批准'}
+            </button>
+            <button type="button" className={danger} disabled={locked} onClick={() => onDecide(item, 'reject')}>
+              {busy === 'reject' ? '正在驳回…' : '驳回'}
+            </button>
+          </div>
+        ) : null}
       </div>
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
         <div className="flex gap-1">
@@ -87,7 +112,25 @@ function ApprovalCard({ item, busy, locked, onDecide }: CardProps) {
           <dt className="shrink-0 text-slate-400">提交时间：</dt>
           <dd className="text-slate-600">{formatTime(item.created_at)}</dd>
         </div>
+        {item.sent_at > 0 ? (
+          <div className="flex gap-1">
+            <dt className="shrink-0 text-slate-400">发出时间：</dt>
+            <dd className="text-slate-600">{formatTime(item.sent_at)}</dd>
+          </div>
+        ) : null}
       </dl>
+      {/* auto_sent：令牌开启了免确认直发；列表接口不返回当日额度，故只标注方式与令牌前缀。 */}
+      {item.status === 'auto_sent' ? (
+        <p className="mt-2 text-xs text-sky-700">
+          {`免确认直发 · 令牌 ${item.token_prefix}…`}
+        </p>
+      ) : null}
+      {/* failed：error_message 由后端脱敏（不含凭据与 SMTP 原始细节），前端原样展示。 */}
+      {item.status === 'failed' && item.error_message ? (
+        <p data-testid="approval-error" className="mt-2 break-all rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+          {`失败原因：${item.error_message}`}
+        </p>
+      ) : null}
       <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
         {item.body_preview || '（无正文）'}
       </p>
@@ -100,14 +143,26 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<ApprovalFilter>('pending')
 
-  const pending = useQuery({
-    queryKey: PENDING_KEY,
-    queryFn: () => client.listApprovals({ status: 'pending' }),
+  // 后端按 created_at 倒序返回；一页不满 PAGE_SIZE 即视为没有下一页（接口不回总数）。
+  const pending = useInfiniteQuery({
+    queryKey: [...APPROVALS_KEY, filter],
+    queryFn: ({ pageParam }) =>
+      client.listApprovals({
+        status: filter === 'all' ? undefined : filter,
+        limit: APPROVALS_PAGE_SIZE,
+        offset: pageParam > 0 ? pageParam : undefined,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) =>
+      last.approvals.length < APPROVALS_PAGE_SIZE
+        ? undefined
+        : pages.reduce((sum, page) => sum + page.approvals.length, 0),
     staleTime: 10_000,
   })
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: PENDING_KEY })
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: APPROVALS_KEY })
 
   const decide = useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: Decision }) =>
@@ -132,7 +187,13 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
     decide.mutate({ id: item.id, decision })
   }
 
-  const list = pending.data?.approvals ?? []
+  function onFilter(next: ApprovalFilter) {
+    setNotice(null)
+    setError(null)
+    setFilter(next)
+  }
+
+  const list = pending.data?.pages.flatMap((page) => page.approvals) ?? []
   const busyId = decide.isPending ? decide.variables?.id : undefined
 
   return (
@@ -143,6 +204,8 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
           AI 助手请求代你发出的邮件会先停在这里，确认无误后再批准发送；不认可的直接驳回。
         </p>
       </header>
+
+      <ApprovalStatusFilter value={filter} onChange={onFilter} />
 
       {notice ? (
         <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
@@ -168,8 +231,14 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
 
       {!pending.isLoading && !pending.isError && list.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">没有待确认的发信请求</p>
-          <p className="mt-1 text-sm text-slate-500">AI 助手提交发信后，会在这里等你确认。</p>
+          {filter === 'pending' ? (
+            <>
+              <p className="text-sm font-medium text-slate-700">没有待确认的发信请求</p>
+              <p className="mt-1 text-sm text-slate-500">AI 助手提交发信后，会在这里等你确认。</p>
+            </>
+          ) : (
+            <p className="text-sm font-medium text-slate-700">暂无符合条件的发信记录</p>
+          )}
         </div>
       ) : null}
 
@@ -184,6 +253,15 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
           />
         ))}
       </ul>
+
+      {!pending.isError ? (
+        <LoadMoreButton
+          loaded={list.length}
+          hasMore={pending.hasNextPage}
+          loading={pending.isFetchingNextPage}
+          onLoadMore={() => void pending.fetchNextPage()}
+        />
+      ) : null}
     </section>
   )
 }
