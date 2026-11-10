@@ -81,6 +81,8 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	draftHandler.RegisterProtected(mux)
 	actionHandler.RegisterProtected(mux)
 	sendHandler.RegisterProtected(mux)
+	// GET /api/v1/audit-logs; Agent token calls get 403 ERR_AGENT_FORBIDDEN_AUDIT_LOG.
+	handlers.NewAuditHandler(opts.Repo, either).RegisterProtected(mux)
 
 	app := &appRoutes{
 		Repo:           opts.Repo,
