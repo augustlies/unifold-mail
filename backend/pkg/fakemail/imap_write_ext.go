@@ -56,6 +56,7 @@ func (c *imapConn) handleUIDStore(tag, rest string) {
 		return
 	}
 	c.srv.boxes.storeFlags(c.selectedMailbox(), uids, op, flags)
+	c.srv.rec.recordStoreDeleted(flags)
 	c.reply(tag + " OK STORE completed")
 }
 
@@ -112,6 +113,7 @@ func (c *imapConn) handleMove(tag, rest string) {
 
 // copyUIDs copies the given UIDs and answers COPYUID when UIDPLUS is on.
 func (c *imapConn) copyUIDs(tag, command string, uids []uint32, mailbox string) {
+	c.srv.rec.recordCopy()
 	srcUIDs, dstUIDs, uidValidity, ok := c.srv.boxes.copyMessages(c.selectedMailbox(), mailbox, uids)
 	if !ok {
 		c.reply(tag + " NO [TRYCREATE] COPY failed: no such mailbox")
@@ -150,6 +152,7 @@ func (c *imapConn) moveUIDs(tag string, uids []uint32, mailbox string) {
 		c.reply(tag + " NO [TRYCREATE] MOVE failed: no such mailbox")
 		return
 	}
+	c.srv.rec.recordMove()
 	c.srv.boxes.removeUIDs(c.selectedMailbox(), uids)
 	if !c.srv.cfg.NoUIDPlus && len(dstUIDs) > 0 {
 		c.reply(fmt.Sprintf("* OK [COPYUID %d %s %s] MOVE completed",
@@ -170,12 +173,14 @@ func (c *imapConn) handleUIDExpunge(tag, rest string) {
 		return
 	}
 	c.srv.boxes.expungeUIDs(c.selectedMailbox(), uids)
+	c.srv.rec.recordUIDExpunge()
 	c.reply(tag + " OK EXPUNGE completed")
 }
 
 // handleExpunge removes every \Deleted message of the selected mailbox.
 func (c *imapConn) handleExpunge(tag string) {
 	c.srv.boxes.expungeDeleted(c.selectedMailbox())
+	c.srv.rec.recordExpunge()
 	c.reply(tag + " OK EXPUNGE completed")
 }
 

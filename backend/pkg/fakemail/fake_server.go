@@ -86,6 +86,9 @@ type Server struct {
 	// APPEND uploads, which is how the sent-copy tests assert on both sides.
 	smtpData smtpDataStore
 
+	// rec counts the accepted IMAP write commands (recorder.go).
+	rec recorder
+
 	// Connection accounting for the dual-connection tests.
 	statMu     sync.Mutex
 	imapOpen   int
