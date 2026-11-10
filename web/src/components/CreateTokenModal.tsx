@@ -19,6 +19,35 @@ export const EXPIRY_CHOICES: Array<[number, string]> = [
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** 邮箱范围两选一：true 为「全部邮箱」(["*"])，false 为指定邮箱多选。 */
+const SCOPE_CHOICES: Array<[boolean, string, string]> = [
+  [true, '全部邮箱', '包括以后新添加的邮箱（allowed_account_ids 为 ["*"]）。'],
+  [false, '指定邮箱', '只允许访问下面勾选的邮箱。'],
+]
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="mt-1 text-xs text-red-600">
+      {message}
+    </p>
+  )
+}
+
+/** 带标题与说明的单选卡片，权限档位与邮箱范围共用。 */
+function ChoiceCard(props: { name: string; title: string; hint: string; checked: boolean; onPick: () => void }) {
+  const tone = props.checked ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200'
+  return (
+    <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 ${tone}`}>
+      <input type="radio" name={props.name} checked={props.checked} className="mt-0.5 h-4 w-4" onChange={props.onPick} />
+      <span>
+        <span className="block text-sm font-medium text-slate-800">{props.title}</span>
+        <span className="mt-0.5 block text-xs text-slate-500">{props.hint}</span>
+      </span>
+    </label>
+  )
+}
+
 export interface CreateTokenModalProps {
   open: boolean
   /** 当前用户的邮箱，用于「指定邮箱」多选；加载失败时只保留「全部邮箱」。 */
@@ -44,7 +73,7 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
   const [permission, setPermission] = useState<AgentPermissionLevel | null>(null)
   const [allAccounts, setAllAccounts] = useState(true)
   const [selected, setSelected] = useState<string[]>([])
-  const [expiryDays, setExpiryDays] = useState<number | string>(30)
+  const [expiryDays, setExpiryDays] = useState('30')
   const [errors, setErrors] = useState<FormErrors>({})
 
   if (!open) return null
@@ -60,7 +89,8 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
     if (!name.trim()) next.name = '请填写令牌名称，便于日后辨认。'
     if (!permission) next.permission = '请选择一档权限。'
     if (!allAccounts && selected.length === 0) next.accounts = '请至少勾选一个邮箱，或改为「全部邮箱」。'
-    if (!EXPIRY_CHOICES.some(([days]) => days === Number(expiryDays))) {
+    // 只认预设值：空串、负数等非预设值（含任何过去时间）一律拒绝。
+    if (!EXPIRY_CHOICES.some(([days]) => String(days) === expiryDays)) {
       next.expiry = '请选择有效的过期时间。'
     }
     return next
@@ -109,9 +139,7 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
 
         <form className="space-y-5 px-5 py-5" onSubmit={submit} noValidate>
           <div>
-            <label className={label} htmlFor="token-name">
-              令牌名称
-            </label>
+            <label className={label} htmlFor="token-name">令牌名称</label>
             <input
               id="token-name"
               value={name}
@@ -119,76 +147,27 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
               placeholder="例如：收件箱摘要助手"
               onChange={(event) => setName(event.target.value)}
             />
-            {errors.name ? (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {errors.name}
-              </p>
-            ) : null}
+            <FieldError message={errors.name} />
           </div>
 
           <fieldset>
             <legend className={label}>权限档位</legend>
             <div className="mt-1.5 space-y-2">
               {PERMISSION_CHOICES.map(([value, title, hint]) => (
-                <label
-                  key={value}
-                  className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 ${
-                    permission === value ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="permission_level"
-                    value={value}
-                    checked={permission === value}
-                    className="mt-0.5 h-4 w-4"
-                    onChange={() => setPermission(value)}
-                  />
-                  <span>
-                    <span className="block text-sm font-medium text-slate-800">{title}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>
-                  </span>
-                </label>
+                <ChoiceCard key={value} name="permission_level" title={title} hint={hint}
+                  checked={permission === value} onPick={() => setPermission(value)} />
               ))}
             </div>
-            {errors.permission ? (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {errors.permission}
-              </p>
-            ) : null}
+            <FieldError message={errors.permission} />
           </fieldset>
 
           <fieldset>
             <legend className={label}>允许访问的邮箱</legend>
             <div className="mt-1.5 space-y-2">
-              <label className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2">
-                <input
-                  type="radio"
-                  name="account_scope"
-                  checked={allAccounts}
-                  className="mt-0.5 h-4 w-4"
-                  onChange={() => setAllAccounts(true)}
-                />
-                <span>
-                  <span className="block text-sm font-medium text-slate-800">全部邮箱</span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    包括以后新添加的邮箱（allowed_account_ids 为 ["*"]）。
-                  </span>
-                </span>
-              </label>
-              <label className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2">
-                <input
-                  type="radio"
-                  name="account_scope"
-                  checked={!allAccounts}
-                  className="mt-0.5 h-4 w-4"
-                  onChange={() => setAllAccounts(false)}
-                />
-                <span>
-                  <span className="block text-sm font-medium text-slate-800">指定邮箱</span>
-                  <span className="mt-0.5 block text-xs text-slate-500">只允许访问下面勾选的邮箱。</span>
-                </span>
-              </label>
+              {SCOPE_CHOICES.map(([value, title, hint]) => (
+                <ChoiceCard key={title} name="account_scope" title={title} hint={hint}
+                  checked={allAccounts === value} onPick={() => setAllAccounts(value)} />
+              ))}
             </div>
             {!allAccounts ? (
               accounts.length > 0 ? (
@@ -212,17 +191,11 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
                 <p className="mt-2 text-xs text-slate-500">还没有邮箱账号，只能先选「全部邮箱」。</p>
               )
             ) : null}
-            {errors.accounts ? (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {errors.accounts}
-              </p>
-            ) : null}
+            <FieldError message={errors.accounts} />
           </fieldset>
 
           <div>
-            <label className={label} htmlFor="token-expiry">
-              过期时间
-            </label>
+            <label className={label} htmlFor="token-expiry">过期时间</label>
             <select
               id="token-expiry"
               value={expiryDays}
@@ -230,25 +203,15 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
               onChange={(event) => setExpiryDays(event.target.value)}
             >
               {EXPIRY_CHOICES.map(([days, text]) => (
-                <option key={days} value={days}>
-                  {text}
-                </option>
+                <option key={days} value={days}>{text}</option>
               ))}
             </select>
-            {errors.expiry ? (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {errors.expiry}
-              </p>
-            ) : null}
+            <FieldError message={errors.expiry} />
           </div>
 
           <div className="flex justify-end gap-2">
-            <button type="button" className={secondary} onClick={onClose}>
-              取消
-            </button>
-            <button type="submit" className={primary}>
-              下一步
-            </button>
+            <button type="button" className={secondary} onClick={onClose}>取消</button>
+            <button type="submit" className={primary}>下一步</button>
           </div>
         </form>
       </div>
