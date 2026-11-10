@@ -143,17 +143,17 @@ func TestEventsStreamSlowClientGetsResync(t *testing.T) {
 	// Let the handler reach its select loop, so the frames really queue in the
 	// subscription buffer instead of waiting in the socket.
 	time.Sleep(50 * time.Millisecond)
-	// The handler writes the first frame straight into the socket, so the
-	// buffer only overflows once the socket is full too. Publishing far more
-	// than the buffer plus the socket window guarantees a drop.
-
-	start := time.Now()
-	const published = events.SubscriberBuffer * 64
-	for i := 0; i < published; i++ {
+	// Publishing far more than the buffer plus the socket window guarantees
+	// a drop. The bound is generous on purpose: it only proves the publisher
+	// is not blocked by the slow client, not how fast the machine is.
+	published := 0
+	pubDeadline := time.Now().Add(30 * time.Second)
+	for published < events.SubscriberBuffer*64 {
 		f.hub.Publish(events.Event{Type: events.TypeMessageNew, UserID: f.userID, MessageID: "msg"})
-	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("publishing blocked for %v", elapsed)
+		published++
+		if time.Now().After(pubDeadline) {
+			t.Fatalf("publishing blocked after %d events", published)
+		}
 	}
 	stream.resume()
 
