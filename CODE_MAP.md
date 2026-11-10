@@ -52,7 +52,9 @@
 - 范围错误写回 → backend/internal/api/middleware/agent_scope.go : `WriteAgentScopeError`
 - Agent 调用审计与脱敏 → backend/internal/api/middleware/agent_audit.go : `AgentAuditor.AuditAgentCall(Ctx)`、`SanitizeAuditDetail`
 - 令牌持久化 → backend/internal/db/repository/agent_token_repo.go : `CreateAgentToken`、`AgentTokenByHash`、`TouchAgentTokenLastUsed`；管理在 agent_token_admin.go : `ListAgentTokens`、`UpdateAgentToken`、`RevokeAgentToken`；发信计数在 agent_token_stats.go : `CountTodaySentByToken`
-- 发信审批接口与「严禁 Agent 自批」守卫 → backend/internal/api/handlers/approval_handler.go : `NewApprovalHandler`、`ApprovalHandler.RegisterProtected`（挂 GET 列表与 reject 路由，链为 `EitherAuthenticator.Middleware` + 通用限流）、`ApprovalHandler.List/Reject`、`guardHumanReviewer`（包内私有）、`ErrCodeAgentForbiddenApproval`、事件常量 `TypeApprovalRejected/Approved/Failed`
+- 发信审批接口与「严禁 Agent 自批」守卫 → backend/internal/api/handlers/approval_handler.go : `NewApprovalHandler`、`ApprovalHandler.RegisterProtected`（挂 GET 列表、approve 与 reject 路由，链为 `EitherAuthenticator.Middleware` + 通用限流）、`ApprovalHandler.List/Reject`、`guardHumanReviewer`（包内私有）、`ErrCodeAgentForbiddenApproval`、事件常量 `TypeApprovalRejected/Approved/Failed`；`ApprovalHandler.Sender`（`*AgentSendService`，nil 时 /approve 回 503）
+- 人类批准并真正发信 → backend/internal/api/handlers/approval_send.go : `ApprovalHandler.Approve`（先 CAS pending→approved_sent，失败 409；再用发信核心的 Sender/SentCopy 发出；发信失败转 failed 并写 error_message、清 sent_at，回 502 `ErrCodeApprovalSendFailed`）
+- 生产装配的审批处理器（已注入发信核心，路由由 M4-T03e 挂载）→ backend/internal/api/routes_app.go : `appRoutes.ApprovalHandler`
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 
 ### 限流
@@ -77,7 +79,7 @@
 - 附件 → attachment_repo.go : `ReplaceMessageAttachments`、`ListAttachmentsByMessage`、`GetAttachment`、`GetInlineAttachmentByCID`、`UpdateAttachmentCache`、`TouchAttachmentAccess`、`ListCachedAttachmentsByLRU`、`ClearAttachmentCachePath`
 - 同步动作队列 → sync_action_repo.go : `ClaimPendingActions`、`MarkActionDone`、`MarkActionFailed`、`ListSyncActions`；批量 → sync_action_batch.go : `ApplyBatchAction`（事务内私有 helper 在 sync_action_queue.go : `queueSyncActions`）
 - 草稿 → draft_repo.go : `CreateOrUpdateDraft`、`GetDraft`、`ListDrafts`、`DeleteDraft`
-- 发信审批 → approval_repo.go : `CreateApproval`、`GetApproval`、`ListApprovals`；approval_status.go : `UpdateApprovalStatus`
+- 发信审批 → approval_repo.go : `CreateApproval`、`GetApproval`、`ListApprovals`；approval_status.go : `UpdateApprovalStatus`（流转：pending→其余四态，approved_sent→failed 供批准后发信失败回写）
 - 审计日志 → audit_repo.go : `InsertAuditLog`、`ListAuditLogs`
 - 主密钥轮换重包 DEK → account_key_rotation.go : `RotateAllAccountDEKs`
 - 事务：无通用 helper，各方法内直接 `r.db.BeginTx`，示例见 `UpsertFolders`、`SaveMessageBody`、`ApplyBatchAction`、`ClaimPendingActions`、`ReplaceMessageAttachments`

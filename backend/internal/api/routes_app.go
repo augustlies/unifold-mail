@@ -21,6 +21,9 @@ type appRoutes struct {
 	SendHandler    *handlers.SendHandler
 	ActionHandler  *handlers.ActionHandler
 	MessageHandler *handlers.MessageHandler
+	// ApprovalHandler already carries the real send core; M4-T03e gives it the
+	// human-or-agent authenticator and mounts its routes.
+	ApprovalHandler *handlers.ApprovalHandler
 }
 
 // mountAppRoutes builds every handler, fills the default dependencies and
@@ -59,6 +62,9 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	sendHandler := handlers.NewSendHandlerWithDefaults(opts.Repo, opts.KEK, authn,
 		opts.Sender, opts.SentCopy, draftHandler.Store, runtime, runtime)
 	sendHandler.Events = opts.Events
+	approvalHandler := handlers.NewApprovalHandler(opts.Repo, nil, opts.Events)
+	approvalHandler.Sender = handlers.NewAgentSendService(opts.Repo, sendHandler.Sender,
+		sendHandler.SentCopy, sendHandler.Accounts, opts.Events)
 
 	authHandler.RegisterPublic(mux)
 	authHandler.RegisterProtected(mux)
@@ -73,13 +79,14 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	sendHandler.RegisterProtected(mux)
 
 	return &appRoutes{
-		Repo:           opts.Repo,
-		Authn:          authn,
-		Events:         opts.Events,
-		Runtime:        runtime,
-		SendHandler:    sendHandler,
-		ActionHandler:  actionHandler,
-		MessageHandler: messageHandler,
+		Repo:            opts.Repo,
+		Authn:           authn,
+		Events:          opts.Events,
+		Runtime:         runtime,
+		SendHandler:     sendHandler,
+		ActionHandler:   actionHandler,
+		MessageHandler:  messageHandler,
+		ApprovalHandler: approvalHandler,
 	}
 }
 

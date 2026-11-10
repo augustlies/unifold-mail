@@ -260,6 +260,12 @@ func TestCanTransitionApproval(t *testing.T) {
 		ApprovalStatusRejected, ApprovalStatusFailed} {
 		for _, to := range []string{ApprovalStatusPending, ApprovalStatusApprovedSent,
 			ApprovalStatusAutoSent, ApprovalStatusRejected, ApprovalStatusFailed} {
+			if from == ApprovalStatusApprovedSent && to == ApprovalStatusFailed {
+				if !CanTransitionApproval(from, to) {
+					t.Fatal("approved_sent -> failed refused, want allowed for a failed send")
+				}
+				continue
+			}
 			if CanTransitionApproval(from, to) {
 				t.Fatalf("%s -> %s allowed, want refused", from, to)
 			}
