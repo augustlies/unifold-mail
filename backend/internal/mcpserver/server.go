@@ -111,6 +111,7 @@ func New(deps Deps) (*Server, error) {
 	// Tool registration points: M4-T05a2..a4 call registerReadTools(s.mcp, deps),
 	// M4-T05b1..b2 call registerWriteTools(s.mcp, deps).
 	registerReadTools(s.mcp, deps)
+	registerWriteTools(s.mcp, deps)
 
 	s.streamable = server.NewStreamableHTTPServer(s.mcp,
 		server.WithHTTPContextFunc(agentContext))
