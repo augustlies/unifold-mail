@@ -116,11 +116,12 @@ func newAccountView(account repository.Account) accountView {
 // hidden by the shared Agent folder guard.
 func summarizeFolders(ctx context.Context, folders []repository.Folder) folderOverview {
 	guard := middleware.AgentFolderFilter(ctx)
-	summary := folderOverview{TotalFolders: len(folders)}
+	summary := folderOverview{}
 	for _, folder := range folders {
 		if !guard.AllowsRole(folder.Role) {
 			continue
 		}
+		summary.TotalFolders++
 		if folder.SyncEnabled {
 			summary.SyncedFolders++
 		}
