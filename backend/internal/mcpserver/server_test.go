@@ -16,6 +16,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/search"
 )
 
 type mcpTestEnv struct {
@@ -43,7 +44,7 @@ func newMCPTestEnv(t *testing.T) *mcpTestEnv {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	auth := middleware.NewAgentAuthenticator(repo)
-	s, err := New(Deps{Repo: repo, Auth: auth})
+	s, err := New(Deps{Repo: repo, Auth: auth, Searcher: search.NewEngine(repo, database.SQLDB())})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

@@ -203,11 +203,15 @@ func TestMCPReadToolsListed(t *testing.T) {
 	_, out := env.rpc(tok.Plaintext, session, `{"jsonrpc":"2.0","id":4,"method":"tools/list"}`)
 	result, _ := out["result"].(map[string]any)
 	tools, _ := result["tools"].([]any)
-	if len(tools) != 1 {
-		t.Fatalf("tools/list = %v, want only %s", tools, ToolListAccounts)
+	names := map[string]bool{}
+	for _, item := range tools {
+		tool, _ := item.(map[string]any)
+		name, _ := tool["name"].(string)
+		names[name] = true
 	}
-	first, _ := tools[0].(map[string]any)
-	if first["name"] != ToolListAccounts {
-		t.Fatalf("tool name = %v", first["name"])
+	for _, want := range []string{ToolListAccounts, ToolSearchEmails} {
+		if !names[want] {
+			t.Fatalf("tools/list = %v, missing %s", tools, want)
+		}
 	}
 }

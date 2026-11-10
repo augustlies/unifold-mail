@@ -20,6 +20,7 @@ const (
 // registerReadTools registers every read-only tool (permission >= read) on s.
 func registerReadTools(s *server.MCPServer, deps Deps) {
 	s.AddTool(listAccountsTool(), listAccountsHandler(deps))
+	s.AddTool(searchEmailsTool(), searchEmailsHandler(deps))
 }
 
 func listAccountsTool() mcp.Tool {
