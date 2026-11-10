@@ -1,0 +1,133 @@
+// @vitest-environment jsdom
+import type { AgentToken, CreateAgentTokenResult, UnifoldClient } from '@unifold/shared'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AgentTokensPage } from './AgentTokensPage'
+
+const PLAINTEXT = 'gy_pat_ab12cdefghijklmnopqrstuvwxyz012345'
+
+function makeToken(overrides: Partial<AgentToken> = {}): AgentToken {
+  return {
+    id: 'tok-1',
+    user_id: 'u1',
+    name: '收件箱助手',
+    token_prefix: 'gy_pat_ab12c',
+    permission_level: 'read',
+    allowed_account_ids: ['*'],
+    require_send_approval: true,
+    daily_send_limit: 50,
+    expires_at: 0,
+    last_used_at: 0,
+    revoked_at: 0,
+    created_at: 0,
+    ...overrides,
+  }
+}
+
+function fakeClient() {
+  return {
+    listAgentTokens: vi.fn().mockResolvedValue({ tokens: [makeToken()] }),
+    listAccounts: vi.fn().mockResolvedValue({ accounts: [], total: 0 }),
+    createAgentToken: vi.fn(),
+    revokeAgentToken: vi.fn(),
+  }
+}
+
+function renderPage(client: ReturnType<typeof fakeClient>) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AgentTokensPage client={client as unknown as UnifoldClient} />
+    </QueryClientProvider>,
+  )
+}
+
+function stubClipboard() {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  return writeText
+}
+
+/** 走完创建表单：填名称、选只读档位、提交。 */
+async function createToken() {
+  fireEvent.click(screen.getByRole('button', { name: '创建 AI 令牌' }))
+  await screen.findByRole('dialog')
+  fireEvent.change(screen.getByLabelText('令牌名称'), { target: { value: '新助手' } })
+  fireEvent.click(screen.getByRole('radio', { name: /只读/ }))
+  fireEvent.click(screen.getByRole('button', { name: '创建' }))
+}
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+describe('AgentTokensPage 创建后接入流程', () => {
+  it('创建成功后自动弹出片段弹窗，展示一次性明文与配置片段', async () => {
+    const client = fakeClient()
+    const created: CreateAgentTokenResult = { ...makeToken({ id: 'tok-new' }), token: PLAINTEXT }
+    client.createAgentToken.mockResolvedValue(created)
+    renderPage(client)
+
+    await screen.findByTestId('agent-token-row')
+    await createToken()
+
+    await waitFor(() => expect(client.createAgentToken).toHaveBeenCalledTimes(1))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('接入 AI 助手')).toBeTruthy()
+    expect(within(dialog).getByTestId('mcp-token-plaintext').textContent).toBe(PLAINTEXT)
+    expect(within(dialog).getByText('关闭后无法再次查看，请立即复制保存')).toBeTruthy()
+
+    const snippet = within(dialog).getByTestId('mcp-config-snippet').textContent ?? ''
+    expect(() => JSON.parse(snippet)).not.toThrow()
+    expect(snippet).toContain('/mcp')
+    expect(snippet).toContain('/mcp/sse')
+    expect(snippet).toContain(`Bearer ${PLAINTEXT}`)
+
+    // 创建表单已关闭，列表已刷新。
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await waitFor(() => expect(client.listAgentTokens).toHaveBeenCalledTimes(2))
+  })
+
+  it('弹窗内可复制钥匙，关闭二次确认后弹窗消失且明文不再出现', async () => {
+    const writeText = stubClipboard()
+    const client = fakeClient()
+    client.createAgentToken.mockResolvedValue({ ...makeToken({ id: 'tok-new' }), token: PLAINTEXT })
+    renderPage(client)
+
+    await screen.findByTestId('agent-token-row')
+    await createToken()
+
+    // 创建表单先关闭，接入弹窗随后挂载，故等明文出现后再取弹窗。
+    await screen.findByTestId('mcp-token-plaintext')
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '复制钥匙' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(PLAINTEXT))
+
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(within(dialog).getByRole('button', { name: '我已保存，关闭' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByText(PLAINTEXT)).toBeNull()
+  })
+
+  it('关闭二次确认取消时弹窗保留，明文仍可查看', async () => {
+    const client = fakeClient()
+    client.createAgentToken.mockResolvedValue({ ...makeToken({ id: 'tok-new' }), token: PLAINTEXT })
+    renderPage(client)
+
+    await screen.findByTestId('agent-token-row')
+    await createToken()
+
+    const dialog = await screen.findByRole('dialog')
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.click(within(dialog).getByRole('button', { name: '关闭' }))
+
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByTestId('mcp-token-plaintext').textContent).toBe(PLAINTEXT)
+  })
+})
