@@ -7,7 +7,7 @@
 ## 一、目录职责
 
 - `backend/cmd/unifold/` 唯一入口：`serve` 与 `rotate-master-key` 子命令、首个管理员引导
-- `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入（`spa_embed.go`）、E2E 测试
+- `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`、Agent 可达路由 `routes_agent.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入（`spa_embed.go`）、E2E 测试
 - `backend/internal/api/handlers/` 各 REST 处理器：认证/TOTP、账号、文件夹/附件、消息/线程、草稿、批量动作、发信、SSE、健康检查
 - `backend/internal/api/middleware/` 会话 JWT/Cookie 鉴权、Agent 令牌鉴权与权限范围、审计、限流、JSON 读写工具
 - `backend/internal/autodiscover/` 三级自动发现：内置服务商表 + Thunderbird ISPDB + DNS MX
@@ -54,7 +54,9 @@
 - 令牌持久化 → backend/internal/db/repository/agent_token_repo.go : `CreateAgentToken`、`AgentTokenByHash`、`TouchAgentTokenLastUsed`；管理在 agent_token_admin.go : `ListAgentTokens`、`UpdateAgentToken`、`RevokeAgentToken`；发信计数在 agent_token_stats.go : `CountTodaySentByToken`
 - 发信审批接口与「严禁 Agent 自批」守卫 → backend/internal/api/handlers/approval_handler.go : `NewApprovalHandler`、`ApprovalHandler.RegisterProtected`（挂 GET 列表、approve 与 reject 路由，链为 `EitherAuthenticator.Middleware` + 通用限流）、`ApprovalHandler.List/Reject`、`guardHumanReviewer`（包内私有）、`ErrCodeAgentForbiddenApproval`、事件常量 `TypeApprovalRejected/Approved/Failed`；`ApprovalHandler.Sender`（`*AgentSendService`，nil 时 /approve 回 503）
 - 人类批准并真正发信 → backend/internal/api/handlers/approval_send.go : `ApprovalHandler.Approve`（先 CAS pending→approved_sent，失败 409；再用发信核心的 Sender/SentCopy 发出；发信失败转 failed 并写 error_message、清 sent_at，回 502 `ErrCodeApprovalSendFailed`）
-- 生产装配的审批处理器（已注入发信核心，路由由 M4-T03e 挂载）→ backend/internal/api/routes_app.go : `appRoutes.ApprovalHandler`
+- 生产装配的审批处理器（已注入发信核心与人类/Agent 二选一鉴权器）→ backend/internal/api/routes_app.go : `appRoutes.ApprovalHandler`、`appRoutes.Either`（共享的 `EitherAuthenticator`）
+- Agent 可达路由挂载（审批三条路由；后续 agent-tokens、/mcp 也挂这里）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`
+- 发信路由鉴权链 → backend/internal/api/handlers/send_handler.go : `SendHandler.Either`（非 nil 时链为 `EitherAuthenticator.Middleware` + `RequireAgentPermission(send)` + 限流；nil 时仅人类会话）
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 
 ### 限流
