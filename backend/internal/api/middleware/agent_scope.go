@@ -21,7 +21,19 @@ const (
 const (
 	ErrCodeAgentForbiddenPermission = "ERR_AGENT_FORBIDDEN_PERMISSION"
 	ErrCodeAgentForbiddenAccount    = "ERR_AGENT_FORBIDDEN_ACCOUNT"
+	// ErrCodeAgentForbiddenPermanentDelete is returned whenever an Agent batch
+	// contains delete_permanently, whatever its permission level.
+	ErrCodeAgentForbiddenPermanentDelete = "ERR_AGENT_FORBIDDEN_PERMANENT_DELETE"
+	ErrCodeAgentForbiddenFolder          = "ERR_AGENT_FORBIDDEN_FOLDER"
 )
+
+// ActionDeletePermanently is the REST and MCP spelling of the permanent delete
+// action that Agent tokens may never request.
+const ActionDeletePermanently = "delete_permanently"
+
+// AgentHiddenFolderRoles are the folder roles an Agent never sees: deleted and
+// spam mail are where hostile prompts most often hide.
+var AgentHiddenFolderRoles = []string{"trash", "junk"}
 
 // Agent scope errors. They are wrapped by the HTTP helpers below and returned
 // as-is by the context helpers, so the MCP server can map them to its own
@@ -29,6 +41,10 @@ const (
 var (
 	ErrAgentForbiddenPermission = errors.New("agent token permission level is too low")
 	ErrAgentForbiddenAccount    = errors.New("account is outside the agent token whitelist")
+	// ErrAgentForbiddenPermanentDelete rejects the whole batch it appears in.
+	ErrAgentForbiddenPermanentDelete = errors.New("agent tokens may not delete messages permanently")
+	// ErrAgentForbiddenFolder answers an explicit request for trash or junk.
+	ErrAgentForbiddenFolder = errors.New("agent tokens may not read trash or junk folders")
 )
 
 // agentPermissionRank orders the three levels; unknown levels rank below read
@@ -139,6 +155,157 @@ func FilterAllowedAccountIDsCtx(ctx context.Context, ids []string) []string {
 		}
 	}
 	return kept
+}
+
+// RejectAgentPermanentDelete refuses the whole batch when an Agent asks for a
+// permanent delete, so no sibling action of the same request runs either.
+// Callers must invoke it before executing any action. Human sessions pass.
+func RejectAgentPermanentDelete(r *http.Request, actions []string) error {
+	if r == nil {
+		return nil
+	}
+	return RejectAgentPermanentDeleteCtx(r.Context(), actions)
+}
+
+// RejectAgentPermanentDeleteCtx is the context-only form for MCP tools.
+func RejectAgentPermanentDeleteCtx(ctx context.Context, actions []string) error {
+	if _, ok := AgentFromCtx(ctx); !ok {
+		return nil
+	}
+	for _, action := range actions {
+		if normalizeActionName(action) == ActionDeletePermanently {
+			return ErrAgentForbiddenPermanentDelete
+		}
+	}
+	return nil
+}
+
+// normalizeActionName folds case, spaces and hyphens so "DELETE_PERMANENTLY"
+// or "delete-permanently" cannot slip past the guard.
+func normalizeActionName(action string) string {
+	action = strings.ToLower(strings.TrimSpace(action))
+	return strings.NewReplacer("-", "_", " ", "_").Replace(action)
+}
+
+// AgentFolderGuard hides trash and junk mail from Agent callers. The zero value
+// (human session) changes nothing.
+type AgentFolderGuard struct{ agent bool }
+
+// AgentFolderFilter returns the folder guard of an HTTP request.
+func AgentFolderFilter(r *http.Request) AgentFolderGuard {
+	if r == nil {
+		return AgentFolderGuard{}
+	}
+	return AgentFolderFilterCtx(r.Context())
+}
+
+// AgentFolderFilterCtx returns the folder guard carried by ctx.
+func AgentFolderFilterCtx(ctx context.Context) AgentFolderGuard {
+	_, ok := AgentFromCtx(ctx)
+	return AgentFolderGuard{agent: ok}
+}
+
+// Active reports whether the guard restricts anything.
+func (g AgentFolderGuard) Active() bool { return g.agent }
+
+// AllowsRole reports whether mail in a folder of this role may be shown.
+func (g AgentFolderGuard) AllowsRole(role string) bool {
+	if !g.agent {
+		return true
+	}
+	role = strings.ToLower(strings.TrimSpace(role))
+	for _, hidden := range AgentHiddenFolderRoles {
+		if role == hidden {
+			return false
+		}
+	}
+	return true
+}
+
+// CheckRole rejects an explicit request for a hidden folder role. Callers
+// record the refusal with AuditAgentCall.
+func (g AgentFolderGuard) CheckRole(role string) error {
+	if !g.AllowsRole(role) {
+		return ErrAgentForbiddenFolder
+	}
+	return nil
+}
+
+// Clause returns an SQL condition and its bound arguments excluding hidden
+// roles, e.g. "f.role NOT IN (?, ?)". roleColumn must be a constant column
+// reference written by the caller; anything else falls back to "f.role". The
+// condition is empty for human sessions.
+func (g AgentFolderGuard) Clause(roleColumn string) (string, []any) {
+	if !g.agent {
+		return "", nil
+	}
+	if !isSQLColumnRef(roleColumn) {
+		roleColumn = "f.role"
+	}
+	marks := make([]string, len(AgentHiddenFolderRoles))
+	args := make([]any, len(AgentHiddenFolderRoles))
+	for i, role := range AgentHiddenFolderRoles {
+		marks[i], args[i] = "?", role
+	}
+	return roleColumn + " NOT IN (" + strings.Join(marks, ", ") + ")", args
+}
+
+// FilterSummaries drops trash and junk locations from a message page and
+// removes every message left without a visible location.
+func (g AgentFolderGuard) FilterSummaries(list []repository.MessageSummary) []repository.MessageSummary {
+	if !g.agent {
+		return list
+	}
+	kept := make([]repository.MessageSummary, 0, len(list))
+	for _, summary := range list {
+		visible := make([]repository.MessageLocation, 0, len(summary.Locations))
+		for _, location := range summary.Locations {
+			if g.AllowsRole(location.FolderRole) {
+				visible = append(visible, location)
+			}
+		}
+		if len(visible) == 0 {
+			continue
+		}
+		summary.Locations = visible
+		kept = append(kept, summary)
+	}
+	return kept
+}
+
+// isSQLColumnRef accepts only [A-Za-z0-9_.] so Clause never interpolates input.
+func isSQLColumnRef(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, c := range value {
+		if !(c == '_' || c == '.' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+			return false
+		}
+	}
+	return true
+}
+
+// WriteAgentScopeError answers 403 for any Agent scope error and reports
+// whether it wrote a response.
+func WriteAgentScopeError(w http.ResponseWriter, err error) bool {
+	code := ""
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, ErrAgentForbiddenPermanentDelete):
+		code = ErrCodeAgentForbiddenPermanentDelete
+	case errors.Is(err, ErrAgentForbiddenFolder):
+		code = ErrCodeAgentForbiddenFolder
+	case errors.Is(err, ErrAgentForbiddenAccount):
+		code = ErrCodeAgentForbiddenAccount
+	case errors.Is(err, ErrAgentForbiddenPermission):
+		code = ErrCodeAgentForbiddenPermission
+	default:
+		return false
+	}
+	WriteError(w, http.StatusForbidden, code, err.Error())
+	return true
 }
 
 // normalizeAccountRef makes id and email-address comparisons case- and
