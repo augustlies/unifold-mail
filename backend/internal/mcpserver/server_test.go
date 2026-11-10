@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -203,15 +204,16 @@ func TestMCPServerInitializeHandshake(t *testing.T) {
 	}
 }
 
-func TestMCPServerToolsListEmptyAndAudited(t *testing.T) {
+func TestMCPServerToolsListAudited(t *testing.T) {
 	env := newMCPTestEnv(t)
 	tok := env.token(repository.NewAgentToken{})
 	session, _ := env.initialize(tok.Plaintext)
 	_, out := env.rpc(tok.Plaintext, session, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	result, _ := out["result"].(map[string]any)
+	// Since M4-T05a2 the read tools are registered, so the list is no longer empty.
 	tools, ok := result["tools"].([]any)
-	if !ok || len(tools) != 0 {
-		t.Fatalf("tools/list = %v, want empty list", out)
+	if !ok {
+		t.Fatalf("tools/list = %v, want a tools array", out)
 	}
 	// An unknown tool fails but still leaves a redacted audit row.
 	call := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"no_such_tool","arguments":{"password":"hunter2-secret","body":"` +
@@ -238,7 +240,7 @@ func TestMCPServerToolsListEmptyAndAudited(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(found["tools/list"].DetailJSON, `"tool_count":0`) {
+	if !strings.Contains(found["tools/list"].DetailJSON, fmt.Sprintf(`"tool_count":%d`, len(tools))) {
 		t.Fatalf("tools/list detail = %s", found["tools/list"].DetailJSON)
 	}
 }
