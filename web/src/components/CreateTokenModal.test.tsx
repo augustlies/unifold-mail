@@ -39,21 +39,21 @@ function makeAccount(id: string, email: string): Account {
 const ACCOUNTS = [makeAccount('acc-1', 'me@163.com'), makeAccount('acc-2', 'work@qq.com')]
 
 function renderModal(overrides: { accounts?: Account[] } = {}) {
-  const onSubmitDraft = vi.fn<(values: CreateAgentTokenInput) => void>()
+  const onSubmit = vi.fn<(values: CreateAgentTokenInput) => void>()
   const onClose = vi.fn()
   render(
     <CreateTokenModal
       open
       accounts={overrides.accounts ?? ACCOUNTS}
       onClose={onClose}
-      onSubmitDraft={onSubmitDraft}
+      onSubmit={onSubmit}
     />,
   )
-  return { onSubmitDraft, onClose }
+  return { onSubmit, onClose }
 }
 
 function submit() {
-  fireEvent.click(screen.getByRole('button', { name: '下一步' }))
+  fireEvent.click(screen.getByRole('button', { name: '创建' }))
 }
 
 function fillName(value = '收件箱助手') {
@@ -78,17 +78,20 @@ describe('CreateTokenModal 表单结构', () => {
     expect(screen.getByRole('radio', { name: /允许发信/ })).toBeTruthy()
     expect(screen.getByText('只能读取邮件与搜索，不能改动任何邮件。')).toBeTruthy()
     expect(screen.getByText('可读取，并可归档、移动、标记已读，不能发信。')).toBeTruthy()
-    expect(screen.getByText('可读取、整理，并可代你发信（发信确认策略见后续任务）。')).toBeTruthy()
+    expect(screen.getByText('可读取、整理，并可代你发信（发信确认策略见下方）。')).toBeTruthy()
   })
 
   it('默认「全部邮箱」，切到指定邮箱后展示邮箱多选', () => {
     renderModal()
     const all = screen.getByRole('radio', { name: /全部邮箱/ }) as HTMLInputElement
     expect(all.checked).toBe(true)
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /me@163.com/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('radio', { name: /指定邮箱/ }))
-    const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[]
+    // 发信确认区块的复选框不算邮箱多选。
+    const boxes = screen
+      .getAllByRole('checkbox')
+      .filter((box) => !(box as HTMLInputElement).closest('fieldset')?.textContent?.includes('AI 发信确认')) as HTMLInputElement[]
     expect(boxes).toHaveLength(2)
     expect(screen.getByText('me@163.com')).toBeTruthy()
     expect(screen.getByText('work@qq.com')).toBeTruthy()
@@ -107,7 +110,7 @@ describe('CreateTokenModal 表单结构', () => {
 
   it('open 为 false 时不渲染弹窗', () => {
     render(
-      <CreateTokenModal open={false} accounts={ACCOUNTS} onClose={vi.fn()} onSubmitDraft={vi.fn()} />,
+      <CreateTokenModal open={false} accounts={ACCOUNTS} onClose={vi.fn()} onSubmit={vi.fn()} />,
     )
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -115,7 +118,7 @@ describe('CreateTokenModal 表单结构', () => {
 
 describe('CreateTokenModal 校验', () => {
   it('名称、档位、邮箱范围都为空时就地提示且不回调', () => {
-    const { onSubmitDraft } = renderModal()
+    const { onSubmit } = renderModal()
     fireEvent.click(screen.getByRole('radio', { name: /指定邮箱/ }))
     submit()
 
@@ -123,21 +126,21 @@ describe('CreateTokenModal 校验', () => {
     expect(alerts).toContain('请填写令牌名称，便于日后辨认。')
     expect(alerts).toContain('请选择一档权限。')
     expect(alerts).toContain('请至少勾选一个邮箱，或改为「全部邮箱」。')
-    expect(onSubmitDraft).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('名称只有空白视为未填', () => {
-    const { onSubmitDraft } = renderModal()
+    const { onSubmit } = renderModal()
     fillName('   ')
     choosePermission('只读')
     submit()
 
     expect(screen.getByText('请填写令牌名称，便于日后辨认。')).toBeTruthy()
-    expect(onSubmitDraft).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('过期时间不在预设内（如已过期）时提示且不回调', () => {
-    const { onSubmitDraft } = renderModal()
+    const { onSubmit } = renderModal()
     fillName()
     choosePermission('只读')
     // 预设只有 7/30/90 天与永不过期，任何过去时间都不在可选范围内。
@@ -145,11 +148,11 @@ describe('CreateTokenModal 校验', () => {
     submit()
 
     expect(screen.getByText('请选择有效的过期时间。')).toBeTruthy()
-    expect(onSubmitDraft).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('勾选邮箱后错误提示消失', () => {
-    const { onSubmitDraft } = renderModal()
+    const { onSubmit } = renderModal()
     fillName()
     choosePermission('允许整理')
     fireEvent.click(screen.getByRole('radio', { name: /指定邮箱/ }))
@@ -159,23 +162,25 @@ describe('CreateTokenModal 校验', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'me@163.com' }))
     submit()
     expect(screen.queryByText('请至少勾选一个邮箱，或改为「全部邮箱」。')).toBeNull()
-    expect(onSubmitDraft).toHaveBeenCalledTimes(1)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('CreateTokenModal 提交回调', () => {
   it('全部邮箱 + 永不过期时回调 ["*"] 与 expires_at 0', () => {
-    const { onSubmitDraft } = renderModal()
+    const { onSubmit } = renderModal()
     fillName('  收件箱助手  ')
     choosePermission('只读')
     fireEvent.change(screen.getByLabelText('过期时间'), { target: { value: '0' } })
     submit()
 
-    expect(onSubmitDraft).toHaveBeenCalledTimes(1)
-    expect(onSubmitDraft.mock.calls[0]?.[0]).toEqual({
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({
       name: '收件箱助手',
       permission_level: 'read',
       allowed_account_ids: ['*'],
+      require_send_approval: true,
+      daily_send_limit: undefined,
       expires_at: 0,
     })
   })
@@ -183,7 +188,7 @@ describe('CreateTokenModal 提交回调', () => {
   it('指定邮箱时回调勾选的 ID 数组，过期时间按天数换算', () => {
     const now = Date.UTC(2026, 0, 1, 0, 0, 0)
     vi.spyOn(Date, 'now').mockReturnValue(now)
-    const { onSubmitDraft } = renderModal()
+    const { onSubmit } = renderModal()
     fillName('发信助手')
     choosePermission('允许发信')
     fireEvent.click(screen.getByRole('radio', { name: /指定邮箱/ }))
@@ -191,16 +196,18 @@ describe('CreateTokenModal 提交回调', () => {
     fireEvent.change(screen.getByLabelText('过期时间'), { target: { value: '7' } })
     submit()
 
-    expect(onSubmitDraft.mock.calls[0]?.[0]).toEqual({
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({
       name: '发信助手',
       permission_level: 'send',
       allowed_account_ids: ['acc-2'],
+      require_send_approval: true,
+      daily_send_limit: undefined,
       expires_at: now + 7 * DAY_MS,
     })
   })
 
   it('没有邮箱账号时只能选全部邮箱', () => {
-    const { onSubmitDraft } = renderModal({ accounts: [] })
+    const { onSubmit } = renderModal({ accounts: [] })
     fireEvent.click(screen.getByRole('radio', { name: /指定邮箱/ }))
     expect(screen.getByText('还没有邮箱账号，只能先选「全部邮箱」。')).toBeTruthy()
 
@@ -208,13 +215,13 @@ describe('CreateTokenModal 提交回调', () => {
     fillName()
     choosePermission('允许整理')
     submit()
-    expect(onSubmitDraft.mock.calls[0]?.[0].allowed_account_ids).toEqual(['*'])
+    expect(onSubmit.mock.calls[0]?.[0].allowed_account_ids).toEqual(['*'])
   })
 
   it('取消按钮调用 onClose 且不回调', () => {
-    const { onSubmitDraft, onClose } = renderModal()
+    const { onSubmit, onClose } = renderModal()
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(onClose).toHaveBeenCalledTimes(1)
-    expect(onSubmitDraft).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })
