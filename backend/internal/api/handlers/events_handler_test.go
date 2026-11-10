@@ -158,9 +158,10 @@ func TestEventsStreamSlowClientGetsResync(t *testing.T) {
 	stream.resume()
 
 	// Drain until the hint arrives. The deadline is generous because the
-	// socket window can hold a few hundred frames before the drop happens.
+	// socket window can hold a few hundred frames before the drop happens,
+	// and -race on a shared CI runner makes draining them several times slower.
 	sawResync := false
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(90 * time.Second)
 	for !sawResync {
 		select {
 		case frame, ok := <-stream.frames:
