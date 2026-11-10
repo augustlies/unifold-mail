@@ -67,6 +67,11 @@ type organizeResult struct {
 	TargetFolderID string   `json:"target_folder_id,omitempty"`
 }
 
+// organizeEmailsHandler may return early on any refusal. Each call, refused or
+// not, still leaves exactly one audit_logs row (actor_type agent_token,
+// action organize_emails, sanitized arguments with actions and message_ids,
+// is_error and the refusal reason): Server.auditToolResult and auditToolError,
+// registered as tools/call hooks in New, run after every handler return.
 func organizeEmailsHandler(deps Deps) server.ToolHandlerFunc {
 	return func(ctx context.Context, call mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		if err := middleware.CheckAgentPermission(ctx, middleware.AgentPermissionOrganize); err != nil {
