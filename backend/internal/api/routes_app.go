@@ -22,8 +22,9 @@ type appRoutes struct {
 	SendHandler    *handlers.SendHandler
 	ActionHandler  *handlers.ActionHandler
 	MessageHandler *handlers.MessageHandler
-	// ApprovalHandler carries the real send core and the human-or-agent
-	// authenticator; mountAgentRoutes mounts its routes.
+	// SendCore is the Agent send core shared by the send route and /approve.
+	SendCore *handlers.AgentSendService
+	// ApprovalHandler is built and mounted by mountAgentRoutes.
 	ApprovalHandler *handlers.ApprovalHandler
 }
 
@@ -65,10 +66,9 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	sendHandler.Events = opts.Events
 	either := middleware.NewEitherAuthenticator(authn, middleware.NewAgentAuthenticator(opts.Repo))
 	sendHandler.Either = either
-	approvalHandler := handlers.NewApprovalHandler(opts.Repo, either, opts.Events)
-	approvalHandler.Sender = handlers.NewAgentSendService(opts.Repo, sendHandler.Sender,
+	sendCore := handlers.NewAgentSendService(opts.Repo, sendHandler.Sender,
 		sendHandler.SentCopy, sendHandler.Accounts, opts.Events)
-	sendHandler.Approval = approvalHandler.Sender
+	sendHandler.Approval = sendCore
 
 	authHandler.RegisterPublic(mux)
 	authHandler.RegisterProtected(mux)
@@ -83,15 +83,15 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	sendHandler.RegisterProtected(mux)
 
 	app := &appRoutes{
-		Repo:            opts.Repo,
-		Authn:           authn,
-		Either:          either,
-		Events:          opts.Events,
-		Runtime:         runtime,
-		SendHandler:     sendHandler,
-		ActionHandler:   actionHandler,
-		MessageHandler:  messageHandler,
-		ApprovalHandler: approvalHandler,
+		Repo:           opts.Repo,
+		Authn:          authn,
+		Either:         either,
+		Events:         opts.Events,
+		Runtime:        runtime,
+		SendHandler:    sendHandler,
+		ActionHandler:  actionHandler,
+		MessageHandler: messageHandler,
+		SendCore:       sendCore,
 	}
 	mountAgentRoutes(mux, app)
 	return app
