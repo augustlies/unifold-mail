@@ -148,6 +148,7 @@
 - 邮件读取函数 → packages/shared/src/api-client/mail.ts : `listMessagesPath`、`attachmentDownloadPath`、`listFolders`、`getMessage`、`getThread`
 - 动作/草稿/发信/SSE 解析 → packages/shared/src/api-client/m3-actions.ts : `batchAction`、`saveDraft`、`sendMessage`、`subscribeEvents`、`parseEventBlock`、`reconnectDelay`
 - Agent 令牌管理（仅人类会话）→ packages/shared/src/api-client/agent.ts : `listAgentTokens`、`createAgentToken`（响应含一次性明文 `token`）、`updateAgentToken`（未定义字段不发送）、`revokeAgentToken`；类型 `AgentToken`、`CreateAgentTokenInput`、`UpdateAgentTokenInput`、`CreateAgentTokenResult`、`AgentTransport`；`UnifoldClient` 上有同名转发方法
+- 审批队列与审计日志（仅人类会话）→ packages/shared/src/api-client/agent.ts : `listApprovals`（status/limit/offset，未传不进 query）、`approveApproval`、`rejectApproval`、`listAuditLogs`（limit/offset）；类型 `OutboundApproval`、`ApprovalListItem`、`ApprovalListResult`、`ApprovalStatus`、`AuditLogEntry`、`AuditLogListResult`、`ListApprovalsParams`、`ListAuditLogsParams`；错误判别 `AGENT_ERROR_CODES`、`agentErrorKind`（403 ERR_AGENT_FORBIDDEN_APPROVAL/AUDIT_LOG、409 ERR_APPROVAL_ALREADY_DECIDED、502 ERR_APPROVAL_SEND_FAILED、429 ERR_DAILY_SEND_LIMIT_EXCEEDED → `AgentErrorKind`，供前端选文案）；`UnifoldClient` 上有同名转发方法
 - 共享类型 → core.ts / mail.ts / m3-actions.ts 中 `export type X = S['X']` 别名（来源：生成的 `src/types/openapi.d.ts`）
 - Web 全局客户端与登录状态 → web/src/auth.ts : `api`、`useAuthStore`、`AuthPhase`
 - Web 实时事件与缓存 → web/src/hooks/useRealtimeEvents.ts : `useRealtimeEvents`、`snapshotBatchCache`、`restoreBatchCache`；realtimeEvents.ts : `handleRealtimeEvent`；batchCache.ts : `applyBatchActionToCache`
