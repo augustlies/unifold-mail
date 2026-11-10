@@ -66,6 +66,7 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	sendHandler.Events = opts.Events
 	either := middleware.NewEitherAuthenticator(authn, middleware.NewAgentAuthenticator(opts.Repo))
 	sendHandler.Either = either
+	messageHandler.Either = either // Agent tokens read mail through the guarded routes.
 	sendCore := handlers.NewAgentSendService(opts.Repo, sendHandler.Sender,
 		sendHandler.SentCopy, sendHandler.Accounts, opts.Events)
 	sendHandler.Approval = sendCore
