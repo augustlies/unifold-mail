@@ -13,7 +13,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "pnpm --filter @unifold/shared gen-api && tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler --jsx react-jsx --strict --noUncheckedIndexedAccess --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --verbatimModuleSyntax --isolatedModules --skipLibCheck --resolveJsonModule --types vite/client src/App.tsx src/pages/AccountsPage.test.tsx src/components/AddAccountModal.tsx src/pages/AccountsPage.tsx src/components/Sidebar.tsx src/components/MessageList.tsx src/components/SearchBar.tsx src/pages/InboxPage.tsx src/pages/InboxPage.test.tsx src/components/EmailSandboxFrame.tsx src/components/ThreadReader.tsx src/components/ThreadReader.test.tsx"
+    "typecheck": "pnpm --filter @unifold/shared gen-api && tsc --noEmit --target ES2022 --lib ES2022,DOM,DOM.Iterable --module ESNext --moduleResolution Bundler --jsx react-jsx --strict --noUncheckedIndexedAccess --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --verbatimModuleSyntax --isolatedModules --skipLibCheck --resolveJsonModule --types vite/client src/App.tsx src/pages/AccountsPage.test.tsx src/components/AddAccountModal.tsx src/pages/AccountsPage.tsx src/components/Sidebar.tsx src/components/MessageList.tsx src/components/SearchBar.tsx src/pages/InboxPage.tsx src/pages/InboxPage.test.tsx src/components/EmailSandboxFrame.tsx src/components/ThreadReader.tsx src/components/ThreadReader.test.tsx src/components/RecipientInput.tsx src/components/RecipientInput.test.tsx"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.107.1",
