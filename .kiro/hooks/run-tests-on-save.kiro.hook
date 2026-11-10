@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "保存后跑相关测试",
+  "description": "后端 Go 或前端 TS/TSX 文件保存后，让 agent 对改动所在部分跑相关测试；失败时报告失败用例。",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "backend/**/*.go",
+      "web/src/**/*.{ts,tsx}",
+      "packages/shared/src/**/*.ts"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "刚保存的文件属于本次改动。请只对改动所在部分跑相关测试，不要跑 make test：\n1. 若改动在 backend/ 下：先确定改动文件所在的 Go 包目录（例如 backend/internal/api/handlers/xxx.go 对应 ./internal/api/handlers/），在 backend 目录执行 `cd backend && go test ./<改动包>/...`；若改动跨多个包，逐个包分别执行。\n2. 若改动在 web/src/ 或 packages/shared/src/ 下：执行 `pnpm --filter @unifold/web test`；改动涉及共享包时再执行 `pnpm --filter @unifold/shared test`。\n3. 测试失败时，报告失败的测试用例名称、失败断言与关键错误输出，并指出最可能的原因；不要为了让测试通过而放宽断言。\n4. 测试通过时，用一句话说明跑了哪些命令、结果如何。"
+  }
+}
