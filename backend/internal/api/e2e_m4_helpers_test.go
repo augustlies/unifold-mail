@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"html"
 	"net/http"
 	"strconv"
@@ -93,19 +94,32 @@ func m4MaliciousHTML() string {
 	return b.String()
 }
 
-// m4DeliverHTML stores an HTML-only mail in mailbox of server: its single
-// part 1 is an inline text/html body without a filename (fakemail lets an
-// AttachmentPart with PartID "1" replace the default plain part, so the parser
-// treats it as the HTML body). It returns the remote UID.
-func m4DeliverHTML(server *fakemail.Server, mailbox, messageID, subject, from, to, html string) uint32 {
-	return server.AddMessage(mailbox, fakemail.Message{
+// m4OldDate dates a delivered mail 20 days back: inside the 30-day default
+// sync window, outside the 7-day body backfill window, so the sync worker never
+// overwrites the HTML body m4DeliverHTML stores.
+func m4OldDate() string {
+	return time.Now().AddDate(0, 0, -20).Format("02-Jan-2006 15:04:05 -0700")
+}
+
+// m4DeliverHTML delivers a mail to mailbox of server (the mailbox of
+// accountID) through fakemail, runs a manual sync and returns the local
+// message id once the header is stored. fakemail
+// only serves a fixed plain-text body for messages without attachment parts,
+// so the HTML body is then stored with Repository.SaveMessageBody (marking
+// the body fetched); every read path serves it from there.
+func (e *m2Env) m4DeliverHTML(t *testing.T, server *fakemail.Server, accountID, mailbox, messageID, subject, from, to, html string) string {
+	t.Helper()
+	server.AddMessage(mailbox, fakemail.Message{
 		Raw: []byte("Message-ID: " + messageID + "\r\nSubject: " + subject +
-			"\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n"),
-		Subject: subject, From: from, To: to,
-		Attachments: []fakemail.AttachmentPart{{
-			PartID: "1", ContentType: "text/html", Data: []byte(html), Inline: true,
-		}},
+			"\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n" + html),
+		Date: m4OldDate(), Subject: subject, From: from, To: to,
 	})
+	e.syncAccount(accountID)
+	id := e.m4WaitMessageID(t, subject)
+	if err := e.repo.SaveMessageBody(context.Background(), e.userID, id, "", html); err != nil {
+		t.Fatalf("store HTML body of %s: %v", subject, err)
+	}
+	return id
 }
 
 // m4WaitMessageID polls the unified inbox for a subject and returns its id.
