@@ -3,6 +3,7 @@
 // Like m3-actions.ts, this module only shapes payloads and builds paths; auth,
 // CSRF, refresh and error decoding stay in core.ts's UnifoldTransport.request.
 import type { components } from '../types/openapi';
+import { UnifoldApiError } from './core';
 import type { M3Transport } from './m3-actions';
 
 type S = components['schemas'];
@@ -69,4 +70,90 @@ export function updateAgentToken(
 /** Revokes one token at once; revoking again is idempotent and keeps the first revoked_at. */
 export function revokeAgentToken(client: AgentTransport, id: string): Promise<AgentToken> {
   return client.delete<AgentToken>(tokenPath(id));
+}
+
+// ---- outbound approvals & audit logs (human session only, never an agent) ----
+
+export type ApprovalStatus = S['ApprovalStatus'];
+export type OutboundApproval = S['OutboundApproval'];
+export type ApprovalListItem = S['ApprovalListItem'];
+export type ApprovalListResult = S['ApprovalList'];
+export type AuditLogEntry = S['AuditLogEntry'];
+export type AuditLogListResult = S['AuditLogList'];
+
+/** Query of GET /api/v1/approvals; unset fields are left out of the URL. */
+export interface ListApprovalsParams {
+  status?: ApprovalStatus;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query of GET /api/v1/audit-logs; unset fields are left out of the URL. */
+export interface ListAuditLogsParams {
+  limit?: number;
+  offset?: number;
+}
+
+/** Backend error codes of the approval/audit/send flow, keyed by what the UI shows. */
+export const AGENT_ERROR_CODES = {
+  forbiddenApproval: 'ERR_AGENT_FORBIDDEN_APPROVAL',
+  forbiddenAuditLog: 'ERR_AGENT_FORBIDDEN_AUDIT_LOG',
+  alreadyDecided: 'ERR_APPROVAL_ALREADY_DECIDED',
+  sendFailed: 'ERR_APPROVAL_SEND_FAILED',
+  dailyLimit: 'ERR_DAILY_SEND_LIMIT_EXCEEDED',
+} as const;
+
+/** Which approval-flow failure an error is, so the UI can pick its message. */
+export type AgentErrorKind = keyof typeof AGENT_ERROR_CODES;
+
+/**
+ * Classifies a rejected approval, audit-log or send call. Returns undefined for
+ * errors outside this flow (network, 401, validation...). A 409 without a code
+ * still counts as `alreadyDecided`, the only conflict these endpoints return.
+ */
+export function agentErrorKind(error: unknown): AgentErrorKind | undefined {
+  if (!(error instanceof UnifoldApiError)) return undefined;
+  for (const [kind, code] of Object.entries(AGENT_ERROR_CODES)) {
+    if (error.code === code) return kind as AgentErrorKind;
+  }
+  return error.status === 409 ? 'alreadyDecided' : undefined;
+}
+
+const APPROVALS = '/api/v1/approvals';
+
+function withQuery(path: string, params: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') query.set(key, String(value));
+  }
+  const qs = query.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+/** Approval cards of the caller, newest first, optionally filtered by status. */
+export function listApprovals(
+  client: AgentTransport,
+  params: ListApprovalsParams = {},
+): Promise<ApprovalListResult> {
+  const { status, limit, offset } = params;
+  return client.get<ApprovalListResult>(withQuery(APPROVALS, { status, limit, offset }));
+}
+
+/** Approves and sends one pending mail; 409 if decided, 502 if SMTP failed. */
+export function approveApproval(client: AgentTransport, id: string): Promise<OutboundApproval> {
+  return client.post<OutboundApproval>(`${APPROVALS}/${encodeURIComponent(id)}/approve`);
+}
+
+/** Rejects one pending mail without sending it; 409 if already decided. */
+export function rejectApproval(client: AgentTransport, id: string): Promise<OutboundApproval> {
+  return client.post<OutboundApproval>(`${APPROVALS}/${encodeURIComponent(id)}/reject`);
+}
+
+/** One page of the caller's audit trail, newest first; detail_json is redacted. */
+export function listAuditLogs(
+  client: AgentTransport,
+  params: ListAuditLogsParams = {},
+): Promise<AuditLogListResult> {
+  const { limit, offset } = params;
+  return client.get<AuditLogListResult>(withQuery('/api/v1/audit-logs', { limit, offset }));
 }

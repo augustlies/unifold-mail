@@ -16,10 +16,11 @@ import {
   type SyncAccountPayload, type ThreadDetail,
 } from './mail';
 import {
-  createAgentToken as issueAgentToken, listAgentTokens as fetchAgentTokens,
-  revokeAgentToken as dropAgentToken, updateAgentToken as patchAgentToken,
-  type AgentToken, type AgentTokenList, type CreateAgentTokenInput,
-  type CreateAgentTokenResult, type UpdateAgentTokenInput,
+  createAgentToken as issueAgentToken, listAgentTokens as fetchAgentTokens, revokeAgentToken as dropAgentToken,
+  updateAgentToken as patchAgentToken, approveApproval as postApprove, listApprovals as fetchApprovals,
+  listAuditLogs as fetchAuditLogs, rejectApproval as postReject, type AgentToken, type AgentTokenList,
+  type ApprovalListResult, type AuditLogListResult, type CreateAgentTokenInput, type CreateAgentTokenResult,
+  type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval, type UpdateAgentTokenInput,
 } from './agent';
 import {
   UnifoldTransport,
@@ -61,6 +62,9 @@ export {
   createAgentToken, listAgentTokens, revokeAgentToken, updateAgentToken,
   type AgentPermissionLevel, type AgentToken, type AgentTokenList, type AgentTransport,
   type CreateAgentTokenInput, type CreateAgentTokenResult, type UpdateAgentTokenInput,
+  AGENT_ERROR_CODES, agentErrorKind, approveApproval, listApprovals, listAuditLogs, rejectApproval,
+  type AgentErrorKind, type ApprovalListItem, type ApprovalListResult, type ApprovalStatus, type AuditLogEntry,
+  type AuditLogListResult, type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval,
 } from './agent';
 
 /**
@@ -195,6 +199,10 @@ export class UnifoldClient extends UnifoldTransport {
   createAgentToken(input: CreateAgentTokenInput): Promise<CreateAgentTokenResult> { return issueAgentToken(this, input); }
   updateAgentToken(id: string, patch: UpdateAgentTokenInput): Promise<AgentToken> { return patchAgentToken(this, id, patch); }
   revokeAgentToken(id: string): Promise<AgentToken> { return dropAgentToken(this, id); }
+  listApprovals(params: ListApprovalsParams = {}): Promise<ApprovalListResult> { return fetchApprovals(this, params); }
+  approveApproval(id: string): Promise<OutboundApproval> { return postApprove(this, id); }
+  rejectApproval(id: string): Promise<OutboundApproval> { return postReject(this, id); }
+  listAuditLogs(params: ListAuditLogsParams = {}): Promise<AuditLogListResult> { return fetchAuditLogs(this, params); }
 
   // The transport surface the helpers in mail.ts, m3-actions.ts and agent.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
