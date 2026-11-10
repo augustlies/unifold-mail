@@ -51,7 +51,7 @@ func newApprovalSendFixture(t *testing.T) *approvalSendFixture {
 	if !ok {
 		t.Fatalf("send handler interceptor is %T, want *AgentSendService", base.handler.Approval)
 	}
-	handler := NewApprovalHandler(base.repo, either, base.hub)
+	handler := NewApprovalHandler(base.repo, either, base.hub, &middleware.AgentAuditor{Repo: base.repo})
 	handler.Sender = service
 	mux := http.NewServeMux()
 	handler.RegisterProtected(mux)

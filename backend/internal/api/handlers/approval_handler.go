@@ -39,26 +39,30 @@ type ApprovalHandler struct {
 	Auth    *middleware.EitherAuthenticator
 	Limiter *middleware.Limiter
 	Hub     *events.Hub
-	Sender  *AgentSendService // nil answers /approve with 503
+	Sender  *AgentSendService        // nil answers /approve with 503
+	Auditor *middleware.AgentAuditor // records refused Agent calls; nil skips the row
 }
 
 // NewApprovalHandler wires the handler; a nil hub builds its own.
-func NewApprovalHandler(repo *repository.Repository, auth *middleware.EitherAuthenticator, hub *events.Hub) *ApprovalHandler {
+func NewApprovalHandler(repo *repository.Repository, auth *middleware.EitherAuthenticator,
+	hub *events.Hub, auditor *middleware.AgentAuditor) *ApprovalHandler {
 	if hub == nil {
 		hub = events.NewHub()
 	}
-	return &ApprovalHandler{Repo: repo, Auth: auth, Limiter: middleware.NewGeneralLimiter(), Hub: hub}
+	return &ApprovalHandler{Repo: repo, Auth: auth, Limiter: middleware.NewGeneralLimiter(),
+		Hub: hub, Auditor: auditor}
 }
 
 // RegisterProtected mounts the list, approve and reject routes behind
-// AuthenticateUserOrAgent and the general rate limiter.
+// AuthenticateUserOrAgent and the general rate limiter. Each route first runs
+// guardHumanReviewer and audits a refused Agent call under its action name.
 func (h *ApprovalHandler) RegisterProtected(mux *http.ServeMux) {
-	protect := func(fn func(http.ResponseWriter, *http.Request) *apiError) http.Handler {
-		return h.Auth.Middleware(h.Limiter.Middleware(handle(fn)))
+	protect := func(action string, fn func(http.ResponseWriter, *http.Request) *apiError) http.Handler {
+		return h.Auth.Middleware(h.Limiter.Middleware(handle(h.reviewerOnly(action, fn))))
 	}
-	mux.Handle("GET /api/v1/approvals", protect(h.List))
-	mux.Handle("POST /api/v1/approvals/{id}/approve", protect(h.Approve))
-	mux.Handle("POST /api/v1/approvals/{id}/reject", protect(h.Reject))
+	mux.Handle("GET /api/v1/approvals", protect("approval.list", h.List))
+	mux.Handle("POST /api/v1/approvals/{id}/approve", protect("approval.approve", h.Approve))
+	mux.Handle("POST /api/v1/approvals/{id}/reject", protect("approval.reject", h.Reject))
 }
 
 // guardHumanReviewer is the first step of every approval handler: only a human
@@ -69,6 +73,26 @@ func guardHumanReviewer(r *http.Request) *apiError {
 			"an agent token cannot review outbound approvals")
 	}
 	return nil
+}
+
+// reviewerOnly runs guardHumanReviewer before fn. When it stops an Agent, one
+// actor_type=agent_token row (detail denied:true plus the reason) records the
+// attempt, so a token trying to approve its own mail leaves a trail.
+func (h *ApprovalHandler) reviewerOnly(action string,
+	fn func(http.ResponseWriter, *http.Request) *apiError) func(http.ResponseWriter, *http.Request) *apiError {
+	return func(w http.ResponseWriter, r *http.Request) *apiError {
+		denied := guardHumanReviewer(r)
+		if denied == nil {
+			return fn(w, r)
+		}
+		if h.Auditor != nil {
+			id := strings.TrimSpace(r.PathValue("id"))
+			// The 403 stands whether or not the row could be written.
+			_, _ = h.Auditor.AuditAgentCall(r, action, "approval", id, map[string]any{
+				"denied": true, "error_code": denied.code, "reason": denied.message, "approval_id": id})
+		}
+		return denied
+	}
 }
 
 // approvalAccount is the sending mailbox as shown on an approval card.

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
+	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/mcpserver"
 )
 
@@ -15,8 +16,13 @@ import (
 func mountAgentRoutes(mux *http.ServeMux, app *appRoutes) {
 	// GET /api/v1/approvals and POST /api/v1/approvals/{id}/approve|reject;
 	// guardHumanReviewer turns every Agent call into 403
-	// ERR_AGENT_FORBIDDEN_APPROVAL. /approve sends through the shared core.
-	approvalHandler := handlers.NewApprovalHandler(app.Repo, app.Either, app.Events)
+	// ERR_AGENT_FORBIDDEN_APPROVAL and audits it (actor_type=agent_token).
+	// /approve sends through the shared core.
+	var auditor *middleware.AgentAuditor
+	if app.Repo != nil { // a typed nil Repo must not become a non-nil writer
+		auditor = &middleware.AgentAuditor{Repo: app.Repo}
+	}
+	approvalHandler := handlers.NewApprovalHandler(app.Repo, app.Either, app.Events, auditor)
 	approvalHandler.Sender = app.SendCore
 	approvalHandler.RegisterProtected(mux)
 	app.ApprovalHandler = approvalHandler

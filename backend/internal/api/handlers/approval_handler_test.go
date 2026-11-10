@@ -28,7 +28,8 @@ func newApprovalFixture(t *testing.T) *approvalFixture {
 	mail := newMailFixture(t)
 	either := middleware.NewEitherAuthenticator(mail.auth, middleware.NewAgentAuthenticator(mail.repo))
 	mux := http.NewServeMux()
-	handlers.NewApprovalHandler(mail.repo, either, mail.hub).RegisterProtected(mux)
+	handlers.NewApprovalHandler(mail.repo, either, mail.hub,
+		&middleware.AgentAuditor{Repo: mail.repo}).RegisterProtected(mux)
 	token, err := mail.repo.CreateAgentToken(context.Background(), mail.userID, repository.NewAgentToken{
 		Name: "Claude Desktop", PermissionLevel: "send", RequireSendApproval: true})
 	if err != nil {
@@ -120,6 +121,42 @@ func TestApprovalAgentTokenIsForbidden(t *testing.T) {
 	f.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/approvals", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous status = %d, want 401", rec.Code)
+	}
+}
+
+// TestApprovalAgentDenialIsAudited: each refused Agent call leaves one
+// agent_token row (denied:true plus the reason); human calls leave none.
+func TestApprovalAgentDenialIsAudited(t *testing.T) {
+	f := newApprovalFixture(t)
+	pending := f.queue(f.userID, f.account.ID, "自批", "机密正文内容", "")
+	f.agent(http.MethodPost, "/api/v1/approvals/"+pending.ID+"/approve")
+	f.agent(http.MethodPost, "/api/v1/approvals/"+pending.ID+"/reject")
+	f.agent(http.MethodGet, "/api/v1/approvals")
+	f.list("", http.StatusOK)
+	logs, err := f.repo.ListAuditLogs(context.Background(), f.userID, 50, 0)
+	if err != nil {
+		t.Fatalf("ListAuditLogs: %v", err)
+	}
+	want := map[string]string{"approval.approve": pending.ID, "approval.reject": pending.ID, "approval.list": ""}
+	for _, entry := range logs {
+		target, ok := want[entry.Action]
+		if !ok || entry.ActorType != repository.ActorAgentToken {
+			t.Fatalf("unexpected audit row %+v", entry)
+		}
+		delete(want, entry.Action)
+		if entry.ActorID != f.token.Token.ID || entry.TargetType != "approval" || entry.TargetID != target ||
+			!strings.Contains(entry.DetailJSON, `"denied":true`) ||
+			!strings.Contains(entry.DetailJSON, handlers.ErrCodeAgentForbiddenApproval) ||
+			!strings.Contains(entry.DetailJSON, "cannot review") ||
+			strings.Contains(entry.DetailJSON, f.token.Plaintext) || strings.Contains(entry.DetailJSON, "机密正文内容") {
+			t.Fatalf("denial audit = %+v", entry)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing denial audit rows %v in %+v", want, logs)
+	}
+	if got := f.status(f.userID, pending.ID); got != repository.ApprovalStatusPending {
+		t.Fatalf("status after refused agent calls = %q, want pending", got)
 	}
 }
 
