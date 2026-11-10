@@ -267,3 +267,33 @@ func TestApprovalTenantsAreIsolated(t *testing.T) {
 		t.Fatalf("bob's approval status = %q, want pending", got)
 	}
 }
+
+// TestApprovalRegisterProtectedRoutes pins the route table RegisterProtected
+// mounts: only GET list and POST reject, behind the human-or-agent chain.
+func TestApprovalRegisterProtectedRoutes(t *testing.T) {
+	f := newApprovalFixture(t)
+	pending := f.queue(f.userID, f.account.ID, "路由", "正文", "")
+
+	if items := f.list("", http.StatusOK); len(items) != 1 {
+		t.Fatalf("list via RegisterProtected = %d items, want 1", len(items))
+	}
+	if rec := f.agent(http.MethodGet, "/api/v1/approvals"); rec.Code != http.StatusForbidden {
+		t.Fatalf("agent via RegisterProtected = %d, want 403 (either-auth, not 401)", rec.Code)
+	}
+	for _, c := range []struct{ method, path string }{
+		{http.MethodPost, "/api/v1/approvals"},
+		{http.MethodGet, "/api/v1/approvals/" + pending.ID + "/reject"},
+		{http.MethodPost, "/api/v1/approvals/" + pending.ID + "/approve"},
+		{http.MethodDelete, "/api/v1/approvals/" + pending.ID},
+	} {
+		if rec := f.human(c.method, c.path); rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s %s = %d, want unregistered (404/405)", c.method, c.path, rec.Code)
+		}
+	}
+	if got := f.status(f.userID, pending.ID); got != repository.ApprovalStatusPending {
+		t.Fatalf("status after unregistered calls = %q, want pending", got)
+	}
+	if rec := f.human(http.MethodPost, "/api/v1/approvals/"+pending.ID+"/reject"); rec.Code != http.StatusOK {
+		t.Fatalf("reject via RegisterProtected = %d, want 200", rec.Code)
+	}
+}
