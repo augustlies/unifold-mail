@@ -2,7 +2,7 @@
 
 > 新增公共函数时在本文件对应位置补一行。
 
-规矩以根目录 `AGENTS.md` 为准；架构细节见 `docs/BLUEPRINT.md`。以下条目均已 grep 核对（未列出的包，如 `internal/mcpserver/`、`mobile/`，当前仓库中尚不存在）。
+规矩以根目录 `AGENTS.md` 为准；架构细节见 `docs/BLUEPRINT.md`。以下条目均已 grep 核对（未列出的包，如 `mobile/`，当前仓库中尚不存在）。
 
 ## 一、目录职责
 
@@ -10,6 +10,7 @@
 - `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`、Agent 可达路由 `routes_agent.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入（`spa_embed.go`）、E2E 测试
 - `backend/internal/api/handlers/` 各 REST 处理器：认证/TOTP、账号、文件夹/附件、消息/线程、草稿、批量动作、发信、SSE、健康检查
 - `backend/internal/api/middleware/` 会话 JWT/Cookie 鉴权、Agent 令牌鉴权与权限范围、审计、限流、JSON 读写工具
+- `backend/internal/mcpserver/` 原生 MCP 服务端：/mcp（Streamable HTTP）、/mcp/sse 与 /mcp/message，仅接受 gy_pat_ 令牌，工具调用审计钩子
 - `backend/internal/autodiscover/` 三级自动发现：内置服务商表 + Thunderbird ISPDB + DNS MX
 - `backend/internal/config/` 环境变量与主密钥（KEK）加载
 - `backend/internal/crypto/` AES-256-GCM 信封加密、Argon2id 密码哈希、TOTP 与恢复码
@@ -59,7 +60,8 @@
 - Agent 令牌更新与吊销接口（PATCH/DELETE /api/v1/agent-tokens/{id}，路由在 `AgentTokenHandler.RegisterProtected`）→ backend/internal/api/handlers/agent_token_update.go : `AgentTokenHandler.Update`（局部更新，空 `allowed_account_ids` 回 400）、`AgentTokenHandler.Revoke`（写 revoked_at，重复吊销幂等且不重复审计）
 - 人类批准并真正发信 → backend/internal/api/handlers/approval_send.go : `ApprovalHandler.Approve`（先 CAS pending→approved_sent，失败 409；再用发信核心的 Sender/SentCopy 发出；发信失败转 failed 并写 error_message、清 sent_at，回 502 `ErrCodeApprovalSendFailed`）
 - 共享装配对象 → backend/internal/api/routes_app.go : `appRoutes.Either`（共享的 `EitherAuthenticator`）、`appRoutes.SendCore`（发信路由与 /approve 共用的 `AgentSendService`）
-- Agent 可达路由的构造与挂载（在此构造 `ApprovalHandler` 并注入 `Either`/`SendCore`，挂审批三条路由，结果存入 `appRoutes.ApprovalHandler`；构造并注册 `AgentTokenHandler`；后续 /mcp 也在这里构造并注册）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`
+- Agent 可达路由的构造与挂载（在此构造 `ApprovalHandler` 并注入 `Either`/`SendCore`，挂审批三条路由，结果存入 `appRoutes.ApprovalHandler`；构造并注册 `AgentTokenHandler`；构造 MCP Server 并挂 /mcp、/mcp/sse、/mcp/message）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`、`mcpDeps`（从 appRoutes 一次性装配 `mcpserver.Deps`）
+- MCP 服务端骨架 → backend/internal/mcpserver/server.go : `New`、`Deps`（窄接口 `Repo`/`Reader`/`Searcher`/`AgentSender` + `Auth`/`Hub`/`Wake`）、`Server.MCP`（注册工具用）、`Server.StreamableHandler`/`SSEHandler`/`SSEMessageHandler`（均强制 gy_pat_，否则 401；SSE 会话只接受开它的令牌）；常量 `PathStreamable`/`PathSSE`/`PathSSEMessage`；tools/list 与每次 tools/call（含失败）经 `AgentAuditor.AuditAgentCallCtx` 写 audit_logs（私有 `audit`）；工具里用 `middleware.AgentFromCtx(ctx)` 取身份
 - 发信路由鉴权链 → backend/internal/api/handlers/send_handler.go : `SendHandler.Either`（非 nil 时链为 `EitherAuthenticator.Middleware` + `RequireAgentPermission(send)` + 限流；nil 时仅人类会话）
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 

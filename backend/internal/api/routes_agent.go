@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
+	"github.com/unifold-project/unifold/backend/internal/mcpserver"
 )
 
 // mountAgentRoutes builds and registers the handlers whose routes AI Agent
@@ -23,4 +24,38 @@ func mountAgentRoutes(mux *http.ServeMux, app *appRoutes) {
 	// GET/POST /api/v1/agent-tokens; guardHumanTokenAdmin turns every Agent
 	// call into 403 ERR_AGENT_FORBIDDEN_TOKEN_ADMIN.
 	handlers.NewAgentTokenHandler(app.Repo, app.Either).RegisterProtected(mux)
+
+	// /mcp (Streamable HTTP), /mcp/sse and its /mcp/message endpoint: gy_pat_
+	// tokens only. Later MCP cards only touch the mcpserver package.
+	mcp, err := mcpserver.New(mcpDeps(app))
+	if err != nil {
+		panic(err) // Repo and Either.Agent are always wired by mountAppRoutes
+	}
+	mux.Handle(mcpserver.PathStreamable, mcp.StreamableHandler())
+	mux.Handle("GET "+mcpserver.PathSSE, mcp.SSEHandler())
+	mux.Handle("POST "+mcpserver.PathSSEMessage, mcp.SSEMessageHandler())
+}
+
+// mcpDeps assembles the MCP tool dependencies once from the shared services.
+// Handlers left unset (route tests build a partial appRoutes) leave the
+// matching dependency nil.
+func mcpDeps(app *appRoutes) mcpserver.Deps {
+	// Typed nil pointers must not become non-nil interfaces.
+	deps := mcpserver.Deps{Hub: app.Events}
+	if app.Repo != nil {
+		deps.Repo = app.Repo
+	}
+	if app.SendCore != nil {
+		deps.AgentSender = app.SendCore
+	}
+	if app.Either != nil {
+		deps.Auth = app.Either.Agent
+	}
+	if app.MessageHandler != nil {
+		deps.Reader, deps.Searcher = app.MessageHandler.Reader, app.MessageHandler.Searcher
+	}
+	if app.ActionHandler != nil {
+		deps.Wake = app.ActionHandler.Wake
+	}
+	return deps
 }
