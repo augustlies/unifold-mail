@@ -22,6 +22,8 @@ tags:
   - {name: drafts, description: 草稿箱（写信自动保存）}
   - {name: send, description: 多身份发信与「已发送」副本去重}
   - {name: agent-tokens, description: AI Agent 令牌（gy_pat_）管理，仅限人类会话}
+  - {name: approvals, description: AI 发信人工确认队列，仅限人类管理员会话}
+  - {name: audit, description: 审计日志（已脱敏），仅限人类管理员会话}
 security:
   - cookieAuth: []
   - bearerAuth: []
@@ -272,7 +274,7 @@ paths:
     get:
       tags: [events]
       operationId: subscribeEvents
-      summary: 当前用户的 SSE 实时事件流（message.new / message.updated / account.status / approval.pending / resync_required）
+      summary: 当前用户的 SSE 实时事件流（message.new / message.updated / account.status / approval.* / resync_required）
       description: |
         长连接响应，`Content-Type: text/event-stream`。每帧为 `event: <type>` 加一行
         `data: <JSON>`，JSON 结构见 `EventFrame`；每 25 秒发送一次 `: ping` 保活注释帧。
@@ -328,14 +330,21 @@ paths:
       tags: [send]
       operationId: sendMessage
       summary: 用指定身份发信，按服务商去重存「已发送」副本，并清理关联草稿
+      description: |
+        人类会话与 send 档 gy_pat_ Agent 令牌均可调用（低档令牌 403 ERR_AGENT_FORBIDDEN_PERMISSION）。
+        Agent 令牌 require_send_approval=true 时不发出，入人工确认队列并返回 202 pending_approval；
+        免确认令牌直接发出（200，status=sent），当日已达 daily_send_limit 返回 429 ERR_DAILY_SEND_LIMIT_EXCEEDED。
       parameters: [{$ref: '#/components/parameters/CSRF'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SendMessageRequest'}}}}
       responses:
         '200': {description: 已发送, content: {application/json: {schema: {$ref: '#/components/schemas/SendResultEnvelope'}}}}
+        '202': {description: Agent 发信已入人工确认队列（仅 Agent 令牌）, content: {application/json: {schema: {$ref: '#/components/schemas/SendPendingEnvelope'}}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌权限不足或邮箱不在白名单, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '404': {$ref: '#/components/responses/Error'}
-        '429': {$ref: '#/components/responses/Error'}
+        '429': {description: 短时限流（RATE_LIMITED）或免确认令牌当日发信达上限（ERR_DAILY_SEND_LIMIT_EXCEEDED，error 内另带 limit 与 used）, content: {application/json: {schema: {$ref: '#/components/schemas/DailyLimitErrorEnvelope'}}}}
+        '503': {$ref: '#/components/responses/Error'}
   /api/v1/agent-tokens:
     get:
       tags: [agent-tokens]
@@ -395,6 +404,77 @@ paths:
         '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_TOKEN_ADMIN）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '404': {description: 令牌不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/approvals:
+    get:
+      tags: [approvals]
+      operationId: listApprovals
+      summary: AI 发信审批单列表（最新在前），可按 status 过滤并 limit/offset 分页
+      description: |
+        仅限人类管理员会话，Agent Token 调用返回 403 ERR_AGENT_FORBIDDEN_APPROVAL（严禁自批）。
+        status 不在枚举内或 limit/offset 非整数返回 400 INVALID_REQUEST。
+      parameters:
+        - {name: status, in: query, description: 按状态过滤，省略为全部, schema: {$ref: '#/components/schemas/ApprovalStatus'}}
+        - {name: limit, in: query, description: 页大小，省略或 ≤0 取 50，超过 200 按 200, schema: {type: integer, default: 50, maximum: 200}}
+        - {name: offset, in: query, description: 跳过条数，负数按 0, schema: {type: integer, default: 0}}
+      responses:
+        '200': {description: 审批单列表, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalListEnvelope'}}}}
+        '400': {description: 请求不合法（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_APPROVAL）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/approvals/{id}/approve:
+    post:
+      tags: [approvals]
+      operationId: approveApproval
+      summary: 批准并立即发出一封待确认邮件（pending → approved_sent，SMTP 失败转 failed）
+      description: |
+        仅限人类管理员会话，Agent Token 调用返回 403 ERR_AGENT_FORBIDDEN_APPROVAL（严禁自批）。
+        状态先原子地由 pending 改为 approved_sent 再发信；已被处理过的审批单返回 409 ERR_APPROVAL_ALREADY_DECIDED。
+        SMTP 发送失败时审批单转为 failed、写入 error_message 并清空 sent_at，返回 502 ERR_APPROVAL_SEND_FAILED。
+        成功同步返回 200（不使用 202）。不存在或属于其他用户的 id 返回 404 NOT_FOUND；发信未配置返回 503。
+      parameters: [{$ref: '#/components/parameters/ApprovalID'}, {$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 已批准并发出（status=approved_sent，reviewed_at 与 sent_at 已写入）, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_APPROVAL）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 审批单不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 状态冲突，已被批准/驳回/处理（ERR_APPROVAL_ALREADY_DECIDED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {description: SMTP 发送失败（ERR_APPROVAL_SEND_FAILED），审批单已转为 failed, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/approvals/{id}/reject:
+    post:
+      tags: [approvals]
+      operationId: rejectApproval
+      summary: 驳回一封待确认邮件（pending → rejected，不发信）
+      description: |
+        仅限人类管理员会话，Agent Token 调用返回 403 ERR_AGENT_FORBIDDEN_APPROVAL（严禁自批）。
+        已被处理过的审批单返回 409 ERR_APPROVAL_ALREADY_DECIDED；不存在或属于其他用户的 id 返回 404 NOT_FOUND。
+      parameters: [{$ref: '#/components/parameters/ApprovalID'}, {$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 已驳回（status=rejected，reviewed_at 已写入）, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_APPROVAL）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 审批单不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 状态冲突，已被批准/驳回/处理（ERR_APPROVAL_ALREADY_DECIDED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/audit-logs:
+    get:
+      tags: [audit]
+      operationId: listAuditLogs
+      summary: 当前用户的审计日志（最新在前），limit/offset 分页
+      description: |
+        仅限人类管理员会话，Agent Token 调用返回 403 ERR_AGENT_FORBIDDEN_AUDIT_LOG（Agent 不得读取自身调用记录）。
+        limit/offset 非整数或为负返回 400 INVALID_REQUEST。detail_json 输出前会再次脱敏。
+      parameters:
+        - {name: limit, in: query, description: 页大小，省略或 0 取 50，超过 200 按 200, schema: {type: integer, minimum: 0, default: 50, maximum: 200}}
+        - {name: offset, in: query, description: 跳过条数, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200': {description: 审计日志分页, content: {application/json: {schema: {$ref: '#/components/schemas/AuditLogListEnvelope'}}}}
+        '400': {description: 请求不合法（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_AUDIT_LOG）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     cookieAuth: {type: apiKey, in: cookie, name: unifold_session, description: httpOnly 会话 Cookie；非安全方法需 X-CSRF-Token}
@@ -408,6 +488,7 @@ components:
     DraftID: {name: id, in: path, required: true, description: 草稿 UUID, schema: {type: string}}
     FolderID: {name: folder_id, in: path, required: true, description: 文件夹 UUID, schema: {type: string}}
     AgentTokenID: {name: id, in: path, required: true, description: Agent 令牌 UUID, schema: {type: string}}
+    ApprovalID: {name: id, in: path, required: true, description: 发信审批单 UUID, schema: {type: string}}
     LastEventID: {name: Last-Event-ID, in: header, required: false, description: 断线重连时浏览器自动回传的最后事件 id；服务端不重放历史，客户端收到 resync_required 后应重新拉取, schema: {type: string}}
   responses:
     Error:
@@ -602,7 +683,7 @@ components:
       description: SSE 帧 data 行的 JSON 结构；永不包含任何凭据字段
       required: [type, at]
       properties:
-        type: {type: string, enum: [message.new, message.updated, account.status, approval.pending, resync_required]}
+        type: {type: string, enum: [message.new, message.updated, account.status, approval.pending, approval.approved, approval.rejected, approval.failed, resync_required]}
         user_id: {type: string}
         account_id: {type: string}
         message_id: {type: string}
@@ -672,6 +753,8 @@ components:
         message_id: {type: string, description: 生成的 RFC 5322 Message-ID}
         answered_message_id: {type: string, description: 被标记为已回复的原邮件 id，非回复时为空}
         skipped_append: {type: boolean, description: true 表示服务商自动存副本，未执行 IMAP APPEND}
+        status: {type: string, const: sent, description: 仅 Agent 令牌免确认直发时返回}
+        approval_id: {type: string, description: 仅 Agent 令牌免确认直发时返回，对应 auto_sent 审批记录}
     BatchActionEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/BatchActionPayload'}, error: {type: "null"}}}
     DraftEnvelope: {type: object, required: [data], properties: {data: {type: object, required: [draft], properties: {draft: {$ref: '#/components/schemas/Draft'}}}, error: {type: "null"}}}
     DraftListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/DraftList'}, error: {type: "null"}}}
@@ -728,3 +811,56 @@ components:
     AgentTokenListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AgentTokenList'}, error: {type: "null"}}}
     AgentTokenEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AgentToken'}, error: {type: "null"}}}
     CreateAgentTokenEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/CreateAgentTokenResponse'}, error: {type: "null"}}}
+    SendPendingPayload: {type: object, additionalProperties: false, required: [status, approval_id], properties: {status: {type: string, const: pending_approval}, approval_id: {type: string, description: 待人工确认的审批单 id}}}
+    SendPendingEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SendPendingPayload'}, error: {type: "null"}}}
+    DailyLimitError:
+      allOf:
+        - {$ref: '#/components/schemas/ApiError'}
+        - {type: object, properties: {limit: {type: integer, description: 仅 ERR_DAILY_SEND_LIMIT_EXCEEDED：令牌的 daily_send_limit}, used: {type: integer, description: 仅 ERR_DAILY_SEND_LIMIT_EXCEEDED：今日已发封数}}}
+    DailyLimitErrorEnvelope: {type: object, required: [data, error], properties: {data: {type: "null"}, error: {$ref: '#/components/schemas/DailyLimitError'}}}
+    ApprovalStatus: {type: string, enum: [pending, approved_sent, rejected, failed, auto_sent]}
+    OutboundApproval:
+      type: object
+      additionalProperties: false
+      description: AI 发信审批单（人工确认卡片）；只带令牌名称与 12 位前缀，永不含令牌明文或 token_hash
+      required: [id, status, from_account_id, from_account, to, cc, bcc, subject, body_preview, token_id, token_name, token_prefix, created_at, reviewed_at, sent_at, error_message]
+      properties:
+        id: {type: string}
+        status: {$ref: '#/components/schemas/ApprovalStatus'}
+        from_account_id: {type: string}
+        from_account: {type: object, required: [id, email_address, display_name], properties: {id: {type: string}, email_address: {type: string}, display_name: {type: string}}}
+        to: {type: array, items: {type: string}}
+        cc: {type: array, items: {type: string}}
+        bcc: {type: array, items: {type: string}}
+        subject: {type: string}
+        body_preview: {type: string, description: 正文纯文本摘要（最多 200 字，HTML 正文先经消毒）}
+        token_id: {type: string}
+        token_name: {type: string}
+        token_prefix: {type: string}
+        created_at: {type: integer, format: int64, description: Unix 毫秒}
+        reviewed_at: {type: integer, format: int64, description: 人工批准或驳回的 Unix 毫秒，0 表示未审核}
+        sent_at: {type: integer, format: int64, description: 实际发出的 Unix 毫秒，0 表示未发出（failed 时清空为 0）}
+        error_message: {type: string, description: failed 时的发信失败原因（不含凭据），其余为空}
+    ApprovalListItem:
+      description: 审批列表中的一项，字段与 OutboundApproval 完全相同
+      allOf: [{$ref: '#/components/schemas/OutboundApproval'}]
+    ApprovalList: {type: object, required: [approvals], properties: {approvals: {type: array, items: {$ref: '#/components/schemas/ApprovalListItem'}}}}
+    ApprovalListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ApprovalList'}, error: {type: "null"}}}
+    ApprovalEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/OutboundApproval'}, error: {type: "null"}}}
+    AuditLogEntry:
+      type: object
+      additionalProperties: false
+      required: [id, user_id, actor_type, actor_id, action, target_type, target_id, ip_address, detail_json, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        user_id: {type: string}
+        actor_type: {type: string, enum: [user, agent_token, system]}
+        actor_id: {type: string, description: 人类为用户 id，Agent 为令牌 id}
+        action: {type: string, description: '如 approval.approve、approval.reject、list_messages、tools/call'}
+        target_type: {type: string}
+        target_id: {type: string}
+        ip_address: {type: string}
+        detail_json: {type: string, description: 已脱敏的参数摘要（JSON 字符串），永不含密码、授权码、令牌明文或邮件正文}
+        created_at: {type: integer, format: int64, description: Unix 毫秒}
+    AuditLogList: {type: object, required: [audit_logs, limit, offset], properties: {audit_logs: {type: array, items: {$ref: '#/components/schemas/AuditLogEntry'}}, limit: {type: integer, description: 实际生效的页大小}, offset: {type: integer}}}
+    AuditLogListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AuditLogList'}, error: {type: "null"}}}
