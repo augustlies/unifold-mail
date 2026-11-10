@@ -53,6 +53,10 @@ type MessageHandler struct {
 	Limiter  *middleware.Limiter
 	Reader   MessageReader
 	Searcher MessageSearcher
+	// Either, when set, also lets gy_pat_ Agent tokens read mail; their calls
+	// are bound to the token whitelist, never see trash/junk, get sanitized
+	// bodies and are audited (message_agent_guard.go). Nil keeps human-only.
+	Either *middleware.EitherAuthenticator
 }
 
 // NewMessageHandler wires the production defaults; tests may replace Reader and
@@ -63,11 +67,17 @@ func NewMessageHandler(repo *repository.Repository, auth *middleware.Authenticat
 		Reader: reader, Searcher: searcher}
 }
 
-// RegisterProtected mounts the mail routes behind session/JWT auth and the
+// RegisterProtected mounts the mail routes behind session/JWT auth (or human
+// or Agent auth plus the read permission level when Either is set) and the
 // general rate limiter.
 func (h *MessageHandler) RegisterProtected(mux *http.ServeMux) {
+	authenticate := h.Auth.Middleware
+	if h.Either != nil {
+		authenticate = h.Either.Middleware
+	}
+	readLevel := middleware.RequireAgentPermission(middleware.AgentPermissionRead)
 	protect := func(fn func(http.ResponseWriter, *http.Request) *apiError) http.Handler {
-		return h.Auth.Middleware(h.Limiter.Middleware(handle(fn)))
+		return authenticate(readLevel(h.Limiter.Middleware(handle(fn))))
 	}
 	mux.Handle("GET /api/v1/messages", protect(h.List))
 	mux.Handle("GET /api/v1/messages/{id}", protect(h.Get))
@@ -82,9 +92,13 @@ func (h *MessageHandler) List(w http.ResponseWriter, r *http.Request) *apiError 
 	if apiErr != nil {
 		return apiErr
 	}
+	scope := h.agentScope(r)
+	if apiErr := scope.checkListFilter(filter); apiErr != nil {
+		return apiErr
+	}
 	userID := middleware.UserID(r)
 	if q := strings.TrimSpace(query.Get("q")); q != "" {
-		return h.search(w, r, userID, q, filter)
+		return h.search(w, r, scope, userID, q, filter)
 	}
 	if h.Reader == nil {
 		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "mail reading is not configured")
@@ -93,16 +107,19 @@ func (h *MessageHandler) List(w http.ResponseWriter, r *http.Request) *apiError 
 	if err != nil {
 		return messageError(err, "could not list messages")
 	}
+	messages := scope.filterSummaries(result.Messages)
+	scope.audit(agentAuditListMessages, "messages", filter.AccountID, map[string]any{
+		"folder_role": filter.FolderRole, "returned": len(messages)})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
-		"messages": result.Messages, "next_cursor": result.NextCursor,
-		"total": len(result.Messages)})
+		"messages": messages, "next_cursor": result.NextCursor,
+		"total": len(messages)})
 	return nil
 }
 
 // search answers a query through the dual engine and reports which branch
 // answered it, so the client can show "searched the server" hints.
-func (h *MessageHandler) search(w http.ResponseWriter, r *http.Request, userID, query string,
-	filter repository.MessageFilter) *apiError {
+func (h *MessageHandler) search(w http.ResponseWriter, r *http.Request, scope *agentMailScope,
+	userID, query string, filter repository.MessageFilter) *apiError {
 	if h.Searcher == nil {
 		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "search is not configured")
 	}
@@ -118,8 +135,11 @@ func (h *MessageHandler) search(w http.ResponseWriter, r *http.Request, userID, 
 		}
 		return messageError(err, "could not search messages")
 	}
+	messages := scope.filterSummaries(result.Messages)
+	scope.audit(agentAuditListMessages, "messages", filter.AccountID, map[string]any{
+		"folder_role": filter.FolderRole, "search": true, "returned": len(messages)})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
-		"messages": result.Messages, "next_cursor": "", "total": len(result.Messages),
+		"messages": messages, "next_cursor": "", "total": len(messages),
 		"engine": result.Engine, "remote_skipped": result.RemoteSkipped})
 	return nil
 }
@@ -139,6 +159,10 @@ func (h *MessageHandler) Get(w http.ResponseWriter, r *http.Request) *apiError {
 	if err != nil {
 		return messageError(err, "could not load the message")
 	}
+	scope := h.agentScope(r)
+	if apiErr := scope.checkMessage(*msg); apiErr != nil {
+		return apiErr
+	}
 	plain, html, err := h.Reader.EnsureMessageBody(r.Context(), userID, messageID)
 	if err != nil {
 		return messageError(err, "could not load the message body")
@@ -148,8 +172,9 @@ func (h *MessageHandler) Get(w http.ResponseWriter, r *http.Request) *apiError {
 		return messageError(err, "could not load the attachments")
 	}
 	msg.BodyFetched = true
-	middleware.WriteJSON(w, http.StatusOK, map[string]any{"message": MessageDetail{
-		Message: *msg, BodyPlain: plain, BodyHTML: html, Attachments: attachments}})
+	scope.audit(agentAuditReadMessage, "message", messageID, map[string]any{"account_id": msg.AccountID})
+	middleware.WriteJSON(w, http.StatusOK, map[string]any{"message": WrapAgentMessageBody(r, MessageDetail{
+		Message: *msg, BodyPlain: plain, BodyHTML: html, Attachments: attachments})})
 	return nil
 }
 
@@ -170,8 +195,14 @@ func (h *MessageHandler) Thread(w http.ResponseWriter, r *http.Request) *apiErro
 	if len(details) == 0 {
 		return fail(http.StatusNotFound, "NOT_FOUND", "conversation not found")
 	}
+	scope := h.agentScope(r)
+	details, apiErr := scope.filterThread(threadID, details)
+	if apiErr != nil {
+		return apiErr
+	}
+	scope.audit(agentAuditReadThread, "thread", threadID, map[string]any{"returned": len(details)})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{"thread": ThreadDetail{
-		ThreadID: threadID, Messages: details}})
+		ThreadID: threadID, Messages: WrapAgentThreadBody(r, details)}})
 	return nil
 }
 
