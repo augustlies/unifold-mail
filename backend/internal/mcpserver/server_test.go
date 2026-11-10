@@ -25,6 +25,7 @@ type mcpTestEnv struct {
 	auth   *middleware.AgentAuthenticator
 	srv    *httptest.Server
 	userID string
+	search Searcher
 }
 
 func newMCPTestEnv(t *testing.T) *mcpTestEnv {
@@ -44,7 +45,8 @@ func newMCPTestEnv(t *testing.T) *mcpTestEnv {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	auth := middleware.NewAgentAuthenticator(repo)
-	s, err := New(Deps{Repo: repo, Auth: auth, Searcher: search.NewEngine(repo, database.SQLDB())})
+	searcher := search.NewEngine(repo, database.SQLDB())
+	s, err := New(Deps{Repo: repo, Auth: auth, Searcher: searcher})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -54,7 +56,7 @@ func newMCPTestEnv(t *testing.T) *mcpTestEnv {
 	mux.Handle("POST "+PathSSEMessage, s.SSEMessageHandler())
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &mcpTestEnv{t: t, repo: repo, auth: auth, srv: srv, userID: user.ID}
+	return &mcpTestEnv{t: t, repo: repo, auth: auth, srv: srv, userID: user.ID, search: searcher}
 }
 
 func (e *mcpTestEnv) token(in repository.NewAgentToken) *repository.CreatedAgentToken {

@@ -21,6 +21,8 @@ const (
 func registerReadTools(s *server.MCPServer, deps Deps) {
 	s.AddTool(listAccountsTool(), listAccountsHandler(deps))
 	s.AddTool(searchEmailsTool(), searchEmailsHandler(deps))
+	s.AddTool(readEmailThreadTool(), readEmailThreadHandler(deps))
+	s.AddTool(listPendingApprovalsTool(), listPendingApprovalsHandler(deps))
 }
 
 func listAccountsTool() mcp.Tool {
