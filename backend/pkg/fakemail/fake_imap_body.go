@@ -35,20 +35,25 @@ func bodyStructureOf(msg Message) string {
 
 // attachmentBodyStructure renders the multipart tree of a message with explicit
 // attachment parts. The text part is part 1 and the attachments follow, so the
-// part ids match the AttachmentPart.PartID values the test seeds.
+// part ids match the AttachmentPart.PartID values the test seeds. A first part
+// with PartID "1" replaces the default text part (e.g. an HTML-only body),
+// because the fake answers one BODY[...] section per FETCH.
 func attachmentBodyStructure(msg Message) string {
 	charset := "UTF-8"
 	if strings.Contains(strings.ToUpper(string(msg.Raw)), "GBK") {
 		charset = "GBK"
 	}
 	var b strings.Builder
-	b.WriteString(`(("TEXT" "PLAIN" ("CHARSET" "` + charset + `") NIL NIL "7BIT" `)
-	b.WriteString(strconv.Itoa(len(msg.Raw)))
-	b.WriteString(` 1 NIL NIL NIL NIL)`)
+	b.WriteString(`(`)
+	if strings.TrimSpace(msg.Attachments[0].PartID) != "1" {
+		b.WriteString(`("TEXT" "PLAIN" ("CHARSET" "` + charset + `") NIL NIL "7BIT" `)
+		b.WriteString(strconv.Itoa(len(msg.Raw)))
+		b.WriteString(` 1 NIL NIL NIL NIL)`)
+	}
 	for _, part := range msg.Attachments {
-		b.WriteString(`(` + mediaTypeOf(part.ContentType) + ` ("NAME" ` + quoteNString(part.Filename) +
-			`) NIL ` + contentIDOf(part) + ` ` + encodingOf(part) + ` ` +
-			strconv.Itoa(len(part.Data)) + ` NIL ` + dispositionOf(part) + ` NIL NIL)`)
+		b.WriteString(`(` + mediaTypeOf(part.ContentType) + ` ` + nameParamOf(part) +
+			` NIL ` + contentIDOf(part) + ` ` + encodingOf(part) + ` ` +
+			strconv.Itoa(len(part.Data)) + textLinesOf(part) + ` NIL ` + dispositionOf(part) + ` NIL NIL)`)
 	}
 	b.WriteString(` "MIXED")`)
 	return b.String()
@@ -85,11 +90,33 @@ func contentIDOf(part AttachmentPart) string {
 	return quoteNString("<" + strings.Trim(strings.TrimSpace(part.ContentID), "<>") + ">")
 }
 
+// textLinesOf renders the body-fld-lines a text/* part must carry after its
+// size (RFC 3501 body-type-text); other media types have none.
+func textLinesOf(part AttachmentPart) string {
+	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(part.ContentType)), "text/") {
+		return ""
+	}
+	return " " + strconv.Itoa(strings.Count(string(part.Data), "\n")+1)
+}
+
+// nameParamOf renders the body parameters of one part: ("NAME" "...") or,
+// for a part without a filename (an inline text/html body), NIL, because
+// IMAP parameter values must be strings.
+func nameParamOf(part AttachmentPart) string {
+	if part.Filename == "" {
+		return "NIL"
+	}
+	return `("NAME" ` + quoteNString(part.Filename) + `)`
+}
+
 // dispositionOf renders the Content-Disposition of one part.
 func dispositionOf(part AttachmentPart) string {
 	kind := "ATTACHMENT"
 	if part.Inline {
 		kind = "INLINE"
+	}
+	if part.Filename == "" {
+		return `("` + kind + `" NIL)`
 	}
 	return `("` + kind + `" ("FILENAME" ` + quoteNString(part.Filename) + `))`
 }
