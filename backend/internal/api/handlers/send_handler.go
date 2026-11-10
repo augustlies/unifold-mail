@@ -69,7 +69,8 @@ type SendHandler struct {
 	Drafts   DraftCleaner
 	Accounts AccountLookup
 	Approval ApprovalInterceptor
-	Events   *events.Hub // optional: nil skips the message.new / message.updated frames
+	Events   *events.Hub                     // optional: nil skips the message.new / message.updated frames
+	Either   *middleware.EitherAuthenticator // optional: lets send-level Agent tokens in
 }
 
 // NewSendHandler wires the handler; tests may replace the services with fakes.
@@ -101,11 +102,17 @@ func NewSendHandlerWithDefaults(repo *repository.Repository, kek []byte, auth *m
 	return NewSendHandler(repo, auth, sender, sentCopy, drafts, repo)
 }
 
-// RegisterProtected mounts the send route behind session/JWT auth and the
-// general rate limiter.
+// RegisterProtected mounts the send route behind human session/JWT auth, or
+// human-or-agent auth plus the send permission level when Either is set, and
+// the general rate limiter.
 func (h *SendHandler) RegisterProtected(mux *http.ServeMux) {
+	authenticate := h.Auth.Middleware
+	if h.Either != nil {
+		authenticate = h.Either.Middleware
+	}
 	protect := func(fn func(http.ResponseWriter, *http.Request) *apiError) http.Handler {
-		return h.Auth.Middleware(h.Limiter.Middleware(handle(fn)))
+		return authenticate(middleware.RequireAgentPermission(middleware.AgentPermissionSend)(
+			h.Limiter.Middleware(handle(fn))))
 	}
 	mux.Handle("POST /api/v1/messages/send", protect(h.Send))
 }

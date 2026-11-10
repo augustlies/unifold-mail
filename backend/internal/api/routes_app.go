@@ -16,13 +16,14 @@ import (
 type appRoutes struct {
 	Repo           *repository.Repository
 	Authn          *middleware.Authenticator
+	Either         *middleware.EitherAuthenticator // human session or gy_pat_ Agent token
 	Events         *events.Hub
 	Runtime        *runtimeMailServices
 	SendHandler    *handlers.SendHandler
 	ActionHandler  *handlers.ActionHandler
 	MessageHandler *handlers.MessageHandler
-	// ApprovalHandler already carries the real send core; M4-T03e gives it the
-	// human-or-agent authenticator and mounts its routes.
+	// ApprovalHandler carries the real send core and the human-or-agent
+	// authenticator; mountAgentRoutes mounts its routes.
 	ApprovalHandler *handlers.ApprovalHandler
 }
 
@@ -62,9 +63,12 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	sendHandler := handlers.NewSendHandlerWithDefaults(opts.Repo, opts.KEK, authn,
 		opts.Sender, opts.SentCopy, draftHandler.Store, runtime, runtime)
 	sendHandler.Events = opts.Events
-	approvalHandler := handlers.NewApprovalHandler(opts.Repo, nil, opts.Events)
+	either := middleware.NewEitherAuthenticator(authn, middleware.NewAgentAuthenticator(opts.Repo))
+	sendHandler.Either = either
+	approvalHandler := handlers.NewApprovalHandler(opts.Repo, either, opts.Events)
 	approvalHandler.Sender = handlers.NewAgentSendService(opts.Repo, sendHandler.Sender,
 		sendHandler.SentCopy, sendHandler.Accounts, opts.Events)
+	sendHandler.Approval = approvalHandler.Sender
 
 	authHandler.RegisterPublic(mux)
 	authHandler.RegisterProtected(mux)
@@ -78,9 +82,10 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	actionHandler.RegisterProtected(mux)
 	sendHandler.RegisterProtected(mux)
 
-	return &appRoutes{
+	app := &appRoutes{
 		Repo:            opts.Repo,
 		Authn:           authn,
+		Either:          either,
 		Events:          opts.Events,
 		Runtime:         runtime,
 		SendHandler:     sendHandler,
@@ -88,6 +93,8 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 		MessageHandler:  messageHandler,
 		ApprovalHandler: approvalHandler,
 	}
+	mountAgentRoutes(mux, app)
+	return app
 }
 
 func mailSearcher(opts Options, runtime *runtimeMailServices) handlers.MessageSearcher {
