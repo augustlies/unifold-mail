@@ -1,6 +1,5 @@
 // Types under ../types/openapi.d.ts are generated from docs/openapi.yaml by
 // `make gen-api` (openapi-typescript) and are intentionally not committed.
-import type { components } from '../types/openapi';
 import {
   batchAction as postBatchAction, deleteDraft as removeDraft, listDrafts as fetchDrafts,
   saveDraft as persistDraft, sendMessage as postMessage, subscribeEvents as openEventStream,
@@ -16,6 +15,27 @@ import {
   type ListMessagesParams, type MessageDetail, type MessageList,
   type SyncAccountPayload, type ThreadDetail,
 } from './mail';
+import {
+  UnifoldTransport,
+  type AckBackupPayload, type Account, type AccountList, type AccountPayload,
+  type ConnectionRequest, type CreateAccountRequest, type DeletedPayload,
+  type DiscoveryConfig, type DiscoveryPayload, type FolderOptionsRequest,
+  type HealthPayload, type LoginRequest, type LogoutPayload,
+  type PatchAccountRequest, type ProbeResult, type SessionPayload,
+  type TotpDisableRequest, type TotpEnablePayload,
+  type TotpEnableRequest, type TotpSetupPayload, type TotpStatusPayload,
+  type TotpVerifyRequest,
+} from './core';
+
+export type {
+  AckBackupPayload, Account, AccountList, AccountPayload, ApiError, ConnectionRequest,
+  CreateAccountRequest, DeletedPayload, DiscoveryConfig, DiscoveryPayload,
+  Envelope, FolderOptionsRequest, HealthPayload, LoginRequest, LogoutPayload,
+  PatchAccountRequest, ProbeResult, SessionPayload, SessionState,
+  TotpDisableRequest, TotpEnablePayload, TotpEnableRequest, TotpSetupPayload,
+  TotpStatusPayload, TotpVerifyRequest, UnifoldClientOptions,
+} from './core';
+export { UnifoldApiError } from './core';
 
 export type {
   AttachmentDownloadOptions, AttachmentMeta, Folder, FolderList, ListMessagesParams,
@@ -32,195 +52,12 @@ export {
   updateAccountFolder,
 } from './m3-actions';
 
-type S = components['schemas'];
-
-export type Account = S['Account'];
-export type AccountList = S['AccountList'];
-export type AccountPayload = S['AccountPayload'];
-export type ApiError = S['ApiError'];
-export type ConnectionRequest = S['ConnectionRequest'];
-export type CreateAccountRequest = S['CreateAccountRequest'];
-export type DeletedPayload = S['DeletedPayload'];
-export type DiscoveryConfig = S['DiscoveryConfig'];
-export type DiscoveryPayload = S['DiscoveryPayload'];
-export type HealthPayload = S['HealthPayload'];
-export type LoginRequest = S['LoginRequest'];
-export type PatchAccountRequest = S['PatchAccountRequest'];
-export type ProbeResult = S['ProbeResult'];
-export type SessionPayload = S['SessionPayload'];
-export type TotpEnablePayload = S['TotpEnablePayload'];
-export type TotpEnableRequest = S['TotpEnableRequest'];
-export type TotpDisableRequest = S['TotpDisableRequest'];
-export type TotpSetupPayload = S['TotpSetupPayload'];
-export type TotpStatusPayload = S['TotpStatusPayload'];
-export type TotpVerifyRequest = S['TotpVerifyRequest'];
-export type AckBackupPayload = S['AckBackupPayload'];
-export type LogoutPayload = S['LogoutPayload'];
-export type FolderOptionsRequest = S['FolderOptionsRequest'];
-// The M2 mail types are re-exported from mail.ts above.
-
-type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
-
-/** Shape of every Unifold response (docs/BLUEPRINT.md §5.2). */
-export interface Envelope<T> {
-  data?: T | null;
-  error?: ApiError | null;
-  meta?: unknown;
-}
-
-/** Tokens the client keeps between calls; mirrored to the caller via onSession. */
-export interface SessionState {
-  accessToken?: string;
-  refreshToken?: string;
-  csrfToken?: string;
-}
-
-export interface UnifoldClientOptions {
-  /** Origin of the API, e.g. "" for same-origin or "https://mail.example.com". */
-  baseUrl?: string;
-  /** Injectable fetch, mainly for tests and React Native runtimes. */
-  fetch?: typeof globalThis.fetch;
-  token?: string;
-  refreshToken?: string;
-  csrfToken?: string;
-  /** Called whenever a login, TOTP verification or refresh changes the tokens. */
-  onSession?: (session: SessionState) => void;
-  /** Called when a request stays unauthorized after one refresh attempt. */
-  onUnauthorized?: () => void;
-}
-
-/** Error thrown for every non-2xx response, carrying the backend's code. */
-export class UnifoldApiError extends Error {
-  readonly code: string;
-  readonly status: number;
-
-  constructor(code: string, message: string, status: number) {
-    super(message);
-    this.name = 'UnifoldApiError';
-    this.code = code;
-    this.status = status;
-  }
-}
-
-const CSRF_COOKIE = 'unifold_csrf';
-
-function readCookie(name: string): string | undefined {
-  if (typeof document === 'undefined' || !document.cookie) return undefined;
-  for (const part of document.cookie.split(';')) {
-    const [key, ...rest] = part.trim().split('=');
-    if (key === name && rest.length > 0) return decodeURIComponent(rest.join('='));
-  }
-  return undefined;
-}
-
-async function readEnvelope<T>(res: Response): Promise<Envelope<T>> {
-  try {
-    return (await res.json()) as Envelope<T>;
-  } catch {
-    return {};
-  }
-}
-
 /**
  * Zero-dependency, strongly typed API client for the Unifold M1 contract.
  * Web callers rely on the httpOnly session cookie plus X-CSRF-Token; mobile
  * callers set `token`/`refreshToken` and get automatic refresh on 401.
  */
-export class UnifoldClient {
-  private readonly baseUrl: string;
-  private readonly fetcher: typeof globalThis.fetch;
-  private readonly onSession?: (session: SessionState) => void;
-  private readonly onUnauthorized?: () => void;
-  private token?: string;
-  private refreshToken?: string;
-  private csrfToken?: string;
-  private refreshing?: Promise<SessionPayload>;
-
-  constructor(options: UnifoldClientOptions = {}) {
-    this.baseUrl = (options.baseUrl ?? '').replace(/\/+$/, '');
-    const injected = options.fetch;
-    if (!injected && typeof globalThis.fetch !== 'function') {
-      throw new Error('UnifoldClient: no fetch implementation available');
-    }
-    this.fetcher = injected ?? globalThis.fetch.bind(globalThis);
-    this.token = options.token;
-    this.refreshToken = options.refreshToken;
-    this.csrfToken = options.csrfToken;
-    this.onSession = options.onSession;
-    this.onUnauthorized = options.onUnauthorized;
-  }
-
-  /** Replaces the in-memory tokens, e.g. after a page reload restored them. */
-  setSession(session: SessionState): void {
-    this.token = session.accessToken;
-    this.refreshToken = session.refreshToken;
-    this.csrfToken = session.csrfToken;
-  }
-
-  private session(): SessionState {
-    return { accessToken: this.token, refreshToken: this.refreshToken, csrfToken: this.csrfToken };
-  }
-
-  private applySession(payload: SessionPayload): void {
-    if (payload.access_token) this.token = payload.access_token;
-    if (payload.refresh_token) this.refreshToken = payload.refresh_token;
-    if (payload.csrf_token) this.csrfToken = payload.csrf_token;
-    this.onSession?.(this.session());
-  }
-
-  private send(path: string, method: HttpMethod, body?: unknown): Promise<Response> {
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (this.token) headers.Authorization = `Bearer ${this.token}`;
-    if (!this.token && method !== 'GET') {
-      const csrf = this.csrfToken ?? readCookie(CSRF_COOKIE);
-      if (csrf) headers['X-CSRF-Token'] = csrf;
-    }
-    const init = { method, headers, credentials: 'include' as const };
-    return this.fetcher(`${this.baseUrl}${path}`, {
-      ...init, body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  }
-
-  private async request<T>(path: string, method: HttpMethod, body?: unknown, allowRefresh = true): Promise<T> {
-    const res = await this.send(path, method, body);
-    const envelope = await readEnvelope<T>(res);
-
-    if (res.status === 401 && allowRefresh && this.refreshToken) {
-      await this.rotateTokens();
-      return this.request<T>(path, method, body, false);
-    }
-    if (!res.ok || envelope.error) {
-      if (res.status === 401) this.onUnauthorized?.();
-      throw new UnifoldApiError(
-        envelope.error?.code ?? `HTTP_${res.status}`,
-        envelope.error?.message ?? `request failed with status ${res.status}`,
-        res.status,
-      );
-    }
-    if (envelope.data === undefined || envelope.data === null) {
-      throw new UnifoldApiError('EMPTY_RESPONSE', `empty response from ${path}`, res.status);
-    }
-    return envelope.data;
-  }
-
-  private rotateTokens(): Promise<SessionPayload> {
-    if (!this.refreshing) {
-      this.refreshing = this.doRefresh().finally(() => { this.refreshing = undefined; });
-    }
-    return this.refreshing;
-  }
-
-  private async doRefresh(): Promise<SessionPayload> {
-    const refreshToken = this.refreshToken;
-    if (!refreshToken) throw new UnifoldApiError('UNAUTHORIZED', 'no refresh token available', 401);
-    const payload = await this.request<SessionPayload>(
-      '/api/v1/auth/refresh', 'POST', { refresh_token: refreshToken }, false,
-    );
-    this.applySession(payload);
-    return payload;
-  }
-
+export class UnifoldClient extends UnifoldTransport {
   // ---- auth & TOTP ----
 
   async login(input: LoginRequest): Promise<SessionPayload> {

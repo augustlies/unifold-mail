@@ -2,7 +2,6 @@ package imapengine
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -208,10 +207,10 @@ func (w *SyncWorker) fetchBatch(client *imapclient.Client, uids []imap.UID) ([]*
 		Envelope:      true,
 		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 		BodySection: []*imap.FetchItemBodySection{{
-			Specifier:    imap.PartSpecifierHeader,
+			Specifier: imap.PartSpecifierHeader,
 			HeaderFields: []string{"Message-ID", "In-Reply-To", "References",
 				"X-GM-MSGID", "X-GM-THRID"},
-			Peek:         true,
+			Peek: true,
 		}},
 	}
 	buffers, err := client.Fetch(imap.UIDSetNum(uids...), options).Collect()
@@ -237,104 +236,3 @@ func (w *SyncWorker) now() time.Time {
 	}
 	return time.Now()
 }
-
-// storeMessage turns one FETCH result into a messages row plus its attachment
-// metadata. The thread id is resolved before the insert, so the row is stored
-// with its final conversation.
-func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *repository.Folder, buf *imapclient.FetchMessageBuffer) error {
-	header := w.messageHeader(buf)
-	threadID, err := ResolveThreadID(ctx, syncThreadRepo{w.repo}, userID, w.account.ID, &header.MessageHeader)
-	if err != nil {
-		return err
-	}
-	row := repository.MessageHeader{
-		AccountID: w.account.ID, FolderID: folder.ID, RemoteUID: int64(buf.UID),
-		ModSeq: int64(buf.ModSeq), MessageID: header.MessageID,
-		XGMMsgID: header.XGMMsgID, XGMThrid: header.XGMThrid, ThreadID: threadID,
-		InReplyTo: header.InReplyTo, ReferencesHeader: header.ReferencesHeader,
-		Subject: header.Subject, FromName: header.FromName,
-		FromAddress: header.FromAddress, ToJSON: header.ToJSON,
-		CcJSON: header.CcJSON, BccJSON: header.BccJSON,
-		ReplyToJSON: header.ReplyToJSON, Snippet: header.Snippet,
-		BodyFetched: false, IsRead: hasFlag(buf.Flags, imap.FlagSeen),
-		IsStarred:  hasFlag(buf.Flags, imap.FlagFlagged),
-		IsAnswered: hasFlag(buf.Flags, imap.FlagAnswered),
-		IsDraft:    hasFlag(buf.Flags, imap.FlagDraft),
-		SizeBytes:  buf.RFC822Size, SentAt: header.SentAt,
-		ReceivedAt: header.ReceivedAt,
-	}
-	attachments := ParseBodyStructure(buf.BodyStructure)
-	row.HasAttachments = len(attachments) > 0
-	row.AttachmentNames = attachmentNames(attachments)
-	stored, err := w.repo.InsertMessage(ctx, userID, row)
-	if err != nil {
-		return err
-	}
-	return w.repo.ReplaceMessageAttachments(ctx, userID, stored.ID, attachmentRecords(attachments))
-}
-
-// attachSnippets fills the plain-text preview of every fetched message. The
-// fetch is best effort: a failure leaves the snippet empty instead of failing
-// the sync, because the preview is a convenience, not the message.
-func (w *SyncWorker) attachSnippets(client *imapclient.Client, buffers []*imapclient.FetchMessageBuffer) {
-	parts := make(map[imap.UID]BodyPart, len(buffers))
-	uids := make([]imap.UID, 0, len(buffers))
-	for _, buf := range buffers {
-		if buf == nil || buf.UID == 0 {
-			continue
-		}
-		part, ok := plainTextPart(buf.BodyStructure)
-		if !ok {
-			continue
-		}
-		parts[buf.UID] = part
-		uids = append(uids, buf.UID)
-	}
-	if len(uids) == 0 {
-		return
-	}
-	sections := make([]*imap.FetchItemBodySection, 0, len(uids))
-	for _, uid := range uids {
-		sections = append(sections, &imap.FetchItemBodySection{
-			Part:    partPath(parts[uid].PartID),
-			Partial: &imap.SectionPartial{Offset: 0, Size: SnippetPartBytes},
-			Peek:    true,
-		})
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), SnippetFetchTimeout)
-	defer cancel()
-	unhook := closeOnCancel(ctx, client)
-	defer unhook()
-
-	fetched, err := client.Fetch(imap.UIDSetNum(uids...),
-		&imap.FetchOptions{UID: true, BodySection: sections}).Collect()
-	if err != nil {
-		return
-	}
-	byUID := make(map[imap.UID][]byte, len(fetched))
-	for _, buf := range fetched {
-		if buf == nil || len(buf.BodySection) == 0 {
-			continue
-		}
-		byUID[buf.UID] = buf.BodySection[0].Bytes
-	}
-	for _, buf := range buffers {
-		raw, ok := byUID[buf.UID]
-		if !ok {
-			continue
-		}
-		part := parts[buf.UID]
-		buf.BodySection = append(buf.BodySection, imapclient.FetchBodySectionBuffer{
-			Section: &imap.FetchItemBodySection{Part: partPath(part.PartID), Peek: true},
-			Bytes:   decodeCharset(part.Charset, raw),
-		})
-	}
-}
-
-// syncThreadRepo adapts the sync repository to ThreadRepository. The engine
-// keeps its own candidate struct so it does not depend on the database package,
-// so the adapter copies the fields the resolver reads.
-type syncThreadRepo struct{ repo SyncRepository }
-
-// ErrSyncUnsupported marks a folder the server refuses to select.
-var ErrSyncUnsupported = errors.New("imapengine: folder cannot be selected")
