@@ -3,6 +3,8 @@ import { useMutation } from '@tanstack/react-query'
 import i18n from 'i18next'
 import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
+import { ApprovalToastBanner } from '../components/ApprovalToastBanner'
+import { SecuritySettingsTabs } from '../components/SecuritySettingsTabs'
 
 const t = (key: string) => i18n.t(key)
 
@@ -98,8 +100,109 @@ export function SecuritySettingsPage({
     }
   }
 
+  const totpPanel = (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-slate-900">{t('security.totpName')}</h2>
+        {enabled ? (
+          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
+            {t('security.enabled')}
+          </span>
+        ) : null}
+      </div>
+
+      {enabled ? (
+        <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+          <p className="text-sm text-emerald-800">{t('security.enabledHint')}</p>
+          {codes ? (
+            <button
+              type="button"
+              className={`${secondaryClass} mt-4`}
+              onClick={() => setModalOpen(true)}
+            >
+              {t('security.viewCodes')}
+            </button>
+          ) : null}
+        </div>
+      ) : setup ? (
+        <div className="mt-6 grid gap-6 sm:grid-cols-[auto_1fr] sm:items-start">
+          <div className="mx-auto rounded-xl border border-slate-200 bg-white p-3">
+            <QRCodeSVG
+              value={setup.otpauth_uri}
+              size={168}
+              level="M"
+              marginSize={2}
+              fgColor="#0f172a"
+              bgColor="#ffffff"
+            />
+          </div>
+
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">{t('security.scan')}</p>
+
+            <div>
+              <p className="text-xs font-medium text-slate-500">{t('security.manual')}</p>
+              <code className="mt-1 block break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs text-slate-700">
+                {setup.secret}
+              </code>
+            </div>
+
+            <div>
+              <label htmlFor="enable-code" className="block text-sm font-medium text-slate-700">
+                {t('security.codeLabel')}
+              </label>
+              <input
+                id="enable-code"
+                name="code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="000000"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                className={`${inputClass} text-center font-mono text-lg tracking-[0.35em]`}
+              />
+            </div>
+
+            <button
+              type="button"
+              className={primaryClass}
+              disabled={enable.isPending || digits.length !== 6}
+              onClick={() => enable.mutate()}
+            >
+              {enable.isPending ? t('security.activating') : t('security.activate')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-6 space-y-4">
+          <p className="text-sm text-slate-600">{t('security.intro')}</p>
+          <button
+            type="button"
+            className={primaryClass}
+            disabled={start.isPending}
+            onClick={() => start.mutate()}
+          >
+            {start.isPending ? t('security.starting') : t('security.start')}
+          </button>
+        </div>
+      )}
+
+      {error ? (
+        <p
+          role="alert"
+          className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+
   return (
     <section className="space-y-6">
+      <ApprovalToastBanner client={client} />
+
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -121,102 +224,7 @@ export function SecuritySettingsPage({
         </div>
       </header>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900">{t('security.totpName')}</h2>
-          {enabled ? (
-            <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">
-              {t('security.enabled')}
-            </span>
-          ) : null}
-        </div>
-
-        {enabled ? (
-          <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-5">
-            <p className="text-sm text-emerald-800">{t('security.enabledHint')}</p>
-            {codes ? (
-              <button
-                type="button"
-                className={`${secondaryClass} mt-4`}
-                onClick={() => setModalOpen(true)}
-              >
-                {t('security.viewCodes')}
-              </button>
-            ) : null}
-          </div>
-        ) : setup ? (
-          <div className="mt-6 grid gap-6 sm:grid-cols-[auto_1fr] sm:items-start">
-            <div className="mx-auto rounded-xl border border-slate-200 bg-white p-3">
-              <QRCodeSVG
-                value={setup.otpauth_uri}
-                size={168}
-                level="M"
-                marginSize={2}
-                fgColor="#0f172a"
-                bgColor="#ffffff"
-              />
-            </div>
-
-            <div className="space-y-4">
-              <p className="text-sm text-slate-600">{t('security.scan')}</p>
-
-              <div>
-                <p className="text-xs font-medium text-slate-500">{t('security.manual')}</p>
-                <code className="mt-1 block break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-xs text-slate-700">
-                  {setup.secret}
-                </code>
-              </div>
-
-              <div>
-                <label htmlFor="enable-code" className="block text-sm font-medium text-slate-700">
-                  {t('security.codeLabel')}
-                </label>
-                <input
-                  id="enable-code"
-                  name="code"
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="000000"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  className={`${inputClass} text-center font-mono text-lg tracking-[0.35em]`}
-                />
-              </div>
-
-              <button
-                type="button"
-                className={primaryClass}
-                disabled={enable.isPending || digits.length !== 6}
-                onClick={() => enable.mutate()}
-              >
-                {enable.isPending ? t('security.activating') : t('security.activate')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-6 space-y-4">
-            <p className="text-sm text-slate-600">{t('security.intro')}</p>
-            <button
-              type="button"
-              className={primaryClass}
-              disabled={start.isPending}
-              onClick={() => start.mutate()}
-            >
-              {start.isPending ? t('security.starting') : t('security.start')}
-            </button>
-          </div>
-        )}
-
-        {error ? (
-          <p
-            role="alert"
-            className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
-          >
-            {error}
-          </p>
-        ) : null}
-      </div>
+      <SecuritySettingsTabs client={client} totpPanel={totpPanel} />
 
       {modalOpen && codes ? (
         <div
