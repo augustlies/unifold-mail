@@ -107,7 +107,6 @@ func TestApprovalAgentTokenIsForbidden(t *testing.T) {
 		f.agent(http.MethodGet, "/api/v1/approvals"),
 		f.agent(http.MethodGet, "/api/v1/approvals?status=pending"),
 		f.agent(http.MethodPost, "/api/v1/approvals/"+pending.ID+"/reject"),
-		f.agent(http.MethodPost, "/api/v1/approvals/"+pending.ID+"/approve"),
 	} {
 		if code := f.errorCode(rec, http.StatusForbidden); code != handlers.ErrCodeAgentForbiddenApproval {
 			t.Fatalf("agent error code = %q, want %q", code, handlers.ErrCodeAgentForbiddenApproval)
@@ -121,10 +120,6 @@ func TestApprovalAgentTokenIsForbidden(t *testing.T) {
 	f.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/approvals", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous status = %d, want 401", rec.Code)
-	}
-	// This fixture has no send core: approve is mounted but answers 503.
-	if rec := f.human(http.MethodPost, "/api/v1/approvals/"+pending.ID+"/approve"); rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("approve without a sender = %d, want 503", rec.Code)
 	}
 }
 
@@ -269,7 +264,7 @@ func TestApprovalTenantsAreIsolated(t *testing.T) {
 }
 
 // TestApprovalRegisterProtectedRoutes pins the route table RegisterProtected
-// mounts: GET list, POST approve and POST reject, behind the human-or-agent chain.
+// mounts GET list and POST reject behind the human-or-agent chain (approve: approval_send_test.go).
 func TestApprovalRegisterProtectedRoutes(t *testing.T) {
 	f := newApprovalFixture(t)
 	pending := f.queue(f.userID, f.account.ID, "路由", "正文", "")
@@ -283,7 +278,6 @@ func TestApprovalRegisterProtectedRoutes(t *testing.T) {
 	for _, c := range []struct{ method, path string }{
 		{http.MethodPost, "/api/v1/approvals"},
 		{http.MethodGet, "/api/v1/approvals/" + pending.ID + "/reject"},
-		{http.MethodGet, "/api/v1/approvals/" + pending.ID + "/approve"},
 		{http.MethodDelete, "/api/v1/approvals/" + pending.ID},
 	} {
 		if rec := f.human(c.method, c.path); rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {

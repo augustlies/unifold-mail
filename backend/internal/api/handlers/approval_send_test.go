@@ -299,6 +299,14 @@ func TestApprovalApproveScopesAndConfiguration(t *testing.T) {
 	if rec := f.approve(f.session(f.userID), "missing-approval"); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown approval = %d, want 404", rec.Code)
 	}
+	// approve is POST-only: other methods stay unregistered and do nothing.
+	for _, method := range []string{http.MethodGet, http.MethodDelete} {
+		rec := httptest.NewRecorder()
+		f.mux.ServeHTTP(rec, httptest.NewRequest(method, "/api/v1/approvals/"+id+"/approve", nil))
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s /approve = %d, want unregistered (404/405)", method, rec.Code)
+		}
+	}
 	f.approval.Sender = nil
 	if rec := f.approve(f.session(f.userID), id); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("approve without a sender = %d, want 503", rec.Code)
