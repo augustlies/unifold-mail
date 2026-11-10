@@ -19,4 +19,8 @@ func mountAgentRoutes(mux *http.ServeMux, app *appRoutes) {
 	approvalHandler.Sender = app.SendCore
 	approvalHandler.RegisterProtected(mux)
 	app.ApprovalHandler = approvalHandler
+
+	// GET/POST /api/v1/agent-tokens; guardHumanTokenAdmin turns every Agent
+	// call into 403 ERR_AGENT_FORBIDDEN_TOKEN_ADMIN.
+	handlers.NewAgentTokenHandler(app.Repo, app.Either).RegisterProtected(mux)
 }
