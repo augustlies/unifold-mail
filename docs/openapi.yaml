@@ -21,6 +21,7 @@ tags:
   - {name: actions, description: 批量整理（乐观更新 + sync_actions 离线队列）}
   - {name: drafts, description: 草稿箱（写信自动保存）}
   - {name: send, description: 多身份发信与「已发送」副本去重}
+  - {name: agent-tokens, description: AI Agent 令牌（gy_pat_）管理，仅限人类会话}
 security:
   - cookieAuth: []
   - bearerAuth: []
@@ -335,6 +336,65 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-tokens:
+    get:
+      tags: [agent-tokens]
+      operationId: listAgentTokens
+      summary: 当前用户的 AI Agent 令牌列表（最新创建在前，不含明文与 token_hash）
+      description: 仅限人类会话。携带 gy_pat_ Agent 令牌调用返回 403 ERR_AGENT_FORBIDDEN_TOKEN_ADMIN。
+      responses:
+        '200': {description: 令牌列表, content: {application/json: {schema: {$ref: '#/components/schemas/AgentTokenListEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_TOKEN_ADMIN）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [agent-tokens]
+      operationId: createAgentToken
+      summary: 签发 gy_pat_ 令牌；完整明文 token 只在本次 201 响应中出现一次
+      description: |
+        仅限人类会话。携带 gy_pat_ Agent 令牌调用返回 403 ERR_AGENT_FORBIDDEN_TOKEN_ADMIN。
+        校验失败返回 400 INVALID_REQUEST（名称为空、档位非法、daily_send_limit 为负、
+        expires_at 不在未来、allowed_account_ids 含不属于当前用户的邮箱）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateAgentTokenRequest'}}}}
+      responses:
+        '201': {description: 已签发（data 内含一次性明文 token）, content: {application/json: {schema: {$ref: '#/components/schemas/CreateAgentTokenEnvelope'}}}}
+        '400': {description: 请求不合法（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_TOKEN_ADMIN）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/agent-tokens/{id}:
+    patch:
+      tags: [agent-tokens]
+      operationId: updateAgentToken
+      summary: 局部修改令牌设置（省略的字段保持不变，至少提供一个字段）
+      description: |
+        仅限人类会话。携带 gy_pat_ Agent 令牌调用返回 403 ERR_AGENT_FORBIDDEN_TOKEN_ADMIN。
+        校验规则同创建；显式传空的 allowed_account_ids 或空请求体返回 400 INVALID_REQUEST；
+        不存在或属于其他用户的 id 返回 404 NOT_FOUND。
+      parameters: [{$ref: '#/components/parameters/AgentTokenID'}, {$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateAgentTokenRequest'}}}}
+      responses:
+        '200': {description: 更新后的令牌, content: {application/json: {schema: {$ref: '#/components/schemas/AgentTokenEnvelope'}}}}
+        '400': {description: 请求不合法（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_TOKEN_ADMIN）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 令牌不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [agent-tokens]
+      operationId: revokeAgentToken
+      summary: 吊销令牌（写入 revoked_at，之后用该令牌调用一律 401）；重复吊销幂等
+      description: |
+        仅限人类会话。携带 gy_pat_ Agent 令牌调用返回 403 ERR_AGENT_FORBIDDEN_TOKEN_ADMIN。
+        不存在或属于其他用户的 id 返回 404 NOT_FOUND。
+      parameters: [{$ref: '#/components/parameters/AgentTokenID'}, {$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 已吊销的令牌（revoked_at 保留首次吊销时间）, content: {application/json: {schema: {$ref: '#/components/schemas/AgentTokenEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_TOKEN_ADMIN）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 令牌不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     cookieAuth: {type: apiKey, in: cookie, name: unifold_session, description: httpOnly 会话 Cookie；非安全方法需 X-CSRF-Token}
@@ -347,6 +407,7 @@ components:
     AttachmentID: {name: id, in: path, required: true, description: 附件 UUID, schema: {type: string}}
     DraftID: {name: id, in: path, required: true, description: 草稿 UUID, schema: {type: string}}
     FolderID: {name: folder_id, in: path, required: true, description: 文件夹 UUID, schema: {type: string}}
+    AgentTokenID: {name: id, in: path, required: true, description: Agent 令牌 UUID, schema: {type: string}}
     LastEventID: {name: Last-Event-ID, in: header, required: false, description: 断线重连时浏览器自动回传的最后事件 id；服务端不重放历史，客户端收到 resync_required 后应重新拉取, schema: {type: string}}
   responses:
     Error:
@@ -615,3 +676,55 @@ components:
     DraftEnvelope: {type: object, required: [data], properties: {data: {type: object, required: [draft], properties: {draft: {$ref: '#/components/schemas/Draft'}}}, error: {type: "null"}}}
     DraftListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/DraftList'}, error: {type: "null"}}}
     SendResultEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SendResultPayload'}, error: {type: "null"}}}
+    AgentToken:
+      type: object
+      additionalProperties: false
+      description: AI Agent 令牌；token_hash 与完整明文永不出现在此结构中
+      required: [id, user_id, name, token_prefix, permission_level, allowed_account_ids, require_send_approval, daily_send_limit, expires_at, last_used_at, revoked_at, created_at]
+      properties:
+        id: {type: string}
+        user_id: {type: string}
+        name: {type: string}
+        token_prefix: {type: string, description: 明文前 12 个字符（如 gy_pat_ab12c），仅供界面辨认}
+        permission_level: {type: string, enum: [read, organize, send]}
+        allowed_account_ids: {type: array, items: {type: string}, description: '允许访问的邮箱 id；["*"] 表示全部邮箱'}
+        require_send_approval: {type: boolean, description: true 时 Agent 发信须人工批准}
+        daily_send_limit: {type: integer, minimum: 0, description: 免确认发信时的每日上限封数}
+        expires_at: {type: integer, format: int64, description: Unix 毫秒，0 表示永不过期}
+        last_used_at: {type: integer, format: int64, description: Unix 毫秒，0 表示从未使用}
+        revoked_at: {type: integer, format: int64, description: Unix 毫秒，0 表示未吊销}
+        created_at: {type: integer, format: int64}
+    CreateAgentTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [name, permission_level]
+      properties:
+        name: {type: string, minLength: 1, description: 去首尾空白后不得为空}
+        permission_level: {type: string, enum: [read, organize, send]}
+        allowed_account_ids: {type: array, items: {type: string}, description: '["*"] 或当前用户自己的邮箱 id；省略或空数组按 ["*"]'}
+        require_send_approval: {type: boolean, default: true, description: 省略时为 true}
+        daily_send_limit: {type: integer, minimum: 0, description: 省略或 0 时取默认值 50}
+        expires_at: {type: integer, format: int64, minimum: 0, description: 未来的 Unix 毫秒时间戳；0 或省略表示永不过期}
+    UpdateAgentTokenRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: 省略的字段保持不变；至少提供一个字段
+      properties:
+        name: {type: string, minLength: 1}
+        permission_level: {type: string, enum: [read, organize, send]}
+        allowed_account_ids: {type: array, minItems: 1, items: {type: string}, description: '["*"] 或当前用户自己的邮箱 id；不接受空数组'}
+        require_send_approval: {type: boolean}
+        daily_send_limit: {type: integer, minimum: 0}
+        expires_at: {type: integer, format: int64, minimum: 0, description: 未来的 Unix 毫秒时间戳；0 表示清除过期时间}
+    CreateAgentTokenResponse:
+      allOf:
+        - {$ref: '#/components/schemas/AgentToken'}
+        - type: object
+          required: [token]
+          properties:
+            token: {type: string, description: 完整 gy_pat_ 明文令牌，仅在创建响应中出现一次，服务端只存 SHA-256 哈希}
+    AgentTokenList: {type: object, required: [tokens], properties: {tokens: {type: array, items: {$ref: '#/components/schemas/AgentToken'}}}}
+    AgentTokenListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AgentTokenList'}, error: {type: "null"}}}
+    AgentTokenEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AgentToken'}, error: {type: "null"}}}
+    CreateAgentTokenEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/CreateAgentTokenResponse'}, error: {type: "null"}}}
