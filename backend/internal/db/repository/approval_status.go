@@ -17,6 +17,7 @@ var approvalTransitions = map[string][]string{
 		ApprovalStatusRejected,
 		ApprovalStatusFailed,
 	},
+	ApprovalStatusApprovedSent: {ApprovalStatusFailed}, // the approved send failed at SMTP
 }
 
 // CanTransitionApproval reports whether from -> to is a legal approval
@@ -68,6 +69,9 @@ func (r *Repository) UpdateApprovalStatus(ctx context.Context, userID, id, fromS
 	if to == ApprovalStatusApprovedSent || to == ApprovalStatusAutoSent {
 		query += `, sent_at = ?`
 		args = append(args, now)
+	}
+	if to == ApprovalStatusFailed {
+		query += `, sent_at = NULL`
 	}
 	query += ` WHERE id = ? AND user_id = ? AND status = ?`
 	args = append(args, id, userID, from)

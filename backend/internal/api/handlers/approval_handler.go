@@ -19,8 +19,8 @@ import (
 // decision events live next to the handler that publishes them.
 const (
 	TypeApprovalRejected = "approval.rejected"
-	TypeApprovalApproved = "approval.approved" // published by M4-T03d
-	TypeApprovalFailed   = "approval.failed"   // published by M4-T03d
+	TypeApprovalApproved = "approval.approved"
+	TypeApprovalFailed   = "approval.failed"
 )
 
 // ErrCodeAgentForbiddenApproval is returned whenever an Agent token reaches an
@@ -33,14 +33,13 @@ const approvalPreviewRunes = 200
 // ApprovalHandler serves the human review queue of AI-composed mail
 // (outbound_approvals). Every route accepts both callers at the auth layer so
 // that an Agent gets a clear 403 from guardHumanReviewer instead of a 401.
-//
-// POST /api/v1/approvals/{id}/approve (the real send) is added by M4-T03d; it
-// is deliberately not registered here.
+// Approve (approval_send.go) sends through Sender, the Agent send core.
 type ApprovalHandler struct {
 	Repo    *repository.Repository
 	Auth    *middleware.EitherAuthenticator
 	Limiter *middleware.Limiter
 	Hub     *events.Hub
+	Sender  *AgentSendService // nil answers /approve with 503
 }
 
 // NewApprovalHandler wires the handler; a nil hub builds its own.
@@ -51,13 +50,14 @@ func NewApprovalHandler(repo *repository.Repository, auth *middleware.EitherAuth
 	return &ApprovalHandler{Repo: repo, Auth: auth, Limiter: middleware.NewGeneralLimiter(), Hub: hub}
 }
 
-// RegisterProtected mounts the list and reject routes behind
+// RegisterProtected mounts the list, approve and reject routes behind
 // AuthenticateUserOrAgent and the general rate limiter.
 func (h *ApprovalHandler) RegisterProtected(mux *http.ServeMux) {
 	protect := func(fn func(http.ResponseWriter, *http.Request) *apiError) http.Handler {
 		return h.Auth.Middleware(h.Limiter.Middleware(handle(fn)))
 	}
 	mux.Handle("GET /api/v1/approvals", protect(h.List))
+	mux.Handle("POST /api/v1/approvals/{id}/approve", protect(h.Approve))
 	mux.Handle("POST /api/v1/approvals/{id}/reject", protect(h.Reject))
 }
 
