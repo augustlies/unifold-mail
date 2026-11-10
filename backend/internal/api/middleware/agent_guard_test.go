@@ -19,7 +19,7 @@ import (
 // guard rejects the batch.
 func batchProbe(executed *[]string, actions []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if WriteAgentScopeError(w, RejectAgentPermanentDelete(r, actions)) {
+		if WriteAgentScopeError(w, RejectAgentPermanentDelete(r.Context(), actions)) {
 			return
 		}
 		*executed = append(*executed, actions...)
@@ -64,7 +64,7 @@ func TestAgentPermanentDeleteGuardLetsOthersThrough(t *testing.T) {
 	if rec.Code != http.StatusNoContent || len(executed) != 1 {
 		t.Fatalf("human permanent delete must keep its own path: status=%d", rec.Code)
 	}
-	if err := RejectAgentPermanentDeleteCtx(context.Background(), []string{"delete_permanently"}); err != nil {
+	if err := RejectAgentPermanentDelete(context.Background(), []string{"delete_permanently"}); err != nil {
 		t.Fatalf("no identity must pass: %v", err)
 	}
 }
@@ -134,7 +134,7 @@ func subjects(list []repository.MessageSummary) []string {
 func TestAgentFolderFilterHidesTrashAndJunk(t *testing.T) {
 	f := newFolderFixture(t)
 	agentCtx := WithAgentIdentity(context.Background(), AgentIdentity{UserID: f.userID, TokenID: "tok"})
-	guard := AgentFolderFilterCtx(agentCtx)
+	guard := AgentFolderFilter(agentCtx)
 	if !guard.Active() || guard.AllowsRole("trash") || guard.AllowsRole(" JUNK ") || !guard.AllowsRole("inbox") {
 		t.Fatalf("agent guard roles wrong: %+v", guard)
 	}
@@ -179,7 +179,7 @@ func TestAgentFolderExplicitRequestRejectedAndAudited(t *testing.T) {
 	f := newFolderFixture(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/messages?folder_role=trash", nil)
 	req = req.WithContext(WithAgentIdentity(req.Context(), AgentIdentity{UserID: f.userID, TokenID: "tok-1"}))
-	err := AgentFolderFilter(req).CheckRole("trash")
+	err := AgentFolderFilter(req.Context()).CheckRole("trash")
 	if !errors.Is(err, ErrAgentForbiddenFolder) {
 		t.Fatalf("CheckRole(trash) = %v", err)
 	}
@@ -196,10 +196,10 @@ func TestAgentFolderExplicitRequestRejectedAndAudited(t *testing.T) {
 	if len(entries) != 1 || entries[0].Action != "messages.list.blocked" {
 		t.Fatalf("audit rows = %+v", entries)
 	}
-	if AgentFolderFilter(humanRequest()).CheckRole("trash") != nil {
+	if AgentFolderFilter(humanRequest().Context()).CheckRole("trash") != nil {
 		t.Fatal("human may open trash")
 	}
-	if c, a := AgentFolderFilter(humanRequest()).Clause("f.role"); c != "" || a != nil {
+	if c, a := AgentFolderFilter(humanRequest().Context()).Clause("f.role"); c != "" || a != nil {
 		t.Fatalf("human clause = %q %v", c, a)
 	}
 	if c, _ := guardFor(t).Clause("f.role; DROP TABLE messages"); c != "f.role NOT IN (?, ?)" {
@@ -209,7 +209,7 @@ func TestAgentFolderExplicitRequestRejectedAndAudited(t *testing.T) {
 
 func guardFor(t *testing.T) AgentFolderGuard {
 	t.Helper()
-	return AgentFolderFilter(agentRequest(AgentPermissionRead, []string{"*"}))
+	return AgentFolderFilter(agentRequest(AgentPermissionRead, []string{"*"}).Context())
 }
 
 func TestAuditAgentCallWritesRedactedRow(t *testing.T) {
@@ -275,6 +275,33 @@ func TestAuditSkipsHumanCalls(t *testing.T) {
 	agentCtx := WithAgentIdentity(context.Background(), AgentIdentity{UserID: user.ID, TokenID: "t"})
 	if _, err := (&AgentAuditor{}).AuditAgentCallCtx(agentCtx, "x", "", "", nil); err == nil {
 		t.Fatal("unconfigured auditor must report an error")
+	}
+}
+
+func TestSanitizeAuditDetailRedactsKeys(t *testing.T) {
+	secret := repository.AgentTokenPrefix + "abcdefghijklmnopqrstuvwxyz012345"
+	got := SanitizeAuditDetail(map[string]any{
+		secret:            "value-under-token-key",
+		"password":        "hunter2",
+		"Authorization":   "Bearer x",
+		"token_id":        "tok-1",
+		"action":          "archive",
+		"nested":          map[string]any{secret: "deep"},
+		"gy_pat_" + "x":   "short-token-key",
+		"totp_secret_enc": "sealed",
+	})
+	for _, leaked := range []string{secret, "abcdefghijklmnopqrstuvwxyz012345", "password\"", "Authorization\"", "totp_secret_enc"} {
+		if strings.Contains(got, leaked) {
+			t.Fatalf("detail leaks key %q: %s", leaked, got)
+		}
+	}
+	for _, kept := range []string{`"action":"archive"`, `"token_id":"tok-1"`, auditRedacted} {
+		if !strings.Contains(got, kept) {
+			t.Fatalf("detail misses %q: %s", kept, got)
+		}
+	}
+	if _, err := json.Marshal(got); err != nil {
+		t.Fatalf("sanitized detail is not valid JSON: %v", err)
 	}
 }
 

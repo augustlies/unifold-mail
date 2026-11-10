@@ -57,8 +57,9 @@ func (a *AgentAuditor) AuditAgentCall(r *http.Request, action, targetType, targe
 	return a.AuditAgentCallCtx(r.Context(), action, targetType, targetID, detail)
 }
 
-// AuditAgentCallCtx is the context-only form for MCP tools. The write runs on
-// a detached context so a client hanging up cannot erase its own trail.
+// AuditAgentCallCtx is the context-only form shared by HTTP handlers and MCP
+// tools. The write runs on a detached context so a client hanging up cannot
+// erase its own trail.
 func (a *AgentAuditor) AuditAgentCallCtx(ctx context.Context, action, targetType, targetID string, detail any) (bool, error) {
 	agent, ok := AgentFromCtx(ctx)
 	if !ok {
@@ -123,7 +124,7 @@ func sanitizeAuditValue(value any, depth int) any {
 		}
 		out := make(map[string]any, len(v))
 		for key, item := range v {
-			out[key] = sanitizeAuditField(key, item, depth)
+			out[sanitizeAuditKey(key)] = sanitizeAuditField(key, item, depth)
 		}
 		return out
 	case []any:
@@ -171,6 +172,20 @@ func isAuditSecretKey(key string) bool {
 		}
 	}
 	return false
+}
+
+// sanitizeAuditKey redacts the key name itself: a credential key such as
+// "gy_pat_xxx" or "password" must not survive as a JSON key either, otherwise
+// the value redaction above could be bypassed by putting the secret in the key.
+func sanitizeAuditKey(key string) string {
+	trimmed := strings.TrimSpace(key)
+	if trimmed == "" {
+		return "key"
+	}
+	if agentTokenPattern.MatchString(trimmed) || isAuditSecretKey(strings.ToLower(trimmed)) {
+		return auditRedacted
+	}
+	return truncateAuditString(trimmed)
 }
 
 func sanitizeAuditString(value string) string {
