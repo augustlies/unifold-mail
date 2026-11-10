@@ -32,6 +32,8 @@ var folderActions = map[string]string{"archive": "archive", "trash": "trash", "m
 // registerWriteTools registers every tool that changes mail state.
 func registerWriteTools(s *server.MCPServer, deps Deps) {
 	s.AddTool(organizeEmailsTool(), organizeEmailsHandler(deps))
+	s.AddTool(createDraftTool(), createDraftHandler(deps))
+	s.AddTool(sendEmailTool(), sendEmailHandler(deps))
 }
 
 func organizeEmailsTool() mcp.Tool {
