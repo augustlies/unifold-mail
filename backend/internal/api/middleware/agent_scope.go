@@ -160,15 +160,8 @@ func FilterAllowedAccountIDsCtx(ctx context.Context, ids []string) []string {
 // RejectAgentPermanentDelete refuses the whole batch when an Agent asks for a
 // permanent delete, so no sibling action of the same request runs either.
 // Callers must invoke it before executing any action. Human sessions pass.
-func RejectAgentPermanentDelete(r *http.Request, actions []string) error {
-	if r == nil {
-		return nil
-	}
-	return RejectAgentPermanentDeleteCtx(r.Context(), actions)
-}
-
-// RejectAgentPermanentDeleteCtx is the context-only form for MCP tools.
-func RejectAgentPermanentDeleteCtx(ctx context.Context, actions []string) error {
+// It takes a context so HTTP handlers (r.Context()) and MCP tools share it.
+func RejectAgentPermanentDelete(ctx context.Context, actions []string) error {
 	if _, ok := AgentFromCtx(ctx); !ok {
 		return nil
 	}
@@ -191,16 +184,9 @@ func normalizeActionName(action string) string {
 // (human session) changes nothing.
 type AgentFolderGuard struct{ agent bool }
 
-// AgentFolderFilter returns the folder guard of an HTTP request.
-func AgentFolderFilter(r *http.Request) AgentFolderGuard {
-	if r == nil {
-		return AgentFolderGuard{}
-	}
-	return AgentFolderFilterCtx(r.Context())
-}
-
-// AgentFolderFilterCtx returns the folder guard carried by ctx.
-func AgentFolderFilterCtx(ctx context.Context) AgentFolderGuard {
+// AgentFolderFilter returns the folder guard carried by ctx. It takes a
+// context so HTTP handlers (r.Context()) and MCP tools share one rule set.
+func AgentFolderFilter(ctx context.Context) AgentFolderGuard {
 	_, ok := AgentFromCtx(ctx)
 	return AgentFolderGuard{agent: ok}
 }
