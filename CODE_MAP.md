@@ -153,7 +153,9 @@
 - Web 全局客户端与登录状态 → web/src/auth.ts : `api`、`useAuthStore`、`AuthPhase`
 - Web 实时事件与缓存 → web/src/hooks/useRealtimeEvents.ts : `useRealtimeEvents`、`snapshotBatchCache`、`restoreBatchCache`；realtimeEvents.ts : `handleRealtimeEvent`；batchCache.ts : `applyBatchActionToCache`
 - Web 翻译 → web/src/appI18n.ts : `t`
-- AI 令牌管理页（列表：前缀掩码/权限徽章/邮箱范围/确认策略/最近使用/过期/已吊销；一键吊销经 `window.confirm` 二次确认后调 `client.revokeAgentToken` 并刷新列表；创建入口本卡为禁用占位）→ web/src/pages/AgentTokensPage.tsx : `AgentTokensPage`、`AgentTokensPageProps`
+- AI 令牌管理页（列表：前缀掩码/权限徽章/邮箱范围/确认策略/最近使用/过期/已吊销；一键吊销经 `window.confirm` 二次确认后调 `client.revokeAgentToken` 并刷新列表；「创建 AI 令牌」按钮打开 `CreateTokenModal`，创建成功用临时状态展示一次性明文并刷新列表，M4-T07d 换成 MCP 片段弹窗）→ web/src/pages/AgentTokensPage.tsx : `AgentTokensPage`、`AgentTokensPageProps`
+- 创建 AI 钥匙弹窗（名称/三档权限/邮箱范围/过期时间 + 发信确认区块；校验通过后把完整请求体交给 `onSubmit`，由父组件调 `client.createAgentToken`，提交中禁用按钮、失败展示后端错误并保留已填内容）→ web/src/components/CreateTokenModal.tsx : `CreateTokenModal`、`CreateTokenModalProps`（`submitting`、`submitError`、`onSubmit`）、`PERMISSION_CHOICES`、`EXPIRY_CHOICES`
+- 「AI 发信需人工确认 / 免确认直发 + 每日上限封数」区块（默认开启人工确认，关闭时弹风险二次确认；仅 send 档位可编辑，其余置灰并说明）→ web/src/components/SendApprovalFields.tsx : `SendApprovalFields`、`SendApprovalValue`、`parseDailySendLimit`（正整数校验，0/负数/空/小数返回 null）、`DEFAULT_DAILY_SEND_LIMIT`（20）
 - Web 类型检查配置（`tsc -p tsconfig.json --noEmit`，`include: ["src"]` 覆盖整个 src）→ web/tsconfig.json
 
 DONE

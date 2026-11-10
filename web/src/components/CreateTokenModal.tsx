@@ -1,12 +1,15 @@
 import type { Account, AgentPermissionLevel, CreateAgentTokenInput } from '@unifold/shared'
 import { useState, type FormEvent } from 'react'
 import { input, label, primary, secondary } from './AddAccountModalServerFields'
+import {
+  DEFAULT_DAILY_SEND_LIMIT, SendApprovalFields, parseDailySendLimit, type SendApprovalValue,
+} from './SendApprovalFields'
 
 /** 三档权限的说明文案：让用户在签发前就知道这把钥匙能做什么。 */
 export const PERMISSION_CHOICES: Array<[AgentPermissionLevel, string, string]> = [
   ['read', '只读', '只能读取邮件与搜索，不能改动任何邮件。'],
   ['organize', '允许整理', '可读取，并可归档、移动、标记已读，不能发信。'],
-  ['send', '允许发信', '可读取、整理，并可代你发信（发信确认策略见后续任务）。'],
+  ['send', '允许发信', '可读取、整理，并可代你发信（发信确认策略见下方）。'],
 ]
 
 /** 过期时间预设：0 表示永不过期，其余为天数。 */
@@ -53,8 +56,12 @@ export interface CreateTokenModalProps {
   /** 当前用户的邮箱，用于「指定邮箱」多选；加载失败时只保留「全部邮箱」。 */
   accounts: Account[]
   onClose: () => void
-  /** 校验通过后回调结构化表单值；本卡不发请求（createAgentToken 在 M4-T07c 接入）。 */
-  onSubmitDraft: (values: CreateAgentTokenInput) => void
+  /** 提交中（父组件正在调 createAgentToken），期间禁用按钮防重复提交。 */
+  submitting?: boolean
+  /** 提交失败的后端错误文案；保留已填内容，由用户改后重试。 */
+  submitError?: string | null
+  /** 校验通过后回调完整请求体，由父组件调用 createAgentToken。 */
+  onSubmit: (values: CreateAgentTokenInput) => void
 }
 
 interface FormErrors {
@@ -62,18 +69,25 @@ interface FormErrors {
   permission?: string
   accounts?: string
   expiry?: string
+  dailyLimit?: string
 }
 
 /**
- * 「创建 AI 钥匙」表单弹窗：名称、三档权限、邮箱范围与过期时间。
- * 本卡只做表单结构与校验，提交按钮把校验通过的值交给 onSubmitDraft。
+ * 「创建 AI 钥匙」表单弹窗：名称、三档权限、邮箱范围、过期时间与发信确认策略。
+ * 校验通过后把请求体交给 onSubmit，由父组件调 createAgentToken 并接收一次性明文。
  */
-export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: CreateTokenModalProps) {
+export function CreateTokenModal({
+  open, accounts, onClose, submitting = false, submitError, onSubmit,
+}: CreateTokenModalProps) {
   const [name, setName] = useState('')
   const [permission, setPermission] = useState<AgentPermissionLevel | null>(null)
   const [allAccounts, setAllAccounts] = useState(true)
   const [selected, setSelected] = useState<string[]>([])
   const [expiryDays, setExpiryDays] = useState('30')
+  const [approval, setApproval] = useState<SendApprovalValue>({
+    requireApproval: true,
+    dailyLimit: String(DEFAULT_DAILY_SEND_LIMIT),
+  })
   const [errors, setErrors] = useState<FormErrors>({})
 
   if (!open) return null
@@ -93,6 +107,10 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
     if (!EXPIRY_CHOICES.some(([days]) => String(days) === expiryDays)) {
       next.expiry = '请选择有效的过期时间。'
     }
+    // 免确认直发必须给出 > 0 的每日上限，否则等于关掉超额拦截。
+    if (permission === 'send' && !approval.requireApproval && parseDailySendLimit(approval.dailyLimit) === null) {
+      next.dailyLimit = '每日上限必须是大于 0 的整数。'
+    }
     return next
   }
 
@@ -102,10 +120,14 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
     setErrors(found)
     if (Object.keys(found).length > 0 || !permission) return
     const days = Number(expiryDays)
-    onSubmitDraft({
+    const limit = parseDailySendLimit(approval.dailyLimit)
+    onSubmit({
       name: name.trim(),
       permission_level: permission,
       allowed_account_ids: allAccounts ? ['*'] : selected,
+      require_send_approval: approval.requireApproval,
+      // 人工确认档位不需要上限，交给后端默认值。
+      daily_send_limit: !approval.requireApproval && limit !== null ? limit : undefined,
       expires_at: days > 0 ? Date.now() + days * DAY_MS : 0,
     })
   }
@@ -209,9 +231,24 @@ export function CreateTokenModal({ open, accounts, onClose, onSubmitDraft }: Cre
             <FieldError message={errors.expiry} />
           </div>
 
+          <SendApprovalFields
+            value={approval}
+            editable={permission === 'send'}
+            onChange={setApproval}
+            error={errors.dailyLimit}
+          />
+
+          {submitError ? (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {submitError}
+            </p>
+          ) : null}
+
           <div className="flex justify-end gap-2">
-            <button type="button" className={secondary} onClick={onClose}>取消</button>
-            <button type="submit" className={primary}>下一步</button>
+            <button type="button" className={secondary} onClick={onClose} disabled={submitting}>取消</button>
+            <button type="submit" className={primary} disabled={submitting}>
+              {submitting ? '正在创建…' : '创建'}
+            </button>
           </div>
         </form>
       </div>

@@ -29,6 +29,8 @@ function makeToken(overrides: Partial<AgentToken> = {}): AgentToken {
 function fakeClient(tokens: AgentToken[]) {
   return {
     listAgentTokens: vi.fn().mockResolvedValue({ tokens }),
+    listAccounts: vi.fn().mockResolvedValue({ accounts: [], total: 0 }),
+    createAgentToken: vi.fn(),
     revokeAgentToken: vi.fn(),
   }
 }
@@ -105,10 +107,13 @@ describe('AgentTokensPage 令牌列表', () => {
     expect((within(row).getByRole('button', { name: '已失效' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('创建入口本卡为禁用占位', async () => {
+  it('创建入口可点击并打开创建弹窗', async () => {
     renderPage(fakeClient([makeToken()]))
     await screen.findByTestId('agent-token-row')
-    expect((screen.getByRole('button', { name: '创建 AI 令牌' }) as HTMLButtonElement).disabled).toBe(true)
+    const button = screen.getByRole('button', { name: '创建 AI 令牌' }) as HTMLButtonElement
+    expect(button.disabled).toBe(false)
+    fireEvent.click(button)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 })
 

@@ -1,14 +1,17 @@
 import {
-  UnifoldApiError, type AgentPermissionLevel, type AgentToken, type UnifoldClient,
+  UnifoldApiError, type AgentPermissionLevel, type AgentToken,
+  type CreateAgentTokenInput, type CreateAgentTokenResult, type UnifoldClient,
 } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { CreateTokenModal } from '../components/CreateTokenModal'
 
 export interface AgentTokensPageProps {
   client: UnifoldClient
 }
 
 const TOKENS_KEY = ['agent-tokens'] as const
+const ACCOUNTS_KEY = ['accounts'] as const
 
 const PERMISSION_LABELS: Record<AgentPermissionLevel, string> = {
   read: '只读',
@@ -131,16 +134,38 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
   )
 }
 
-/** AI 令牌管理：列表展示权限、邮箱范围、确认策略与吊销入口（创建表单见 M4-T07b）。 */
+/** AI 令牌管理：列表展示权限、邮箱范围、确认策略，并提供创建与吊销入口。 */
 export function AgentTokensPage({ client }: AgentTokensPageProps) {
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  // 一次性明文先由本页临时接收，M4-T07d 换成 MCP 配置片段弹窗。
+  const [created, setCreated] = useState<CreateAgentTokenResult | null>(null)
 
   const tokens = useQuery({
     queryKey: TOKENS_KEY,
     queryFn: () => client.listAgentTokens(),
     staleTime: 15_000,
+  })
+
+  const accounts = useQuery({
+    queryKey: ACCOUNTS_KEY,
+    queryFn: () => client.listAccounts(),
+    staleTime: 60_000,
+    enabled: creating,
+  })
+
+  const create = useMutation({
+    mutationFn: (input: CreateAgentTokenInput) => client.createAgentToken(input),
+    onSuccess: (result) => {
+      setError(null)
+      setCreated(result)
+      setCreating(false)
+      setNotice(`已创建「${result.name}」，请立即复制保存钥匙，关闭后无法再次查看。`)
+      void queryClient.invalidateQueries({ queryKey: TOKENS_KEY })
+    },
+    onError: (cause) => setError(describeError(cause)),
   })
 
   const revoke = useMutation({
@@ -173,8 +198,15 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
             给 AI 助手签发独立钥匙（gy_pat_），按档位限制它能读、能整理还是能发信；随时可一键吊销。
           </p>
         </div>
-        {/* 创建表单在 M4-T07b 接入，本卡先占位禁用。 */}
-        <button type="button" className={primary} disabled title="创建表单将在后续任务开放">
+        <button
+          type="button"
+          className={primary}
+          onClick={() => {
+            setNotice(null)
+            setError(null)
+            setCreating(true)
+          }}
+        >
           创建 AI 令牌
         </button>
       </header>
@@ -208,6 +240,15 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
         </div>
       ) : null}
 
+      {created ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <p className="text-sm font-medium text-amber-900">
+            新钥匙「{created.name}」的完整明文（只显示这一次）：
+          </p>
+          <p className="mt-1 break-all font-mono text-sm text-amber-900">{created.token}</p>
+        </div>
+      ) : null}
+
       <ul className="space-y-3">
         {list.map((token) => (
           <TokenRow
@@ -218,6 +259,15 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
           />
         ))}
       </ul>
+
+      <CreateTokenModal
+        open={creating}
+        accounts={accounts.data?.accounts ?? []}
+        submitting={create.isPending}
+        submitError={create.isError ? describeError(create.error) : null}
+        onClose={() => setCreating(false)}
+        onSubmit={(values) => create.mutate(values)}
+      />
     </section>
   )
 }
