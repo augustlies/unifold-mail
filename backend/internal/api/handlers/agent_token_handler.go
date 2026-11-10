@@ -29,7 +29,7 @@ func NewAgentTokenHandler(repo *repository.Repository, auth *middleware.EitherAu
 	return &AgentTokenHandler{Repo: repo, Auth: auth, Limiter: middleware.NewGeneralLimiter()}
 }
 
-// RegisterProtected mounts the list and create routes behind
+// RegisterProtected mounts the list, create, update and revoke routes behind
 // AuthenticateUserOrAgent and the general rate limiter.
 func (h *AgentTokenHandler) RegisterProtected(mux *http.ServeMux) {
 	protect := func(fn func(http.ResponseWriter, *http.Request) *apiError) http.Handler {
@@ -37,6 +37,8 @@ func (h *AgentTokenHandler) RegisterProtected(mux *http.ServeMux) {
 	}
 	mux.Handle("GET /api/v1/agent-tokens", protect(h.List))
 	mux.Handle("POST /api/v1/agent-tokens", protect(h.Create))
+	mux.Handle("PATCH /api/v1/agent-tokens/{id}", protect(h.Update))
+	mux.Handle("DELETE /api/v1/agent-tokens/{id}", protect(h.Revoke))
 }
 
 // guardHumanTokenAdmin is the first step of every token handler.
