@@ -28,7 +28,7 @@
 - `web/src/`（根文件）`App.tsx` 路由壳、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
 - `web/src/components/` 界面组件：侧栏、邮件列表、线程阅读器、沙箱 iframe、工具栏、收件人输入、添加账号弹窗、搜索栏
 - `web/src/hooks/` 实时事件订阅与 React Query 缓存的乐观更新/回滚
-- `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置
+- `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置、AI 令牌管理
 - `docs/` 蓝图、决定、问题、OpenAPI 契约；`docs/milestones/` M1–M6 任务卡
 
 ## 二、公共函数/工具在哪
@@ -152,5 +152,7 @@
 - Web 全局客户端与登录状态 → web/src/auth.ts : `api`、`useAuthStore`、`AuthPhase`
 - Web 实时事件与缓存 → web/src/hooks/useRealtimeEvents.ts : `useRealtimeEvents`、`snapshotBatchCache`、`restoreBatchCache`；realtimeEvents.ts : `handleRealtimeEvent`；batchCache.ts : `applyBatchActionToCache`
 - Web 翻译 → web/src/appI18n.ts : `t`
+- AI 令牌管理页（列表：前缀掩码/权限徽章/邮箱范围/确认策略/最近使用/过期/已吊销；一键吊销经 `window.confirm` 二次确认后调 `client.revokeAgentToken` 并刷新列表；创建入口本卡为禁用占位）→ web/src/pages/AgentTokensPage.tsx : `AgentTokensPage`、`AgentTokensPageProps`
+- Web 类型检查配置（`tsc -p tsconfig.json --noEmit`，`include: ["src"]` 覆盖整个 src）→ web/tsconfig.json
 
 DONE

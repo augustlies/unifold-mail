@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import { UnifoldApiError, type AgentToken, type UnifoldClient } from '@unifold/shared'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AgentTokensPage } from './AgentTokensPage'
+
+const NOW = Date.UTC(2026, 0, 2, 3, 4, 5)
+const LATER = Date.UTC(2026, 5, 1, 0, 0, 0)
+
+function makeToken(overrides: Partial<AgentToken> = {}): AgentToken {
+  return {
+    id: 'tok-1',
+    user_id: 'u1',
+    name: '收件箱助手',
+    token_prefix: 'gy_pat_ab12c',
+    permission_level: 'read',
+    allowed_account_ids: ['*'],
+    require_send_approval: true,
+    daily_send_limit: 50,
+    expires_at: 0,
+    last_used_at: NOW,
+    revoked_at: 0,
+    created_at: NOW,
+    ...overrides,
+  }
+}
+
+function fakeClient(tokens: AgentToken[]) {
+  return {
+    listAgentTokens: vi.fn().mockResolvedValue({ tokens }),
+    revokeAgentToken: vi.fn(),
+  }
+}
+
+function renderPage(client: ReturnType<typeof fakeClient>) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AgentTokensPage client={client as unknown as UnifoldClient} />
+    </QueryClientProvider>,
+  )
+}
+
+function rows(): HTMLElement[] {
+  return screen.queryAllByTestId('agent-token-row')
+}
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('AgentTokensPage 令牌列表', () => {
+  it('渲染前缀掩码、权限徽章、邮箱范围、确认状态与最近使用时间', async () => {
+    renderPage(fakeClient([makeToken()]))
+
+    const row = (await screen.findByTestId('agent-token-row')) as HTMLElement
+    expect(within(row).getByText('收件箱助手')).toBeTruthy()
+    expect(within(row).getByText('gy_pat_ab12c…')).toBeTruthy()
+    expect(within(row).getByText('只读')).toBeTruthy()
+    expect(within(row).getByText('全部邮箱')).toBeTruthy()
+    expect(within(row).getByText('发信需人工确认')).toBeTruthy()
+    expect(within(row).getByText(new Date(NOW).toLocaleString('zh-CN', { hour12: false }))).toBeTruthy()
+    expect(within(row).getByText('永不过期')).toBeTruthy()
+    expect(within(row).queryByText('已吊销')).toBeNull()
+  })
+
+  it('["*"] 显示为全部邮箱，指定邮箱显示邮箱列表，免确认显示每日上限', async () => {
+    renderPage(
+      fakeClient([
+        makeToken({ id: 'tok-all', name: '全部', allowed_account_ids: ['*'] }),
+        makeToken({
+          id: 'tok-some',
+          name: '指定',
+          permission_level: 'send',
+          allowed_account_ids: ['acc-1', 'acc-2'],
+          require_send_approval: false,
+          daily_send_limit: 20,
+          expires_at: LATER,
+          last_used_at: 0,
+        }),
+      ]),
+    )
+
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    const [all, some] = rows() as [HTMLElement, HTMLElement]
+
+    expect(within(all).getByText('全部邮箱')).toBeTruthy()
+    expect(within(some).getByText('acc-1、acc-2')).toBeTruthy()
+    expect(within(some).queryByText('全部邮箱')).toBeNull()
+    expect(within(some).getByText('允许发信')).toBeTruthy()
+    expect(within(some).getByText('免确认直发 · 每日上限 20 封')).toBeTruthy()
+    expect(within(some).getByText('从未使用')).toBeTruthy()
+    expect(within(some).getByText(new Date(LATER).toLocaleString('zh-CN', { hour12: false }))).toBeTruthy()
+  })
+
+  it('已吊销的令牌带已吊销标识且吊销按钮禁用', async () => {
+    renderPage(fakeClient([makeToken({ revoked_at: NOW })]))
+
+    const row = (await screen.findByTestId('agent-token-row')) as HTMLElement
+    expect(within(row).getByText('已吊销')).toBeTruthy()
+    expect((within(row).getByRole('button', { name: '已失效' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('创建入口本卡为禁用占位', async () => {
+    renderPage(fakeClient([makeToken()]))
+    await screen.findByTestId('agent-token-row')
+    expect((screen.getByRole('button', { name: '创建 AI 令牌' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('AgentTokensPage 一键吊销', () => {
+  it('点击吊销先弹二次确认，确认后调用 DELETE /api/v1/agent-tokens/{id} 并标记已吊销', async () => {
+    const client = fakeClient([makeToken()])
+    client.revokeAgentToken.mockResolvedValue(makeToken({ revoked_at: NOW }))
+    client.listAgentTokens
+      .mockResolvedValueOnce({ tokens: [makeToken()] })
+      .mockResolvedValue({ tokens: [makeToken({ revoked_at: NOW })] })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderPage(client)
+
+    const row = (await screen.findByTestId('agent-token-row')) as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '吊销' }))
+
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(confirm.mock.calls[0]?.[0]).toContain('收件箱助手')
+    await waitFor(() => expect(client.revokeAgentToken).toHaveBeenCalledWith('tok-1'))
+    expect(await screen.findByText('已吊销「收件箱助手」，该令牌立即失效。')).toBeTruthy()
+    await waitFor(() => expect(within(rows()[0] as HTMLElement).getByText('已吊销')).toBeTruthy())
+  })
+
+  it('二次确认取消时不发请求', async () => {
+    const client = fakeClient([makeToken()])
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderPage(client)
+
+    const row = (await screen.findByTestId('agent-token-row')) as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '吊销' }))
+
+    expect(client.revokeAgentToken).not.toHaveBeenCalled()
+    expect(within(row).queryByText('已吊销')).toBeNull()
+  })
+
+  it('吊销失败时提示后端错误且该行保持未吊销', async () => {
+    const client = fakeClient([makeToken()])
+    client.revokeAgentToken.mockRejectedValue(
+      new UnifoldApiError('NOT_FOUND', '令牌不存在', 404),
+    )
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderPage(client)
+
+    const row = (await screen.findByTestId('agent-token-row')) as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '吊销' }))
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByText('令牌不存在')).toBeTruthy()
+    expect(within(rows()[0] as HTMLElement).queryByText('已吊销')).toBeNull()
+  })
+})
+
+describe('AgentTokensPage 加载失败与空态', () => {
+  it('加载失败展示错误与重试按钮，重试成功后渲染列表', async () => {
+    const client = fakeClient([])
+    client.listAgentTokens
+      .mockRejectedValueOnce(new UnifoldApiError('INTERNAL', '服务暂时不可用', 500))
+      .mockResolvedValueOnce({ tokens: [makeToken()] })
+    renderPage(client)
+
+    const alert = await screen.findByRole('alert')
+    expect(within(alert).getByText('服务暂时不可用')).toBeTruthy()
+    fireEvent.click(within(alert).getByRole('button', { name: '重试' }))
+
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(client.listAgentTokens).toHaveBeenCalledTimes(2)
+  })
+
+  it('没有令牌时展示空态', async () => {
+    renderPage(fakeClient([]))
+    expect(await screen.findByText('还没有 AI 令牌')).toBeTruthy()
+    expect(rows()).toHaveLength(0)
+  })
+})
