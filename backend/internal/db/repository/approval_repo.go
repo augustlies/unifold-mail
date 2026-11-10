@@ -64,7 +64,7 @@ type NewApproval struct {
 
 const approvalColumns = `id, user_id, agent_token_id, from_account_id,
 	to_json, cc_json, bcc_json, subject, body_text, body_html,
-	in_reply_to_message_id, status, error_message, created_at, reviewed_at`
+	in_reply_to_message_id, status, error_message, created_at, reviewed_at, sent_at`
 
 // CreateApproval queues one outbound message for userID. The mailbox must
 // belong to the caller, so a foreign account id is reported as ErrNotFound and
@@ -210,16 +210,19 @@ func scanApproval(row rowScanner) (*Approval, error) {
 		to, cc    string
 		bcc       string
 		reviewed  sql.NullInt64
+		sentAt    sql.NullInt64
 	)
 	err := row.Scan(&approval.ID, &approval.UserID, &tokenID, &approval.FromAccountID,
 		&to, &cc, &bcc, &approval.Subject, &approval.BodyText, &approval.BodyHTML,
-		&inReplyTo, &approval.Status, &approval.ErrorMessage, &approval.CreatedAt, &reviewed)
+		&inReplyTo, &approval.Status, &approval.ErrorMessage, &approval.CreatedAt, &reviewed,
+		&sentAt)
 	if err != nil {
 		return nil, err
 	}
 	approval.TokenID = tokenID.String
 	approval.InReplyToMessageID = inReplyTo.String
 	approval.ReviewedAt = reviewed.Int64
+	approval.SentAt = sentAt.Int64
 	for _, field := range []struct {
 		raw  string
 		dest *[]string
