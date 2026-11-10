@@ -11,10 +11,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/events"
 )
 
 // agentRoutesEnv is the production router built by New, with one user, one
@@ -203,4 +205,60 @@ func mustJSON(t *testing.T, v any) []byte {
 		t.Fatalf("marshal: %v", err)
 	}
 	return raw
+}
+
+// TestApprovalHandlerBuiltByMountAgentRoutes checks that routes_agent.go
+// itself constructs the ApprovalHandler from the shared human-or-agent
+// authenticator, send core and event hub, and mounts its three routes.
+func TestApprovalHandlerBuiltByMountAgentRoutes(t *testing.T) {
+	ctx := context.Background()
+	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "mount-agent.db"))
+	if err != nil {
+		t.Fatalf("db.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+	if err := database.Migrate(ctx); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	repo := repository.New(database.SQLDB())
+	issuer, err := middleware.NewTokenIssuer(bytes.Repeat([]byte{0x42}, 32))
+	if err != nil {
+		t.Fatalf("NewTokenIssuer: %v", err)
+	}
+	hub := events.NewHub()
+	t.Cleanup(hub.Close)
+	app := &appRoutes{Repo: repo, Events: hub,
+		Either:   middleware.NewEitherAuthenticator(middleware.NewAuthenticator(repo, issuer), middleware.NewAgentAuthenticator(repo)),
+		SendCore: handlers.NewAgentSendService(repo, nil, nil, nil, hub)}
+
+	mux := http.NewServeMux()
+	mountAgentRoutes(mux, app)
+	got := app.ApprovalHandler
+	if got == nil || got.Auth != app.Either || got.Sender != app.SendCore || got.Hub != hub || got.Repo != repo {
+		t.Fatalf("mountAgentRoutes built %+v, want the shared Either, SendCore, hub and repo", got)
+	}
+
+	user, err := repo.CreateUser(ctx, "bob", "argon2-hash", repository.RoleMember)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	token, err := repo.CreateAgentToken(ctx, user.ID, repository.NewAgentToken{Name: "bot",
+		PermissionLevel: repository.AgentPermissionSend, AllowedAccountIDs: []string{"*"}, RequireSendApproval: true})
+	if err != nil {
+		t.Fatalf("CreateAgentToken: %v", err)
+	}
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/approvals"},
+		{http.MethodPost, "/api/v1/approvals/x/approve"},
+		{http.MethodPost, "/api/v1/approvals/x/reject"},
+	} {
+		req := httptest.NewRequest(route.method, route.path, nil)
+		req.Header.Set("Authorization", "Bearer "+token.Plaintext)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden || !bytes.Contains(rec.Body.Bytes(), []byte("ERR_AGENT_FORBIDDEN_APPROVAL")) {
+			t.Fatalf("agent %s %s = %d %s, want 403 ERR_AGENT_FORBIDDEN_APPROVAL",
+				route.method, route.path, rec.Code, rec.Body.String())
+		}
+	}
 }

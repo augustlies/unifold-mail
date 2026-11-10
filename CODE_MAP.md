@@ -54,8 +54,8 @@
 - 令牌持久化 → backend/internal/db/repository/agent_token_repo.go : `CreateAgentToken`、`AgentTokenByHash`、`TouchAgentTokenLastUsed`；管理在 agent_token_admin.go : `ListAgentTokens`、`UpdateAgentToken`、`RevokeAgentToken`；发信计数在 agent_token_stats.go : `CountTodaySentByToken`
 - 发信审批接口与「严禁 Agent 自批」守卫 → backend/internal/api/handlers/approval_handler.go : `NewApprovalHandler`、`ApprovalHandler.RegisterProtected`（挂 GET 列表、approve 与 reject 路由，链为 `EitherAuthenticator.Middleware` + 通用限流）、`ApprovalHandler.List/Reject`、`guardHumanReviewer`（包内私有）、`ErrCodeAgentForbiddenApproval`、事件常量 `TypeApprovalRejected/Approved/Failed`；`ApprovalHandler.Sender`（`*AgentSendService`，nil 时 /approve 回 503）
 - 人类批准并真正发信 → backend/internal/api/handlers/approval_send.go : `ApprovalHandler.Approve`（先 CAS pending→approved_sent，失败 409；再用发信核心的 Sender/SentCopy 发出；发信失败转 failed 并写 error_message、清 sent_at，回 502 `ErrCodeApprovalSendFailed`）
-- 生产装配的审批处理器（已注入发信核心与人类/Agent 二选一鉴权器）→ backend/internal/api/routes_app.go : `appRoutes.ApprovalHandler`、`appRoutes.Either`（共享的 `EitherAuthenticator`）
-- Agent 可达路由挂载（审批三条路由；后续 agent-tokens、/mcp 也挂这里）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`
+- 共享装配对象 → backend/internal/api/routes_app.go : `appRoutes.Either`（共享的 `EitherAuthenticator`）、`appRoutes.SendCore`（发信路由与 /approve 共用的 `AgentSendService`）
+- Agent 可达路由的构造与挂载（在此构造 `ApprovalHandler` 并注入 `Either`/`SendCore`，挂审批三条路由，结果存入 `appRoutes.ApprovalHandler`；后续 agent-tokens、/mcp 也在这里构造并注册）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`
 - 发信路由鉴权链 → backend/internal/api/handlers/send_handler.go : `SendHandler.Either`（非 nil 时链为 `EitherAuthenticator.Middleware` + `RequireAgentPermission(send)` + 限流；nil 时仅人类会话）
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 
