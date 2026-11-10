@@ -115,7 +115,7 @@
 ### 事件发布
 - 事件中心 → backend/internal/events/hub.go : `NewHub`、`Hub.Publish`、`Hub.Subscribe`、`Hub.SubscriberCount`、`Hub.Close`
 - 事件类型与序列化 → backend/internal/events/hub.go : `Event`、`Event.Marshal`、`TypeMessageNew`、`TypeMessageUpdated`、`TypeAccountStatus`、`TypeApprovalPending`、`TypeResyncRequired`
-- SSE 端点 → backend/internal/api/handlers/events_handler.go : `NewEventsHandler`、`EventsHandler.Stream`；现有发布点 → action_handler.go : `BatchAction`
+- SSE 端点 → backend/internal/api/handlers/events_handler.go : `NewEventsHandler`、`EventsHandler.Stream`；现有发布点 → action_handler.go : `BatchAction`；send_handler.go : `SendHandler.Events`（可为 nil，发信副本入库后发 `message.new`，草稿删除后发 `message.updated`，私有 `publish`）
 
 ### 加密
 - 信封加密 → backend/internal/crypto/envelope.go : `SealCredential`、`OpenCredential`、`RewrapDEK`、`GenerateDEK`、`SealWithKey`、`OpenWithKey`
