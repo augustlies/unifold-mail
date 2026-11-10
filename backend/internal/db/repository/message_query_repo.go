@@ -4,10 +4,8 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
-	"encoding/base64"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -57,46 +55,6 @@ const messageQueryColumns = `m.id, m.user_id, m.account_id, m.folder_id,
 	f.role, ` + dedupKeySQL
 
 const dedupKeySQL = `COALESCE(NULLIF(m.x_gm_msgid, ''), NULLIF(m.message_id, ''), m.id)`
-
-type messageCursor struct {
-	receivedAt int64
-	id         string
-}
-
-func (c messageCursor) before(receivedAt int64, id string) bool {
-	if c.id == "" {
-		return true
-	}
-	if receivedAt != c.receivedAt {
-		return receivedAt < c.receivedAt
-	}
-	return id < c.id
-}
-
-func encodeMessageCursor(receivedAt int64, id string) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(receivedAt, 10) + ":" + id))
-}
-
-func decodeMessageCursor(cursor string) (messageCursor, error) {
-	cursor = strings.TrimSpace(cursor)
-	if cursor == "" {
-		return messageCursor{}, nil
-	}
-	malformed := fmt.Errorf("%w: malformed cursor", ErrInvalidArgument)
-	raw, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil {
-		return messageCursor{}, malformed
-	}
-	parts := strings.SplitN(string(raw), ":", 2)
-	if len(parts) != 2 {
-		return messageCursor{}, malformed
-	}
-	receivedAt, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil || parts[1] == "" {
-		return messageCursor{}, malformed
-	}
-	return messageCursor{receivedAt: receivedAt, id: parts[1]}, nil
-}
 
 // ListMessages returns one page of the unified inbox of userID. Every SQL
 // statement is scoped to userID (AGENTS.md 铁律 3).
@@ -274,59 +232,4 @@ func (r *Repository) listRawMessages(ctx context.Context, where string, args []a
 		return nil, fmt.Errorf("repository: list messages: %w", err)
 	}
 	return result, r.fillThreadCounts(ctx, result.Messages)
-}
-
-// fillLocations reads back every place the messages of one page were found.
-//
-// The locations are deliberately not filtered by the view: a Gmail message that
-// sits in INBOX and in two label folders is one mail, and the reader must be
-// able to show all three places even when the list was asked for the inbox role
-// only. The tenant filter is the one thing that always applies, so a location
-// can never point at another user's folder (AGENTS.md 铁律 3).
-func (r *Repository) fillLocations(ctx context.Context, userID string, keys []string, messages []MessageSummary) error {
-	if len(keys) == 0 {
-		return nil
-	}
-	args := append([]any{userID}, toAny(keys)...)
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT `+dedupKeySQL+`, m.account_id, m.folder_id, f.role
-		 FROM messages m
-		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
-		 WHERE m.user_id = ? AND `+dedupKeySQL+` IN (`+placeholders(len(keys))+`)
-		 ORDER BY m.received_at DESC, m.id DESC`, args...)
-	if err != nil {
-		return fmt.Errorf("repository: list message locations: %w", err)
-	}
-	defer rows.Close()
-
-	locations := make(map[string][]MessageLocation, len(keys))
-	for rows.Next() {
-		var key string
-		var location MessageLocation
-		if err := rows.Scan(&key, &location.AccountID, &location.FolderID, &location.FolderRole); err != nil {
-			return fmt.Errorf("repository: scan message location: %w", err)
-		}
-		locations[key] = append(locations[key], location)
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("repository: list message locations: %w", err)
-	}
-	for i := range messages {
-		if found := locations[keys[i]]; len(found) > 0 {
-			messages[i].Locations = found
-		}
-	}
-	return nil
-}
-
-// placeholders renders n comma-separated bind markers.
-func placeholders(n int) string { return strings.TrimSuffix(strings.Repeat("?,", n), ",") }
-
-// toAny widens a string slice into query arguments.
-func toAny(values []string) []any {
-	out := make([]any, len(values))
-	for i, value := range values {
-		out[i] = value
-	}
-	return out
 }

@@ -3,12 +3,9 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
-	"sync"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
@@ -17,9 +14,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/db"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
-	"github.com/unifold-project/unifold/backend/internal/imapengine"
 	"github.com/unifold-project/unifold/backend/internal/search"
-	"github.com/unifold-project/unifold/backend/internal/smtpengine"
 )
 
 // Options holds the wired dependencies of the router.
@@ -119,207 +114,6 @@ type routerWithCloser struct {
 }
 
 func (r *routerWithCloser) Close() error { return r.closeFn() }
-
-// runtimeMailServices owns lazy per-account connection managers, per-account
-// sync mutexes and the default M2 services when Options leaves them nil.
-type runtimeMailServices struct {
-	*repository.Repository
-	repo      *repository.Repository
-	kek       []byte
-	cache     *imapengine.AttachmentCache
-	mu        sync.Mutex
-	managers  map[string]*imapengine.AccountConnManager
-	syncLocks map[string]*sync.Mutex
-}
-
-func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMailServices {
-	return &runtimeMailServices{
-		Repository: repo, repo: repo,
-		kek:       append([]byte(nil), kek...),
-		cache:     imapengine.NewDefaultAttachmentCache(repo),
-		managers:  make(map[string]*imapengine.AccountConnManager),
-		syncLocks: make(map[string]*sync.Mutex),
-	}
-}
-
-func (r *runtimeMailServices) AppendToMailbox(ctx context.Context, userID, accountID, mailbox string, flags []string, raw []byte) error {
-	mgrs, err := r.fetcherMap(ctx, userID, accountID)
-	if err != nil {
-		return err
-	}
-	return (&smtpengine.WorkerAppender{Managers: map[string]imapengine.BodyFetcher{accountID: mgrs[accountID]}}).AppendToMailbox(ctx, userID, accountID, mailbox, flags, raw)
-}
-
-func (r *runtimeMailServices) PullSentFolder(ctx context.Context, userID, accountID, _ string) error {
-	return r.SyncAccount(ctx, userID, accountID)
-}
-
-func (r *runtimeMailServices) syncLock(accountID string) *sync.Mutex {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	lk, ok := r.syncLocks[accountID]
-	if !ok {
-		lk = &sync.Mutex{}
-		r.syncLocks[accountID] = lk
-	}
-	return lk
-}
-
-func (r *runtimeMailServices) Close() error {
-	r.mu.Lock()
-	mgrs := make([]*imapengine.AccountConnManager, 0, len(r.managers))
-	for _, m := range r.managers {
-		mgrs = append(mgrs, m)
-	}
-	r.managers = make(map[string]*imapengine.AccountConnManager)
-	r.mu.Unlock()
-	for _, m := range mgrs {
-		_ = m.Close()
-	}
-	return nil
-}
-
-func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID string) (*imapengine.AccountConnManager, *repository.Account, error) {
-	acc, err := r.repo.GetAccount(ctx, userID, accountID)
-	if err != nil {
-		return nil, nil, err
-	}
-	r.mu.Lock()
-	if mgr, ok := r.managers[acc.ID]; ok {
-		r.mu.Unlock()
-		return mgr, acc, nil
-	}
-	r.mu.Unlock()
-	cred, err := crypto.OpenCredential(r.kek, acc.EncryptedCredential, acc.EncryptedDEK)
-	if err != nil {
-		return nil, nil, err
-	}
-	r.mu.Lock()
-	if mgr, ok := r.managers[acc.ID]; ok {
-		r.mu.Unlock()
-		return mgr, acc, nil
-	}
-	uid := userID
-	mgr := imapengine.NewAccountConnManager(imapengine.AccountConnConfig{
-		UserID: uid, AccountID: acc.ID, EmailAddress: acc.EmailAddress,
-		IMAPHost: acc.IMAPHost, IMAPPort: acc.IMAPPort,
-		IMAPSecurity: acc.IMAPSecurity, IMAPUsername: acc.IMAPUsername,
-		Credential: string(cred), SendIMAPID: acc.SendIMAPID,
-	}, imapengine.ConnManagerOptions{
-		StatusStore: r.repo,
-		OnNewMail: func(aid string) {
-			go func() {
-				bgCtx, cancel := context.WithTimeout(context.Background(), handlers.ManualSyncTimeout)
-				defer cancel()
-				_ = r.SyncAccount(bgCtx, uid, aid)
-			}()
-		},
-	})
-	mgr.Start()
-	r.managers[acc.ID] = mgr
-	r.mu.Unlock()
-	return mgr, acc, nil
-}
-
-func (r *runtimeMailServices) fetcherMap(ctx context.Context, userID, accountID string) (map[string]*imapengine.AccountConnManager, error) {
-	mgr, _, err := r.managerFor(ctx, userID, accountID)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]*imapengine.AccountConnManager{accountID: mgr}, nil
-}
-
-func (r *runtimeMailServices) SyncAccount(ctx context.Context, userID, accountID string) error {
-	lk := r.syncLock(accountID)
-	lk.Lock()
-	defer lk.Unlock()
-	mgr, acc, err := r.managerFor(ctx, userID, accountID)
-	if err != nil {
-		return err
-	}
-	_, _ = imapengine.NewActionExecutor(r.repo, mgr, acc).RunPendingActions(ctx, userID, accountID)
-	return imapengine.NewSyncWorker(r.repo, mgr, acc).SyncAccount(ctx, userID, accountID)
-}
-
-func (r *runtimeMailServices) wakeWorker(userID, accountID string) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), handlers.ManualSyncTimeout)
-		defer cancel()
-		_ = r.SyncAccount(ctx, userID, accountID)
-	}()
-}
-
-func (r *runtimeMailServices) EnsureMessageBody(ctx context.Context, userID, messageID string) (string, string, error) {
-	msg, err := r.repo.GetMessage(ctx, userID, messageID)
-	if err != nil {
-		return "", "", err
-	}
-	var fetchers map[string]imapengine.BodyFetcher
-	if !msg.BodyFetched {
-		if mgr, _, err := r.managerFor(ctx, userID, msg.AccountID); err == nil {
-			fetchers = map[string]imapengine.BodyFetcher{msg.AccountID: mgr}
-		}
-	}
-	return imapengine.NewBodyService(r.repo, fetchers).EnsureMessageBody(ctx, userID, messageID)
-}
-
-func (r *runtimeMailServices) EnsureThreadBodies(ctx context.Context, userID, threadID string) ([]imapengine.ThreadMessageDetail, error) {
-	msgs, err := r.repo.GetThreadMessages(ctx, userID, threadID)
-	if err != nil {
-		return nil, err
-	}
-	fetchers := make(map[string]imapengine.BodyFetcher)
-	for i := range msgs {
-		if !msgs[i].BodyFetched && fetchers[msgs[i].AccountID] == nil {
-			if mgr, _, err := r.managerFor(ctx, userID, msgs[i].AccountID); err == nil {
-				fetchers[msgs[i].AccountID] = mgr
-			}
-		}
-	}
-	return imapengine.NewBodyService(r.repo, fetchers).EnsureThreadBodies(ctx, userID, threadID)
-}
-
-func (r *runtimeMailServices) StreamAttachment(ctx context.Context, userID, attachmentID string, w io.Writer) (*repository.AttachmentRecord, error) {
-	att, err := r.repo.GetAttachment(ctx, userID, attachmentID)
-	if err != nil {
-		return nil, err
-	}
-	var fetchers map[string]imapengine.AttachmentFetcher
-	if msg, err := r.repo.GetMessage(ctx, userID, att.MessageID); err == nil {
-		if mgr, _, err := r.managerFor(ctx, userID, msg.AccountID); err == nil {
-			fetchers = map[string]imapengine.AttachmentFetcher{msg.AccountID: mgr}
-		}
-	}
-	return imapengine.NewAttachmentStreamer(r.repo, fetchers, r.cache).StreamAttachment(ctx, userID, attachmentID, w)
-}
-
-func (r *runtimeMailServices) StreamInlineByCID(ctx context.Context, userID, messageID, cid string, w io.Writer) (*repository.AttachmentRecord, error) {
-	msg, err := r.repo.GetMessage(ctx, userID, messageID)
-	if err != nil {
-		return nil, err
-	}
-	var fetchers map[string]imapengine.AttachmentFetcher
-	if mgr, _, err := r.managerFor(ctx, userID, msg.AccountID); err == nil {
-		fetchers = map[string]imapengine.AttachmentFetcher{msg.AccountID: mgr}
-	}
-	return imapengine.NewAttachmentStreamer(r.repo, fetchers, r.cache).StreamInlineByCID(ctx, userID, messageID, cid, w)
-}
-
-func (r *runtimeMailServices) SearchRemote(ctx context.Context, userID, accountID, folderID, query string) ([]int64, error) {
-	mgrs, err := r.fetcherMap(ctx, userID, accountID)
-	if err != nil {
-		return nil, err
-	}
-	return (&search.WorkerRemoteSearcher{Repo: r.repo, Managers: mgrs}).SearchRemote(ctx, userID, accountID, folderID, query)
-}
-
-func (r *runtimeMailServices) FetchRemoteHeaders(ctx context.Context, userID, accountID, folderID string, uids []int64) ([]repository.MessageHeader, error) {
-	mgrs, err := r.fetcherMap(ctx, userID, accountID)
-	if err != nil {
-		return nil, err
-	}
-	return (&search.WorkerRemoteSearcher{Repo: r.repo, Managers: mgrs}).FetchRemoteHeaders(ctx, userID, accountID, folderID, uids)
-}
 
 func mailSearcher(opts Options, runtime *runtimeMailServices) handlers.MessageSearcher {
 	if opts.Searcher != nil {

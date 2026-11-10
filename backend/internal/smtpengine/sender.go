@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -33,10 +32,6 @@ var (
 	ErrRateLimited        = errors.New("smtpengine: send rate limit exceeded")
 	ErrAccountNotFound    = errors.New("smtpengine: account not found")
 	ErrInvalidRequest     = errors.New("smtpengine: invalid send request")
-	rateLimitedProviders  = map[string]bool{
-		"163": true, "126": true, "yeah": true, "qq": true, "tencent_exmail": true,
-		"netease": true, "netease_163": true, "netease_126": true, "netease_yeah": true, "netease_qiye": true,
-	}
 )
 
 type AccountStore interface {
@@ -60,13 +55,6 @@ type SendResult struct {
 	MessageID, AnsweredMessageID string
 	Raw                          []byte
 	SkippedAppend                bool
-}
-type tokenBucket struct {
-	mu     sync.Mutex
-	limit  int
-	period time.Duration
-	tokens float64
-	last   time.Time
 }
 type Sender struct {
 	accounts          AccountStore
@@ -200,31 +188,6 @@ func (s *Sender) now() time.Time {
 	}
 	return time.Now()
 }
-func (s *Sender) resolveReplyHeaders(ctx context.Context, userID, replyToID string) (string, string, *repository.MessageHeader) {
-	if replyToID = strings.Trim(strings.TrimSpace(replyToID), "<>"); replyToID == "" {
-		return "", "", nil
-	}
-	fallback := "<" + replyToID + ">"
-	for _, candidate := range []any{s.accounts, s.marker} {
-		if g, ok := candidate.(MessageGetter); ok && g != nil {
-			if orig, err := g.GetMessage(ctx, userID, replyToID); err == nil && orig != nil {
-				if rfcID := strings.Trim(strings.TrimSpace(orig.MessageID), "<>"); rfcID != "" {
-					b, refs := "<"+rfcID+">", strings.TrimSpace(orig.ReferencesHeader)
-					if refs == "" {
-						return b, b, orig
-					}
-					if !strings.Contains(refs, rfcID) {
-						refs += " " + b
-					}
-					return b, refs, orig
-				}
-				return fallback, fallback, orig
-			}
-		}
-	}
-	return fallback, fallback, nil
-}
-
 func (s *Sender) markAnswered(ctx context.Context, userID, replyToID string, orig *repository.MessageHeader) error {
 	if s.marker == nil {
 		return nil
@@ -265,85 +228,4 @@ func trimAll(values []string) (out []string) {
 		}
 	}
 	return out
-}
-
-func dialAndSend(ctx context.Context, account *repository.Account, credential string, msg *mail.Msg) error {
-	host, port, username := strings.TrimSpace(account.SMTPHost), max(account.SMTPPort, 0), strings.TrimSpace(account.SMTPUsername)
-	if host == "" {
-		return fmt.Errorf("%w: account %s has no SMTP host", ErrInvalidRequest, account.ID)
-	}
-	if port == 0 {
-		port = 465
-	}
-	if username == "" {
-		username = account.EmailAddress
-	}
-	opts := []mail.Option{
-		mail.WithPort(port), mail.WithTimeout(DefaultSendTimeout),
-		mail.WithUsername(username), mail.WithPassword(credential), mail.WithSMTPAuth(mail.SMTPAuthPlain),
-		mail.WithTLSConfig(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}),
-	}
-	switch strings.ToLower(strings.TrimSpace(account.SMTPSecurity)) {
-	case "none":
-		opts = append(opts, mail.WithTLSPolicy(mail.NoTLS))
-	case "starttls":
-		opts = append(opts, mail.WithTLSPolicy(mail.TLSMandatory))
-	default:
-		opts = append(opts, mail.WithSSL())
-	}
-	client, err := mail.NewClient(host, opts...)
-	if err != nil {
-		return err
-	}
-	return client.DialAndSendWithContext(ctx, msg)
-}
-
-func (b *tokenBucket) take(now time.Time) bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.last.IsZero() {
-		b.last = now
-	} else if elapsed := now.Sub(b.last); elapsed > 0 {
-		b.tokens = min(float64(b.limit), b.tokens+elapsed.Seconds()*float64(b.limit)/b.period.Seconds())
-		b.last = now
-	}
-	if b.tokens < 1 {
-		return false
-	}
-	b.tokens--
-	return true
-}
-
-func (s *Sender) waitForToken(ctx context.Context, account *repository.Account) error {
-	limit, wait := s.RateLimit, DefaultRateWait
-	if s.RateWait > 0 {
-		wait = s.RateWait
-	}
-	if limit <= 0 && rateLimitedProviders[strings.ToLower(strings.TrimSpace(account.ProviderCode))] {
-		limit = DefaultRateLimit
-	}
-	if limit <= 0 {
-		return nil
-	}
-	s.mu.Lock()
-	if s.buckets == nil {
-		s.buckets = make(map[string]*tokenBucket)
-	}
-	bucket, ok := s.buckets[account.ID]
-	if !ok || bucket.limit != limit {
-		bucket = &tokenBucket{limit: limit, period: time.Minute, tokens: float64(limit)}
-		s.buckets[account.ID] = bucket
-	}
-	s.mu.Unlock()
-	for deadline := s.now().Add(wait); !bucket.take(s.now()); {
-		if s.now().After(deadline) {
-			return fmt.Errorf("%w: account %s allows %d messages per minute", ErrRateLimited, account.ID, limit)
-		}
-		select {
-		case <-time.After(50 * time.Millisecond):
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	return nil
 }

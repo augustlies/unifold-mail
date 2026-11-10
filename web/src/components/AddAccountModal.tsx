@@ -1,96 +1,16 @@
-import { UnifoldApiError, type Account, type CreateAccountRequest, type DiscoveryConfig, type ProbeResult, type UnifoldClient } from '@unifold/shared'
+import type { Account, CreateAccountRequest, DiscoveryConfig, ProbeResult, UnifoldClient } from '@unifold/shared'
 import { useState, type FormEvent } from 'react'
+import {
+  ACCOUNT_COLORS, SYNC_CHOICES, SOURCE_LABELS, blankServer, describeError,
+  fromServerInput, toServerInput, type ServerForm, type WizardForm,
+} from './AddAccountModalForm'
+import { ServerFields, input, label, primary, secondary } from './AddAccountModalServerFields'
+import { AddAccountModalStep3 } from './AddAccountModalStep3'
+
+export { ACCOUNT_COLORS } from './AddAccountModalForm'
 
 export interface AddAccountModalProps {
   client: UnifoldClient; open: boolean; onClose: () => void; onCreated?: (account: Account) => void
-}
-
-type Security = 'tls' | 'starttls' | 'none'
-type ServerWire = { host: string; port?: number; security?: Security; username?: string }
-
-interface ServerForm { host: string; port: string; security: Security; username: string }
-
-interface WizardForm {
-  displayName: string; color: string; imap: ServerForm; smtp: ServerForm
-  sendImapId: boolean; receiveOnly: boolean; syncDays: number; credential: string
-}
-
-/** 与 database 的默认色标一致：供用户给每个邮箱挑一个专属颜色。 */
-export const ACCOUNT_COLORS = [
-  '#3B82F6', '#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6']
-
-const SYNC_CHOICES: Array<[number, string]> = [[30, '最近 30 天'], [90, '最近 90 天'], [365, '最近 1 年'], [0, '全部邮件']]
-const SECURITY_CHOICES: Array<[Security, string]> = [['tls', 'SSL/TLS（推荐）'], ['starttls', 'STARTTLS'], ['none', '不加密']]
-const SOURCE_LABELS: Record<string, string> = { builtin: '内置服务商库', ispdb: 'Thunderbird 配置库', mx: 'DNS MX 推断' }
-
-const input =
-  'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-400'
-const label = 'block text-xs font-medium text-slate-600'
-const primary = 'inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60'
-const secondary = 'inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60'
-
-const blankServer = (fallbackPort: number): ServerForm => ({ host: '', port: String(fallbackPort), security: 'tls', username: '' })
-
-function fromServerInput(server: ServerWire, fallbackPort: number, fallbackUser: string): ServerForm {
-  const security: Security =
-    server.security === 'starttls' || server.security === 'none' ? server.security : 'tls'
-  return {
-    host: server.host, security, username: server.username || fallbackUser,
-    port: String(server.port && server.port > 0 ? server.port : fallbackPort),
-  }
-}
-
-function toServerInput(server: ServerForm, fallbackPort: number): ServerWire {
-  const port = Number(server.port) || fallbackPort
-  return { host: server.host.trim(), port, security: server.security, username: server.username.trim() || undefined }
-}
-
-function describeError(error: unknown): string {
-  if (error instanceof UnifoldApiError) {
-    if (error.code === 'INVALID_EMAIL') return '邮箱地址格式不正确，请检查后重试。'
-    if (error.code === 'DISCOVERY_FAILED') return '自动发现失败，请展开「高级设置」手动填写收发信服务器。'
-    if (error.status === 401) return '登录状态已过期，请重新登录。'
-    if (error.status === 429) return '尝试次数过多，请稍后再试。'
-    return error.message
-  }
-  return '网络异常，请确认服务已启动。'
-}
-
-interface ServerFieldsProps {
-  kind: 'imap' | 'smtp'; title: string; server: ServerForm; disabled: boolean
-  onChange: (next: Partial<ServerForm>) => void
-}
-
-/** 高级设置里一组共用布局的 IMAP/SMTP 字段。 */
-function ServerFields({ kind, title, server, disabled, onChange }: ServerFieldsProps) {
-  const name = kind.toUpperCase()
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 sm:col-span-2">{title}</p>
-      <div className="sm:col-span-2">
-        <label className={label} htmlFor={`${kind}-host`}>{name} 主机</label>
-        <input id={`${kind}-host`} value={server.host} disabled={disabled} className={input}
-          onChange={(event) => onChange({ host: event.target.value })} />
-      </div>
-      <div>
-        <label className={label} htmlFor={`${kind}-port`}>{name} 端口</label>
-        <input id={`${kind}-port`} inputMode="numeric" value={server.port} disabled={disabled}
-          className={input} onChange={(event) => onChange({ port: event.target.value })} />
-      </div>
-      <div>
-        <label className={label} htmlFor={`${kind}-security`}>{name} 加密方式</label>
-        <select id={`${kind}-security`} value={server.security} disabled={disabled} className={input}
-          onChange={(event) => onChange({ security: event.target.value as Security })}>
-          {SECURITY_CHOICES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-        </select>
-      </div>
-      <div className="sm:col-span-2">
-        <label className={label} htmlFor={`${kind}-username`}>{name} 用户名</label>
-        <input id={`${kind}-username`} value={server.username} disabled={disabled}
-          className={input} onChange={(event) => onChange({ username: event.target.value })} />
-      </div>
-    </div>
-  )
 }
 
 /**
@@ -304,44 +224,11 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
           ) : null}
 
           {step === 3 ? (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700" htmlFor="account-credential">
-                  授权码 / 应用专用密码
-                </label>
-                <input id="account-credential" type="password" autoComplete="new-password"
-                  value={form.credential} className={input} placeholder="不是邮箱登录密码"
-                  onChange={(event) => { setProbe(null); patch({ credential: event.target.value }) }} />
-                <p className="mt-2 text-xs text-slate-500">
-                  授权码仅用于建立连接，并会以信封加密方式保存，服务端不会回传明文。
-                </p>
-              </div>
-
-              {probe ? (
-                <div role="status" className={probe.ok
-                  ? 'rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800'
-                  : 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700'}>
-                  <p className="font-medium">{probe.ok ? '连接成功，可以保存了。' : '连接失败'}</p>
-                  <p className="mt-1 text-xs">
-                    收信 {probe.imap_ok ? '正常' : '失败'} · 发信{' '}
-                    {probe.smtp_ok === null || probe.smtp_ok === undefined ? '未测试' : probe.smtp_ok ? '正常' : '失败'}
-                    {probe.send_imap_id ? ' · 已发送 IMAP ID' : ''}
-                  </p>
-                  {probe.diagnosis ? <p className="mt-1 text-xs">{probe.diagnosis.message_zh}</p>
-                    : probe.detail ? <p className="mt-1 text-xs">{probe.detail}</p> : null}
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap justify-between gap-2">
-                <button type="button" className={secondary} onClick={goBack}>上一步</button>
-                <div className="flex gap-2">
-                  <button type="button" className={secondary} disabled={busy !== null || !form.credential}
-                    onClick={() => void test()}>{busy === 'test' ? '正在测试…' : '测试连接'}</button>
-                  <button type="button" className={primary} disabled={busy !== null || !probe?.ok}
-                    onClick={() => void save()}>{busy === 'save' ? '正在加密保存…' : '保存并加密'}</button>
-                </div>
-              </div>
-            </div>
+            <AddAccountModalStep3
+              credential={form.credential}
+              onCredentialChange={(value) => { setProbe(null); patch({ credential: value }) }}
+              probe={probe} busy={busy} goBack={goBack}
+              onTest={() => void test()} onSave={() => void save()} />
           ) : null}
         </div>
       </div>
