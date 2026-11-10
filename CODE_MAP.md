@@ -52,7 +52,7 @@
 - 范围错误写回 → backend/internal/api/middleware/agent_scope.go : `WriteAgentScopeError`
 - Agent 调用审计与脱敏 → backend/internal/api/middleware/agent_audit.go : `AgentAuditor.AuditAgentCall(Ctx)`、`SanitizeAuditDetail`
 - 令牌持久化 → backend/internal/db/repository/agent_token_repo.go : `CreateAgentToken`、`AgentTokenByHash`、`TouchAgentTokenLastUsed`；管理在 agent_token_admin.go : `ListAgentTokens`、`UpdateAgentToken`、`RevokeAgentToken`；发信计数在 agent_token_stats.go : `CountTodaySentByToken`
-- 发信审批接口与「严禁 Agent 自批」守卫 → backend/internal/api/handlers/approval_handler.go : `NewApprovalHandler`、`ApprovalHandler.List/Reject`、`guardHumanReviewer`（包内私有）、`ErrCodeAgentForbiddenApproval`、事件常量 `TypeApprovalRejected/Approved/Failed`
+- 发信审批接口与「严禁 Agent 自批」守卫 → backend/internal/api/handlers/approval_handler.go : `NewApprovalHandler`、`ApprovalHandler.RegisterProtected`（挂 GET 列表与 reject 路由，链为 `EitherAuthenticator.Middleware` + 通用限流）、`ApprovalHandler.List/Reject`、`guardHumanReviewer`（包内私有）、`ErrCodeAgentForbiddenApproval`、事件常量 `TypeApprovalRejected/Approved/Failed`
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 
 ### 限流
