@@ -71,7 +71,7 @@ func TestApprovalAuditSpecPathsMatchRoutes(t *testing.T) {
 	paths := specBlock(t, lines, "paths", 0)
 	either := middleware.NewEitherAuthenticator(nil, nil)
 	mux := http.NewServeMux()
-	NewApprovalHandler(nil, either, nil).RegisterProtected(mux)
+	NewApprovalHandler(nil, either, nil, nil).RegisterProtected(mux)
 	NewAuditHandler(nil, either).RegisterProtected(mux)
 	cases := map[string][]string{
 		"/api/v1/approvals":              {"get"},
