@@ -52,6 +52,7 @@
 - 范围错误写回 → backend/internal/api/middleware/agent_scope.go : `WriteAgentScopeError`
 - Agent 调用审计与脱敏 → backend/internal/api/middleware/agent_audit.go : `AgentAuditor.AuditAgentCall(Ctx)`、`SanitizeAuditDetail`
 - 令牌持久化 → backend/internal/db/repository/agent_token_repo.go : `CreateAgentToken`、`AgentTokenByHash`、`TouchAgentTokenLastUsed`；管理在 agent_token_admin.go : `ListAgentTokens`、`UpdateAgentToken`、`RevokeAgentToken`；发信计数在 agent_token_stats.go : `CountTodaySentByToken`
+- 发信审批接口与「严禁 Agent 自批」守卫 → backend/internal/api/handlers/approval_handler.go : `NewApprovalHandler`、`ApprovalHandler.List/Reject`、`guardHumanReviewer`（包内私有）、`ErrCodeAgentForbiddenApproval`、事件常量 `TypeApprovalRejected/Approved/Failed`
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 
 ### 限流
@@ -62,7 +63,7 @@
 - 写 JSON 错误信封 → backend/internal/api/middleware/ratelimit.go : `WriteError`
 - 解析请求体 JSON → backend/internal/api/middleware/ratelimit.go : `DecodeJSON`
 - 处理器错误类型与包装（handlers 包内私有）→ backend/internal/api/handlers/system_handler.go : `apiError`、`fail`、`handle`
-- 各处理器的领域错误映射 → handlers/message_handler.go : `messageError`；draft_handler.go : `draftError`；action_handler.go : `actionError`；send_handler.go : `sendError`
+- 各处理器的领域错误映射 → handlers/message_handler.go : `messageError`；draft_handler.go : `draftError`；action_handler.go : `actionError`；send_handler.go : `sendError`；approval_handler.go : `approvalError`、`queryInt`（可选整数查询参数）
 
 ### 数据库调用
 - 打开 SQLite / 迁移 → backend/internal/db/db.go : `Open`、`DB.SQLDB`、`DB.Ping`；backend/internal/db/migrate.go : `DB.Migrate`
