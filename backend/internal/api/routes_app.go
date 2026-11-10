@@ -58,6 +58,7 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	}
 	sendHandler := handlers.NewSendHandlerWithDefaults(opts.Repo, opts.KEK, authn,
 		opts.Sender, opts.SentCopy, draftHandler.Store, runtime, runtime)
+	sendHandler.Events = opts.Events
 
 	authHandler.RegisterPublic(mux)
 	authHandler.RegisterProtected(mux)

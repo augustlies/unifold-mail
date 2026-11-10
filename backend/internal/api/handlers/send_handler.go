@@ -9,6 +9,7 @@ import (
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/smtpengine"
 )
 
@@ -68,6 +69,7 @@ type SendHandler struct {
 	Drafts   DraftCleaner
 	Accounts AccountLookup
 	Approval ApprovalInterceptor
+	Events   *events.Hub // optional: nil skips the message.new / message.updated frames
 }
 
 // NewSendHandler wires the handler; tests may replace the services with fakes.
@@ -127,7 +129,11 @@ func (h *SendHandler) Send(w http.ResponseWriter, r *http.Request) *apiError {
 	if err != nil {
 		return sendError(err, "could not send the message")
 	}
-	storeSentCopy(r.Context(), h.SentCopy, h.Accounts, userID, strings.TrimSpace(input.AccountID), result)
+	accountID := strings.TrimSpace(input.AccountID)
+	if storeSentCopy(r.Context(), h.SentCopy, h.Accounts, userID, accountID, result) {
+		h.publish(events.Event{Type: events.TypeMessageNew, UserID: userID, AccountID: accountID,
+			Data: map[string]any{"rfc_message_id": result.MessageID, "folder_role": "sent"}})
+	}
 	h.deleteDraft(r.Context(), userID, input.DraftID)
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
 		"sent": true, "message_id": result.MessageID,
@@ -182,8 +188,17 @@ func writeDailyLimitError(w http.ResponseWriter, limitErr *DailySendLimitError) 
 // already sent; a draft that cannot be removed only costs a stale compose
 // buffer, so the failure is not reported.
 func (h *SendHandler) deleteDraft(ctx context.Context, userID, draftID string) {
-	if draftID = strings.TrimSpace(draftID); draftID != "" && h.Drafts != nil {
-		_ = h.Drafts.DeleteDraft(ctx, userID, draftID)
+	if draftID = strings.TrimSpace(draftID); draftID != "" && h.Drafts != nil &&
+		h.Drafts.DeleteDraft(ctx, userID, draftID) == nil {
+		h.publish(events.Event{Type: events.TypeMessageUpdated, UserID: userID,
+			Data: map[string]any{"draft_id": draftID, "action": "draft_deleted"}})
+	}
+}
+
+// publish fans one frame out to the user's open streams; no hub, no frame.
+func (h *SendHandler) publish(event events.Event) {
+	if h.Events != nil {
+		h.Events.Publish(event)
 	}
 }
 
@@ -198,18 +213,19 @@ func toEngineRequest(input SendRequest) smtpengine.SendRequest {
 	}
 }
 
-// storeSentCopy keeps the sent copy. A failure here never fails the send: the
-// mail is already with the provider, and the next sync reconciles the folder.
+// storeSentCopy keeps the sent copy and reports whether it was stored. A
+// failure here never fails the send: the mail is already with the provider,
+// and the next sync reconciles the folder.
 func storeSentCopy(ctx context.Context, sentCopy SentCopyHandler, accounts AccountLookup,
-	userID, accountID string, result *smtpengine.SendResult) {
+	userID, accountID string, result *smtpengine.SendResult) bool {
 	if sentCopy == nil || accounts == nil || result == nil || len(result.Raw) == 0 {
-		return
+		return false
 	}
 	account, err := accounts.GetAccount(ctx, userID, accountID)
 	if err != nil {
-		return
+		return false
 	}
-	_ = sentCopy.HandleSentCopy(ctx, userID, account, result.Raw)
+	return sentCopy.HandleSentCopy(ctx, userID, account, result.Raw) == nil
 }
 
 // sendError maps a send failure onto the JSON envelope. A receive-only
