@@ -219,7 +219,7 @@ function renderPage(client: ReturnType<typeof fakeClient>) {
 }
 
 describe('AgentTokensPage 创建入口', () => {
-  it('点击创建按钮打开弹窗，提交成功后展示一次性明文并刷新列表', async () => {
+  it('点击创建按钮打开弹窗，提交成功后弹出接入弹窗并刷新列表', async () => {
     const client = fakeClient()
     const created: CreateAgentTokenResult = { ...makeToken({ id: 'tok-new' }), token: PLAINTEXT }
     client.createAgentToken.mockResolvedValue(created)
@@ -239,9 +239,11 @@ describe('AgentTokensPage 创建入口', () => {
       permission_level: 'send',
       require_send_approval: true,
     })
-    expect(await screen.findByText(PLAINTEXT)).toBeTruthy()
+    // 一次性明文改由 M4-T07d 的接入弹窗展示（创建表单已关闭）。
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('mcp-token-plaintext').textContent).toBe(PLAINTEXT)
     expect(screen.getAllByText(PLAINTEXT)).toHaveLength(1)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByLabelText('令牌名称')).toBeNull()
     await waitFor(() => expect(client.listAgentTokens).toHaveBeenCalledTimes(2))
   })
 

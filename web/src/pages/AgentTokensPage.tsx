@@ -5,6 +5,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { CreateTokenModal } from '../components/CreateTokenModal'
+import { McpConfigSnippetModal } from '../components/McpConfigSnippetModal'
 
 export interface AgentTokensPageProps {
   client: UnifoldClient
@@ -140,7 +141,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
-  // 一次性明文先由本页临时接收，M4-T07d 换成 MCP 配置片段弹窗。
+  // 一次性明文交给接入弹窗展示，关闭后本页不再保留。
   const [created, setCreated] = useState<CreateAgentTokenResult | null>(null)
 
   const tokens = useQuery({
@@ -240,15 +241,6 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
         </div>
       ) : null}
 
-      {created ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-sm font-medium text-amber-900">
-            新钥匙「{created.name}」的完整明文（只显示这一次）：
-          </p>
-          <p className="mt-1 break-all font-mono text-sm text-amber-900">{created.token}</p>
-        </div>
-      ) : null}
-
       <ul className="space-y-3">
         {list.map((token) => (
           <TokenRow
@@ -268,6 +260,8 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
         onClose={() => setCreating(false)}
         onSubmit={(values) => create.mutate(values)}
       />
+
+      <McpConfigSnippetModal created={created} onClose={() => setCreated(null)} />
     </section>
   )
 }
