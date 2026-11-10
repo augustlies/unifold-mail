@@ -194,12 +194,24 @@ func (s *Server) auditListTools(ctx context.Context, _ any, _ *mcp.ListToolsRequ
 }
 
 func (s *Server) auditToolResult(ctx context.Context, _ any, req *mcp.CallToolRequest, result any) {
-	isError := false
-	if res, ok := result.(*mcp.CallToolResult); ok && res != nil {
-		isError = res.IsError
+	detail := map[string]any{"arguments": req.GetArguments(), "is_error": false}
+	if res, ok := result.(*mcp.CallToolResult); ok && res != nil && res.IsError {
+		// Refused calls (permission, permanent delete, scope, validation)
+		// keep the refusal reason, e.g. "ERR_AGENT_FORBIDDEN_ACCOUNT: ...".
+		detail["is_error"] = true
+		detail["error"] = toolErrorText(res)
 	}
-	s.audit(ctx, req.Params.Name, req.Params.Name,
-		map[string]any{"arguments": req.GetArguments(), "is_error": isError})
+	s.audit(ctx, req.Params.Name, req.Params.Name, detail)
+}
+
+// toolErrorText returns the first text block of a tool error result.
+func toolErrorText(res *mcp.CallToolResult) string {
+	for _, content := range res.Content {
+		if text, ok := mcp.AsTextContent(content); ok {
+			return text.Text
+		}
+	}
+	return ""
 }
 
 // auditToolError records failed tools/call requests (unknown tool, handler
