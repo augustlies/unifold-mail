@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
@@ -128,7 +129,15 @@ func (h *AgentTokenHandler) newAgentTokenInput(r *http.Request, userID string, r
 		in.DailySendLimit = *req.DailySendLimit
 	}
 	if req.ExpiresAt != nil {
-		in.ExpiresAt = *req.ExpiresAt
+		// expires_at is Unix milliseconds; 0 means "never expires". Anything
+		// else must lie strictly in the future, otherwise the caller could
+		// create a token that is already expired or bypass the expiry rule.
+		expiresAt := *req.ExpiresAt
+		if expiresAt < 0 || (expiresAt > 0 && expiresAt <= time.Now().UnixMilli()) {
+			return in, fail(http.StatusBadRequest, "INVALID_REQUEST",
+				"expires_at must be a future Unix millisecond timestamp, or 0 for no expiry")
+		}
+		in.ExpiresAt = expiresAt
 	}
 	allowed, apiErr := h.ownedAccountIDs(r, userID, req.AllowedAccountIDs)
 	if apiErr != nil {

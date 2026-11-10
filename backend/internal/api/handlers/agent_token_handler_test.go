@@ -241,6 +241,30 @@ func TestAgentTokenListIsUserScoped(t *testing.T) {
 	}
 }
 
+func TestAgentTokenCreateValidatesExpiresAt(t *testing.T) {
+	f := newMailFixture(t)
+	now := time.Now().UnixMilli()
+	for _, expires := range []int64{-1, now - 1, now - int64(time.Hour/time.Millisecond), 1_700_000_000} {
+		body := `{"name":"x","permission_level":"read","expires_at":` + jsonInt(expires) + `}`
+		rec := tokenRequest(f, http.MethodPost, body, f.cookies, "")
+		if code := f.errorCode(rec, http.StatusBadRequest); code != "INVALID_REQUEST" {
+			t.Fatalf("expires_at %d: code = %q", expires, code)
+		}
+		// The handler, not just the repository, must reject it with a field-specific message.
+		if !strings.Contains(rec.Body.String(), "expires_at") {
+			t.Fatalf("expires_at %d: body %s does not name the field", expires, rec.Body.String())
+		}
+	}
+	if tokens, _ := f.repo.ListAgentTokens(context.Background(), f.userID); len(tokens) != 0 {
+		t.Fatalf("past expires_at stored %d tokens", len(tokens))
+	}
+	never := f.data(tokenRequest(f, http.MethodPost,
+		`{"name":"never","permission_level":"read","expires_at":0}`, f.cookies, ""), http.StatusCreated)
+	if never["expires_at"] != float64(0) {
+		t.Fatalf("expires_at = %v, want 0 (no expiry)", never["expires_at"])
+	}
+}
+
 func jsonInt(v int64) string {
 	raw, _ := json.Marshal(v)
 	return string(raw)
