@@ -172,6 +172,7 @@
 - 创建成功后的接入弹窗（一次性 gy_pat_ 明文 + 醒目警示 + 一键复制与成功反馈 + 关闭二次确认；Claude Desktop / Cursor / Hark 三个 tab 各带独立「复制」，片段由对象序列化生成并做 `JSON.parse` 自检，含 /mcp 与 /mcp/sse 两种端点与 `Authorization: Bearer` 头）→ web/src/components/McpConfigSnippetModal.tsx : `McpConfigSnippetModal`、`McpConfigSnippetModalProps`、`buildMcpConfig`、`isParsableJson`、`mcpBaseUrl`、`MCP_CLIENT_TABS`、`MCP_STREAMABLE_PATH`、`MCP_SSE_PATH`、`McpClientId`
 - 创建 AI 钥匙弹窗（名称/三档权限/邮箱范围/过期时间 + 发信确认区块；校验通过后把完整请求体交给 `onSubmit`，由父组件调 `client.createAgentToken`，提交中禁用按钮、失败展示后端错误并保留已填内容）→ web/src/components/CreateTokenModal.tsx : `CreateTokenModal`、`CreateTokenModalProps`（`submitting`、`submitError`、`onSubmit`）、`PERMISSION_CHOICES`、`EXPIRY_CHOICES`
 - 「AI 发信需人工确认 / 免确认直发 + 每日上限封数」区块（默认开启人工确认，关闭时弹风险二次确认；仅 send 档位可编辑，其余置灰并说明）→ web/src/components/SendApprovalFields.tsx : `SendApprovalFields`、`SendApprovalValue`、`parseDailySendLimit`（正整数校验，0/负数/空/小数返回 null）、`DEFAULT_DAILY_SEND_LIMIT`（20）
+- 跨机器配置迁移包导出/导入表单（导出区：当前登录密码 + 备份密码 + 确认，密码 < 8 位或两次不一致就地提示并禁用按钮，成功后把 `package` 序列化成 JSON 经 `Blob` + `URL.createObjectURL` 按返回的 `filename` 下载并清空三个密码框；导入区：`.enc`/`.json` 文件 + 备份密码，`FileReader` 读文本后 `JSON.parse` 并校验五个字段，失败提示「文件不是有效的备份包」，成功显示恢复/跳过计数与「AI 令牌需在新机器重新签发」并失效 `['accounts']`；错误文案统一走 `backupErrorKind`）→ web/src/components/BackupConfigTransfer.tsx : `BackupConfigTransfer`、`BackupConfigTransferProps`、`BACKUP_PASSWORD_MIN_LENGTH`（8）、`BACKUP_FILE_ACCEPT`
 - Web 类型检查配置（`tsc -p tsconfig.json --noEmit`，`include: ["src"]` 覆盖整个 src）→ web/tsconfig.json
 
 DONE
