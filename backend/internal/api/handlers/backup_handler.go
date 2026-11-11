@@ -22,7 +22,7 @@ type BackupHandler struct {
 	KEK     []byte
 	Auth    *middleware.Authenticator
 	Limiter *middleware.Limiter
-	// Snapshot backs GET /backup/snapshot; nil or in-memory answers 503.
+	// Snapshot backs POST /backup/snapshot; nil or in-memory answers 503.
 	Snapshot SnapshotDB
 
 	// busy is a capacity-1 semaphore: each Argon2id run takes 64MB, so only
@@ -44,7 +44,7 @@ func (h *BackupHandler) RegisterProtected(mux *http.ServeMux) {
 	}
 	mux.Handle("POST /api/v1/system/backup/export", protect(h.Export))
 	mux.Handle("POST /api/v1/system/backup/import", protect(h.Import))
-	mux.Handle("GET /api/v1/system/backup/snapshot", protect(h.DownloadSnapshot))
+	mux.Handle("POST /api/v1/system/backup/snapshot", protect(h.DownloadSnapshot))
 }
 
 type backupExportRequest struct {

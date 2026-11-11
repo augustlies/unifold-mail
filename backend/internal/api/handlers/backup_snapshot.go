@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
+	"github.com/unifold-project/unifold/backend/internal/crypto"
 )
 
 // SnapshotDB is the narrow database surface the whole-database snapshot
@@ -23,13 +24,31 @@ type SnapshotDB interface {
 	InMemory() bool
 }
 
+// backupSnapshotRequest re-asks for the login password: a snapshot is the whole
+// database, so a hijacked session alone must not be enough to pull it.
+type backupSnapshotRequest struct {
+	CurrentPassword string `json:"current_password"`
+}
+
 // DownloadSnapshot streams a consistent VACUUM INTO copy of the whole SQLite file.
-// GET so a browser <a href download> can fetch it with the session cookie.
+// POST (with the CSRF header) plus the current login password, so a top-level
+// navigation, an <img> or a cross-site <a href> cannot fetch the database.
 // The copy still holds credentials sealed by the master key, which is never
 // part of it (docs/BLUEPRINT.md 2.9).
 func (h *BackupHandler) DownloadSnapshot(w http.ResponseWriter, r *http.Request) *apiError {
 	if !middleware.IsAdmin(r) {
 		return fail(http.StatusForbidden, "FORBIDDEN", "only an administrator can download a snapshot")
+	}
+	var req backupSnapshotRequest
+	if !middleware.DecodeJSON(w, r, &req) {
+		return nil
+	}
+	user, err := h.Repo.GetUserByID(r.Context(), middleware.UserID(r))
+	if err != nil {
+		return fail(http.StatusUnauthorized, "UNAUTHORIZED", "unknown user")
+	}
+	if ok, err := crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash); err != nil || !ok {
+		return fail(http.StatusUnauthorized, "INVALID_CREDENTIALS", "invalid password")
 	}
 	if h.Snapshot == nil || h.Snapshot.InMemory() {
 		return fail(http.StatusServiceUnavailable, "ERR_SNAPSHOT_UNAVAILABLE",

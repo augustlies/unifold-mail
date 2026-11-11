@@ -162,20 +162,28 @@ paths:
         '413': {description: 请求体超过 1MB（PAYLOAD_TOO_LARGE）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {description: 另一个备份操作进行中（ERR_BACKUP_BUSY）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/system/backup/snapshot:
-    get:
+    post:
       tags: [system]
       operationId: downloadBackupSnapshot
-      summary: 流式下载整库 SQLite 一致性快照（VACUUM INTO），不含主密钥
+      summary: 再输一次登录密码后，流式下载整库 SQLite 一致性快照（VACUUM INTO），不含主密钥
       description: |
-        GET 以便浏览器 `<a href download>` 携带会话 Cookie 直接下载。仅限人类管理员会话（Agent 令牌返回 401 UNAUTHORIZED）；
-        非管理员返回 403 FORBIDDEN。服务端未配置快照或为内存库时返回 503 ERR_SNAPSHOT_UNAVAILABLE；
+        必须用 POST 并带 X-CSRF-Token，且请求体再提供一次当前登录密码：整库快照等于全部数据，
+        仅凭会话 Cookie 不足以拉走，顶层导航、`<img>` 与跨站 `<a href>` 都拿不到（GET 该路径返回 405）。
+        仅限人类管理员会话（Agent 令牌返回 401 UNAUTHORIZED）；非管理员返回 403 FORBIDDEN；
+        当前登录密码错误返回 401 INVALID_CREDENTIALS 且不产生快照文件；请求体不是合法 JSON 返回 400 INVALID_REQUEST。
+        服务端未配置快照或为内存库时返回 503 ERR_SNAPSHOT_UNAVAILABLE；
         与导出/导入共用并发锁，忙时返回 429 ERR_BACKUP_BUSY；生成快照失败返回 500 ERR_SNAPSHOT_FAILED。
         快照中的邮箱授权码仍由主密钥加密，恢复时必须另行提供主密钥。
         响应头带 `Content-Disposition: attachment; filename="unifold-snapshot-<YYYYMMDD-HHMMSS>.db"`、`Cache-Control: no-store` 与 `Content-Length`。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BackupSnapshotRequest'}}}}
       responses:
         '200': {description: SQLite 数据库文件二进制流, content: {application/vnd.sqlite3: {schema: {type: string, format: binary}}}}
-        '401': {description: 未登录（UNAUTHORIZED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
-        '403': {description: 非管理员（FORBIDDEN）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或当前登录密码错误（INVALID_CREDENTIALS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: 非管理员（FORBIDDEN）或 Cookie 会话缺少/错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '405': {description: 该路径只接受 POST（GET 不再路由）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 并发冲突（ERR_BACKUP_BUSY 的冲突语义，正常路径不会返回）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {description: 另一个备份操作进行中（ERR_BACKUP_BUSY）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '503': {description: 快照不可用（ERR_SNAPSHOT_UNAVAILABLE）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/accounts/autodiscover:
@@ -977,6 +985,11 @@ components:
         filename: {type: string, description: '建议文件名，如 unifold-config-20261111.unifold.enc'}
         package: {$ref: '#/components/schemas/BackupPackage'}
     BackupExportEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/BackupExportPayload'}, error: {type: "null"}}}
+    BackupSnapshotRequest:
+      type: object
+      required: [current_password]
+      properties:
+        current_password: {type: string, description: 当前登录密码，校验通过才生成并下载整库快照；绝不写入日志或审计}
     BackupImportRequest:
       type: object
       required: [backup_password, package]
