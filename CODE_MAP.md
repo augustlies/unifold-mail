@@ -124,6 +124,7 @@
 - 左侧导航（聚合视图 + 每个邮箱的文件夹树；文案全部走 `t('mail.sidebar.*')`，`AGGREGATE_VIEWS` 只存 `labelKey`，渲染时取词）→ web/src/components/Sidebar.tsx : `Sidebar`、`SidebarProps`、`AGGREGATE_VIEWS`、`AggregateRole`、`MailSelection`
 - 邮件/会话列表（去重摘要、颜色胶囊、会话封数、附件图标、游标分页；文案走 `t('mail.list.*')`，`ROLE_LABEL_KEYS` 存 key）→ web/src/components/MessageList.tsx : `MessageList`、`MessageListProps`、`relativeTime`（随语言取词）、`toEpochMs`
 - 顶部搜索栏（关键词、只看未读、远端穿透；文案走 `t('mail.search.*')`）→ web/src/components/SearchBar.tsx : `SearchBar`、`SearchBarProps`
+- 界面语言下拉框（主导航右侧；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；挂载后 `client.getPreferences()` 与本地偏好不同时以服务端为准调 `setLocalePreference`，用户切换先 `setLocalePreference` 立即生效再 `client.updatePreferences`，失败保留本地选择并就地提示 `language.saveFailed`）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
 
 ### IMAP 引擎
 - 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`
