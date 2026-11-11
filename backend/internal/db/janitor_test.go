@@ -1,9 +1,13 @@
 package db
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -257,5 +261,71 @@ func TestJanitorDefaults(t *testing.T) {
 	j := &Janitor{}
 	if j.retention() != 90*day || DefaultJanitorInterval != time.Hour {
 		t.Fatalf("retention=%s interval=%s", j.retention(), DefaultJanitorInterval)
+	}
+}
+
+// leakyStore fails the session delete with an error that embeds SQL and the
+// user id, the kind of detail that must never reach the log.
+type leakyStore struct{ MaintenanceStore }
+
+func (l leakyStore) DeleteExpiredSessions(_ context.Context, userID string, _ int64) (int64, error) {
+	return 0, errors.New("DELETE FROM user_sessions WHERE user_id = " + userID)
+}
+
+// failingTrimmer always fails, so the pass returns an error.
+type failingTrimmer struct{}
+
+func (failingTrimmer) Trim(context.Context) error { return errors.New("trim /secret/path") }
+
+// captureLogs routes slog.Default into a JSON buffer for the test.
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	buf := &bytes.Buffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return buf
+}
+
+func TestJanitorLogsOnlyCounts(t *testing.T) {
+	e := newJanitorEnv(t)
+	// Sunday 03:00 so the optimize branch also runs.
+	e.clock.Set(time.Date(2026, 11, 15, 3, 0, 0, 0, time.Local))
+	uid := e.user(t, "leaky")
+	e.j.Store = leakyStore{e.repo}
+	e.j.Cache = failingTrimmer{}
+	buf := captureLogs(t)
+
+	if _, err := e.j.RunOnce(context.Background()); err == nil {
+		t.Fatal("RunOnce returned nil error with a failing trimmer")
+	}
+	e.j.runLogged(context.Background())
+
+	out := buf.String()
+	for _, leak := range []string{uid, "DELETE", "user_sessions", "/secret/path", `"error"`} {
+		if strings.Contains(out, leak) {
+			t.Fatalf("log leaked %q:\n%s", leak, out)
+		}
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) < 4 {
+		t.Fatalf("expected warn+info per pass plus pass-failed warn, got:\n%s", out)
+	}
+	for _, line := range lines {
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("bad log line %q: %v", line, err)
+		}
+		for k, v := range rec {
+			if k == "time" || k == "level" || k == "msg" {
+				continue
+			}
+			if _, ok := v.(float64); !ok {
+				t.Fatalf("log attr %q = %v (%T) is not a count", k, v, v)
+			}
+		}
+	}
+	if !strings.Contains(out, "janitor pass failed") {
+		t.Fatalf("pass failure not logged:\n%s", out)
 	}
 }
