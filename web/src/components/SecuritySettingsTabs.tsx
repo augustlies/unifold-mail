@@ -1,5 +1,6 @@
 import type { UnifoldClient } from '@unifold/shared'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { t } from '../appI18n'
 import { AgentTokensPage } from '../pages/AgentTokensPage'
 import { ApprovalsPage } from '../pages/ApprovalsPage'
 import { AuditLogsPage } from '../pages/AuditLogsPage'
@@ -8,12 +9,13 @@ import { BackupRestorePage } from '../pages/BackupRestorePage'
 /** 安全中心子导航的五个面板；`totp` 面板由宿主页面通过 `totpPanel` 注入。 */
 export type SecurityTabId = 'totp' | 'tokens' | 'approvals' | 'audit' | 'backup'
 
-export const SECURITY_TABS: ReadonlyArray<{ id: SecurityTabId; label: string }> = [
-  { id: 'totp', label: '两步验证 (TOTP)' },
-  { id: 'tokens', label: 'AI 令牌管理' },
-  { id: 'approvals', label: '发信待确认审批' },
-  { id: 'audit', label: '安全审计日志' },
-  { id: 'backup', label: '备份与恢复' },
+/** 五个标签：`labelKey` 指向共享词典 `securityTabs.*`，渲染时取词。 */
+export const SECURITY_TABS: ReadonlyArray<{ id: SecurityTabId; labelKey: string }> = [
+  { id: 'totp', labelKey: 'securityTabs.totp' },
+  { id: 'tokens', labelKey: 'securityTabs.tokens' },
+  { id: 'approvals', labelKey: 'securityTabs.approvals' },
+  { id: 'audit', labelKey: 'securityTabs.audit' },
+  { id: 'backup', labelKey: 'securityTabs.backup' },
 ]
 
 /** 当前标签写在 URL query 的 `tab` 参数上，支持直达与刷新保持。 */
@@ -113,7 +115,7 @@ export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabs
     <div className="space-y-4">
       <div
         role="tablist"
-        aria-label="安全中心"
+        aria-label={t('securityTabs.label')}
         onKeyDown={onKeyDown}
         className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
       >
@@ -133,7 +135,7 @@ export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabs
                 : 'rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50'
             }
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>

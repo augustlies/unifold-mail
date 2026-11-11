@@ -132,13 +132,13 @@ describe('AccountsPage / AddAccountModal / AddAccountModalStep3 双语化', () =
     expect(screen.getByText('NetEase: enable IMAP and get an app password')).toBeTruthy()
     expect(screen.getByText('Generate an app password')).toBeTruthy()
     expect(screen.getByText('Advanced settings')).toBeTruthy()
-    // 服务商图标字符（网/企/邮）是品牌标记；高级设置里的服务器字段属 M5-T03j 范围。
+    // 服务商图标字符（网/企/邮）是品牌标记，不算界面文案。
     const wizard = screen.getByRole('dialog')
     expect(wizard.querySelector('summary')?.textContent).toBe('Advanced settings')
+    expect(screen.getByLabelText('IMAP host')).toBeTruthy()
+    expect(screen.getByLabelText('SMTP encryption')).toBeTruthy()
     const visible = (page.container.textContent ?? '').replace(/[网企邮阿]/g, '')
-    const ownScope = visible.replace(/IMAP 主机|IMAP 端口|IMAP 加密方式|IMAP 用户名|SMTP 主机|SMTP 端口|SMTP 加密方式|SMTP 用户名/g, '')
-      .replace(/SSL\/TLS（推荐）|不加密/g, '')
-    expect(ownScope).not.toMatch(CJK)
+    expect(visible).not.toMatch(CJK)
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
   })
 
