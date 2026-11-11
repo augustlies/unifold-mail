@@ -388,6 +388,7 @@ paths:
       summary: 用指定身份发信，按服务商去重存「已发送」副本，并清理关联草稿
       description: |
         人类会话与 send 档 gy_pat_ Agent 令牌均可调用（低档令牌 403 ERR_AGENT_FORBIDDEN_PERMISSION）。
+        Agent 令牌同时提交 body_text 与 body_html 且两者可见文本不一致时拒绝发信，返回 422 ERR_BODY_MISMATCH。
         Agent 令牌 require_send_approval=true 时不发出，入人工确认队列并返回 202 pending_approval；
         免确认令牌直接发出（200，status=sent），当日已达 daily_send_limit 返回 429 ERR_DAILY_SEND_LIMIT_EXCEEDED。
       parameters: [{$ref: '#/components/parameters/CSRF'}]
@@ -399,6 +400,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {description: Agent 令牌权限不足或邮箱不在白名单, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '404': {$ref: '#/components/responses/Error'}
+        '422': {description: Agent 发信时 body_text 与 body_html 可见文本不一致（ERR_BODY_MISMATCH）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {description: 短时限流（RATE_LIMITED）或免确认令牌当日发信达上限（ERR_DAILY_SEND_LIMIT_EXCEEDED，error 内另带 limit 与 used）, content: {application/json: {schema: {$ref: '#/components/schemas/DailyLimitErrorEnvelope'}}}}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/agent-tokens:
@@ -478,6 +480,23 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_APPROVAL）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/approvals/{id}:
+    get:
+      tags: [approvals]
+      operationId: getApproval
+      summary: 单条 AI 发信审批单详情（返回将被发出的完整正文与一致性检查结果）
+      description: |
+        仅限人类管理员会话，Agent Token 调用返回 403 ERR_AGENT_FORBIDDEN_APPROVAL（严禁自批）。
+        返回列表项全部字段外加完整的 body_text、body_html、HTML 可见文本 body_html_text、
+        实际展示分支 display_body（html 或 text）以及双正文不一致标记 body_mismatch。
+        不存在或属于其他用户的 id 返回 404 NOT_FOUND。
+      parameters: [{$ref: '#/components/parameters/ApprovalID'}]
+      responses:
+        '200': {description: 审批单详情（含不截断的完整正文）, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalDetailEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_APPROVAL）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 审批单不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/approvals/{id}/approve:
     post:
       tags: [approvals]
@@ -485,6 +504,7 @@ paths:
       summary: 批准并立即发出一封待确认邮件（pending → approved_sent，SMTP 失败转 failed）
       description: |
         仅限人类管理员会话，Agent Token 调用返回 403 ERR_AGENT_FORBIDDEN_APPROVAL（严禁自批）。
+        批准前先复核 body_text 与 body_html 可见文本，不一致返回 409 ERR_APPROVAL_BODY_MISMATCH 且不发信。
         状态先原子地由 pending 改为 approved_sent 再发信；已被处理过的审批单返回 409 ERR_APPROVAL_ALREADY_DECIDED。
         SMTP 发送失败时审批单转为 failed、写入 error_message 并清空 sent_at，返回 502 ERR_APPROVAL_SEND_FAILED。
         成功同步返回 200（不使用 202）。不存在或属于其他用户的 id 返回 404 NOT_FOUND；发信未配置返回 503。
@@ -494,7 +514,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_APPROVAL）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '404': {description: 审批单不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
-        '409': {description: 状态冲突，已被批准/驳回/处理（ERR_APPROVAL_ALREADY_DECIDED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 状态冲突已被批准/驳回/处理（ERR_APPROVAL_ALREADY_DECIDED），或纯文本与 HTML 可见内容不一致（ERR_APPROVAL_BODY_MISMATCH）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
         '502': {description: SMTP 发送失败（ERR_APPROVAL_SEND_FAILED），审批单已转为 failed, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '503': {$ref: '#/components/responses/Error'}
@@ -903,6 +923,19 @@ components:
     ApprovalList: {type: object, required: [approvals], properties: {approvals: {type: array, items: {$ref: '#/components/schemas/ApprovalListItem'}}}}
     ApprovalListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ApprovalList'}, error: {type: "null"}}}
     ApprovalEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/OutboundApproval'}, error: {type: "null"}}}
+    ApprovalDetail:
+      description: 审批详情，包含 OutboundApproval 全部字段与将被发出的完整正文
+      allOf:
+        - {$ref: '#/components/schemas/OutboundApproval'}
+        - type: object
+          required: [body_text, body_html, body_html_text, display_body, body_mismatch]
+          properties:
+            body_text: {type: string, description: 库内保存的完整纯文本正文（不截断）}
+            body_html: {type: string, description: 库内保存的原始 HTML 正文（前端须经 DOMPurify 沙箱渲染）}
+            body_html_text: {type: string, description: HTML 正文经消毒提取的人类可见纯文本}
+            display_body: {type: string, enum: [html, text], description: 主展示正文类型（有 HTML 时为 html，否则为 text）}
+            body_mismatch: {type: boolean, description: body_text 与 body_html 可见文本不一致时为 true（禁止批准）}
+    ApprovalDetailEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ApprovalDetail'}, error: {type: "null"}}}
     AuditLogEntry:
       type: object
       additionalProperties: false

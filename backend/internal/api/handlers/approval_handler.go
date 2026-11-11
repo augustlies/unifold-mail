@@ -61,6 +61,7 @@ func (h *ApprovalHandler) RegisterProtected(mux *http.ServeMux) {
 		return h.Auth.Middleware(h.Limiter.Middleware(handle(h.reviewerOnly(action, fn))))
 	}
 	mux.Handle("GET /api/v1/approvals", protect("approval.list", h.List))
+	mux.Handle("GET /api/v1/approvals/{id}", protect("approval.get", h.Get))
 	mux.Handle("POST /api/v1/approvals/{id}/approve", protect("approval.approve", h.Approve))
 	mux.Handle("POST /api/v1/approvals/{id}/reject", protect("approval.reject", h.Reject))
 }

@@ -75,6 +75,7 @@ func TestApprovalAuditSpecPathsMatchRoutes(t *testing.T) {
 	NewAuditHandler(nil, either).RegisterProtected(mux)
 	cases := map[string][]string{
 		"/api/v1/approvals":              {"get"},
+		"/api/v1/approvals/{id}":         {"get"},
 		"/api/v1/approvals/{id}/approve": {"post"},
 		"/api/v1/approvals/{id}/reject":  {"post"},
 		"/api/v1/audit-logs":             {"get"},
@@ -232,12 +233,12 @@ func TestSendSpecAgentResponses(t *testing.T) {
 	lines := specLines(t)
 	op := specOperation(t, lines, "/api/v1/messages/send", "post")
 	if got := specResponseCodes(t, op); !slices.Equal(got,
-		[]string{"200", "202", "400", "401", "403", "404", "429", "503"}) {
+		[]string{"200", "202", "400", "401", "403", "404", "422", "429", "503"}) {
 		t.Fatalf("POST /api/v1/messages/send responses %v", got)
 	}
 	text := strings.Join(op, "\n")
 	for _, name := range []string{"ERR_DAILY_SEND_LIMIT_EXCEEDED", "RATE_LIMITED", AgentSendStatusPending,
-		middleware.ErrCodeAgentForbiddenPermission, "SendPendingEnvelope", "DailyLimitErrorEnvelope"} {
+		ErrCodeBodyMismatch, middleware.ErrCodeAgentForbiddenPermission, "SendPendingEnvelope", "DailyLimitErrorEnvelope"} {
 		if !strings.Contains(text, name) {
 			t.Fatalf("POST /api/v1/messages/send must name %s", name)
 		}
