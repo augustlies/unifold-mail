@@ -1,5 +1,6 @@
 import type { BatchActionType, Folder, MessageSummary } from '@unifold/shared'
 import { useEffect, useState } from 'react'
+import { t } from '../appI18n'
 
 export interface ActionToolbarProps {
   /** 当前列表或上下文中可见的邮件摘要（用于全选与智能判断已读/星标切换方向）。 */
@@ -124,7 +125,7 @@ export function ActionToolbar({
   return (
     <div
       role="toolbar"
-      aria-label="邮件整理操作栏"
+      aria-label={t('mail.toolbar.regionLabel')}
       className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm"
     >
       <div className="flex flex-wrap items-center gap-1.5">
@@ -135,12 +136,12 @@ export function ActionToolbar({
           aria-pressed={allSelected}
           className={btnClass}
         >
-          {allSelected ? '取消全选' : '全选'}
+          {allSelected ? t('mail.toolbar.deselectAll') : t('mail.toolbar.selectAll')}
         </button>
 
         {selectedIds.length > 0 ? (
           <span data-testid="selected-count" className="px-1 text-xs font-medium text-indigo-700">
-            已选 {selectedIds.length} 封
+            {t('mail.toolbar.selectedCount', { count: selectedIds.length })}
           </span>
         ) : null}
 
@@ -148,72 +149,72 @@ export function ActionToolbar({
           type="button"
           disabled={!hasTargets || disabled}
           onClick={() => trigger('mark_read')}
-          title="标为已读 (快捷键 r)"
+          title={t('mail.toolbar.markReadTitle')}
           className={btnClass}
         >
-          标为已读
+          {t('mail.toolbar.markRead')}
         </button>
 
         <button
           type="button"
           disabled={!hasTargets || disabled}
           onClick={() => trigger('mark_unread')}
-          title="标为未读 (快捷键 r)"
+          title={t('mail.toolbar.markUnreadTitle')}
           className={btnClass}
         >
-          标为未读
+          {t('mail.toolbar.markUnread')}
         </button>
 
         <button
           type="button"
           disabled={!hasTargets || disabled}
           onClick={() => trigger('star')}
-          title="加星标 (快捷键 s)"
+          title={t('mail.toolbar.starTitle')}
           className={btnClass}
         >
-          加星标
+          {t('mail.toolbar.star')}
         </button>
 
         <button
           type="button"
           disabled={!hasTargets || disabled}
           onClick={() => trigger('unstar')}
-          title="取消星标 (快捷键 s)"
+          title={t('mail.toolbar.unstarTitle')}
           className={btnClass}
         >
-          取消星标
+          {t('mail.toolbar.unstar')}
         </button>
 
         <button
           type="button"
           disabled={!hasTargets || disabled}
           onClick={() => trigger('archive')}
-          title="归档 (快捷键 e)"
+          title={t('mail.toolbar.archiveTitle')}
           className={btnClass}
         >
-          归档
+          {t('mail.toolbar.archive')}
         </button>
 
         <button
           type="button"
           disabled={!hasTargets || disabled}
           onClick={() => trigger('trash')}
-          title="移入废纸篓 (快捷键 #)"
+          title={t('mail.toolbar.trashTitle')}
           className={btnClass}
         >
-          移入废纸篓
+          {t('mail.toolbar.trash')}
         </button>
 
         <label className="inline-flex items-center gap-1 text-xs text-slate-600">
-          <span className="sr-only">移动到文件夹</span>
+          <span className="sr-only">{t('mail.toolbar.moveToFolder')}</span>
           <select
-            aria-label="移动到文件夹"
+            aria-label={t('mail.toolbar.moveToFolder')}
             value={moveTargetId}
             disabled={!hasTargets || disabled || folders.length === 0}
             onChange={(event) => handleMoveSelect(event.target.value)}
             className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <option value="">移动到文件夹…</option>
+            <option value="">{t('mail.toolbar.moveToFolderPlaceholder')}</option>
             {folders.map((folder) => (
               <option key={folder.id} value={folder.id}>
                 {folder.display_name || folder.remote_name}
@@ -230,15 +231,15 @@ export function ActionToolbar({
               onClick={() => setConfirmPermanentDelete(true)}
               className={dangerBtnClass}
             >
-              永久删除
+              {t('mail.toolbar.deletePermanently')}
             </button>
           ) : (
             <span
               role="group"
-              aria-label="永久删除确认"
+              aria-label={t('mail.toolbar.deleteConfirmGroup')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-700"
             >
-              <span>确认彻底删除且不可恢复？</span>
+              <span>{t('mail.toolbar.deleteConfirmQuestion')}</span>
               <button
                 type="button"
                 disabled={!hasTargets || disabled}
@@ -248,14 +249,14 @@ export function ActionToolbar({
                 }}
                 className="rounded bg-red-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-red-500"
               >
-                确认永久删除
+                {t('mail.toolbar.deleteConfirm')}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmPermanentDelete(false)}
                 className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
               >
-                取消
+                {t('mail.toolbar.cancel')}
               </button>
             </span>
           )
@@ -274,7 +275,7 @@ export function ActionToolbar({
               onClick={onDismissError}
               className="shrink-0 font-medium text-red-800 underline hover:no-underline"
             >
-              关闭
+              {t('mail.toolbar.dismissError')}
             </button>
           ) : null}
         </div>
