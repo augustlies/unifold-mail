@@ -1,3 +1,4 @@
+import { t } from '../appI18n'
 import { input, label } from './AddAccountModalServerFields'
 
 /** 免确认直发时的每日上限默认封数（与后端默认值一致）。 */
@@ -30,15 +31,22 @@ export function parseDailySendLimit(raw: string): number | null {
 }
 
 /**
+ * 每日上限提示里的封数：词典用 `{{count}}` 插值（i18next 要求数字），
+ * 输入框还没填或填了非数字时回退 0，由界面显示占位符。
+ */
+function dailyLimitHintCount(raw: string): number {
+  const limit = parseDailySendLimit(raw)
+  return limit ?? 0
+}
+
+/**
  * 「AI 发信需人工确认（默认开启）」/「免确认直发 + 每日上限封数」区块。
  * 关闭人工确认属于高风险设置，勾选时先弹一次风险二次确认。
  */
 export function SendApprovalFields({ value, editable, onChange, error }: SendApprovalFieldsProps) {
   function toggleApproval(checked: boolean) {
     if (!checked) {
-      const ok = window.confirm(
-        '关闭人工确认后，AI 助手可以不经你批准直接发信，只受每日上限约束。确定关闭吗？',
-      )
+      const ok = window.confirm(t('tokens.sendApproval.disableConfirm'))
       if (!ok) return
     }
     onChange({ ...value, requireApproval: checked })
@@ -46,7 +54,7 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
 
   return (
     <fieldset className="rounded-lg border border-slate-200 px-3 py-3">
-      <legend className={label}>AI 发信确认</legend>
+      <legend className={label}>{t('tokens.sendApproval.legend')}</legend>
       <label className="mt-1 flex items-start gap-2 text-sm text-slate-700">
         <input
           type="checkbox"
@@ -56,14 +64,14 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
           onChange={(event) => toggleApproval(event.target.checked)}
         />
         <span>
-          <span className="block font-medium text-slate-800">AI 发信需人工确认（推荐）</span>
-          <span className="mt-0.5 block text-xs text-slate-500">AI 每次发信都会等你点批准。</span>
+          <span className="block font-medium text-slate-800">{t('tokens.sendApproval.require')}</span>
+          <span className="mt-0.5 block text-xs text-slate-500">{t('tokens.sendApproval.requireHint')}</span>
         </span>
       </label>
 
       {!value.requireApproval ? (
         <div className="mt-3">
-          <label className={label} htmlFor="daily-send-limit">每日上限封数</label>
+          <label className={label} htmlFor="daily-send-limit">{t('tokens.sendApproval.dailyLimit')}</label>
           <input
             id="daily-send-limit"
             inputMode="numeric"
@@ -73,7 +81,7 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
             onChange={(event) => onChange({ ...value, dailyLimit: event.target.value })}
           />
           <p className="mt-1 text-xs text-slate-500">
-            免确认直发时每天最多发 {value.dailyLimit.trim() || '?'} 封，超额自动拦截。
+            {t('tokens.sendApproval.dailyLimitHint', { count: dailyLimitHintCount(value.dailyLimit) })}
           </p>
           {error ? (
             <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>
@@ -82,9 +90,7 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
       ) : null}
 
       {!editable ? (
-        <p className="mt-2 text-xs text-slate-500">
-          只有「允许发信」档位才需要设置发信确认；只读与允许整理档位不能发信。
-        </p>
+        <p className="mt-2 text-xs text-slate-500">{t('tokens.sendApproval.notEditable')}</p>
       ) : null}
     </fieldset>
   )

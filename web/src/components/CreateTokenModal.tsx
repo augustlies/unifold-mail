@@ -1,31 +1,32 @@
 import type { Account, AgentPermissionLevel, CreateAgentTokenInput } from '@unifold/shared'
 import { useState, type FormEvent } from 'react'
+import { t } from '../appI18n'
 import { input, label, primary, secondary } from './AddAccountModalServerFields'
 import {
   DEFAULT_DAILY_SEND_LIMIT, SendApprovalFields, parseDailySendLimit, type SendApprovalValue,
 } from './SendApprovalFields'
 
-/** 三档权限的说明文案：让用户在签发前就知道这把钥匙能做什么。 */
+/** 三档权限的标题与说明 key：让用户在签发前就知道这把钥匙能做什么。 */
 export const PERMISSION_CHOICES: Array<[AgentPermissionLevel, string, string]> = [
-  ['read', '只读', '只能读取邮件与搜索，不能改动任何邮件。'],
-  ['organize', '允许整理', '可读取，并可归档、移动、标记已读，不能发信。'],
-  ['send', '允许发信', '可读取、整理，并可代你发信（发信确认策略见下方）。'],
+  ['read', 'tokens.permission.read', 'tokens.create.readHint'],
+  ['organize', 'tokens.permission.organize', 'tokens.create.organizeHint'],
+  ['send', 'tokens.permission.send', 'tokens.create.sendHint'],
 ]
 
-/** 过期时间预设：0 表示永不过期，其余为天数。 */
+/** 过期时间预设：0 表示永不过期，其余为天数；标签存词典 key。 */
 export const EXPIRY_CHOICES: Array<[number, string]> = [
-  [7, '7 天后过期'],
-  [30, '30 天后过期'],
-  [90, '90 天后过期'],
-  [0, '永不过期'],
+  [7, 'tokens.create.expiry7'],
+  [30, 'tokens.create.expiry30'],
+  [90, 'tokens.create.expiry90'],
+  [0, 'tokens.create.expiryNever'],
 ]
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** 邮箱范围两选一：true 为「全部邮箱」(["*"])，false 为指定邮箱多选。 */
 const SCOPE_CHOICES: Array<[boolean, string, string]> = [
-  [true, '全部邮箱', '包括以后新添加的邮箱（allowed_account_ids 为 ["*"]）。'],
-  [false, '指定邮箱', '只允许访问下面勾选的邮箱。'],
+  [true, 'tokens.create.scopeAll', 'tokens.create.scopeAllHint'],
+  [false, 'tokens.create.scopeSelected', 'tokens.create.scopeSelectedHint'],
 ]
 
 function FieldError({ message }: { message?: string }) {
@@ -100,16 +101,16 @@ export function CreateTokenModal({
 
   function validate(): FormErrors {
     const next: FormErrors = {}
-    if (!name.trim()) next.name = '请填写令牌名称，便于日后辨认。'
-    if (!permission) next.permission = '请选择一档权限。'
-    if (!allAccounts && selected.length === 0) next.accounts = '请至少勾选一个邮箱，或改为「全部邮箱」。'
+    if (!name.trim()) next.name = t('tokens.create.errorName')
+    if (!permission) next.permission = t('tokens.create.errorPermission')
+    if (!allAccounts && selected.length === 0) next.accounts = t('tokens.create.errorAccounts')
     // 只认预设值：空串、负数等非预设值（含任何过去时间）一律拒绝。
     if (!EXPIRY_CHOICES.some(([days]) => String(days) === expiryDays)) {
-      next.expiry = '请选择有效的过期时间。'
+      next.expiry = t('tokens.create.errorExpiry')
     }
     // 免确认直发必须给出 > 0 的每日上限，否则等于关掉超额拦截。
     if (permission === 'send' && !approval.requireApproval && parseDailySendLimit(approval.dailyLimit) === null) {
-      next.dailyLimit = '每日上限必须是大于 0 的整数。'
+      next.dailyLimit = t('tokens.create.errorDailyLimit')
     }
     return next
   }
@@ -143,15 +144,13 @@ export function CreateTokenModal({
         <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
           <div>
             <h2 id="create-token-title" className="text-lg font-semibold text-slate-900">
-              创建 AI 钥匙
+              {t('tokens.create.title')}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              钥匙（gy_pat_）只在创建成功时显示一次，请按最小权限签发。
-            </p>
+            <p className="mt-1 text-xs text-slate-500">{t('tokens.create.subtitle')}</p>
           </div>
           <button
             type="button"
-            aria-label="关闭"
+            aria-label={t('tokens.create.close')}
             onClick={onClose}
             className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
           >
@@ -161,22 +160,22 @@ export function CreateTokenModal({
 
         <form className="space-y-5 px-5 py-5" onSubmit={submit} noValidate>
           <div>
-            <label className={label} htmlFor="token-name">令牌名称</label>
+            <label className={label} htmlFor="token-name">{t('tokens.create.name')}</label>
             <input
               id="token-name"
               value={name}
               className={input}
-              placeholder="例如：收件箱摘要助手"
+              placeholder={t('tokens.create.namePlaceholder')}
               onChange={(event) => setName(event.target.value)}
             />
             <FieldError message={errors.name} />
           </div>
 
           <fieldset>
-            <legend className={label}>权限档位</legend>
+            <legend className={label}>{t('tokens.create.permission')}</legend>
             <div className="mt-1.5 space-y-2">
-              {PERMISSION_CHOICES.map(([value, title, hint]) => (
-                <ChoiceCard key={value} name="permission_level" title={title} hint={hint}
+              {PERMISSION_CHOICES.map(([value, titleKey, hintKey]) => (
+                <ChoiceCard key={value} name="permission_level" title={t(titleKey)} hint={t(hintKey)}
                   checked={permission === value} onPick={() => setPermission(value)} />
               ))}
             </div>
@@ -184,10 +183,10 @@ export function CreateTokenModal({
           </fieldset>
 
           <fieldset>
-            <legend className={label}>允许访问的邮箱</legend>
+            <legend className={label}>{t('tokens.create.scope')}</legend>
             <div className="mt-1.5 space-y-2">
-              {SCOPE_CHOICES.map(([value, title, hint]) => (
-                <ChoiceCard key={title} name="account_scope" title={title} hint={hint}
+              {SCOPE_CHOICES.map(([value, titleKey, hintKey]) => (
+                <ChoiceCard key={titleKey} name="account_scope" title={t(titleKey)} hint={t(hintKey)}
                   checked={allAccounts === value} onPick={() => setAllAccounts(value)} />
               ))}
             </div>
@@ -210,22 +209,22 @@ export function CreateTokenModal({
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-xs text-slate-500">还没有邮箱账号，只能先选「全部邮箱」。</p>
+                <p className="mt-2 text-xs text-slate-500">{t('tokens.create.noAccounts')}</p>
               )
             ) : null}
             <FieldError message={errors.accounts} />
           </fieldset>
 
           <div>
-            <label className={label} htmlFor="token-expiry">过期时间</label>
+            <label className={label} htmlFor="token-expiry">{t('tokens.create.expiry')}</label>
             <select
               id="token-expiry"
               value={expiryDays}
               className={input}
               onChange={(event) => setExpiryDays(event.target.value)}
             >
-              {EXPIRY_CHOICES.map(([days, text]) => (
-                <option key={days} value={days}>{text}</option>
+              {EXPIRY_CHOICES.map(([days, labelKey]) => (
+                <option key={days} value={days}>{t(labelKey)}</option>
               ))}
             </select>
             <FieldError message={errors.expiry} />
@@ -245,9 +244,11 @@ export function CreateTokenModal({
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <button type="button" className={secondary} onClick={onClose} disabled={submitting}>取消</button>
+            <button type="button" className={secondary} onClick={onClose} disabled={submitting}>
+              {t('tokens.create.cancel')}
+            </button>
             <button type="submit" className={primary} disabled={submitting}>
-              {submitting ? '正在创建…' : '创建'}
+              {submitting ? t('tokens.create.submitting') : t('tokens.create.submit')}
             </button>
           </div>
         </form>
