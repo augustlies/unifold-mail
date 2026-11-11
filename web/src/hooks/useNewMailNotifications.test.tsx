@@ -86,14 +86,26 @@ describe('useNewMailNotifications', () => {
     })
   })
 
-  it('新邮件事件不带 thread_id 时只跳收件箱，正文不含邮件内容', () => {
+  it('新邮件事件不带 thread_id 且无邮箱缓存时只跳收件箱，正文留空', () => {
     const { client, emit } = eventClient()
     renderHook(() => useNewMailNotifications(client), { wrapper: wrapperFor(newQueryClient()) })
     emit(frame('message.new', { account_id: 'acc-9', data: { source: 'idle' } }))
     expect(notify).toHaveBeenCalledTimes(1)
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({
-      url: '/?view=inbox', body: '点击进入收件箱查看最新邮件。',
-    }))
+    expect(notify).toHaveBeenCalledWith({
+      title: '收到新邮件', body: '', url: '/?view=inbox', tag: 'mail:acc-9:' + AT,
+    })
+  })
+
+  it('待审批缺主题时只放发件地址，主题与地址都缺时正文留空', () => {
+    const { client, emit } = eventClient()
+    renderHook(() => useNewMailNotifications(client), { wrapper: wrapperFor(newQueryClient()) })
+    emit(frame('approval.pending', { data: { approval_id: 'ap-2', from_address: 'bot@gmail.com' } }))
+    emit(frame('approval.pending', { data: { approval_id: 'ap-3' } }))
+    expect(notify).toHaveBeenCalledTimes(2)
+    expect(notify).toHaveBeenNthCalledWith(1, expect.objectContaining({ body: 'bot@gmail.com', tag: 'approval:ap-2' }))
+    expect(notify).toHaveBeenNthCalledWith(2, {
+      title: 'AI 发信待确认', body: '', url: '/?view=security&tab=approvals', tag: 'approval:ap-3',
+    })
   })
 
   it('页面可见时不弹', () => {

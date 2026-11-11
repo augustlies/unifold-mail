@@ -38,7 +38,8 @@ function toNotification(queryClient: QueryClient, event: ParsedEvent): SystemNot
     const key = frame.thread_id || frame.message_id || `${frame.account_id ?? ''}:${frame.at}`
     return {
       title: t('pwa.newMailTitle'),
-      body: accountAddress(queryClient, frame.account_id) || t('pwa.newMailBody'),
+      // 只放邮箱地址；缓存里找不到时正文留空，不用通用文案。
+      body: accountAddress(queryClient, frame.account_id),
       url,
       tag: `mail:${key}`,
     }
@@ -47,7 +48,8 @@ function toNotification(queryClient: QueryClient, event: ParsedEvent): SystemNot
     const key = text(data.approval_id) || frame.at
     return {
       title: t('pwa.approvalTitle'),
-      body: text(data.subject) || text(data.from_address) || t('pwa.approvalBody'),
+      // 只放主题或发件地址；两者都缺时正文留空，不用通用文案。
+      body: text(data.subject) || text(data.from_address),
       url: '/?view=security&tab=approvals',
       tag: `approval:${key}`,
     }
