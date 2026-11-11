@@ -66,7 +66,7 @@
 - Agent 令牌更新与吊销接口（PATCH/DELETE /api/v1/agent-tokens/{id}，路由在 `AgentTokenHandler.RegisterProtected`）→ backend/internal/api/handlers/agent_token_update.go : `AgentTokenHandler.Update`（局部更新，空 `allowed_account_ids` 回 400）、`AgentTokenHandler.Revoke`（写 revoked_at，重复吊销幂等且不重复审计）
 - 人类批准并真正发信 → backend/internal/api/handlers/approval_send.go : `ApprovalHandler.Approve`（CAS 前若 `bodiesDiffer` 为真回 409 `ErrCodeApprovalBodyMismatch` 并写审计、不发信；先 CAS pending→approved_sent，失败 409；再用发信核心的 Sender/SentCopy 发出；发信失败转 failed 并写 error_message、清 sent_at，回 502 `ErrCodeApprovalSendFailed`）
 - 共享装配对象 → backend/internal/api/routes_app.go : `appRoutes.Either`（共享的 `EitherAuthenticator`）、`appRoutes.SendCore`（发信路由与 /approve 共用的 `AgentSendService`）
-- Agent 可达路由的构造与挂载（在此构造 `ApprovalHandler` 并注入 `Either`/`SendCore`/`AgentAuditor`，挂审批三条路由，结果存入 `appRoutes.ApprovalHandler`；构造并注册 `AgentTokenHandler`；构造 MCP Server 并挂 /mcp、/mcp/sse、/mcp/message）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`、`mcpDeps`（从 appRoutes 一次性装配 `mcpserver.Deps`）
+- Agent 可达路由的构造与挂载（在此构造 `ApprovalHandler` 并注入 `Either`/`SendCore`/`AgentAuditor`，挂审批三条路由，结果存入 `appRoutes.ApprovalHandler`；构造并注册 `AgentTokenHandler`；构造 MCP Server 并挂 /mcp、/mcp/sse、/mcp/message，外层先套按 IP 600 次/分钟 + 按令牌 120 次/分钟限流）→ backend/internal/api/routes_agent.go : `mountAgentRoutes`、`mcpDeps`（从 appRoutes 一次性装配 `mcpserver.Deps`）
 - MCP 服务端骨架 → backend/internal/mcpserver/server.go : `New`、`Deps`（窄接口 `Repo`/`Reader`/`Searcher`/`AgentSender` + `Auth`/`Hub`/`Wake`）、`Server.MCP`（注册工具用）、`Server.StreamableHandler`/`SSEHandler`/`SSEMessageHandler`（均强制 gy_pat_，否则 401；SSE 会话只接受开它的令牌）；常量 `PathStreamable`/`PathSSE`/`PathSSEMessage`；tools/list 与每次 tools/call（含失败与被拒，工具提前返回也照写）经 `AgentAuditor.AuditAgentCallCtx` 写 audit_logs（私有 `audit`；被拒调用 detail 带 `is_error:true` 与拒绝原因，取自私有 `toolErrorText`）；工具里用 `middleware.AgentFromCtx(ctx)` 取身份
 - MCP 只读工具注册与 list_accounts（白名单邮箱 + 文件夹概要，显式 DTO 不含凭据，trash/junk 不计入）→ backend/internal/mcpserver/tools_read.go : `registerReadTools`（私有，后续只读工具在此加注册）、`ToolListAccounts`
 - MCP 只读工具 search_emails（经 `Deps.Searcher` 双引擎搜索，按邮箱/发件人/未读/时间筛选与 offset 分页；白名单外 account_id 拒绝、未指定时逐个白名单邮箱搜索；folder_role 为 trash/junk 拒绝；只回摘要 DTO 不含正文；`From`/`Subject`/`Snippet` 均过 `sanitizer.WrapUntrustedField`）→ backend/internal/mcpserver/tools_search.go : `ToolSearchEmails`、`newSearchHitView`；MCP 工具里 Agent 范围错误转「ERR_AGENT_FORBIDDEN_*: 说明」工具错误 → 同文件私有 `toolScopeError`
@@ -78,6 +78,7 @@
 
 ### 限流
 - 限流器 → backend/internal/api/middleware/ratelimit.go : `NewLimiter`、`NewLoginLimiter`、`NewGeneralLimiter`、`Limiter.Allow/Failure/Success/Middleware`
+- 自定义键限流与 Agent 令牌限流键（供 MCP 三端点在鉴权前做按令牌 120/min + 按 IP 600/min 双层限流；Bearer 令牌键为 `"tok:"` + `sha256` 前 16 位 hex、不存原文，无 Bearer 回落 `"ip:"+ClientIP`）→ backend/internal/api/middleware/ratelimit_keyed.go : `Limiter.KeyedMiddleware`、`AgentTokenRateKey`、`MCPIPRequestsPerMinute`（600）
 - 客户端 IP 与可信反代 → backend/internal/api/middleware/client_ip.go : `ClientIP`（限流/审计/会话用；只有 RemoteAddr 在可信列表且 `CF-Connecting-IP` 是合法 IP 才认该头，`X-Forwarded-For` 永不读）、`ConfigureTrustedProxies`（包级 atomic，router.go 按 `Options.TrustedProxies` 设置，nil 不信任任何反代）、`IsHTTPSRequest`（TLS，或可信反代发来的 `X-Forwarded-Proto: https`；供 `Authenticator.SecureCookiesAuto` 判定 Cookie Secure）
 
 ### HTTP 错误返回 / JSON 响应
