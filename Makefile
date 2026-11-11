@@ -10,7 +10,7 @@ PNPM        ?= pnpm
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-backend lint build gen-api dev dev-backend dev-web clean
+.PHONY: help test test-backend itest lint build gen-api dev dev-backend dev-web clean
 
 help: ## 显示可用命令
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -21,6 +21,18 @@ test: test-backend ## 跑通全部自动化测试（后端 + 已初始化的前�
 
 test-backend: ## 后端单元测试（含竞态检测）
 	cd $(BACKEND_DIR) && $(GO) test -v -race ./...
+
+GREENMAIL_IMAGE ?= greenmail/standalone:2.1.15
+
+itest: ## 可选集成测试：起 GreenMail 容器（需 docker），跑 -tags integration 用例后删容器；make test 不跑
+	@command -v docker >/dev/null 2>&1 || { echo "make itest 需要 docker（施工机没有 docker 时只在 CI 跑）"; exit 1; }
+	@name=unifold-itest-greenmail-$$$$; \
+	trap 'docker rm -f '"$$name"' >/dev/null 2>&1 || true' EXIT INT TERM; \
+	docker run -d --rm --name "$$name" -m 256m \
+		-e JAVA_OPTS="-Xms32m -Xmx128m -Djava.net.preferIPv4Stack=true" \
+		-e GREENMAIL_OPTS="-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled" \
+		-p 127.0.0.1:3025:3025 -p 127.0.0.1:3143:3143 $(GREENMAIL_IMAGE) >/dev/null && \
+	cd $(BACKEND_DIR) && $(GO) test -tags integration -race -count=1 -run 'TestGreenMail' ./internal/imapengine/...
 
 lint: ## 后端 go vet + 前端类型检查与 Lint
 	cd $(BACKEND_DIR) && $(GO) vet ./...
