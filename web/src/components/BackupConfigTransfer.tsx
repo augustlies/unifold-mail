@@ -4,6 +4,7 @@ import {
 } from '@unifold/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { t } from '../appI18n'
 import { input, label, primary, secondary } from './AddAccountModalServerFields'
 
 /** 备份密码最短长度，与后端 `ERR_BACKUP_PASSWORD_TOO_SHORT` 的判定一致。 */
@@ -13,27 +14,27 @@ export const BACKUP_FILE_ACCEPT = '.enc,.json,application/json'
 /** 导入成功后让邮箱列表重新拉取，恢复出来的账号立刻出现在侧栏。 */
 const ACCOUNTS_KEY = ['accounts'] as const
 
-/** 按 `backupErrorKind` 选文案；未识别的错误回退到后端 message 或通用提示。 */
-const BACKUP_ERROR_MESSAGES: Record<BackupErrorKind, string> = {
-  passwordTooShort: `备份密码至少 ${BACKUP_PASSWORD_MIN_LENGTH} 个字符。`,
-  decryptFailed: '备份密码不正确，或备份包已损坏，无法解密。',
-  formatInvalid: '文件不是有效的备份包。',
-  busy: '另一个备份任务正在进行，请稍后再试。',
-  invalidCredentials: '当前登录密码不正确。',
-  forbidden: '只有管理员账号可以导出或导入备份。',
+/** 按 `backupErrorKind` 选词典 key；未识别的错误回退到状态码对应的 key 或通用提示。 */
+const BACKUP_ERROR_KEYS: Record<BackupErrorKind, string> = {
+  passwordTooShort: 'backup.error.passwordTooShort',
+  decryptFailed: 'backup.error.decryptFailed',
+  formatInvalid: 'backup.error.formatInvalid',
+  busy: 'backup.error.busy',
+  invalidCredentials: 'backup.error.invalidCredentials',
+  forbidden: 'backup.error.forbidden',
 }
 
 function describeError(error: unknown): string {
   const kind = backupErrorKind(error)
-  if (kind) return BACKUP_ERROR_MESSAGES[kind]
+  if (kind) return t(BACKUP_ERROR_KEYS[kind], { count: BACKUP_PASSWORD_MIN_LENGTH })
   if (error instanceof UnifoldApiError) {
-    if (error.status === 401) return '登录状态已过期，请重新登录。'
-    if (error.status === 413) return '备份包过大，请检查文件是否选错。'
-    if (error.status === 429) return '操作过于频繁，请稍后再试。'
-    if (error.status === 503) return '服务正忙，请稍后再试。'
+    if (error.status === 401) return t('backup.error.sessionExpired')
+    if (error.status === 413) return t('backup.error.tooLarge')
+    if (error.status === 429) return t('backup.error.rateLimited')
+    if (error.status === 503) return t('backup.error.serviceBusy')
     return error.message
   }
-  return '网络异常，请稍后重试。'
+  return t('backup.error.network')
 }
 
 /** 把导出包序列化成文件并触发浏览器下载，返回建议文件名。 */
@@ -129,7 +130,7 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
       setCurrentPassword('')
       setBackupPassword('')
       setConfirmPassword('')
-      setExportNotice(`已导出配置迁移包 ${payload.filename}，请与备份密码分开保管。`)
+      setExportNotice(t('backup.transfer.exported', { filename: payload.filename }))
     } catch (error) {
       setExportError(describeError(error))
     } finally {
@@ -152,7 +153,7 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
     try {
       const pkg = parsePackage(await readFileText(file))
       if (!pkg) {
-        setImportError('文件不是有效的备份包。')
+        setImportError(t('backup.error.formatInvalid'))
         return
       }
       const result = await client.importBackup({ backup_password: importPassword, package: pkg })
@@ -171,14 +172,11 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-sm font-semibold text-slate-800">导出配置迁移包</h3>
-        <p className="mt-1 text-xs text-slate-500">
-          把全部邮箱的服务器设置与授权码用「备份密码」重新加密后下载，可在另一台机器上用同一个备份密码恢复。
-          备份密码不会保存在服务器上，忘记后只能重新导出。
-        </p>
+        <h3 className="text-sm font-semibold text-slate-800">{t('backup.transfer.exportTitle')}</h3>
+        <p className="mt-1 text-xs text-slate-500">{t('backup.transfer.exportHint')}</p>
         <form className="mt-4 space-y-3" onSubmit={onExport}>
           <div>
-            <label className={label} htmlFor="backup-current-password">当前登录密码</label>
+            <label className={label} htmlFor="backup-current-password">{t('backup.transfer.currentPassword')}</label>
             <input
               id="backup-current-password"
               className={input}
@@ -190,7 +188,7 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
             />
           </div>
           <div>
-            <label className={label} htmlFor="backup-password">备份密码（导出用）</label>
+            <label className={label} htmlFor="backup-password">{t('backup.transfer.backupPassword')}</label>
             <input
               id="backup-password"
               className={input}
@@ -200,10 +198,14 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
               disabled={exporting}
               onChange={(e) => setBackupPassword(e.target.value)}
             />
-            {tooShort && <Notice tone="error">{`备份密码至少 ${BACKUP_PASSWORD_MIN_LENGTH} 个字符。`}</Notice>}
+            {tooShort && (
+              <Notice tone="error">
+                {t('backup.error.passwordTooShort', { count: BACKUP_PASSWORD_MIN_LENGTH })}
+              </Notice>
+            )}
           </div>
           <div>
-            <label className={label} htmlFor="backup-password-confirm">确认备份密码</label>
+            <label className={label} htmlFor="backup-password-confirm">{t('backup.transfer.confirmPassword')}</label>
             <input
               id="backup-password-confirm"
               className={input}
@@ -213,10 +215,10 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
               disabled={exporting}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
-            {mismatch && <Notice tone="error">两次输入的备份密码不一致。</Notice>}
+            {mismatch && <Notice tone="error">{t('backup.transfer.passwordMismatch')}</Notice>}
           </div>
           <button type="submit" className={primary} disabled={exportBlocked}>
-            {exporting ? '正在导出…' : '导出配置迁移包'}
+            {exporting ? t('backup.transfer.exporting') : t('backup.transfer.export')}
           </button>
           {exportError && <Notice tone="error">{exportError}</Notice>}
           {exportNotice && <Notice tone="ok">{exportNotice}</Notice>}
@@ -224,13 +226,11 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-sm font-semibold text-slate-800">导入配置迁移包</h3>
-        <p className="mt-1 text-xs text-slate-500">
-          选择在旧机器导出的备份包并输入当时的备份密码。已存在的邮箱地址会被跳过，不会覆盖现有设置。
-        </p>
+        <h3 className="text-sm font-semibold text-slate-800">{t('backup.transfer.importTitle')}</h3>
+        <p className="mt-1 text-xs text-slate-500">{t('backup.transfer.importHint')}</p>
         <form className="mt-4 space-y-3" onSubmit={onImport}>
           <div>
-            <label className={label} htmlFor="backup-file">备份包文件</label>
+            <label className={label} htmlFor="backup-file">{t('backup.transfer.file')}</label>
             <input
               id="backup-file"
               ref={fileInput}
@@ -242,7 +242,7 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
             />
           </div>
           <div>
-            <label className={label} htmlFor="backup-import-password">备份密码（导入用）</label>
+            <label className={label} htmlFor="backup-import-password">{t('backup.transfer.importPassword')}</label>
             <input
               id="backup-import-password"
               className={input}
@@ -254,17 +254,22 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
             />
           </div>
           <button type="submit" className={secondary} disabled={importBlocked}>
-            {importing ? '正在导入…' : '导入并恢复邮箱'}
+            {importing ? t('backup.transfer.importing') : t('backup.transfer.import')}
           </button>
           {importError && <Notice tone="error">{importError}</Notice>}
           {importResult && (
             <Notice tone="ok">
-              {`已恢复 ${importResult.imported} 个邮箱，跳过 ${importResult.skipped.length} 个（已存在）。`}
+              {t('backup.transfer.imported', {
+                imported: importResult.imported,
+                skipped: importResult.skipped.length,
+              })}
             </Notice>
           )}
           {importResult && importResult.agent_tokens_not_restored > 0 && (
             <Notice tone="ok">
-              {`备份包内有 ${importResult.agent_tokens_not_restored} 个 AI 令牌未恢复，AI 令牌需在新机器重新签发。`}
+              {t('backup.transfer.tokensNotRestored', {
+                count: importResult.agent_tokens_not_restored,
+              })}
             </Notice>
           )}
         </form>
