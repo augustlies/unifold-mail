@@ -20,6 +20,11 @@ import (
 
 const snapshotPath = "/api/v1/system/backup/snapshot"
 
+// snapshotBody is the POST body: the snapshot re-asks for the login password.
+func snapshotBody(password string) map[string]string {
+	return map[string]string{"current_password": password}
+}
+
 // newSnapshotHost builds a backup host whose database lives in dir. wrap
 // decides what the router sees as Options.Database.
 func newSnapshotHost(t *testing.T, dbPath string, wrap func(*db.DB) handlers.HealthDB) *backupHost {
@@ -59,7 +64,7 @@ func TestBackupSnapshotAdminDownload(t *testing.T) {
 	accounts := host.seedAccounts()
 	cookies := host.login("admin", adminPassword)
 
-	rec := host.send(http.MethodGet, snapshotPath, nil, cookies, "")
+	rec := host.send(http.MethodPost, snapshotPath, snapshotBody(adminPassword), cookies, "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("snapshot = %d (%s)", rec.Code, rec.Body.String())
 	}
@@ -114,7 +119,7 @@ func TestBackupSnapshotRejectsNonAdminAndAgent(t *testing.T) {
 	host := newSnapshotHost(t, filepath.Join(dir, "unifold.db"), asIs)
 	accounts := host.seedAccounts()
 	member := host.login("member", backupMemberPass)
-	if code := backupErrorCode(t, host.send(http.MethodGet, snapshotPath, nil, member, ""),
+	if code := backupErrorCode(t, host.send(http.MethodPost, snapshotPath, snapshotBody(backupMemberPass), member, ""),
 		http.StatusForbidden); code != "FORBIDDEN" {
 		t.Fatalf("member code = %s", code)
 	}
@@ -125,10 +130,10 @@ func TestBackupSnapshotRejectsNonAdminAndAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateAgentToken: %v", err)
 	}
-	if rec := host.send(http.MethodGet, snapshotPath, nil, nil, token.Plaintext); rec.Code != http.StatusUnauthorized {
+	if rec := host.send(http.MethodPost, snapshotPath, snapshotBody(adminPassword), nil, token.Plaintext); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("gy_pat_ snapshot = %d, want 401", rec.Code)
 	}
-	if rec := host.send(http.MethodGet, snapshotPath, nil, nil, ""); rec.Code != http.StatusUnauthorized {
+	if rec := host.send(http.MethodPost, snapshotPath, snapshotBody(adminPassword), nil, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous snapshot = %d, want 401", rec.Code)
 	}
 	entries, err := host.repo.ListAuditLogs(context.Background(), host.userID, 100, 0)
@@ -149,7 +154,7 @@ func TestBackupSnapshotUnavailable(t *testing.T) {
 	}
 	for name, host := range cases {
 		cookies := host.login("admin", adminPassword)
-		code := backupErrorCode(t, host.send(http.MethodGet, snapshotPath, nil, cookies, ""),
+		code := backupErrorCode(t, host.send(http.MethodPost, snapshotPath, snapshotBody(adminPassword), cookies, ""),
 			http.StatusServiceUnavailable)
 		if code != "ERR_SNAPSHOT_UNAVAILABLE" {
 			t.Fatalf("%s code = %s", name, code)
