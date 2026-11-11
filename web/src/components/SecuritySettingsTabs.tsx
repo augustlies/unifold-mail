@@ -39,6 +39,13 @@ export function writeSecurityTab(tab: SecurityTabId): void {
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
 }
 
+/** 从页面任意位置切到安全中心某标签：写 URL 后派发 popstate，已挂载的标签页跟随并挂载该面板。 */
+export function openSecurityTab(tab: SecurityTabId): void {
+  if (typeof window === 'undefined') return
+  writeSecurityTab(tab)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
 export interface SecuritySettingsTabsProps {
   client: UnifoldClient
   /** 既有的 TOTP 区块，由 SecuritySettingsPage 注入，避免复制粘贴实现。 */
@@ -64,7 +71,11 @@ export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabs
 
   // 浏览器前进/后退或外部改 query 时跟随。
   useEffect(() => {
-    const onPopState = () => setActive(readSecurityTab(window.location.search))
+    const onPopState = () => {
+      const tab = readSecurityTab(window.location.search)
+      setActive(tab)
+      setVisited((prev) => (prev.has(tab) ? prev : new Set([...prev, tab])))
+    }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
