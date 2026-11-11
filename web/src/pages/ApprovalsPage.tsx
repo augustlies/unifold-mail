@@ -2,7 +2,8 @@ import {
   UnifoldApiError, agentErrorKind, type ApprovalListItem, type UnifoldClient,
 } from '@unifold/shared'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { ApprovalFullBody } from '../components/ApprovalFullBody'
 import {
   APPROVAL_STATUS_LABELS, ApprovalStatusFilter, LoadMoreButton, type ApprovalFilter,
 } from './ApprovalStatusFilter'
@@ -40,6 +41,7 @@ function describeError(error: unknown): { message: string; refresh: boolean } {
   if (kind === 'alreadyDecided') return { message: '该审批单已被处理，列表已刷新。', refresh: true }
   // 后端安全拦截：只有 Agent 令牌会命中，正常人类会话不应出现。
   if (kind === 'forbiddenApproval') return { message: '当前身份无权审批发信，请重新登录后再试。', refresh: false }
+  if (kind === 'bodyMismatch') return { message: '纯文本与 HTML 内容不一致，已禁止批准。', refresh: false }
   if (kind === 'sendFailed') return { message: '已批准，但邮件发送失败，请稍后在发信记录中查看原因。', refresh: true }
   if (error instanceof UnifoldApiError) {
     if (error.status === 401) return { message: '登录状态已过期，请重新登录。', refresh: false }
@@ -58,6 +60,7 @@ function recipients(item: ApprovalListItem): string {
 }
 
 interface CardProps {
+  client: UnifoldClient
   item: ApprovalListItem
   /** 本卡正在进行的操作（显示进度文案）。 */
   busy: Decision | null
@@ -66,7 +69,11 @@ interface CardProps {
   onDecide: (item: ApprovalListItem, decision: Decision) => void
 }
 
-function ApprovalCard({ item, busy, locked, onDecide }: CardProps) {
+function ApprovalCard({ client, item, busy, locked, onDecide }: CardProps) {
+  const [expanded, setExpanded] = useState(false)
+  // 只有展开全文、勾选已读且内容一致后才可批准；驳回不受限制。
+  const [ready, setReady] = useState(false)
+  const onReadChange = useCallback((next: boolean) => setReady(next), [])
   const sender = item.from_account.display_name
     ? `${item.from_account.display_name} <${item.from_account.email_address}>`
     : item.from_account.email_address
@@ -84,7 +91,10 @@ function ApprovalCard({ item, busy, locked, onDecide }: CardProps) {
         </div>
         {item.status === 'pending' ? (
           <div className="flex gap-2">
-            <button type="button" className={primary} disabled={locked} onClick={() => onDecide(item, 'approve')}>
+            <button type="button" className={secondary} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+              {expanded ? '收起全文' : '查看全文'}
+            </button>
+            <button type="button" className={primary} disabled={locked || !ready} onClick={() => onDecide(item, 'approve')}>
               {busy === 'approve' ? '正在批准…' : '批准'}
             </button>
             <button type="button" className={danger} disabled={locked} onClick={() => onDecide(item, 'reject')}>
@@ -131,9 +141,15 @@ function ApprovalCard({ item, busy, locked, onDecide }: CardProps) {
           {`失败原因：${item.error_message}`}
         </p>
       ) : null}
-      <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-        {item.body_preview || '（无正文）'}
-      </p>
+      {expanded && item.status === 'pending' ? (
+        <div className="mt-3">
+          <ApprovalFullBody client={client} id={item.id} onReadChange={onReadChange} />
+        </div>
+      ) : (
+        <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          {item.body_preview || '（无正文）'}
+        </p>
+      )}
     </li>
   )
 }
@@ -246,6 +262,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
         {list.map((item) => (
           <ApprovalCard
             key={item.id}
+            client={client}
             item={item}
             busy={busyId === item.id ? (decide.variables?.decision ?? null) : null}
             locked={decide.isPending}

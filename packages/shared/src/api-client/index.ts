@@ -21,6 +21,7 @@ import {
   listAuditLogs as fetchAuditLogs, rejectApproval as postReject, type AgentToken, type AgentTokenList,
   type ApprovalListResult, type AuditLogListResult, type CreateAgentTokenInput, type CreateAgentTokenResult,
   type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval, type UpdateAgentTokenInput,
+  getApproval as fetchApproval, type ApprovalDetail,
 } from './agent';
 import {
   BACKUP_SNAPSHOT_PATH, exportBackup as postExportBackup, importBackup as postImportBackup,
@@ -70,6 +71,7 @@ export {
   AGENT_ERROR_CODES, agentErrorKind, approveApproval, listApprovals, listAuditLogs, rejectApproval,
   type AgentErrorKind, type ApprovalListItem, type ApprovalListResult, type ApprovalStatus, type AuditLogEntry,
   type AuditLogListResult, type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval,
+  getApproval, type ApprovalDetail,
 } from './agent';
 export {
   BACKUP_ERROR_CODES, BACKUP_SNAPSHOT_PATH, backupErrorKind, exportBackup, importBackup,
@@ -246,6 +248,7 @@ export class UnifoldClient extends UnifoldTransport {
   updateAgentToken(id: string, patch: UpdateAgentTokenInput): Promise<AgentToken> { return patchAgentToken(this, id, patch); }
   revokeAgentToken(id: string): Promise<AgentToken> { return dropAgentToken(this, id); }
   listApprovals(params: ListApprovalsParams = {}): Promise<ApprovalListResult> { return fetchApprovals(this, params); }
+  getApproval(id: string): Promise<ApprovalDetail> { return fetchApproval(this, id); }
   approveApproval(id: string): Promise<OutboundApproval> { return postApprove(this, id); }
   rejectApproval(id: string): Promise<OutboundApproval> { return postReject(this, id); }
   listAuditLogs(params: ListAuditLogsParams = {}): Promise<AuditLogListResult> { return fetchAuditLogs(this, params); }

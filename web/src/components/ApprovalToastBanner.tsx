@@ -3,6 +3,7 @@ import {
 } from '@unifold/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { writeSecurityTab } from './SecuritySettingsTabs'
 
 export interface ApprovalToastBannerProps {
   client: UnifoldClient
@@ -14,8 +15,6 @@ type BannerItem = Pick<ApprovalListItem, 'id' | 'subject' | 'to' | 'cc'> & {
   /** 正文摘要；事件负载不带正文，展开时再从 pending 列表补。 */
   preview?: string
 }
-
-type Decision = 'approve' | 'reject'
 
 /** 补拉 pending 列表的条数（后端上限 200）。 */
 const PENDING_FETCH_LIMIT = 200
@@ -52,10 +51,19 @@ function fromListItem(item: ApprovalListItem): BannerItem {
 }
 
 function describeError(error: unknown): string {
-  const kind = agentErrorKind(error)
-  if (kind === 'forbiddenApproval') return '当前身份无权审批发信，请重新登录后再试。'
-  if (kind === 'sendFailed') return '已批准，但邮件发送失败，请在发信记录中查看原因。'
+  if (agentErrorKind(error) === 'forbiddenApproval') return '当前身份无权审批发信，请重新登录后再试。'
   return '操作失败，请稍后重试。'
+}
+
+/**
+ * 切到安全中心的「发信待确认审批」标签：横幅不提供批准，批准只能在审批页读完全文后进行。
+ * 优先点标签按钮（走标签页自身的切换与惰性挂载）；不在安全中心时只写 URL 并通知跟随。
+ */
+function openApprovalsPage() {
+  const tab = document.getElementById('security-tab-approvals')
+  if (tab) return tab.click()
+  writeSecurityTab('approvals')
+  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 const primary =
@@ -71,7 +79,7 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
   const queryClient = useQueryClient()
   const [queue, setQueue] = useState<BannerItem[]>([])
   const [expanded, setExpanded] = useState(false)
-  const [busy, setBusy] = useState<Decision | null>(null)
+  const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** 见过的 approval_id，同一请求不重复弹卡（处理后也保留，防止补拉时复活）。 */
@@ -132,10 +140,9 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
     }
   }, [client, enqueue, loadPending, queryClient, remove])
 
-  /** 短暂提示操作结果；失败提示同样定时消失，避免队列清空后残留。 */
-  const flash = (message: string, failed = false) => {
-    if (failed) setError(message)
-    else setNotice(message)
+  /** 短暂提示操作结果，定时消失（同时清掉残留的失败提示）。 */
+  const flash = (message: string) => {
+    setNotice(message)
     if (noticeTimer.current !== undefined) clearTimeout(noticeTimer.current)
     noticeTimer.current = setTimeout(() => {
       setNotice(null)
@@ -145,30 +152,26 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
 
   const head = queue[0]
 
-  async function decide(decision: Decision) {
+  async function reject() {
     if (!head || busy) return
-    setBusy(decision)
+    setBusy(true)
     setError(null)
     try {
-      if (decision === 'approve') await client.approveApproval(head.id)
-      else await client.rejectApproval(head.id)
+      await client.rejectApproval(head.id)
       if (!alive.current) return
       remove(head.id)
-      flash(decision === 'approve' ? '已批准，邮件正在发送。' : '已驳回。')
+      flash('已驳回。')
     } catch (cause) {
       if (!alive.current) return
       if (agentErrorKind(cause) === 'alreadyDecided') {
         remove(head.id)
         flash('该请求已在别处处理。')
-      } else if (agentErrorKind(cause) === 'sendFailed') {
-        remove(head.id)
-        flash(describeError(cause), true)
       } else {
         setError(describeError(cause))
       }
     } finally {
       if (alive.current) {
-        setBusy(null)
+        setBusy(false)
         void queryClient.invalidateQueries({ queryKey: APPROVALS_KEY })
       }
     }
@@ -211,11 +214,11 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
             </p>
           ) : null}
           <div className="mt-3 flex justify-end gap-2">
-            <button type="button" className={danger} disabled={busy !== null} onClick={() => void decide('reject')}>
-              {busy === 'reject' ? '正在驳回…' : '驳回'}
+            <button type="button" className={danger} disabled={busy} onClick={() => void reject()}>
+              {busy ? '正在驳回…' : '驳回'}
             </button>
-            <button type="button" className={primary} disabled={busy !== null} onClick={() => void decide('approve')}>
-              {busy === 'approve' ? '正在批准…' : '一键批准发送'}
+            <button type="button" className={primary} onClick={openApprovalsPage}>
+              查看并审批
             </button>
           </div>
         </div>
