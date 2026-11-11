@@ -22,6 +22,8 @@ type BackupHandler struct {
 	KEK     []byte
 	Auth    *middleware.Authenticator
 	Limiter *middleware.Limiter
+	// Snapshot backs GET /backup/snapshot; nil or in-memory answers 503.
+	Snapshot SnapshotDB
 
 	// busy is a capacity-1 semaphore: each Argon2id run takes 64MB, so only
 	// one export or import may run at a time on a 1GB host.
@@ -34,7 +36,7 @@ func NewBackupHandler(repo *repository.Repository, kek []byte, auth *middleware.
 		Limiter: middleware.NewGeneralLimiter(), busy: make(chan struct{}, 1)}
 }
 
-// RegisterProtected mounts export and import behind the session middleware;
+// RegisterProtected mounts export, import and snapshot behind the session middleware;
 // gy_pat_ Agent tokens are not sessions and get 401.
 func (h *BackupHandler) RegisterProtected(mux *http.ServeMux) {
 	protect := func(fn func(http.ResponseWriter, *http.Request) *apiError) http.Handler {
@@ -42,6 +44,7 @@ func (h *BackupHandler) RegisterProtected(mux *http.ServeMux) {
 	}
 	mux.Handle("POST /api/v1/system/backup/export", protect(h.Export))
 	mux.Handle("POST /api/v1/system/backup/import", protect(h.Import))
+	mux.Handle("GET /api/v1/system/backup/snapshot", protect(h.DownloadSnapshot))
 }
 
 type backupExportRequest struct {
