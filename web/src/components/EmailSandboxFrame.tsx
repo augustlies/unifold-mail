@@ -1,6 +1,7 @@
 import type { AttachmentMeta } from '@unifold/shared'
 import DOMPurify from 'dompurify'
 import { useMemo, useState } from 'react'
+import { t } from '../appI18n'
 
 export interface EmailSandboxFrameProps {
   /** 邮件 HTML 正文（未经信任，必须清洗后再渲染）。 */
@@ -122,7 +123,7 @@ export function sanitizeEmailHtml(
 
 /** 安全 HTML 邮件渲染器：DOMPurify 清洗 + 沙箱 iframe + 外部图片默认拦截。 */
 export function EmailSandboxFrame({
-  html, attachments = [], attachmentUrl, plainText = '', title = '邮件正文',
+  html, attachments = [], attachmentUrl, plainText = '', title,
 }: EmailSandboxFrameProps) {
   const [showImages, setShowImages] = useState(false)
 
@@ -135,15 +136,15 @@ export function EmailSandboxFrame({
     <div className="flex min-h-0 flex-col gap-2">
       {sanitized.blockedImages > 0 && !showImages ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <span>为保护隐私已拦截外部图片</span>
+          <span>{t('mail.sandbox.imagesBlocked')}</span>
           <button type="button" onClick={() => setShowImages(true)}
             className="rounded-md border border-amber-300 bg-white px-2 py-0.5 font-medium text-amber-800 transition hover:bg-amber-100">
-            点击显示本次图片
+            {t('mail.sandbox.showImages')}
           </button>
         </div>
       ) : null}
       <iframe
-        title={title}
+        title={title ?? t('mail.reader.bodyTitle')}
         data-testid="email-sandbox"
         sandbox={SANDBOX_ATTRS}
         referrerPolicy="no-referrer"
