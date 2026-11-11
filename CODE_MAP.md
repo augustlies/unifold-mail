@@ -121,6 +121,9 @@
 - `<untrusted_email_content>` 包裹（正文）→ backend/internal/sanitizer/prompt_guard.go : `WrapUntrustedEmail`、`CleanEmailBody`、`WrapCleanText`、`EscapeUntrustedTags`
 - `<untrusted_email_content>` 包裹（单个短字段：主题/发件人/摘要/附件名）→ backend/internal/sanitizer/prompt_guard.go : `WrapUntrustedField`（空串原样返回；否则 `singleLine` + `EscapeUntrustedTags` 后包成同一行的一对标签；幂等）
 - 前端 HTML 消毒（DOMPurify）→ web/src/components/EmailSandboxFrame.tsx : `sanitizeEmailHtml`、`EmailSandboxFrame`、`SANDBOX_ATTRS`
+- 左侧导航（聚合视图 + 每个邮箱的文件夹树；文案全部走 `t('mail.sidebar.*')`，`AGGREGATE_VIEWS` 只存 `labelKey`，渲染时取词）→ web/src/components/Sidebar.tsx : `Sidebar`、`SidebarProps`、`AGGREGATE_VIEWS`、`AggregateRole`、`MailSelection`
+- 邮件/会话列表（去重摘要、颜色胶囊、会话封数、附件图标、游标分页；文案走 `t('mail.list.*')`，`ROLE_LABEL_KEYS` 存 key）→ web/src/components/MessageList.tsx : `MessageList`、`MessageListProps`、`relativeTime`（随语言取词）、`toEpochMs`
+- 顶部搜索栏（关键词、只看未读、远端穿透；文案走 `t('mail.search.*')`）→ web/src/components/SearchBar.tsx : `SearchBar`、`SearchBarProps`
 
 ### IMAP 引擎
 - 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`

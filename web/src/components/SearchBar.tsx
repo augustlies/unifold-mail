@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../appI18n'
 
 export interface SearchBarProps {
   query: string
@@ -25,22 +26,22 @@ export function SearchBar({
         event.preventDefault()
         onQueryChange(trimmed)
       }}>
-      <input type="search" aria-label="搜索邮件" placeholder="搜索主题、发件人或正文…"
+      <input type="search" aria-label={t('mail.search.inputLabel')} placeholder={t('mail.search.placeholder')}
         value={draft} onChange={(event) => setDraft(event.target.value)}
         className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20" />
       <button type="submit"
         className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500">
-        搜索
+        {t('mail.search.submit')}
       </button>
       <label className="flex items-center gap-1.5 text-sm text-slate-600">
-        <input type="checkbox" checked={unreadOnly} aria-label="只看未读"
+        <input type="checkbox" checked={unreadOnly} aria-label={t('mail.search.unreadOnly')}
           onChange={(event) => onUnreadOnlyChange(event.target.checked)} />
-        只看未读
+        {t('mail.search.unreadOnly')}
       </label>
       {trimmed ? (
         <button type="button" onClick={onRemoteSearch} disabled={remoteSearch}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">
-          {remoteSearch ? '已穿透远端搜索' : '未找到？点击穿透搜索远端服务器历史邮件'}
+          {remoteSearch ? t('mail.search.remoteSearching') : t('mail.search.remoteSearch')}
         </button>
       ) : null}
     </form>
