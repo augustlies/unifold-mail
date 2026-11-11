@@ -7,7 +7,7 @@
 ## 一、目录职责
 
 - `backend/cmd/unifold/` 唯一入口：`serve` 与 `rotate-master-key` 子命令、首个管理员引导
-- `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`、Agent 可达路由 `routes_agent.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入（`spa_embed.go`）、E2E 测试
+- `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`、Agent 可达路由 `routes_agent.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入与 PWA 静态文件头（`spa_embed.go`）、E2E 测试
 - `backend/internal/api/handlers/` 各 REST 处理器：认证/TOTP、账号、文件夹/附件、消息/线程、草稿、批量动作、发信、SSE、健康检查
 - `backend/internal/api/middleware/` 会话 JWT/Cookie 鉴权、Agent 令牌鉴权与权限范围、审计、限流、JSON 读写工具
 - `backend/internal/mcpserver/` 原生 MCP 服务端：/mcp（Streamable HTTP）、/mcp/sse 与 /mcp/message，仅接受 gy_pat_ 令牌，工具调用审计钩子
@@ -151,6 +151,9 @@
 ### 配置
 - 加载配置与主密钥 → backend/internal/config/config.go : `Load`、`NewLoader`、`Loader.Load`、`Config`、`MasterKeySource`
 - 主密钥解析与默认文件路径 → backend/internal/config/config.go : `ParseMasterKey`、`DefaultMasterKeyFilePaths`
+
+### SPA 静态资源与 PWA 文件
+- 嵌入前端与 PWA 静态文件响应头 → backend/internal/api/spa_embed.go : `NewSPAHandler`、`spaHandler.ServeHTTP`（`/api`、`/mcp` 原样转后端，其余 GET/HEAD 走嵌入产物，未知无扩展名路由回 `index.html`）、`spaHandler.serveFile`（`assets/` 下 immutable 缓存；`sw.js` 额外 `Cache-Control: no-cache` + `Service-Worker-Allowed: /`；按扩展名查 `spaContentTypes` 显式设 `Content-Type`，`.webmanifest` → `application/manifest+json`，不依赖容器里的 `mime.types`）、`isBackendPath`、`serveEmbedded`（`X-Content-Type-Options: nosniff` + `http.ServeContent`）、常量 `spaSWFile`、`spaContentTypes`
 
 ### 前端 API 客户端与共享类型
 - 底层传输（会话、CSRF、自动刷新）→ packages/shared/src/api-client/core.ts : `UnifoldTransport`（`request`、`setSession`）、`UnifoldApiError`、`readEnvelope`、`readCookie`、`CSRF_COOKIE`

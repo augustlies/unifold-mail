@@ -28,7 +28,25 @@ const (
 	spaDistDir  = "dist"
 	spaIndex    = "index.html"
 	spaAssetDir = "assets/"
+	spaSWFile   = "sw.js"
 )
+
+// spaContentTypes pins the Content-Type of the PWA files we ship. The container
+// image has no /etc/mime.types and Go's built-in table does not know
+// .webmanifest, so the type is decided here instead of by the OS.
+var spaContentTypes = map[string]string{
+	".webmanifest": "application/manifest+json",
+	".js":          "text/javascript; charset=utf-8",
+	".mjs":         "text/javascript; charset=utf-8",
+	".css":         "text/css; charset=utf-8",
+	".json":        "application/json",
+	".svg":         "image/svg+xml",
+	".png":         "image/png",
+	".ico":         "image/x-icon",
+	".webp":        "image/webp",
+	".woff2":       "font/woff2",
+	".txt":         "text/plain; charset=utf-8",
+}
 
 const notBuiltPage = `<!doctype html>
 <html lang="zh-CN">
@@ -121,6 +139,15 @@ func (h *spaHandler) serveFile(w http.ResponseWriter, r *http.Request, name stri
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
+	}
+	if name == spaSWFile {
+		// The service worker must be revalidated on every load and is allowed to
+		// control the whole origin, not just its own directory.
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Service-Worker-Allowed", "/")
+	}
+	if ct, ok := spaContentTypes[strings.ToLower(path.Ext(name))]; ok {
+		w.Header().Set("Content-Type", ct)
 	}
 	serveEmbedded(w, r, name, data)
 }
