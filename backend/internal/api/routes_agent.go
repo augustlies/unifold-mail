@@ -37,9 +37,14 @@ func mountAgentRoutes(mux *http.ServeMux, app *appRoutes) {
 	if err != nil {
 		panic(err) // Repo and Either.Agent are always wired by mountAppRoutes
 	}
-	mux.Handle(mcpserver.PathStreamable, mcp.StreamableHandler())
-	mux.Handle("GET "+mcpserver.PathSSE, mcp.SSEHandler())
-	mux.Handle("POST "+mcpserver.PathSSEMessage, mcp.SSEMessageHandler())
+	perToken := middleware.NewGeneralLimiter()
+	perIP := middleware.NewLimiter(middleware.MCPIPRequestsPerMinute, 0, 0)
+	limitMCP := func(h http.Handler) http.Handler {
+		return perIP.Middleware(perToken.KeyedMiddleware(middleware.AgentTokenRateKey)(h))
+	}
+	mux.Handle(mcpserver.PathStreamable, limitMCP(mcp.StreamableHandler()))
+	mux.Handle("GET "+mcpserver.PathSSE, limitMCP(mcp.SSEHandler()))
+	mux.Handle("POST "+mcpserver.PathSSEMessage, limitMCP(mcp.SSEMessageHandler()))
 }
 
 // mcpDeps assembles the MCP tool dependencies once from the shared services.
