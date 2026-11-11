@@ -2,7 +2,7 @@ import {
   UnifoldApiError, agentErrorKind, type ApprovalListItem, type UnifoldClient,
 } from '@unifold/shared'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApprovalFullBody } from '../components/ApprovalFullBody'
 import {
   APPROVAL_STATUS_LABELS, ApprovalStatusFilter, LoadMoreButton, type ApprovalFilter,
@@ -66,14 +66,19 @@ interface CardProps {
   busy: Decision | null
   /** 任意审批单处理中时锁住全部按钮，防止重复提交。 */
   locked: boolean
+  /** 后端已回 409 ERR_APPROVAL_BODY_MISMATCH：该项永久禁批。 */
+  mismatched: boolean
   onDecide: (item: ApprovalListItem, decision: Decision) => void
 }
 
-function ApprovalCard({ client, item, busy, locked, onDecide }: CardProps) {
+function ApprovalCard({ client, item, busy, locked, mismatched, onDecide }: CardProps) {
   const [expanded, setExpanded] = useState(false)
   // 只有展开全文、勾选已读且内容一致后才可批准；驳回不受限制。
   const [ready, setReady] = useState(false)
   const onReadChange = useCallback((next: boolean) => setReady(next), [])
+  useEffect(() => {
+    if (mismatched) setReady(false)
+  }, [mismatched])
   const sender = item.from_account.display_name
     ? `${item.from_account.display_name} <${item.from_account.email_address}>`
     : item.from_account.email_address
@@ -94,7 +99,7 @@ function ApprovalCard({ client, item, busy, locked, onDecide }: CardProps) {
             <button type="button" className={secondary} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
               {expanded ? '收起全文' : '查看全文'}
             </button>
-            <button type="button" className={primary} disabled={locked || !ready} onClick={() => onDecide(item, 'approve')}>
+            <button type="button" className={primary} disabled={locked || !ready || mismatched} onClick={() => onDecide(item, 'approve')}>
               {busy === 'approve' ? '正在批准…' : '批准'}
             </button>
             <button type="button" className={danger} disabled={locked} onClick={() => onDecide(item, 'reject')}>
@@ -103,6 +108,11 @@ function ApprovalCard({ client, item, busy, locked, onDecide }: CardProps) {
           </div>
         ) : null}
       </div>
+      {mismatched ? (
+        <p data-testid="approval-card-mismatch" className="mt-2 rounded-lg border-2 border-red-500 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          内容不一致：纯文本与 HTML 不一致，已禁止批准，只能驳回。
+        </p>
+      ) : null}
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
         <div className="flex gap-1">
           <dt className="shrink-0 text-slate-400">发件邮箱：</dt>
@@ -160,6 +170,8 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<ApprovalFilter>('pending')
+  // 后端判定「内容不一致」的审批单 id；记住后该项批准按钮一直禁用。
+  const [mismatchedIds, setMismatchedIds] = useState<ReadonlySet<string>>(() => new Set())
 
   // 后端按 created_at 倒序返回；一页不满 PAGE_SIZE 即视为没有下一页（接口不回总数）。
   const pending = useInfiniteQuery({
@@ -188,7 +200,10 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
       setNotice(decision === 'approve' ? '已批准，邮件正在发送。' : '已驳回。')
       refresh()
     },
-    onError: (cause) => {
+    onError: (cause, { id, decision }) => {
+      if (decision === 'approve' && agentErrorKind(cause) === 'bodyMismatch') {
+        setMismatchedIds((prev) => new Set(prev).add(id))
+      }
       const { message, refresh: stale } = describeError(cause)
       setNotice(null)
       setError(message)
@@ -266,6 +281,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
             item={item}
             busy={busyId === item.id ? (decide.variables?.decision ?? null) : null}
             locked={decide.isPending}
+            mismatched={mismatchedIds.has(item.id)}
             onDecide={onDecide}
           />
         ))}

@@ -38,7 +38,13 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
   })
   const data = detail.data
   const mismatch = data?.body_mismatch ?? false
-  const ready = checked && data !== undefined && !mismatch
+  // 首次加载失败或后台刷新失败（data 仍在但 isError 为真）都不算可批准。
+  const ready = checked && data !== undefined && !mismatch && !detail.isError
+
+  // 出错后撤销勾选：重试成功也要重新确认已读。
+  useEffect(() => {
+    if (detail.isError) setChecked(false)
+  }, [detail.isError])
 
   useEffect(() => {
     onReadChange(ready)

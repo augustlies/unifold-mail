@@ -187,7 +187,33 @@ describe('ApprovalsPage 待确认队列', () => {
     fireEvent.click(within(card).getByRole('button', { name: '批准' }))
 
     expect((await screen.findByRole('alert')).textContent).toContain('纯文本与 HTML 内容不一致')
+    // 请求结束（驳回解锁）后批准仍禁用，且该项标记为内容不一致。
+    await waitFor(() => expect(
+      (within(card).getByRole('button', { name: '驳回' }) as HTMLButtonElement).disabled,
+    ).toBe(false))
+    expect((within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(within(card).getByTestId('approval-card-mismatch').textContent).toContain('内容不一致')
+    fireEvent.click(within(card).getByRole('button', { name: '批准' }))
     expect(server.calls).toEqual([LIST, DETAIL, APPROVE])
+  })
+
+  it('body_mismatch 为真时展开并勾选后「批准」仍禁用', async () => {
+    const server = fakeServer({
+      [LIST]: [ok({ approvals: [makeApproval()] })],
+      [DETAIL]: [ok(detail({ body_mismatch: true }))],
+    })
+    renderPage(server.client)
+
+    const card = (await screen.findByTestId('approval-card')) as HTMLElement
+    fireEvent.click(within(card).getByRole('button', { name: '查看全文' }))
+    expect(await within(card).findByTestId('approval-body-mismatch')).toBeTruthy()
+    const box = within(card).getByTestId('approval-read-confirm') as HTMLInputElement
+    fireEvent.click(box)
+    expect(box.checked).toBe(true)
+    const approve = within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement
+    await waitFor(() => expect(approve.disabled).toBe(true))
+    fireEvent.click(approve)
+    expect(server.calls).toEqual([LIST, DETAIL])
   })
 
   it('收起全文后「批准」重新禁用，摘要恢复显示', async () => {
