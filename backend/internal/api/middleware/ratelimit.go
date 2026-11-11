@@ -4,7 +4,6 @@ package middleware
 
 import (
 	"encoding/json"
-	"net"
 	"net/http"
 	"strconv"
 	"sync"
@@ -167,16 +166,6 @@ func (l *Limiter) entry(key string, now time.Time) *limiterEntry {
 		l.lastSweep = now
 	}
 	return entry
-}
-
-// ClientIP is the rate-limit and audit key. It deliberately ignores
-// X-Forwarded-For: a spoofable header must not be able to reset a lockout.
-func ClientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 // envelope is the uniform JSON shape of docs/BLUEPRINT.md §5.2.
