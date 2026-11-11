@@ -1,0 +1,4 @@
+dompurify Apache-2.0 D-02
+argparse Python-2.0 D-19 dev-only
+caniuse-lite CC-BY-4.0 D-19 dev-only
+@csstools/color-helpers MIT-0 D-19 dev-only
