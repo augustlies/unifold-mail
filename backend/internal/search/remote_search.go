@@ -47,21 +47,21 @@ func (e *Engine) searchRemote(ctx context.Context, userID string, req SearchRequ
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		fetched, err := e.remoteAccount(ctx, userID, account.ID, query)
+		fetched, err := e.remoteAccount(ctx, userID, account.ID, req, query)
 		if err != nil {
 			result.RemoteSkipped = append(result.RemoteSkipped, account.ID)
 			continue
 		}
-		for _, msg := range fetched {
-			key := dedupKeyOf(msg)
+		for _, hit := range fetched {
+			key := dedupKeyOf(hit.header)
 			if req.dedupEnabled() {
 				if _, ok := seen[key]; ok {
 					continue
 				}
 				seen[key] = struct{}{}
 			}
-			loc := repository.MessageLocation{AccountID: msg.AccountID, FolderID: msg.FolderID, FolderRole: "inbox"}
-			result.Messages = append(result.Messages, repository.MessageSummary{MessageHeader: msg, Locations: []repository.MessageLocation{loc}})
+			loc := repository.MessageLocation{AccountID: hit.header.AccountID, FolderID: hit.header.FolderID, FolderRole: hit.role}
+			result.Messages = append(result.Messages, repository.MessageSummary{MessageHeader: hit.header, Locations: []repository.MessageLocation{loc}})
 		}
 	}
 	return result, e.fillLocationsAndThreads(ctx, userID, result.Messages, req.dedupEnabled())
@@ -79,16 +79,26 @@ func (e *Engine) remoteAccounts(ctx context.Context, userID, accountID string) (
 	return e.repo.ListAccounts(ctx, userID)
 }
 
-func (e *Engine) remoteAccount(ctx context.Context, userID, accountID, query string) ([]repository.MessageHeader, error) {
+// remoteHit is one remote match together with the role of the folder it was
+// found in, so the caller reports the real location instead of "inbox".
+type remoteHit struct {
+	header repository.MessageHeader
+	role   string
+}
+
+// remoteAccount searches the synced folders of one mailbox. The trash and junk
+// folders are skipped unless the request asks for that role or names the folder
+// explicitly, so a remote pass never surfaces mail the unified inbox hides.
+func (e *Engine) remoteAccount(ctx context.Context, userID, accountID string, req SearchRequest, query string) ([]remoteHit, error) {
 	ctx, cancel := context.WithTimeout(ctx, RemoteSearchTimeout)
 	defer cancel()
 	folders, err := e.repo.ListFoldersByAccount(ctx, userID, accountID)
 	if err != nil {
 		return nil, err
 	}
-	stored := make([]repository.MessageHeader, 0, 8)
+	stored := make([]remoteHit, 0, 8)
 	for _, folder := range folders {
-		if !folder.SyncEnabled {
+		if !folder.SyncEnabled || remoteFolderHidden(folder, req) {
 			continue
 		}
 		uids, err := e.Remote.SearchRemote(ctx, userID, accountID, folder.ID, query)
@@ -102,9 +112,26 @@ func (e *Engine) remoteAccount(ctx context.Context, userID, accountID, query str
 		if err != nil {
 			return nil, err
 		}
-		stored = append(stored, messages...)
+		for _, msg := range messages {
+			stored = append(stored, remoteHit{header: msg, role: folder.Role})
+		}
 	}
 	return stored, nil
+}
+
+// remoteFolderHidden reports whether a remote pass must skip one folder: the
+// trash and junk roles stay hidden unless the request asks for that role or for
+// that very folder.
+func remoteFolderHidden(folder repository.Folder, req SearchRequest) bool {
+	switch strings.ToLower(strings.TrimSpace(folder.Role)) {
+	case "trash", "junk":
+	default:
+		return false
+	}
+	if folderID := strings.TrimSpace(req.FolderID); folderID != "" && folderID == folder.ID {
+		return false
+	}
+	return !strings.EqualFold(strings.TrimSpace(req.FolderRole), folder.Role)
 }
 
 // WorkerRemoteSearcher executes UID SEARCH and header FETCH on the account's worker connection.

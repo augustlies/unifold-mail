@@ -123,10 +123,14 @@ func (h *MessageHandler) search(w http.ResponseWriter, r *http.Request, scope *a
 	if h.Searcher == nil {
 		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "search is not configured")
 	}
+	remote := queryBool(r.URL.Query(), "remote", false)
+	if remote && scope.agent {
+		return scope.deny(agentAuditListMessages, "messages", filter.AccountID, ErrAgentRemoteSearchForbidden)
+	}
 	result, err := h.Searcher.SearchMessages(r.Context(), userID, search.SearchRequest{
 		Query: query, AccountID: filter.AccountID, FolderID: filter.FolderID,
 		FolderRole: filter.FolderRole, UnreadOnly: filter.UnreadOnly,
-		Remote: queryBool(r.URL.Query(), "remote", false),
+		Remote: remote,
 		Dedup:  filter.Dedup, Limit: filter.Limit,
 	})
 	if err != nil {
