@@ -86,6 +86,7 @@
 - 打开 SQLite / 迁移 → backend/internal/db/db.go : `Open`、`DB.SQLDB`、`DB.Ping`；backend/internal/db/migrate.go : `DB.Migrate`
 - 整库在线一致性快照 → backend/internal/db/snapshot.go : `DB.VacuumInto(ctx, dest)`（参数化 `VACUUM INTO ?`；内存库回 `ErrSnapshotUnsupported`；dest 已存在或目录不存在报错，失败删残留文件；整库运维语句，不带 user_id）
 - 每小时维护清理器 → backend/internal/db/janitor.go : `Janitor`（字段 `Store`/`Cache`/`DB`/`Now`/`Interval` 默认 1h/`AuditRetention` 默认 90 天）、`Janitor.RunOnce`（逐用户删过期会话、超期审计、孤立正文，单用户出错 slog 警告后继续；调一次 `Cache.Trim`；本地周日 02:00–05:00 且距上次 ≥ 6 天跑 `PRAGMA wal_checkpoint(TRUNCATE)` + `PRAGMA optimize`；回 `JanitorReport` 只含计数）、`Janitor.Run`（先跑一次再按 Interval 定时，ctx 取消即返回）、窄接口 `MaintenanceStore`（`*repository.Repository` 满足）/`CacheTrimmer`、常量 `DefaultJanitorInterval`/`DefaultAuditRetention`
+- 清理器生产装配 → backend/internal/api/janitor_wiring.go : 私有 `startJanitor(opts, runtime)`（`opts.Database` 为 `*db.DB` 才启动 `Janitor.Run`，`Cache` 复用 `runtime.cache`，返回的 stop 取消并等协程退出、可重复调用）；router.go 的 `Options.Janitor`（默认 false，main.go 设 true）/`Options.JanitorInterval`，`Close()` 先停清理器再关运行时
 - repository 入口 → backend/internal/db/repository/user_repo.go : `New(sqlDB) *Repository`
 - 用户 → user_repo.go : `CreateUser`、`GetUserByID`、`GetUserByUsername`、`UpdatePassword`、`EnableTOTP`、`DisableTOTP`、`EnsureAdmin`
 - 用户界面语言偏好 → user_locale_repo.go : `UpdateUserLocale`（`WHERE id = ?`，非法值 `ErrInvalidArgument`，未知用户 `ErrNotFound`）、`IsValidLocale`、常量 `LocaleSystem`/`LocaleZhCN`/`LocaleEnUS`

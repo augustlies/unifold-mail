@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
@@ -35,6 +36,8 @@ type Options struct {
 	Sender                 handlers.EmailSender
 	SentCopy               handlers.SentCopyHandler
 	BatchActionStore       handlers.BatchActionStore
+	Janitor                bool          // starts the periodic maintenance pass (needs a *db.DB)
+	JanitorInterval        time.Duration // <= 0 uses db.DefaultJanitorInterval
 }
 
 // New builds the router, failing fast on unusable security material.
@@ -62,7 +65,12 @@ func New(opts Options) (http.Handler, error) {
 
 	mux := http.NewServeMux()
 	mountAppRoutes(mux, opts, authn, runtime)
-	return &routerWithCloser{Handler: mux, closeFn: runtime.Close}, nil
+	stopJanitor := func() {}
+	if opts.Janitor {
+		stopJanitor = startJanitor(opts, runtime)
+	}
+	closeFn := func() error { stopJanitor(); return runtime.Close() }
+	return &routerWithCloser{Handler: mux, closeFn: closeFn}, nil
 }
 
 type routerWithCloser struct {
