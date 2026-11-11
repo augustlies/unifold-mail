@@ -17,8 +17,11 @@ function makeDetail(overrides: Partial<ApprovalDetail> = {}): ApprovalDetail {
   }
 }
 
-function setup(reply: { status: number; body: unknown }) {
+type Reply = { status: number; body: unknown }
+
+function setup(first: Reply) {
   const calls: string[] = []
+  let reply = first
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost')
     calls.push(`${init?.method ?? 'GET'} ${url.pathname}`)
@@ -34,8 +37,12 @@ function setup(reply: { status: number; body: unknown }) {
       <ApprovalFullBody client={client} id="apr-1" onReadChange={onReadChange} />
     </QueryClientProvider>,
   )
-  return { calls, onReadChange, view }
+  /** 换掉之后请求的回复（模拟后台刷新失败）。 */
+  const setReply = (next: Reply) => { reply = next }
+  return { calls, onReadChange, view, queryClient, setReply }
 }
+
+const serverError: Reply = { status: 500, body: { data: null, error: { code: 'INTERNAL', message: 'boom' } } }
 
 const ok = (detail: ApprovalDetail) => ({ status: 200, body: { data: detail, error: null } })
 
@@ -110,6 +117,31 @@ describe('ApprovalFullBody 审批全文', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('不存在')
     expect(screen.queryByTestId('approval-read-confirm')).toBeNull()
     expect(t.onReadChange).not.toHaveBeenCalledWith(true)
+  })
+
+  it('加载失败（500）时报告 false', async () => {
+    const t = setup(serverError)
+    await screen.findByRole('alert')
+    expect(t.onReadChange).toHaveBeenCalled()
+    expect(lastReady(t.onReadChange)).toBe(false)
+    expect(t.onReadChange).not.toHaveBeenCalledWith(true)
+  })
+
+  it('勾选后后台刷新失败时报告 false，重试成功后须重新勾选', async () => {
+    const t = setup(ok(makeDetail()))
+    fireEvent.click(await screen.findByTestId('approval-read-confirm'))
+    await waitFor(() => expect(lastReady(t.onReadChange)).toBe(true))
+
+    t.setReply(serverError)
+    await t.queryClient.refetchQueries({ queryKey: ['approvals', 'detail', 'apr-1'] })
+    await waitFor(() => expect(lastReady(t.onReadChange)).toBe(false))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+
+    t.setReply(ok(makeDetail()))
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    const box = (await screen.findByTestId('approval-read-confirm')) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    expect(lastReady(t.onReadChange)).toBe(false)
   })
 
   it('卸载（收起全文）时撤销已读', async () => {
