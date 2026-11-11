@@ -98,7 +98,7 @@ func (w *SyncWorker) attachSnippets(client *imapclient.Client, buffers []*imapcl
 		part := parts[buf.UID]
 		buf.BodySection = append(buf.BodySection, imapclient.FetchBodySectionBuffer{
 			Section: &imap.FetchItemBodySection{Part: partPath(part.PartID), Peek: true},
-			Bytes:   decodeCharset(part.Charset, raw),
+			Bytes:   decodeBodySection(part, raw, SnippetPartBytes),
 		})
 	}
 }
