@@ -87,6 +87,13 @@ type S = components['schemas'];
 /** Detailed system status; only a human session may read it (M5-S04). */
 export type SystemStatusPayload = S['SystemStatusPayload'];
 
+/** Body of POST /api/v1/auth/password (M5-S10a); never logged. */
+export type ChangePasswordRequest = S['ChangePasswordRequest'];
+/** Result of a password change; every session (this one included) is revoked. */
+export type ChangePasswordPayload = S['ChangePasswordPayload'];
+/** Result of POST /api/v1/auth/sessions/revoke-all. */
+export type RevokeSessionsPayload = S['RevokeSessionsPayload'];
+
 /** Fallback name when the snapshot response carries no usable Content-Disposition. */
 const SNAPSHOT_FALLBACK_FILENAME = 'unifold-snapshot.db';
 
@@ -130,6 +137,16 @@ export class UnifoldClient extends UnifoldTransport {
   }
 
   refresh(): Promise<SessionPayload> { return this.rotateTokens(); }
+
+  /** Re-checks the current password, sets the new one and signs out every device. */
+  changePassword(body: ChangePasswordRequest): Promise<ChangePasswordPayload> {
+    return this.request<ChangePasswordPayload>('/api/v1/auth/password', 'POST', body);
+  }
+
+  /** Revokes every login session of this user, the current one included. */
+  revokeAllSessions(): Promise<RevokeSessionsPayload> {
+    return this.request<RevokeSessionsPayload>('/api/v1/auth/sessions/revoke-all', 'POST');
+  }
 
   async logout(): Promise<LogoutPayload> {
     try {

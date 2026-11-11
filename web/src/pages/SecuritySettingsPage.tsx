@@ -4,6 +4,7 @@ import i18n from 'i18next'
 import { QRCodeSVG } from 'qrcode.react'
 import { useState } from 'react'
 import { ApprovalToastBanner } from '../components/ApprovalToastBanner'
+import { PasswordSessionPanel } from '../components/PasswordSessionPanel'
 import { SecuritySettingsTabs } from '../components/SecuritySettingsTabs'
 
 const t = (key: string) => i18n.t(key)
@@ -101,6 +102,7 @@ export function SecuritySettingsPage({
   }
 
   const totpPanel = (
+    <>
     <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-slate-900">{t('security.totpName')}</h2>
@@ -197,6 +199,8 @@ export function SecuritySettingsPage({
         </p>
       ) : null}
     </div>
+    <PasswordSessionPanel client={client} />
+    </>
   )
 
   return (
