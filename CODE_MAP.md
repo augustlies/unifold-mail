@@ -74,7 +74,8 @@
 - 令牌哈希/随机生成（包内私有）→ backend/internal/api/middleware/helpers.go : `hashToken`、`randomToken`、`bearerToken`
 
 ### 限流
-- 限流器 → backend/internal/api/middleware/ratelimit.go : `NewLimiter`、`NewLoginLimiter`、`NewGeneralLimiter`、`Limiter.Allow/Failure/Success/Middleware`、`ClientIP`
+- 限流器 → backend/internal/api/middleware/ratelimit.go : `NewLimiter`、`NewLoginLimiter`、`NewGeneralLimiter`、`Limiter.Allow/Failure/Success/Middleware`
+- 客户端 IP 与可信反代 → backend/internal/api/middleware/client_ip.go : `ClientIP`（限流/审计/会话用；只有 RemoteAddr 在可信列表且 `CF-Connecting-IP` 是合法 IP 才认该头，`X-Forwarded-For` 永不读）、`ConfigureTrustedProxies`（包级 atomic，router.go 按 `Options.TrustedProxies` 设置，nil 不信任任何反代）、`IsHTTPSRequest`（TLS，或可信反代发来的 `X-Forwarded-Proto: https`；供 `Authenticator.SecureCookiesAuto` 判定 Cookie Secure）
 
 ### HTTP 错误返回 / JSON 响应
 - 写 JSON 成功响应 → backend/internal/api/middleware/ratelimit.go : `WriteJSON`
