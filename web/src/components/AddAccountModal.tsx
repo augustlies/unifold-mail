@@ -1,13 +1,24 @@
 import type { Account, CreateAccountRequest, DiscoveryConfig, ProbeResult, UnifoldClient } from '@unifold/shared'
 import { useState, type FormEvent } from 'react'
+import { t, useLocale } from '../appI18n'
 import {
-  ACCOUNT_COLORS, SYNC_CHOICES, SOURCE_LABELS, blankServer, describeError,
+  ACCOUNT_COLORS, SYNC_CHOICES, blankServer, describeError,
   fromServerInput, toServerInput, type ServerForm, type WizardForm,
 } from './AddAccountModalForm'
 import { ServerFields, input, label, primary, secondary } from './AddAccountModalServerFields'
 import { AddAccountModalStep3 } from './AddAccountModalStep3'
 
 export { ACCOUNT_COLORS } from './AddAccountModalForm'
+
+const STEP_KEYS = ['accounts.wizard.stepEmail', 'accounts.wizard.stepServer', 'accounts.wizard.stepTest']
+
+/** 授权码指南按界面语言取词：英文缺失时回退中文。 */
+function guideText(guide: DiscoveryConfig['guide'], locale: string): { title: string; steps: string[] } {
+  const english = locale === 'en-US'
+  const title = (english ? guide.title_en : '') || guide.title_zh
+  const steps = (english ? guide.steps_en : []) ?? []
+  return { title, steps: steps.length > 0 ? steps : guide.steps_zh }
+}
 
 export interface AddAccountModalProps {
   client: UnifoldClient; open: boolean; onClose: () => void; onCreated?: (account: Account) => void
@@ -18,6 +29,7 @@ export interface AddAccountModalProps {
  * 所有网络调用都由注入的 UnifoldClient 完成，组件测试可替换为假客户端。
  */
 export function AddAccountModal({ client, open, onClose, onCreated }: AddAccountModalProps) {
+  const locale = useLocale()
   const [step, setStep] = useState(1)
   const [email, setEmail] = useState('')
   const [discovery, setDiscovery] = useState<DiscoveryConfig | null>(null)
@@ -69,7 +81,7 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
   }
 
   async function test() {
-    if (!form.credential) return setError('请先填写授权码或应用专用密码。')
+    if (!form.credential) return setError(t('accounts.credential.missing'))
     setBusy('test')
     setError(null)
     setProbe(null)
@@ -99,7 +111,10 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
   }
 
   const goBack = () => { setError(null); setProbe(null); setStep(step === 3 ? 2 : 1) }
-  const smtpText = form.receiveOnly ? '未启用（只收不发）' : `${form.smtp.host}:${form.smtp.port}`
+  const smtpText = form.receiveOnly
+    ? t('accounts.wizard.smtpDisabled')
+    : `${form.smtp.host}:${form.smtp.port}`
+  const guide = discovery ? guideText(discovery.guide, locale) : null
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4">
@@ -107,16 +122,18 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
         className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
         <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
           <div>
-            <h2 id="add-account-title" className="text-lg font-semibold text-slate-900">添加邮箱</h2>
-            <ol className="mt-2 flex flex-wrap items-center gap-2 text-xs" aria-label="向导步骤">
-              {['输入邮箱', '确认服务器', '测试并保存'].map((text, index) => (
-                <li key={text} className={index + 1 === step
+            <h2 id="add-account-title" className="text-lg font-semibold text-slate-900">
+              {t('accounts.wizard.title')}
+            </h2>
+            <ol className="mt-2 flex flex-wrap items-center gap-2 text-xs" aria-label={t('accounts.wizard.stepsLabel')}>
+              {STEP_KEYS.map((key, index) => (
+                <li key={key} className={index + 1 === step
                   ? 'rounded-full bg-indigo-600 px-2.5 py-1 font-medium text-white'
-                  : 'rounded-full bg-slate-100 px-2.5 py-1 text-slate-500'}>{index + 1}. {text}</li>
+                  : 'rounded-full bg-slate-100 px-2.5 py-1 text-slate-500'}>{index + 1}. {t(key)}</li>
               ))}
             </ol>
           </div>
-          <button type="button" aria-label="关闭" onClick={onClose}
+          <button type="button" aria-label={t('accounts.wizard.close')} onClick={onClose}
             className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-600">×</button>
         </header>
 
@@ -126,18 +143,18 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
           {step === 1 ? (
             <form onSubmit={discover} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700" htmlFor="account-email">邮箱地址</label>
+                <label className="block text-sm font-medium text-slate-700" htmlFor="account-email">
+                  {t('accounts.wizard.emailLabel')}
+                </label>
                 <input id="account-email" type="email" required autoFocus value={email} className={input}
-                  placeholder="you@163.com、you@qq.com 或 you@ecut.edu.cn"
+                  placeholder={t('accounts.wizard.emailPlaceholder')}
                   onChange={(event) => setEmail(event.target.value)} />
-                <p className="mt-2 text-xs text-slate-500">
-                  输入完整邮箱地址，系统会自动识别服务商与收发信服务器，学校和企业邮箱同样适用。
-                </p>
+                <p className="mt-2 text-xs text-slate-500">{t('accounts.wizard.emailHint')}</p>
               </div>
               <div className="flex justify-end gap-2">
-                <button type="button" className={secondary} onClick={onClose}>取消</button>
+                <button type="button" className={secondary} onClick={onClose}>{t('accounts.wizard.cancel')}</button>
                 <button type="submit" className={primary} disabled={busy === 'discover'}>
-                  {busy === 'discover' ? '正在自动发现…' : '下一步'}
+                  {busy === 'discover' ? t('accounts.wizard.discovering') : t('accounts.wizard.next')}
                 </button>
               </div>
             </form>
@@ -148,39 +165,42 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
               <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
                 <p className="text-sm font-semibold text-slate-900">{discovery.email_address}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  识别方式：{SOURCE_LABELS[discovery.source] ?? discovery.source}
-                  {discovery.send_imap_id ? ' · 登录时自动发送 IMAP ID（网易邮箱必需）' : ''}
+                  {t('accounts.wizard.source', { source: t(`accounts.source.${discovery.source}`) })}
+                  {discovery.send_imap_id ? t('accounts.wizard.imapIdSuffix') : ''}
                 </p>
                 <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                   <div className="rounded-lg bg-white/80 px-3 py-2">
-                    <dt className="text-xs text-slate-500">收信 IMAP</dt>
+                    <dt className="text-xs text-slate-500">{t('accounts.wizard.imapTitle')}</dt>
                     <dd className="mt-0.5 font-mono text-slate-800">{form.imap.host}:{form.imap.port}</dd>
                   </div>
                   <div className="rounded-lg bg-white/80 px-3 py-2">
-                    <dt className="text-xs text-slate-500">发信 SMTP</dt>
+                    <dt className="text-xs text-slate-500">{t('accounts.wizard.smtpTitle')}</dt>
                     <dd className="mt-0.5 font-mono text-slate-800">{smtpText}</dd>
                   </div>
                 </dl>
               </div>
 
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <p className="text-sm font-semibold text-amber-900">{discovery.guide.title_zh || '如何获取授权码'}</p>
+                <p className="text-sm font-semibold text-amber-900">
+                  {guide?.title || t('accounts.wizard.guideFallbackTitle')}
+                </p>
                 <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-amber-800">
-                  {discovery.guide.steps_zh.map((item) => <li key={item}>{item}</li>)}
+                  {(guide?.steps ?? []).map((item) => <li key={item}>{item}</li>)}
                 </ol>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className={label} htmlFor="account-name">显示名称</label>
+                  <label className={label} htmlFor="account-name">{t('accounts.wizard.displayName')}</label>
                   <input id="account-name" value={form.displayName} className={input}
                     onChange={(event) => patch({ displayName: event.target.value })} />
                 </div>
                 <div className="sm:col-span-2">
-                  <span className={label}>颜色标签</span>
+                  <span className={label}>{t('accounts.wizard.colorLabel')}</span>
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     {ACCOUNT_COLORS.map((color) => (
-                      <button key={color} type="button" aria-label={`颜色 ${color}`} aria-pressed={form.color === color}
+                      <button key={color} type="button" aria-pressed={form.color === color}
+                        aria-label={t('accounts.wizard.colorOption', { color })}
                         onClick={() => patch({ color })} style={{ backgroundColor: color }}
                         className={form.color === color
                           ? 'h-7 w-7 rounded-full ring-2 ring-slate-900 ring-offset-2'
@@ -189,36 +209,38 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
                   </div>
                 </div>
                 <div>
-                  <label className={label} htmlFor="account-sync-days">首次同步天数</label>
+                  <label className={label} htmlFor="account-sync-days">{t('accounts.wizard.syncDays')}</label>
                   <select id="account-sync-days" value={form.syncDays} className={input}
                     onChange={(event) => patch({ syncDays: Number(event.target.value) })}>
-                    {SYNC_CHOICES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                    {SYNC_CHOICES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
                   </select>
                 </div>
                 <label className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 sm:mt-5">
                   <input type="checkbox" checked={form.receiveOnly} className="mt-0.5 h-4 w-4"
                     onChange={(event) => patch({ receiveOnly: event.target.checked })} />
                   <span>
-                    <span className="block text-sm font-medium text-slate-800">只收不发（Receive Only）</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">不配置发信服务器，仅同步收件。</span>
+                    <span className="block text-sm font-medium text-slate-800">{t('accounts.wizard.receiveOnly')}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{t('accounts.wizard.receiveOnlyHint')}</span>
                   </span>
                 </label>
               </div>
 
               <details className="rounded-xl border border-slate-200 bg-slate-50/60">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-slate-700">高级设置</summary>
+                <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-slate-700">
+                  {t('accounts.wizard.advanced')}
+                </summary>
                 <div className="space-y-4 border-t border-slate-200 px-4 py-4">
-                  <ServerFields kind="imap" title="收信 IMAP" server={form.imap} disabled={false}
-                    onChange={(next) => patchServer('imap', next)} />
-                  <ServerFields kind="smtp" title="发信 SMTP" server={form.smtp} disabled={form.receiveOnly}
-                    onChange={(next) => patchServer('smtp', next)} />
+                  <ServerFields kind="imap" title={t('accounts.wizard.imapTitle')} server={form.imap}
+                    disabled={false} onChange={(next) => patchServer('imap', next)} />
+                  <ServerFields kind="smtp" title={t('accounts.wizard.smtpTitle')} server={form.smtp}
+                    disabled={form.receiveOnly} onChange={(next) => patchServer('smtp', next)} />
                 </div>
               </details>
 
               <div className="flex justify-between gap-2">
-                <button type="button" className={secondary} onClick={goBack}>上一步</button>
+                <button type="button" className={secondary} onClick={goBack}>{t('accounts.wizard.back')}</button>
                 <button type="button" className={primary} disabled={!form.imap.host.trim()}
-                  onClick={() => { setError(null); setStep(3) }}>下一步</button>
+                  onClick={() => { setError(null); setStep(3) }}>{t('accounts.wizard.next')}</button>
               </div>
             </div>
           ) : null}

@@ -14,7 +14,11 @@ export interface WizardForm {
 export const ACCOUNT_COLORS = [
   '#3B82F6', '#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6']
 
-export const SYNC_CHOICES: Array<[number, string]> = [[30, '最近 30 天'], [90, '最近 90 天'], [365, '最近 1 年'], [0, '全部邮件']]
+/** 首次同步天数选项：[天数, 词典 key]（取词在渲染处完成）。 */
+export const SYNC_CHOICES: Array<[number, string]> = [
+  [30, 'accounts.syncChoice.days30'], [90, 'accounts.syncChoice.days90'],
+  [365, 'accounts.syncChoice.year1'], [0, 'accounts.syncChoice.all'],
+]
 export const SECURITY_CHOICES: Array<[Security, string]> = [['tls', 'SSL/TLS（推荐）'], ['starttls', 'STARTTLS'], ['none', '不加密']]
 export const SOURCE_LABELS: Record<string, string> = { builtin: '内置服务商库', ispdb: 'Thunderbird 配置库', mx: 'DNS MX 推断' }
 
