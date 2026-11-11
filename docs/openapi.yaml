@@ -103,6 +103,38 @@ paths:
       responses:
         '200': {description: 已退出, content: {application/json: {schema: {$ref: '#/components/schemas/LogoutEnvelope'}}}}
         '401': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/password:
+    post:
+      tags: [auth]
+      operationId: changePassword
+      summary: 复核当前密码后更新登录密码，并吊销该用户的全部登录会话
+      description: |
+        仅限人类会话（gy_pat_ Agent 令牌返回 401 UNAUTHORIZED）；Cookie 会话下必须带 X-CSRF-Token（否则 403 CSRF_INVALID）。
+        当前登录密码错误返回 403 INVALID_CREDENTIALS（不用 401，避免前端会话钩子直接踢回登录页），并计入防爆破限流失败次数；
+        连续失败超限或请求过快返回 429 RATE_LIMITED。新密码少于 12 个 Unicode 字符或与旧密码相同返回 400 PASSWORD_TOO_WEAK；
+        请求体不是合法 JSON 返回 400 INVALID_REQUEST。成功后吊销该用户的全部会话并清除 Cookie。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ChangePasswordRequest'}}}}
+      responses:
+        '200': {description: 密码已修改且全部会话已吊销, content: {application/json: {schema: {$ref: '#/components/schemas/ChangePasswordEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/sessions/revoke-all:
+    post:
+      tags: [auth]
+      operationId: revokeAllSessions
+      summary: 吊销当前用户的全部登录会话并清除 Cookie
+      description: |
+        仅限人类会话（gy_pat_ Agent 令牌返回 401 UNAUTHORIZED）；Cookie 会话下必须带 X-CSRF-Token（否则 403 CSRF_INVALID）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 全部会话已吊销, content: {application/json: {schema: {$ref: '#/components/schemas/RevokeSessionsEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/system/health:
     get:
       tags: [system]
@@ -619,6 +651,8 @@ components:
     TotpEnableEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpEnablePayload'}, error: {type: "null"}}}
     TotpStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpStatusPayload'}, error: {type: "null"}}}
     LogoutEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/LogoutPayload'}, error: {type: "null"}}}
+    ChangePasswordEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ChangePasswordPayload'}, error: {type: "null"}}}
+    RevokeSessionsEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/RevokeSessionsPayload'}, error: {type: "null"}}}
     HealthEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/HealthPayload'}, error: {type: "null"}}}
     SystemStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SystemStatusPayload'}, error: {type: "null"}}}
     AckBackupEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AckBackupPayload'}, error: {type: "null"}}}
@@ -637,6 +671,26 @@ components:
     TotpStatusPayload: {type: object, required: [totp_enabled], properties: {totp_enabled: {type: boolean}}}
     RefreshRequest: {type: object, required: [refresh_token], additionalProperties: false, properties: {refresh_token: {type: string}}}
     LogoutPayload: {type: object, required: [logged_out], properties: {logged_out: {const: true}}}
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: {type: string, description: 当前登录密码，绝不写入日志或审计}
+        new_password: {type: string, minLength: 12, description: 新登录密码（至少 12 个 Unicode 字符且不得与旧密码相同），绝不写入日志或审计}
+    ChangePasswordPayload:
+      type: object
+      additionalProperties: false
+      required: [password_changed, sessions_revoked]
+      properties:
+        password_changed: {type: boolean, description: 密码已更新时为 true}
+        sessions_revoked: {type: integer, minimum: 0, description: 被吊销的登录会话条数}
+    RevokeSessionsPayload:
+      type: object
+      additionalProperties: false
+      required: [sessions_revoked]
+      properties:
+        sessions_revoked: {type: integer, minimum: 0, description: 被吊销的登录会话条数}
     HealthPayload: {type: object, required: [status], properties: {status: {type: string, const: ok, description: 匿名探针只回存活状态，不含内存、日志模式与主密钥备份状态}}}
     SystemStatusPayload: {type: object, required: [status, database, alloc_mb, sys_mb, master_key_unbacked_up], properties: {status: {type: string, const: ok}, database: {type: object, required: [status, journal_mode], properties: {status: {type: string, const: ok}, journal_mode: {type: string, description: 'SQLite journal_mode，正常为 wal'}}}, alloc_mb: {type: number, description: Go runtime Alloc（MB）}, sys_mb: {type: number, description: Go runtime Sys（MB）}, master_key_unbacked_up: {type: boolean, description: true 时前端必须展示红色备份横幅}}}
     AckBackupPayload: {type: object, required: [acknowledged, master_key_unbacked_up], properties: {acknowledged: {const: true}, master_key_unbacked_up: {type: boolean}}}
