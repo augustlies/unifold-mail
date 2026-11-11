@@ -64,8 +64,9 @@ func (s *Server) notifyIdle(line string) int {
 
 // trackIMAP counts a new IMAP connection; untrackIMAP drops it and its IDLE
 // registration; markIdle records entering or leaving IDLE.
-func (s *Server) trackIMAP() {
+func (s *Server) trackIMAP(c *imapConn) {
 	s.statMu.Lock()
+	s.live[c] = struct{}{}
 	s.imapOpen++
 	s.imapTotal++
 	if s.imapOpen > s.imapPeak {
@@ -78,6 +79,7 @@ func (s *Server) untrackIMAP(c *imapConn) {
 	s.statMu.Lock()
 	s.imapOpen--
 	delete(s.idles, c)
+	delete(s.live, c)
 	s.statMu.Unlock()
 }
 

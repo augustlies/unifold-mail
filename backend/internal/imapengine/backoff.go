@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
+	"io"
 	"math/rand"
 	"mime"
 	"net"
@@ -134,7 +136,8 @@ func isConnBroken(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, net.ErrClosed) || errors.Is(err, ErrConnClosed) {
+	if errors.Is(err, net.ErrClosed) || errors.Is(err, ErrConnClosed) ||
+		errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return true
 	}
 	text := strings.ToLower(err.Error())
@@ -199,6 +202,11 @@ func dialAccount(ctx context.Context, cfg AccountConnConfig, onMail func()) (*im
 		_ = client.Close()
 		return nil, err
 	}
+	if !unhook() {
+		// The dial context was cancelled first and is closing the connection.
+		_ = client.Close()
+		return nil, fmt.Errorf("imapengine: dial cancelled: %w", ctx.Err())
+	}
 	_ = conn.SetDeadline(time.Time{})
 	return client, nil
 }
@@ -221,15 +229,12 @@ func usernameOfConn(cfg AccountConnConfig) string {
 	return cfg.EmailAddress
 }
 
-// closeOnCancel closes c if ctx is cancelled before the returned function runs.
-func closeOnCancel(ctx context.Context, c interface{ Close() error }) func() {
-	done := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = c.Close()
-		case <-done:
-		}
-	}()
-	return func() { close(done) }
+// closeOnCancel closes c if ctx is cancelled before the returned unhook runs.
+// Once unhook returns, c is never closed by this hook, even when ctx is
+// cancelled right afterwards: dial cancels its context after handing the
+// connection out, and a watcher goroutine that saw "done" and "cancelled" at
+// once used to close the live worker connection at random. unhook reports
+// false when the cancel won and c is being closed; calling it again is safe.
+func closeOnCancel(ctx context.Context, c interface{ Close() error }) func() bool {
+	return context.AfterFunc(ctx, func() { _ = c.Close() })
 }

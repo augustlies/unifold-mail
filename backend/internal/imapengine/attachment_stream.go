@@ -158,12 +158,7 @@ func (s *AttachmentStreamer) fetchAndCache(ctx context.Context, userID string, a
 		}
 	}()
 
-	err = fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
-		if _, err := client.Select(folder.RemoteName, nil).Wait(); err != nil {
-			return fmt.Errorf("imapengine: select %s: %w", folder.RemoteName, err)
-		}
-		return s.streamPart(client, msg.RemoteUID, att, w, temp)
-	})
+	err = s.fetchWithRetry(ctx, fetcher, folder.RemoteName, msg.RemoteUID, att, w, temp)
 	if err != nil {
 		return err
 	}

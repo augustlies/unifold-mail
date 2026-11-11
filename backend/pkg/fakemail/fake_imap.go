@@ -12,6 +12,7 @@ import (
 // an unsolicited EXISTS can be pushed while the connection sits in IDLE.
 type imapConn struct {
 	srv    *Server
+	raw    net.Conn
 	r      *bufio.Reader
 	w      *bufio.Writer
 	idSeen bool
@@ -42,8 +43,8 @@ func (s *Server) capabilities() string {
 // handleIMAP serves one IMAP connection until the client logs out or the
 // connection dies.
 func (s *Server) handleIMAP(raw net.Conn) {
-	c := &imapConn{srv: s, r: bufio.NewReader(raw), w: bufio.NewWriter(raw)}
-	s.trackIMAP()
+	c := &imapConn{srv: s, raw: raw, r: bufio.NewReader(raw), w: bufio.NewWriter(raw)}
+	s.trackIMAP(c)
 	defer s.untrackIMAP(c)
 	defer c.markClosed()
 	if s.cfg.SilentGreeting {
@@ -74,6 +75,9 @@ func (s *Server) handleIMAP(raw net.Conn) {
 		case "NOOP":
 			c.reply(tag + " OK NOOP completed")
 		case "SELECT", "EXAMINE":
+			if s.takeSelectDrop() {
+				return
+			}
 			c.handleSelect(tag, rest)
 		case "LIST":
 			c.handleList(tag, rest)

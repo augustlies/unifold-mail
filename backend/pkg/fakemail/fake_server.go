@@ -96,6 +96,10 @@ type Server struct {
 	imapTotal  int
 	idleStarts int
 	idles      map[*imapConn]struct{}
+	// live holds every open IMAP connection; selectDrops is the number of
+	// upcoming SELECTs answered by hanging up (imap_hangup.go).
+	live        map[*imapConn]struct{}
+	selectDrops int
 }
 
 // New starts both listeners. Call Close when the test finishes.
@@ -111,6 +115,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, imapLn: imapLn, smtpLn: smtpLn,
 		conns: make(map[net.Conn]struct{}), idles: make(map[*imapConn]struct{}),
+		live:  make(map[*imapConn]struct{}),
 		boxes: newMailboxStore()}
 	s.wg.Add(2)
 	go s.acceptLoop(imapLn, s.handleIMAP)
