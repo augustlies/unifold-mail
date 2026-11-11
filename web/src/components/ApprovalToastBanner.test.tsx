@@ -102,31 +102,21 @@ describe('ApprovalToastBanner', () => {
     expect(screen.queryByTestId('approval-toast-preview')).toBeNull()
   })
 
-  it('横幅不提供直接批准：点击「查看并审批」切到审批页标签，不调用 approve 接口', () => {
-    const t = setup({})
-    const tab = document.createElement('button')
-    tab.id = 'security-tab-approvals'
-    const onTab = vi.fn()
-    tab.addEventListener('click', onTab)
-    document.body.appendChild(tab)
-    t.emit(pendingEvent('apr-1'))
-    expect(screen.queryByRole('button', { name: /批准发送/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '查看并审批' }))
-    expect(onTab).toHaveBeenCalledTimes(1)
-    expect(t.calls).toEqual([])
-    tab.remove()
-  })
-
-  it('不在安全中心时「查看并审批」把 ?tab=approvals 写进 URL 并通知标签页跟随', () => {
+  it('横幅不提供直接批准：点击「查看并审批」经 openSecurityTab 切到 ?tab=approvals，不调用 approve 接口', () => {
+    window.history.replaceState(null, '', '/')
+    const approve = vi.spyOn(UnifoldClient.prototype, 'approveApproval')
     const t = setup({})
     const onPop = vi.fn()
     window.addEventListener('popstate', onPop)
     t.emit(pendingEvent('apr-1'))
+    expect(screen.queryByRole('button', { name: /批准发送/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '查看并审批' }))
     expect(new URLSearchParams(window.location.search).get('tab')).toBe('approvals')
     expect(onPop).toHaveBeenCalledTimes(1)
+    expect(approve).not.toHaveBeenCalled()
     expect(t.calls).toEqual([])
     window.removeEventListener('popstate', onPop)
+    approve.mockRestore()
   })
 
   it('点击「驳回」调用 reject 接口并移除横幅', async () => {
