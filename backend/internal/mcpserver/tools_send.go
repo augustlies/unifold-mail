@@ -75,7 +75,8 @@ func createDraftTool() mcp.Tool {
 func sendEmailTool() mcp.Tool {
 	opts := append([]mcp.ToolOption{mcp.WithDescription("Send a mail from a mailbox this agent token may send from. " +
 		"Tokens that require human approval only queue it: the result is pending_approval with an approval_id. " +
-		"Other tokens send at once within their daily send limit (ERR_DAILY_SEND_LIMIT_EXCEEDED beyond it).")},
+		"Other tokens send at once within their daily send limit (ERR_DAILY_SEND_LIMIT_EXCEEDED beyond it). " +
+		"body_text 与 body_html 同时提供时两者显示的文字必须一致，建议只给其中一种。")},
 		composeOptions(false)...)
 	return mcp.NewTool(ToolSendEmail, opts...)
 }
@@ -229,6 +230,8 @@ func sendToolError(err error) *mcp.CallToolResult {
 	case errors.As(err, &limitErr):
 		return mcp.NewToolResultError(fmt.Sprintf("ERR_DAILY_SEND_LIMIT_EXCEEDED: the agent token daily send limit is reached (limit %d, used %d)",
 			limitErr.Limit, limitErr.Used))
+	case errors.Is(err, handlers.ErrBodyMismatch):
+		return mcp.NewToolResultError(handlers.ErrCodeBodyMismatch + ": body_text 与 body_html 显示的文字不一致；请只提供其中一种，或让两者一致")
 	case errors.Is(err, smtpengine.ErrAccountReceiveOnly):
 		return mcp.NewToolResultError("ERR_ACCOUNT_RECEIVE_ONLY: this mailbox is receive only")
 	case errors.Is(err, repository.ErrNotFound), errors.Is(err, smtpengine.ErrAccountNotFound):
