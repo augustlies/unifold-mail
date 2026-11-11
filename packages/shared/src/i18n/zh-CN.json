@@ -54,7 +54,29 @@
     "errorTicket": "绑定已超时，请重新开始。",
     "errorCode": "动态码不正确，请核对后重试。",
     "errorExpired": "登录状态已过期，请重新登录。",
-    "errorGeneric": "操作失败，请稍后重试。"
+    "errorGeneric": "操作失败，请稍后重试。",
+    "password": {
+      "title": "登录密码与会话",
+      "intro": "修改登录密码或登出所有设备后，包括本机在内的全部登录都会失效，需要重新登录。",
+      "current": "当前登录密码",
+      "new": "新登录密码",
+      "confirm": "再输一次新密码",
+      "hint": "新密码至少 12 个字符，且不能与旧密码相同。",
+      "submit": "修改登录密码",
+      "submitting": "正在修改…",
+      "mismatch": "两次输入的新密码不一致",
+      "tooShort": "新密码至少需要 12 个字符",
+      "revokeTitle": "登出所有设备",
+      "revokeHint": "手机、其他浏览器上的登录会一并失效。",
+      "revoke": "登出所有设备",
+      "revoking": "正在登出…",
+      "revokeConfirm": "确定要登出所有设备（包括本机）吗？",
+      "done": "已完成，所有设备已登出，请重新登录",
+      "errorCurrent": "当前密码不正确",
+      "errorWeak": "新密码至少 12 个字符且不能与旧密码相同",
+      "errorRateLimited": "尝试太频繁，请稍后再试",
+      "errorGeneric": "操作失败，请稍后再试"
+    }
   },
   "banner": {
     "title": "主密钥尚未备份",
