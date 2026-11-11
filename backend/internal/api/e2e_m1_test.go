@@ -47,9 +47,9 @@ func TestMilestone1EndToEnd(t *testing.T) {
 	ctx := context.Background()
 	env := newE2E(t, ctx)
 	creds := map[string]any{"username": e2eAdminName, "password": e2eAdminPassword}
-	// 1. First start generates an independent master key and health warns.
+	// 1. First start generates an independent master key; health stays minimal.
 	health := env.data(env.call(http.MethodGet, "/api/v1/system/health", nil, nil), http.StatusOK)
-	if health["status"] != "ok" || health["master_key_unbacked_up"] != true {
+	if health["status"] != "ok" || health["master_key_unbacked_up"] != nil {
 		t.Fatalf("health = %v", health)
 	}
 
