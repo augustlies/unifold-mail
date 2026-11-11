@@ -2,10 +2,8 @@ package imapengine
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"io"
-	"mime/quotedprintable"
 	"os"
 	"strings"
 
@@ -232,13 +230,7 @@ func (s *AttachmentStreamer) streamPart(client *imapclient.Client, remoteUID int
 // encoded nor the decoded form is ever buffered whole. The staging file receives
 // the decoded bytes, which is what a later cache hit serves.
 func copyDecoded(src io.Reader, encoding string, w io.Writer, temp *os.File) error {
-	var decoded io.Reader = src
-	switch strings.ToLower(strings.TrimSpace(encoding)) {
-	case "base64":
-		decoded = base64.NewDecoder(base64.StdEncoding, src)
-	case "quoted-printable":
-		decoded = quotedprintable.NewReader(src)
-	}
+	decoded := transferDecodeReader(src, encoding)
 	buf := make([]byte, AttachmentStreamBuffer)
 	if temp == nil {
 		if _, err := io.CopyBuffer(w, decoded, buf); err != nil {

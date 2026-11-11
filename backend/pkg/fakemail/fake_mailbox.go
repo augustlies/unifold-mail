@@ -34,6 +34,14 @@ type Message struct {
 	// encoded with Encoding, which is how the streaming tests prove the
 	// decoder runs on the wire bytes.
 	Attachments []AttachmentPart
+	// BodyEncoding ("base64", "quoted-printable" or "") makes the text part
+	// (part 1) carry the body of Raw (the bytes after the blank line, already
+	// in BodyCharset) encoded on the wire: BODYSTRUCTURE reports the encoding
+	// and charset, and BODY[1] (including a <offset.size> partial fetch, cut
+	// on the encoded bytes) answers with the encoded form. A Raw whose headers
+	// say text/html is reported as TEXT/HTML. Empty keeps the legacy behaviour.
+	BodyEncoding string
+	BodyCharset  string // defaults to UTF-8 when BodyEncoding is set
 }
 
 // AttachmentPart is one attachment of a fake message: the IMAP part path, the

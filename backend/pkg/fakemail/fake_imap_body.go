@@ -20,6 +20,9 @@ import (
 // attachments keeps the legacy GBK PDF part the sync tests rely on; anything
 // else is a plain text message.
 func bodyStructureOf(msg Message) string {
+	if msg.BodyEncoding != "" && len(msg.Attachments) == 0 {
+		return encodedTextStructure(msg)
+	}
 	if len(msg.Attachments) > 0 {
 		return attachmentBodyStructure(msg)
 	}
@@ -42,9 +45,13 @@ func attachmentBodyStructure(msg Message) string {
 		charset = "GBK"
 	}
 	var b strings.Builder
-	b.WriteString(`(("TEXT" "PLAIN" ("CHARSET" "` + charset + `") NIL NIL "7BIT" `)
-	b.WriteString(strconv.Itoa(len(msg.Raw)))
-	b.WriteString(` 1 NIL NIL NIL NIL)`)
+	if msg.BodyEncoding != "" {
+		b.WriteString("(" + encodedTextStructure(msg))
+	} else {
+		b.WriteString(`(("TEXT" "PLAIN" ("CHARSET" "` + charset + `") NIL NIL "7BIT" `)
+		b.WriteString(strconv.Itoa(len(msg.Raw)))
+		b.WriteString(` 1 NIL NIL NIL NIL)`)
+	}
 	for _, part := range msg.Attachments {
 		b.WriteString(`(` + mediaTypeOf(part.ContentType) + ` ("NAME" ` + quoteNString(part.Filename) +
 			`) NIL ` + contentIDOf(part) + ` ` + encodingOf(part) + ` ` +
@@ -115,10 +122,11 @@ func bodySections(msg Message, items string) []bodySection {
 			continue
 		}
 		section := item[open+1 : closeIdx]
-		out = append(out, bodySection{
-			name: "BODY[" + section + "]",
-			body: sectionBody(msg, section),
-		})
+		name, body := "BODY["+section+"]", sectionBody(msg, section)
+		if text, ok := encodedTextSection(msg, section); ok {
+			name, body = cutPartial(name, text, item[closeIdx+1:])
+		}
+		out = append(out, bodySection{name: name, body: body})
 	}
 	return out
 }
@@ -265,4 +273,70 @@ func gbkText(text string) string {
 		return text
 	}
 	return encoded
+}
+
+// base64LineLen is the line length of an encoded text body. 72 is a multiple
+// of 4 below the RFC 2045 limit of 76, and with the CRLF it makes common fetch
+// limits (4096, 2MB) land in the middle of a base64 quantum.
+const base64LineLen = 72
+
+// encodedTextStructure renders the text part of a message with BodyEncoding.
+func encodedTextStructure(msg Message) string {
+	subtype := "PLAIN"
+	if strings.Contains(strings.ToLower(rawHeader(msg, "Content-Type")), "text/html") {
+		subtype = "HTML"
+	}
+	body := encodedText(msg)
+	return `("TEXT" ` + quoteNString(subtype) + ` ("CHARSET" ` +
+		quoteNString(strings.ToUpper(defaultString(msg.BodyCharset, "UTF-8"))) + `) NIL NIL ` +
+		quoteNString(strings.ToUpper(msg.BodyEncoding)) + " " + strconv.Itoa(len(body)) + " " +
+		strconv.Itoa(strings.Count(body, "\n")+1) + ` NIL NIL NIL NIL)`
+}
+
+// encodedTextSection answers BODY[1] of a message with BodyEncoding.
+func encodedTextSection(msg Message, section string) (string, bool) {
+	if msg.BodyEncoding == "" || strings.TrimSpace(section) != "1" {
+		return "", false
+	}
+	return encodedText(msg), true
+}
+
+// encodedText encodes the body of Raw (after the header block) with
+// BodyEncoding; base64 is wrapped in CRLF lines like a real mail part.
+func encodedText(msg Message) string {
+	raw := string(msg.Raw)
+	body := raw
+	if idx := strings.Index(raw, "\r\n\r\n"); idx >= 0 {
+		body = raw[idx+4:]
+	} else if idx := strings.Index(raw, "\n\n"); idx >= 0 {
+		body = raw[idx+2:]
+	}
+	if !strings.EqualFold(strings.TrimSpace(msg.BodyEncoding), "base64") {
+		return encodePart(AttachmentPart{Encoding: msg.BodyEncoding, Data: []byte(body)})
+	}
+	flat := base64.StdEncoding.EncodeToString([]byte(body))
+	var b strings.Builder
+	for len(flat) > base64LineLen {
+		b.WriteString(flat[:base64LineLen] + "\r\n")
+		flat = flat[base64LineLen:]
+	}
+	b.WriteString(flat)
+	return b.String()
+}
+
+// cutPartial applies a "<offset.size>" partial range to the encoded bytes and
+// names the response "BODY[...]<offset>" as RFC 3501 requires.
+func cutPartial(name, body, rest string) (string, string) {
+	rest = strings.TrimSpace(rest)
+	if !strings.HasPrefix(rest, "<") || !strings.HasSuffix(rest, ">") {
+		return name, body
+	}
+	offText, sizeText, _ := strings.Cut(rest[1:len(rest)-1], ".")
+	offset, errOff := strconv.Atoi(offText)
+	size, errSize := strconv.Atoi(sizeText)
+	if errOff != nil || errSize != nil || offset < 0 || size < 0 {
+		return name, body
+	}
+	offset = min(offset, len(body))
+	return name + "<" + strconv.Itoa(offset) + ">", body[offset:min(len(body), offset+size)]
 }
