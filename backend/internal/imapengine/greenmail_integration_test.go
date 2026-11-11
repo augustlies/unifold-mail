@@ -108,8 +108,7 @@ func encodeQP(t *testing.T, data []byte) []byte {
 }
 
 // fetchTextBySubject logs in to GreenMail over plain IMAP, finds the message
-// with the given unique subject in INBOX and returns what the project's own
-// fetchMessageText decodes from it.
+// with the given unique subject in INBOX and returns its decoded text parts.
 func fetchTextBySubject(t *testing.T, imapAddr, subject string) (plain, html string) {
 	t.Helper()
 	client, err := imapclient.DialInsecure(imapAddr, &imapclient.Options{
@@ -153,9 +152,46 @@ func fetchTextBySubject(t *testing.T, imapAddr, subject string) (plain, html str
 	if err != nil || len(buffers) == 0 || buffers[0] == nil {
 		t.Fatalf("fetch body structure: %v", err)
 	}
-	plain, html, err = fetchMessageText(client, uid, buffers[0].BodyStructure)
-	if err != nil {
-		t.Fatalf("fetchMessageText: %v", err)
+	return fetchWholeTextParts(t, client, uid, buffers[0].BodyStructure)
+}
+
+// fetchWholeTextParts mirrors fetchMessageText (same ParseBodyParts and
+// per-part decoding) but fetches each text part whole. GreenMail's answer to
+// a partial fetch (BODY[1]<0.n>) is not parsed by go-imap ("imapwire:
+// expected SP, got {"), so the <offset.size> form cannot be used here.
+// M5-S12 合入后：把下面的 decodeCharset 换成 decodeBodySection(part, raw, 0)。
+func fetchWholeTextParts(t *testing.T, client *imapclient.Client, uid imap.UID,
+	bs imap.BodyStructure) (plain, html string) {
+	t.Helper()
+	parts := ParseBodyParts(bs)
+	if len(parts) == 0 {
+		t.Fatal("ParseBodyParts found no text part")
+	}
+	sections := make([]*imap.FetchItemBodySection, 0, len(parts))
+	byPart := make(map[string]BodyPart, len(parts))
+	for _, part := range parts {
+		sections = append(sections, &imap.FetchItemBodySection{Part: partPath(part.PartID), Peek: true})
+		byPart[part.PartID] = part
+	}
+	buffers, err := client.Fetch(imap.UIDSetNum(uid),
+		&imap.FetchOptions{UID: true, BodySection: sections}).Collect()
+	if err != nil || len(buffers) == 0 || buffers[0] == nil {
+		t.Fatalf("fetch body sections: %v", err)
+	}
+	for _, section := range buffers[0].BodySection {
+		if section.Section == nil {
+			continue
+		}
+		part, ok := byPart[joinPartPath(section.Section.Part)]
+		if !ok {
+			continue
+		}
+		text := string(decodeCharset(part.Charset, section.Bytes))
+		if part.ContentType == "text/html" {
+			html = text
+			continue
+		}
+		plain = text
 	}
 	return plain, html
 }
