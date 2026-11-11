@@ -54,7 +54,29 @@
     "errorTicket": "The enrolment window expired. Start again.",
     "errorCode": "That code is not valid. Check it and try again.",
     "errorExpired": "Your session expired. Sign in again.",
-    "errorGeneric": "Something went wrong. Try again later."
+    "errorGeneric": "Something went wrong. Try again later.",
+    "password": {
+      "title": "Login password & sessions",
+      "intro": "Changing the password or signing out everywhere ends every login, this one included. You will need to sign in again.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Repeat new password",
+      "hint": "At least 12 characters, and different from the current password.",
+      "submit": "Change password",
+      "submitting": "Changing…",
+      "mismatch": "The two new passwords do not match",
+      "tooShort": "The new password needs at least 12 characters",
+      "revokeTitle": "Sign out of all devices",
+      "revokeHint": "Logins on phones and other browsers end too.",
+      "revoke": "Sign out of all devices",
+      "revoking": "Signing out…",
+      "revokeConfirm": "Sign out of all devices, including this one?",
+      "done": "Done. All devices are signed out; please sign in again.",
+      "errorCurrent": "The current password is incorrect",
+      "errorWeak": "The new password needs at least 12 characters and must differ from the current one",
+      "errorRateLimited": "Too many attempts, please try again later",
+      "errorGeneric": "Something went wrong, please try again later"
+    }
   },
   "banner": {
     "title": "Master key not backed up",
