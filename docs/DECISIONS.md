@@ -23,6 +23,7 @@
 | D-17 | AI Agent 访问采用三档权限令牌（`read`/`organize`/`send`），返回给 Agent 的邮件强制剥离隐藏样式并套 `<untrusted_email_content>` 标签；发信默认进待确认队列由人类在网页/App 一键批准，也可按令牌单独开「免确认 + 每日上限」 | 兼顾防提示词注入安全底线（人工一键确认）与高频可信自动化脚本的便利性（免确认限额） | 2026-11-08 |
 | D-18 | 所有核心业务表（含 `sync_actions`）统一强制包含 `user_id` 外键，字段名统一小写 `snake_case`（修正 `is_answered`）；保留 M1–M6 里程碑顺序（TOTP 入 M1、Gmail 去重与双连接入 M2、配置备份入 M5） | 保证多租户隔离铁律无死角，且每个里程碑交付物清晰、可由 DeepSeek V4 编程 Agent 逐卡执行 | 2026-11-08 |
 | D-19 | 依赖协议白名单的**点名例外**（仅三个包名，仅限开发期传递依赖）：`argparse`（Python-2.0，`openapi-typescript` → `@redocly/openapi-core` → `js-yaml` 引入）、`caniuse-lite`（CC-BY-4.0，`browserslist` 引入）、`@csstools/color-helpers`（MIT-0，`jsdom` → `@asamuzakjp/css-color` 引入）。它们只在开发/构建/测试时使用，不得进入生产依赖、构建产物或单二进制；Python-2.0、CC-BY-4.0、MIT-0 这三种协议本身**不加入**白名单，其他包用这些协议仍按 D-02 拒绝 | 三者均为宽松、非传染协议，且只在开发工具链中出现、不随产品分发；为不改动上游工具链而做最窄放行，不削弱 D-02 | 2026-11-11 |
+| D-20 | `main` 分支受保护：只能经 PR 合并，必须通过 CI 的 `backend`、`web` 两个检查（与 `make test`/`make lint` 一致），线性历史，禁止强推和删除，管理员也不例外；自动施工每张卡推 `card/<卡号>` 分支开 PR，CI 全过后自动 rebase 合并（保留原作者与 Signed-off-by） | 防止未过测试或未审的改动直接进 main，也防误操作强推覆盖历史 | 2026-11-11 |
 
 - 2026-11-08｜产品英文名 Unifold，中文名归一
 - 2026-11-08｜部署地址 unifold.sueexin.dev（挂在主人已有域名下）
