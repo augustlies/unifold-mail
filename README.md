@@ -30,14 +30,31 @@
 
 ## 快速开始 | Quick Start
 
-```bash
-# 1. 生成独立主密钥（切勿与 ./data 混放，请妥善异地备份！）
-# 1. Generate a standalone Master Key (Back this up separately from ./data!)
-export UNIFOLD_MASTER_KEY=$(openssl rand -hex 32)
+照着下面三步做（与 `docker-compose.yml` 头部注释一致）：先建 `.env` 设好管理员密码，再生成主密钥，最后启动。  
+Follow the three steps below (they match the header comment of `docker-compose.yml`): create `.env` with an admin password, generate the Master Key, then start.
 
-# 2. 启动单容器服务 | Start the single-container service
-docker compose up -d
+```bash
+# 1. 复制环境变量模板，编辑 .env 把 UNIFOLD_ADMIN_PASSWORD 改成自己的强密码（至少 12 位，
+#    必须改掉占位串 change-me-to-a-long-password；首次启动建好管理员后可从 .env 删掉）
+# 1. Copy the env template and edit .env: set UNIFOLD_ADMIN_PASSWORD to your own strong password
+#    (at least 12 chars; you MUST replace the placeholder change-me-to-a-long-password;
+#    it can be removed from .env after the first start has created the admin)
+cp .env.example .env
+
+# 2. 生成独立主密钥，把输出写进 .env 的 UNIFOLD_MASTER_KEY=
+#    （或改用 export UNIFOLD_MASTER_KEY=$(openssl rand -hex 32)，二选一；
+#    切勿与 ./data 混放，请妥善异地备份！）
+# 2. Generate a standalone Master Key and put the output into UNIFOLD_MASTER_KEY= in .env
+#    (or use export UNIFOLD_MASTER_KEY=$(openssl rand -hex 32) instead, pick one;
+#    back it up separately from ./data!)
+openssl rand -hex 32
+
+# 3. 构建并启动单容器服务 | Build and start the single-container service
+docker compose up --build -d
 ```
+
+不设管理员密码时，首次启动会直接报错退出、容器反复重启；用 `docker compose logs unifold` 看到提示后，补上 `.env` 再启动。  
+Without an admin password the first start exits with an error and the container keeps restarting; check `docker compose logs unifold`, fill in `.env`, then start again.
 
 详细架构、数据库 DDL、API 规范与开发里程碑请参阅 [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) 与 [`AGENTS.md`](<AGENTS.md>)。  
 See [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) and [`AGENTS.md`](<AGENTS.md>) for the full technical blueprint and milestone guides.
