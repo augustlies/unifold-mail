@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SecuritySettingsTabs } from '../components/SecuritySettingsTabs'
-import { BACKUP_SEPARATION_GUIDE, BackupRestorePage } from './BackupRestorePage'
+import { t } from '../appI18n'
+import { BACKUP_SEPARATION_GUIDE_KEY, BackupRestorePage } from './BackupRestorePage'
 
 type Reply = { status: number; body: unknown; blob?: Blob; headers?: Record<string, string> }
 
@@ -77,12 +78,13 @@ describe('BackupRestorePage 备份与恢复页', () => {
 
     expect(screen.getByText('跨机器配置迁移包（推荐）')).toBeTruthy()
     expect(screen.getByText('整库快照与主密钥分离备份说明')).toBeTruthy()
-    expect(screen.getByText(BACKUP_SEPARATION_GUIDE)).toBeTruthy()
+    const guide = t(BACKUP_SEPARATION_GUIDE_KEY)
+    expect(screen.getByText(guide)).toBeTruthy()
     // 指引必须同时点名数据库文件与两处主密钥来源。
-    expect(BACKUP_SEPARATION_GUIDE).toContain('unifold.db')
-    expect(BACKUP_SEPARATION_GUIDE).toContain('UNIFOLD_MASTER_KEY')
-    expect(BACKUP_SEPARATION_GUIDE).toContain('/etc/unifold/master.key')
-    expect(BACKUP_SEPARATION_GUIDE).toContain('缺一不可')
+    expect(guide).toContain('unifold.db')
+    expect(guide).toContain('UNIFOLD_MASTER_KEY')
+    expect(guide).toContain('/etc/unifold/master.key')
+    expect(guide).toContain('缺一不可')
   })
 
   it('卡片一嵌入跨机器配置迁移包表单（导出与导入区都在）', () => {

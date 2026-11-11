@@ -1,13 +1,11 @@
 import { UnifoldApiError, backupErrorKind, type UnifoldClient } from '@unifold/shared'
 import { useState, type FormEvent } from 'react'
+import { t } from '../appI18n'
 import { BackupConfigTransfer } from '../components/BackupConfigTransfer'
 import { input, label, primary } from '../components/AddAccountModalServerFields'
 
-/** 整库备份与主密钥分离保管的指引原文（测试与页面共用同一份文案）。 */
-export const BACKUP_SEPARATION_GUIDE =
-  '整库备份（unifold.db）与主密钥（UNIFOLD_MASTER_KEY 或 /etc/unifold/master.key）必须分开保管，'
-  + '且恢复时两者缺一不可——只有数据库没有主密钥无法解开邮箱授权码；'
-  + '只有配置备份包 + 备份密码则可以在任何新机器上独立恢复。'
+/** 整库备份与主密钥分离保管的指引词典 key（测试与页面共用同一份文案）。 */
+export const BACKUP_SEPARATION_GUIDE_KEY = 'backup.page.separationGuide'
 
 export interface BackupRestorePageProps {
   client: UnifoldClient
@@ -16,16 +14,16 @@ export interface BackupRestorePageProps {
 /** 快照下载失败文案：先按 `backupErrorKind` 分类，再回退到状态码与通用提示。 */
 function describeSnapshotError(error: unknown): string {
   const kind = backupErrorKind(error)
-  if (kind === 'invalidCredentials') return '当前登录密码不正确。'
-  if (kind === 'busy') return '正在备份，请稍后再试。'
-  if (kind === 'forbidden') return '只有管理员账号可以下载整库快照。'
+  if (kind === 'invalidCredentials') return t('backup.error.invalidCredentials')
+  if (kind === 'busy') return t('backup.error.snapshotBusy')
+  if (kind === 'forbidden') return t('backup.error.snapshotForbidden')
   if (error instanceof UnifoldApiError) {
-    if (error.status === 401) return '登录状态已过期，请重新登录。'
-    if (error.status === 429) return '操作过于频繁，请稍后再试。'
-    if (error.status === 503) return '本机未启用整库快照，请改用配置迁移包。'
+    if (error.status === 401) return t('backup.error.sessionExpired')
+    if (error.status === 429) return t('backup.error.rateLimited')
+    if (error.status === 503) return t('backup.error.snapshotDisabled')
     return error.message
   }
-  return '下载整库快照失败，请稍后重试。'
+  return t('backup.error.snapshotFailed')
 }
 
 /** 把快照二进制交给浏览器保存，用完立刻释放对象 URL。 */
@@ -61,7 +59,7 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
     try {
       const { blob, filename } = await client.downloadBackupSnapshot(password)
       saveSnapshot(blob, filename)
-      setDone(`已开始下载 ${filename}，请与主密钥分开存放。`)
+      setDone(t('backup.page.snapshotStarted', { filename }))
     } catch (err) {
       setError(describeSnapshotError(err))
     } finally {
@@ -77,11 +75,9 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
       >
         <h2 id="backup-transfer-title" className="text-base font-semibold text-slate-900">
-          跨机器配置迁移包（推荐）
+          {t('backup.page.transferTitle')}
         </h2>
-        <p className="mt-2 text-sm text-slate-500">
-          导出后用同一个备份密码即可在任何新机器上恢复全部邮箱，无需搬运数据库与主密钥。
-        </p>
+        <p className="mt-2 text-sm text-slate-500">{t('backup.page.transferHint')}</p>
         <div className="mt-5">
           <BackupConfigTransfer client={client} />
         </div>
@@ -92,18 +88,16 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
         className="rounded-2xl border border-amber-300 bg-amber-50 p-6 shadow-sm sm:p-8"
       >
         <h2 id="backup-snapshot-title" className="text-base font-semibold text-amber-900">
-          整库快照与主密钥分离备份说明
+          {t('backup.page.snapshotTitle')}
         </h2>
         <p role="note" className="mt-3 text-sm leading-relaxed text-amber-900">
-          {BACKUP_SEPARATION_GUIDE}
+          {t(BACKUP_SEPARATION_GUIDE_KEY)}
         </p>
-        <p className="mt-3 text-xs text-amber-800">
-          快照是当前数据库的一致性副本，下载后请与主密钥分开存放，切勿放在同一个备份介质里。
-        </p>
+        <p className="mt-3 text-xs text-amber-800">{t('backup.page.snapshotHint')}</p>
         <form className="mt-5 space-y-3" onSubmit={submit}>
           <div>
             <label htmlFor="snapshot-password" className={label}>
-              登录密码（再次确认）
+              {t('backup.page.passwordLabel')}
             </label>
             <input
               id="snapshot-password"
@@ -114,16 +108,14 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
               onChange={(event) => setPassword(event.target.value)}
               required
             />
-            <p className="mt-1 text-xs text-amber-800">
-              整库快照等于全部数据，下载前需再输一次登录密码确认。
-            </p>
+            <p className="mt-1 text-xs text-amber-800">{t('backup.page.passwordHint')}</p>
           </div>
           <button
             type="submit"
             disabled={busy || password.length === 0}
             className={`${primary} border border-amber-400 bg-white text-amber-900 hover:bg-amber-100 disabled:opacity-60`}
           >
-            {busy ? '正在生成快照…' : '下载整库快照'}
+            {busy ? t('backup.page.snapshotBusy') : t('backup.page.snapshotDownload')}
           </button>
           {error ? (
             <p role="alert" className="text-sm text-red-700">
