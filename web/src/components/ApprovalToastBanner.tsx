@@ -3,6 +3,7 @@ import {
 } from '@unifold/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../appI18n'
 import { openSecurityTab } from './SecuritySettingsTabs'
 
 export interface ApprovalToastBannerProps {
@@ -51,8 +52,8 @@ function fromListItem(item: ApprovalListItem): BannerItem {
 }
 
 function describeError(error: unknown): string {
-  if (agentErrorKind(error) === 'forbiddenApproval') return '当前身份无权审批发信，请重新登录后再试。'
-  return '操作失败，请稍后重试。'
+  if (agentErrorKind(error) === 'forbiddenApproval') return t('errors.agentForbiddenApproval')
+  return t('errors.generic')
 }
 
 const primary =
@@ -149,12 +150,12 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
       await client.rejectApproval(head.id)
       if (!alive.current) return
       remove(head.id)
-      flash('已驳回。')
+      flash(t('approvals.banner.rejected'))
     } catch (cause) {
       if (!alive.current) return
       if (agentErrorKind(cause) === 'alreadyDecided') {
         remove(head.id)
-        flash('该请求已在别处处理。')
+        flash(t('approvals.banner.handledElsewhere'))
       } else {
         setError(describeError(cause))
       }
@@ -173,7 +174,9 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
 
   if (!head && !notice && !error) return null
 
-  const recipients = head ? [...head.to, ...head.cc].join('、') || '（无收件人）' : ''
+  const recipients = head
+    ? [...head.to, ...head.cc].join('、') || t('approvals.banner.noRecipients')
+    : ''
 
   return (
     <div className="fixed right-4 top-4 z-50 w-[min(26rem,calc(100vw-2rem))] space-y-2">
@@ -184,31 +187,37 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
           className="rounded-xl border border-amber-300 bg-white p-4 shadow-lg ring-1 ring-amber-100"
         >
           <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-semibold text-slate-900">AI 发信待确认</p>
+            <p className="text-sm font-semibold text-slate-900">{t('approvals.banner.title')}</p>
             {queue.length > 1 ? (
               <span data-testid="approval-toast-count" className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                {`共 ${queue.length} 条待处理`}
+                {t('approvals.banner.count', { count: queue.length })}
               </span>
             ) : null}
           </div>
           <p className="mt-2 break-all text-sm text-slate-700">
-            {`AI 助手请求使用 ${head.from || '（未知邮箱）'} 向 ${recipients} 发送邮件：《${head.subject || '（无主题）'}》`}
+            {t('approvals.banner.request', {
+              from: head.from || t('approvals.banner.unknownMailbox'),
+              recipients,
+              subject: head.subject || t('approvals.banner.noSubject'),
+            })}
           </p>
           <button type="button" className="mt-2 text-xs font-medium text-indigo-600 hover:underline" onClick={toggleExpand}>
-            {expanded ? '收起正文' : '预览正文'}
+            {expanded ? t('approvals.banner.collapsePreview') : t('approvals.banner.preview')}
           </button>
           {expanded ? (
             <p data-testid="approval-toast-preview" className="mt-2 line-clamp-6 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-              {head.preview === undefined ? '正在加载正文…' : head.preview || '（无正文）'}
+              {head.preview === undefined
+                ? t('approvals.banner.loadingBody')
+                : head.preview || t('approvals.banner.noBody')}
             </p>
           ) : null}
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" className={danger} disabled={busy} onClick={() => void reject()}>
-              {busy ? '正在驳回…' : '驳回'}
+              {busy ? t('approvals.banner.rejecting') : t('approvals.banner.reject')}
             </button>
             {/* 横幅不提供批准：批准只能在审批标签读完全文后进行。 */}
             <button type="button" className={primary} onClick={() => openSecurityTab('approvals')}>
-              查看并审批
+              {t('approvals.banner.review')}
             </button>
           </div>
         </div>

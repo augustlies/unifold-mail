@@ -1,6 +1,7 @@
-import { UnifoldApiError, type AuditLogEntry, type UnifoldClient } from '@unifold/shared'
+import { UnifoldApiError, agentErrorKind, type AuditLogEntry, type UnifoldClient } from '@unifold/shared'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { t } from '../appI18n'
 import { LoadMoreButton } from './ApprovalStatusFilter'
 
 export interface AuditLogsPageProps {
@@ -16,46 +17,47 @@ export const AUDIT_DETAIL_MAX_CHARS = 1200
 /** 执行者类型筛选：`all` 不带参数，其余按 actor_type 过滤。 */
 export type AuditActorFilter = 'all' | 'user' | 'agent_token'
 
-export const AUDIT_ACTOR_FILTERS: ReadonlyArray<{ value: AuditActorFilter; label: string }> = [
-  { value: 'all', label: '全部' },
-  { value: 'user', label: '人类' },
-  { value: 'agent_token', label: 'AI 令牌' },
+export const AUDIT_ACTOR_FILTERS: ReadonlyArray<{ value: AuditActorFilter; labelKey: string }> = [
+  { value: 'all', labelKey: 'audit.actor.all' },
+  { value: 'user', labelKey: 'audit.actor.user' },
+  { value: 'agent_token', labelKey: 'audit.actor.agent_token' },
 ]
 
-const ACTOR_LABELS: Record<string, string> = {
-  user: '人类',
-  agent_token: 'AI 令牌',
-  system: '系统',
+/** 执行者类型 → 词典 key；未收录的类型原样显示后端值。 */
+const ACTOR_LABEL_KEYS: Record<string, string> = {
+  user: 'audit.actor.user',
+  agent_token: 'audit.actor.agent_token',
+  system: 'audit.actor.system',
 }
 
-/** 后端写入的审计动作名 → 中文说明；未收录的动作原样显示。 */
-const ACTION_LABELS: Record<string, string> = {
-  'auth.login': '登录',
-  'auth.login.totp': '登录（两步验证）',
-  'auth.login.failed': '登录失败',
-  'auth.logout': '退出登录',
-  'auth.totp.enabled': '启用两步验证',
-  'auth.totp.disabled': '关闭两步验证',
-  'auth.totp.failed': '两步验证失败',
-  'agent_token.created': '创建 AI 令牌',
-  'agent_token.updated': '修改 AI 令牌',
-  'agent_token.revoked': '吊销 AI 令牌',
-  'approval.approve': '批准发信',
-  'approval.reject': '驳回发信',
-  'approval.approve_failed': '批准后发信失败',
-  'account.created': '添加邮箱',
-  'account.updated': '修改邮箱',
-  'account.deleted': '删除邮箱',
-  'account.sync_requested': '手动同步',
-  list_accounts: '列出邮箱',
-  search_emails: '搜索邮件',
-  read_email_thread: '读取邮件',
-  organize_emails: '整理邮件',
-  send_email: '发信',
-  create_draft: '创建草稿',
-  list_pending_approvals: '查看待确认发信',
-  'tools/list': '列出工具',
-  'tools/call': '调用工具',
+/** 后端写入的审计动作名 → 词典 key；未收录的动作原样显示。 */
+const ACTION_LABEL_KEYS: Record<string, string> = {
+  'auth.login': 'audit.action.authLogin',
+  'auth.login.totp': 'audit.action.authLoginTotp',
+  'auth.login.failed': 'audit.action.authLoginFailed',
+  'auth.logout': 'audit.action.authLogout',
+  'auth.totp.enabled': 'audit.action.authTotpEnabled',
+  'auth.totp.disabled': 'audit.action.authTotpDisabled',
+  'auth.totp.failed': 'audit.action.authTotpFailed',
+  'agent_token.created': 'audit.action.agentTokenCreated',
+  'agent_token.updated': 'audit.action.agentTokenUpdated',
+  'agent_token.revoked': 'audit.action.agentTokenRevoked',
+  'approval.approve': 'audit.action.approvalApprove',
+  'approval.reject': 'audit.action.approvalReject',
+  'approval.approve_failed': 'audit.action.approvalApproveFailed',
+  'account.created': 'audit.action.accountCreated',
+  'account.updated': 'audit.action.accountUpdated',
+  'account.deleted': 'audit.action.accountDeleted',
+  'account.sync_requested': 'audit.action.accountSyncRequested',
+  list_accounts: 'audit.action.listAccounts',
+  search_emails: 'audit.action.searchEmails',
+  read_email_thread: 'audit.action.readEmailThread',
+  organize_emails: 'audit.action.organizeEmails',
+  send_email: 'audit.action.sendEmail',
+  create_draft: 'audit.action.createDraft',
+  list_pending_approvals: 'audit.action.listPendingApprovals',
+  'tools/list': 'audit.action.toolsList',
+  'tools/call': 'audit.action.toolsCall',
 }
 
 const badgeTone: Record<string, string> = {
@@ -71,22 +73,29 @@ const secondary =
   'inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60'
 
 function describeError(error: unknown): string {
+  // 后端安全拦截：只有 Agent 令牌会命中，正常人类会话不应出现。
+  if (agentErrorKind(error) === 'forbiddenAuditLog') return t('errors.agentForbiddenAuditLog')
   if (error instanceof UnifoldApiError) {
-    if (error.status === 401) return '登录状态已过期，请重新登录。'
-    // 后端安全拦截：只有 Agent 令牌会命中，正常人类会话不应出现。
-    if (error.status === 403) return '当前身份无权查看审计日志，请用管理员账号登录。'
-    if (error.status === 429) return '操作过于频繁，请稍后再试。'
+    if (error.status === 401) return t('errors.invalidCredentials')
+    if (error.status === 403) return t('errors.agentForbiddenAuditLog')
+    if (error.status === 429) return t('errors.rateLimited')
     return error.message
   }
-  return '网络异常，请稍后重试。'
+  return t('errors.network')
 }
 
 function formatTime(ms: number): string {
   return new Date(ms).toLocaleString('zh-CN', { hour12: false })
 }
 
+function actorLabel(actorType: string): string {
+  const key = ACTOR_LABEL_KEYS[actorType]
+  return key ? t(key) : actorType
+}
+
 function actionLabel(action: string): string {
-  return ACTION_LABELS[action] ?? action
+  const key = ACTION_LABEL_KEYS[action]
+  return key ? t(key) : action
 }
 
 /** 从已脱敏的 detail_json 里取令牌名与前缀掩码；取不到就返回 null。 */
@@ -129,7 +138,7 @@ function DetailBlock({ raw }: { raw: string }) {
         className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? '收起参数摘要' : '展开参数摘要'}
+        {open ? t('audit.row.collapseDetail') : t('audit.row.expandDetail')}
       </button>
       {open ? (
         <pre
@@ -153,7 +162,7 @@ function AuditRow({ entry }: { entry: AuditLogEntry }) {
             data-testid="audit-actor"
             className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${badgeTone[entry.actor_type] ?? badgeTone.system}`}
           >
-            {ACTOR_LABELS[entry.actor_type] ?? entry.actor_type}
+            {actorLabel(entry.actor_type)}
           </span>
           <p className="min-w-0 truncate text-sm font-semibold text-slate-900">
             {actionLabel(entry.action)}
@@ -164,11 +173,11 @@ function AuditRow({ entry }: { entry: AuditLogEntry }) {
       </div>
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">执行者：</dt>
+          <dt className="shrink-0 text-slate-400">{t('audit.row.actor')}</dt>
           <dd className="min-w-0 break-all text-slate-600">
             {token ? (
               <>
-                {token.name || '（未命名令牌）'}
+                {token.name || t('audit.row.unnamedToken')}
                 {token.prefix ? <span className="ml-1 font-mono">{`${token.prefix}…`}</span> : null}
               </>
             ) : (
@@ -177,14 +186,14 @@ function AuditRow({ entry }: { entry: AuditLogEntry }) {
           </dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">目标：</dt>
+          <dt className="shrink-0 text-slate-400">{t('audit.row.target')}</dt>
           <dd className="min-w-0 break-all text-slate-600">
             {entry.target_type || '—'}
             {entry.target_id ? <span className="ml-1 font-mono">{entry.target_id}</span> : null}
           </dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">IP 地址：</dt>
+          <dt className="shrink-0 text-slate-400">{t('audit.row.ip')}</dt>
           <dd className="min-w-0 break-all font-mono text-slate-600">{entry.ip_address || '—'}</dd>
         </div>
       </dl>
@@ -229,14 +238,12 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">安全审计日志</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          登录、主密钥备份确认与 AI 令牌的每一次调用都记录在这里；参数摘要已由服务端脱敏，不含令牌明文与邮件正文。
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t('audit.page.title')}</h1>
+        <p className="mt-2 text-sm text-slate-500">{t('audit.page.subtitle')}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="按执行者类型筛选审计日志" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label={t('audit.page.actorFilterLabel')} className="flex flex-wrap gap-2">
           {AUDIT_ACTOR_FILTERS.map((option) => {
             const selected = option.value === actor
             return (
@@ -248,41 +255,41 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
                 className={selected ? tabActive : tabIdle}
                 onClick={() => setActor(option.value)}
               >
-                {option.label}
+                {t(option.labelKey)}
               </button>
             )
           })}
         </div>
         <input
           type="search"
-          aria-label="按动作关键词筛选"
-          placeholder="按动作关键词筛选，如 send_email"
+          aria-label={t('audit.page.keywordLabel')}
+          placeholder={t('audit.page.keywordPlaceholder')}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           className="min-w-56 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none"
         />
       </div>
 
-      {logs.isLoading ? <p className="text-sm text-slate-500">正在加载审计日志…</p> : null}
+      {logs.isLoading ? <p className="text-sm text-slate-500">{t('audit.page.loading')}</p> : null}
 
       {logs.isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           <p>{describeError(logs.error)}</p>
           <button type="button" className={`${secondary} mt-2`} onClick={() => void logs.refetch()}>
-            重试
+            {t('audit.page.retry')}
           </button>
         </div>
       ) : null}
 
       {!logs.isLoading && !logs.isError && all.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">暂无审计记录</p>
-          <p className="mt-1 text-sm text-slate-500">登录、修改安全设置或 AI 调用后会在这里留下记录。</p>
+          <p className="text-sm font-medium text-slate-700">{t('audit.page.emptyTitle')}</p>
+          <p className="mt-1 text-sm text-slate-500">{t('audit.page.emptyHint')}</p>
         </div>
       ) : null}
 
       {!logs.isLoading && !logs.isError && all.length > 0 && visible.length === 0 ? (
-        <p className="text-sm text-slate-500">没有符合当前筛选条件的记录。</p>
+        <p className="text-sm text-slate-500">{t('audit.page.noMatch')}</p>
       ) : null}
 
       <ul className="space-y-3">
