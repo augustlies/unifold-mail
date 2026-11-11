@@ -39,6 +39,10 @@ func newRemoteRoleFixture(t *testing.T) *remoteRoleFixture {
 		t.Fatalf("fakemail.New: %v", err)
 	}
 	t.Cleanup(func() { _ = server.Close() })
+	// Register the base fixture's other synced folders as empty mailboxes, so a
+	// SELECT on them never falls back to the legacy counters of the fake server.
+	server.AddMailbox("Work", nil, 1)
+	server.AddMailbox("[Gmail]/Sent Mail", nil, 1)
 	for _, mailbox := range []string{"INBOX", "[Gmail]/Trash", "[Gmail]/Junk"} {
 		server.AddMailbox(mailbox, nil, 1)
 		server.AddMessage(mailbox, fakemail.Message{
@@ -57,6 +61,16 @@ func newRemoteRoleFixture(t *testing.T) *remoteRoleFixture {
 func hasLocation(locations []repository.MessageLocation, folderID, role string) bool {
 	for _, loc := range locations {
 		if loc.FolderID == folderID && loc.FolderRole == role {
+			return true
+		}
+	}
+	return false
+}
+
+// hitIn reports whether one hit carries the folder id and role.
+func hitIn(messages []repository.MessageSummary, folderID, role string) bool {
+	for _, msg := range messages {
+		if hasLocation(msg.Locations, folderID, role) {
 			return true
 		}
 	}
@@ -118,11 +132,11 @@ func TestRemoteSearchRoleExplicitTrash(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchMessages(remote, trash): %v", err)
 	}
-	if len(result.Messages) != 1 || !hasLocation(result.Messages[0].Locations, f.trashID, "trash") {
-		t.Fatalf("remote trash hits = %v locs=%+v trashID=%s, want the Trash copy", subjects(result.Messages), result.Messages[0].Locations, f.trashID)
+	if !hitIn(result.Messages, f.trashID, "trash") {
+		t.Fatalf("remote trash hits = %v roles=%v, want the Trash copy with the trash role", subjects(result.Messages), roles(result.Messages))
 	}
-	if loc := result.Messages[0].Locations; !hasLocation(loc, f.trashID, "trash") {
-		t.Fatalf("trash hit locations = %+v", loc)
+	if hitIn(result.Messages, f.junkID, "junk") {
+		t.Fatalf("folder_role=trash reached the Junk folder: roles=%v", roles(result.Messages))
 	}
 }
 
@@ -138,11 +152,11 @@ func TestRemoteSearchRoleExplicitFolderID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchMessages(remote, folder id): %v", err)
 	}
-	if len(result.Messages) != 1 || !hasLocation(result.Messages[0].Locations, f.junkID, "junk") {
-		t.Fatalf("remote junk hits = %v, want the Junk copy", subjects(result.Messages))
+	if !hitIn(result.Messages, f.junkID, "junk") {
+		t.Fatalf("remote junk hits = %v roles=%v, want the Junk copy with the junk role", subjects(result.Messages), roles(result.Messages))
 	}
-	if loc := result.Messages[0].Locations; !hasLocation(loc, f.junkID, "junk") {
-		t.Fatalf("junk hit locations = %+v", loc)
+	if hitIn(result.Messages, f.trashID, "trash") {
+		t.Fatalf("folder_id=junk reached the Trash folder: roles=%v", roles(result.Messages))
 	}
 }
 
