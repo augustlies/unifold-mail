@@ -4,7 +4,7 @@ import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
 import { api, useAuthStore } from './auth'
-import { t } from './appI18n'
+import { t, useLocale } from './appI18n'
 import { AccountsPage } from './pages/AccountsPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
@@ -92,9 +92,9 @@ function MasterKeyWarningBanner() {
 
 /** 登录后的主导航：收件箱为默认主视图，其后是邮箱账号与安全设置。 */
 const MAIN_VIEWS = [
-  { id: 'inbox', label: '收件箱' },
-  { id: 'accounts', label: '邮箱账号' },
-  { id: 'security', label: '安全设置' },
+  { id: 'inbox', labelKey: 'nav.inbox' },
+  { id: 'accounts', labelKey: 'nav.accounts' },
+  { id: 'security', labelKey: 'nav.security' },
 ] as const
 
 type MainView = (typeof MAIN_VIEWS)[number]['id']
@@ -110,11 +110,11 @@ function AppShell() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-10">
       <MasterKeyWarningBanner />
-      <nav className="mb-6 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="主导航">
+      <nav className="mb-6 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label={t('nav.mainNav')}>
         {MAIN_VIEWS.map((item) => (
           <button key={item.id} type="button" onClick={() => setView(item.id)} aria-pressed={view === item.id}
             className={view === item.id ? 'rounded-lg bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700' : 'rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50'}>
-            {item.label}
+            {t(item.labelKey)}
           </button>
         ))}
       </nav>
@@ -126,9 +126,11 @@ function AppShell() {
 }
 
 export default function App() {
+  // 以当前语言作 key：切换语言后整棵界面重新挂载并重新取词。
+  const locale = useLocale()
   return (
     <QueryClientProvider client={queryClient}>
-      <AppShell />
+      <AppShell key={locale} />
     </QueryClientProvider>
   )
 }
