@@ -6,6 +6,7 @@ import 'virtual:unifold.css'
 import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
 import { InstallAppButton } from './components/InstallAppButton'
+import { useNewMailNotifications } from './hooks/useNewMailNotifications'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { AccountsPage } from './pages/AccountsPage'
 import { InboxPage } from './pages/InboxPage'
@@ -101,9 +102,16 @@ const MAIN_VIEWS = [
 
 type MainView = (typeof MAIN_VIEWS)[number]['id']
 
+/** 初始主视图取自 URL 的 `?view=`（系统通知点击直达用），非法值回退收件箱。 */
+function initialView(): MainView {
+  const wanted = new URLSearchParams(window.location.search).get('view')
+  return MAIN_VIEWS.find((item) => item.id === wanted)?.id ?? 'inbox'
+}
+
 function AppShell() {
   const { phase, username, totpTicket, beginTotp, authenticate, reset, signOut } = useAuthStore()
-  const [view, setView] = useState<MainView>('inbox')
+  const [view, setView] = useState<MainView>(initialView)
+  const notifications = useNewMailNotifications(api, phase === 'authenticated')
 
   if (phase !== 'authenticated') {
     return <LoginPage client={api} phase={phase} totpTicket={totpTicket} beginTotp={beginTotp} authenticate={authenticate} reset={reset} />
@@ -119,7 +127,9 @@ function AppShell() {
             {t(item.labelKey)}
           </button>
         ))}
-        <div className="ml-auto flex items-center gap-2 pr-1"><InstallAppButton /><LanguageSwitcher client={api} /></div>
+        <div className="ml-auto flex items-center gap-2 pr-1">
+          {notifications.permission === 'default' ? <button type="button" onClick={() => void notifications.requestPermission()} className="rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50">{t('pwa.enableNotifications')}</button> : null}
+          <InstallAppButton /><LanguageSwitcher client={api} /></div>
       </nav>
       {view === 'inbox' ? <InboxPage client={api} /> : null}
       {view === 'accounts' ? <AccountsPage client={api} username={username} onSignOut={signOut} /> : null}
