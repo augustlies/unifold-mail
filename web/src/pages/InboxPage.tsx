@@ -9,6 +9,7 @@ import type {
 import type { InfiniteData } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
+import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
 import { MessageList } from '../components/MessageList'
 import { SearchBar } from '../components/SearchBar'
@@ -38,8 +39,8 @@ const DEFAULT_SELECTION: MailSelection = { accountId: 'all', folderRole: 'inbox'
 function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: string | null }) {
   if (threadId) return <ThreadReader client={client} threadId={threadId} />
   return (
-    <aside aria-label="邮件详情" className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
-      <p>从左侧列表选择一封邮件，即可在这里阅读完整对话。</p>
+    <aside aria-label={t('mail.reader.regionLabel')} className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
+      <p>{t('mail.inbox.selectPrompt')}</p>
     </aside>
   )
 }
@@ -113,7 +114,7 @@ export function InboxPage({ client }: InboxPageProps) {
   >({
     mutationFn: ({ ids, action, targetFolderId }) => {
       if (typeof client.batchAction !== 'function') {
-        return Promise.reject(new Error('批量整理接口不可用'))
+        return Promise.reject(new Error(t('mail.inbox.batchUnavailable')))
       }
       return client.batchAction(ids, action, targetFolderId)
     },
@@ -127,7 +128,7 @@ export function InboxPage({ client }: InboxPageProps) {
     },
     onError: (err, _variables, context) => {
       restoreBatchCache(queryClient, context?.snapshot)
-      setActionError(err.message || '整理操作失败，已恢复原状态。')
+      setActionError(err.message || t('mail.inbox.actionFailed'))
     },
     onSuccess: (_data, { ids, action }) => {
       if (
@@ -181,7 +182,9 @@ export function InboxPage({ client }: InboxPageProps) {
     <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)_20rem]">
       <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
         {accounts.isError ? (
-          <p role="alert" className="px-2 py-1 text-xs text-red-600">邮箱列表加载失败</p>
+          <p role="alert" className="px-2 py-1 text-xs text-red-600">
+            {t('mail.inbox.accountsLoadFailed')}
+          </p>
         ) : null}
         <Sidebar client={client} accounts={list} selection={selection} onSelect={select} />
       </div>
