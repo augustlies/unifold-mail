@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { UnifoldApiError, type HealthPayload } from '@unifold/shared'
+import { UnifoldApiError, type SystemStatusPayload } from '@unifold/shared'
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
@@ -17,7 +17,7 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 })
 
-const HEALTH_KEY = ['system', 'health'] as const
+const STATUS_KEY = ['system', 'status'] as const
 
 /**
  * 主密钥未备份的置顶红色横幅（docs/DECISIONS.md D-06）：在所有界面上常驻，
@@ -26,9 +26,9 @@ const HEALTH_KEY = ['system', 'health'] as const
 function MasterKeyWarningBanner() {
   const queryClient = useQueryClient()
 
-  const health = useQuery({
-    queryKey: HEALTH_KEY,
-    queryFn: () => api.health(),
+  const status = useQuery({
+    queryKey: STATUS_KEY,
+    queryFn: () => api.systemStatus(),
     staleTime: 30_000,
     refetchInterval: 60_000,
     retry: 1,
@@ -37,13 +37,13 @@ function MasterKeyWarningBanner() {
   const ack = useMutation({
     mutationFn: () => api.ackMasterKeyBackup(),
     onSuccess: (payload) => {
-      queryClient.setQueryData<HealthPayload>(HEALTH_KEY, (current) =>
+      queryClient.setQueryData<SystemStatusPayload>(STATUS_KEY, (current) =>
         current ? { ...current, master_key_unbacked_up: payload.master_key_unbacked_up } : current,
       )
     },
   })
 
-  if (!health.data?.master_key_unbacked_up) return null
+  if (!status.data?.master_key_unbacked_up) return null
 
   const failure =
     ack.error instanceof UnifoldApiError && (ack.error.status === 401 || ack.error.status === 403)
@@ -109,6 +109,7 @@ function AppShell() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-10">
+      <MasterKeyWarningBanner />
       <nav className="mb-6 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label="主导航">
         {MAIN_VIEWS.map((item) => (
           <button key={item.id} type="button" onClick={() => setView(item.id)} aria-pressed={view === item.id}
@@ -127,7 +128,6 @@ function AppShell() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <MasterKeyWarningBanner />
       <AppShell />
     </QueryClientProvider>
   )

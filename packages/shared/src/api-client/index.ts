@@ -26,6 +26,7 @@ import {
   BACKUP_SNAPSHOT_PATH, exportBackup as postExportBackup, importBackup as postImportBackup,
   type BackupExportPayload, type BackupExportRequest, type BackupImportPayload, type BackupImportRequest,
 } from './system';
+import type { components } from '../types/openapi';
 import {
   UnifoldTransport,
   type AckBackupPayload, type Account, type AccountList, type AccountPayload,
@@ -75,6 +76,11 @@ export {
   type BackupErrorKind, type BackupExportPayload, type BackupExportRequest, type BackupImportPayload,
   type BackupImportRequest, type BackupPackage, type BackupSnapshotRequest, type SystemTransport,
 } from './system';
+
+type S = components['schemas'];
+
+/** Detailed system status; only a human session may read it (M5-S04). */
+export type SystemStatusPayload = S['SystemStatusPayload'];
 
 /** Fallback name when the snapshot response carries no usable Content-Disposition. */
 const SNAPSHOT_FALLBACK_FILENAME = 'unifold-snapshot.db';
@@ -134,6 +140,11 @@ export class UnifoldClient extends UnifoldTransport {
   // ---- system ----
 
   health(): Promise<HealthPayload> { return this.request<HealthPayload>('/api/v1/system/health', 'GET'); }
+
+  /** Memory, journal mode and master key state; needs a human session. */
+  systemStatus(): Promise<SystemStatusPayload> {
+    return this.request<SystemStatusPayload>('/api/v1/system/status', 'GET');
+  }
 
   ackMasterKeyBackup(): Promise<AckBackupPayload> {
     return this.request<AckBackupPayload>('/api/v1/system/master-key/ack-backup', 'POST');

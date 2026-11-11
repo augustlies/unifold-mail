@@ -52,15 +52,31 @@ func (h *SystemHandler) RegisterPublic(mux *http.ServeMux) {
 	mux.Handle("GET /api/v1/system/health", http.HandlerFunc(h.Health))
 }
 
-// RegisterProtected mounts the endpoints that need an administrator.
+// RegisterProtected mounts the endpoints that need a human session.
 func (h *SystemHandler) RegisterProtected(mux *http.ServeMux, auth *middleware.Authenticator) {
 	mux.Handle("POST /api/v1/system/master-key/ack-backup",
 		auth.Middleware(http.HandlerFunc(h.AckBackup)))
+	mux.Handle("GET /api/v1/system/status",
+		auth.Middleware(http.HandlerFunc(h.Status)))
 }
 
-// Health reports database reachability, process memory and whether the
-// auto-generated master key is still unbacked up.
+// Health is the anonymous liveness probe: it only says the process answers,
+// so memory, journal mode and key state never leak before login.
 func (h *SystemHandler) Health(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	if err := h.DB.Ping(ctx); err != nil {
+		middleware.WriteError(w, http.StatusServiceUnavailable, "DATABASE_UNAVAILABLE",
+			"the database is not reachable")
+		return
+	}
+	middleware.WriteJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+}
+
+// Status reports database reachability, process memory and whether the
+// auto-generated master key is still unbacked up. It needs a human session.
+func (h *SystemHandler) Status(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 

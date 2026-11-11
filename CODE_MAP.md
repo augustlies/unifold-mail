@@ -83,6 +83,7 @@
 - 写 JSON 错误信封 → backend/internal/api/middleware/ratelimit.go : `WriteError`
 - 解析请求体 JSON → backend/internal/api/middleware/ratelimit.go : `DecodeJSON`
 - 处理器错误类型与包装（handlers 包内私有）→ backend/internal/api/handlers/system_handler.go : `apiError`、`fail`、`handle`
+- 匿名存活探针（`GET /api/v1/system/health`，只回 `{status:"ok"}`，数据库不通 503 `DATABASE_UNAVAILABLE`；不含内存/日志模式/主密钥状态）与登录后详细状态（`GET /api/v1/system/status`，`auth.Middleware` 人类会话、不要求管理员，Agent 令牌与匿名均 401；回 `status`/`database`/`alloc_mb`/`sys_mb`/`master_key_unbacked_up`）→ backend/internal/api/handlers/system_handler.go : `SystemHandler.Health`、`SystemHandler.Status`、`NewSystemHandler`、`SystemHandler.RegisterPublic`/`RegisterProtected`
 - 各处理器的领域错误映射 → handlers/message_handler.go : `messageError`；draft_handler.go : `draftError`；action_handler.go : `actionError`；send_handler.go : `sendError`；approval_handler.go : `approvalError`、`queryInt`（可选整数查询参数）
 
 ### 数据库调用
@@ -175,6 +176,7 @@
 - 审批队列与审计日志（仅人类会话）→ packages/shared/src/api-client/agent.ts : `listApprovals`（status/limit/offset，未传不进 query）、`approveApproval`、`rejectApproval`、`listAuditLogs`（limit/offset）；类型 `OutboundApproval`、`ApprovalListItem`、`ApprovalListResult`、`ApprovalStatus`、`AuditLogEntry`、`AuditLogListResult`、`ListApprovalsParams`、`ListAuditLogsParams`；错误判别 `AGENT_ERROR_CODES`、`agentErrorKind`（403 ERR_AGENT_FORBIDDEN_APPROVAL/AUDIT_LOG、409 ERR_APPROVAL_ALREADY_DECIDED、502 ERR_APPROVAL_SEND_FAILED、429 ERR_DAILY_SEND_LIMIT_EXCEEDED → `AgentErrorKind`，供前端选文案）；`UnifoldClient` 上有同名转发方法
 - 备份与恢复（仅人类管理员会话）→ packages/shared/src/api-client/system.ts : `exportBackup`（POST /api/v1/system/backup/export，回 `{filename, package}`）、`importBackup`（POST /import，回 `{imported, skipped, agent_tokens_not_restored}`）、`BACKUP_SNAPSHOT_PATH`（POST 整库快照路径）；类型 `BackupPackage`、`BackupExportRequest`、`BackupExportPayload`、`BackupImportRequest`、`BackupImportPayload`、`BackupSnapshotRequest`、`SystemTransport`；错误判别 `BACKUP_ERROR_CODES`、`backupErrorKind`（ERR_BACKUP_PASSWORD_TOO_SHORT/DECRYPT_FAILED/FORMAT_INVALID/BUSY、INVALID_CREDENTIALS、FORBIDDEN → `BackupErrorKind`）；`UnifoldClient` 上有同名转发方法，另有 `downloadBackupSnapshot(currentPassword)`（POST 快照 + CSRF，回 `{blob, filename}`，文件名取自 `Content-Disposition`，取不到用 `unifold-snapshot.db`，经 `requestBlob` 发送，非 2xx 由其抛 `UnifoldApiError`）
 - 共享类型 → core.ts / mail.ts / m3-actions.ts 中 `export type X = S['X']` 别名（来源：生成的 `src/types/openapi.d.ts`）
+- 登录后系统详细状态（`GET /api/v1/system/status`，人类会话专用）→ packages/shared/src/api-client/index.ts : `UnifoldClient.systemStatus()`、`SystemStatusPayload`（别名定义在 index.ts，不改 core.ts）
 - Web 全局客户端与登录状态 → web/src/auth.ts : `api`、`useAuthStore`、`AuthPhase`
 - Web 实时事件与缓存 → web/src/hooks/useRealtimeEvents.ts : `useRealtimeEvents`、`snapshotBatchCache`、`restoreBatchCache`；realtimeEvents.ts : `handleRealtimeEvent`；batchCache.ts : `applyBatchActionToCache`
 - Web 翻译 → web/src/appI18n.ts : `t`
