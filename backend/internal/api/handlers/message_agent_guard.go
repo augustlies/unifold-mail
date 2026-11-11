@@ -184,6 +184,14 @@ func (s *agentMailScope) audit(action, targetType, targetID string, detail map[s
 	_, _ = auditor.AuditAgentCall(s.r, action, targetType, targetID, detail)
 }
 
+// ErrAgentRemoteSearchForbidden refuses a remote search from an Agent token:
+// the IMAP pass reaches mail the local index does not hold yet, so an Agent may
+// only search the local index, like the MCP search_emails tool.
+var ErrAgentRemoteSearchForbidden = errors.New("agent tokens may only search the local index; remote=true is not allowed")
+
+// ErrCodeAgentRemoteSearchForbidden is the error code of that refusal.
+const ErrCodeAgentRemoteSearchForbidden = "ERR_AGENT_REMOTE_SEARCH_FORBIDDEN"
+
 // deny audits a refused Agent call and maps the scope error to 403.
 func (s *agentMailScope) deny(action, targetType, targetID string, err error) *apiError {
 	var code string
@@ -192,6 +200,8 @@ func (s *agentMailScope) deny(action, targetType, targetID string, err error) *a
 		code = middleware.ErrCodeAgentForbiddenFolder
 	case errors.Is(err, middleware.ErrAgentForbiddenAccount):
 		code = middleware.ErrCodeAgentForbiddenAccount
+	case errors.Is(err, ErrAgentRemoteSearchForbidden):
+		code = ErrCodeAgentRemoteSearchForbidden
 	default:
 		return messageError(err, "could not check the agent token scope")
 	}
