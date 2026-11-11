@@ -235,7 +235,7 @@ func TestAccountIsolationAndCRUD(t *testing.T) {
 	wantErr(t, err, ErrNotFound)
 }
 
-func TestRotateAllAccountDEKs(t *testing.T) {
+func TestRotateMasterKeyAccountDEKs(t *testing.T) {
 	ctx := context.Background()
 	repo := newTestRepo(t)
 	alice := mustUser(t, repo, "alice")
@@ -248,9 +248,9 @@ func TestRotateAllAccountDEKs(t *testing.T) {
 	if _, err := repo.CreateAccount(ctx, alice.ID, sampleAccount(t, oldKEK, "two@126.com")); err != nil {
 		t.Fatalf("CreateAccount 2: %v", err)
 	}
-	rotated, err := repo.RotateAllAccountDEKs(ctx, oldKEK, newKEK)
-	if err != nil || rotated != 2 {
-		t.Fatalf("RotateAllAccountDEKs = %d, %v", rotated, err)
+	rotated, err := repo.RotateMasterKey(ctx, oldKEK, newKEK)
+	if err != nil || rotated.Accounts != 2 {
+		t.Fatalf("RotateMasterKey = %+v, %v", rotated, err)
 	}
 	after, err := repo.GetAccount(ctx, alice.ID, first.ID)
 	if err != nil || after.KeyVersion != 2 {
@@ -263,13 +263,13 @@ func TestRotateAllAccountDEKs(t *testing.T) {
 	if _, err := crypto.OpenCredential(oldKEK, after.EncryptedCredential, after.EncryptedDEK); err == nil {
 		t.Fatal("old KEK must no longer open the rotated DEK")
 	}
-	_, err = repo.RotateAllAccountDEKs(ctx, bytes.Repeat([]byte{9}, crypto.KeySize), newKEK)
+	_, err = repo.RotateMasterKey(ctx, bytes.Repeat([]byte{9}, crypto.KeySize), newKEK)
 	if err == nil {
 		t.Fatal("rotation with a wrong old KEK must fail")
 	}
-	_, err = repo.RotateAllAccountDEKs(ctx, newKEK, newKEK)
+	_, err = repo.RotateMasterKey(ctx, newKEK, newKEK)
 	wantErr(t, err, ErrInvalidArgument)
-	_, err = repo.RotateAllAccountDEKs(ctx, []byte("short"), newKEK)
+	_, err = repo.RotateMasterKey(ctx, []byte("short"), newKEK)
 	wantErr(t, err, ErrInvalidArgument)
 }
 
@@ -290,7 +290,7 @@ func TestRotateIsAtomic(t *testing.T) {
 		`UPDATE email_accounts SET encrypted_dek = 'v1:broken:broken' WHERE id = ?`, bad.ID); err != nil {
 		t.Fatalf("corrupt DEK: %v", err)
 	}
-	if _, err := repo.RotateAllAccountDEKs(ctx, oldKEK, bytes.Repeat([]byte{4}, crypto.KeySize)); err == nil {
+	if _, err := repo.RotateMasterKey(ctx, oldKEK, bytes.Repeat([]byte{4}, crypto.KeySize)); err == nil {
 		t.Fatal("rotation must fail on an unreadable DEK")
 	}
 	first, err := repo.GetAccount(ctx, alice.ID, good.ID)

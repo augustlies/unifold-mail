@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
@@ -9,24 +8,12 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 )
 
-// RotateAllAccountDEKs re-wraps every account DEK under newKEK inside one
-// transaction (docs/BLUEPRINT.md 3.1); credentials are never decrypted. Any
-// unreadable DEK or concurrent change aborts the rotation, so the database is
-// never half-rotated. It is system-wide and therefore not user-scoped.
-func (r *Repository) RotateAllAccountDEKs(ctx context.Context, oldKEK, newKEK []byte) (int, error) {
-	if len(oldKEK) != crypto.KeySize || len(newKEK) != crypto.KeySize {
-		return 0, fmt.Errorf("%w: both KEKs must be %d bytes", ErrInvalidArgument, crypto.KeySize)
-	}
-	if bytes.Equal(oldKEK, newKEK) {
-		return 0, fmt.Errorf("%w: new master key equals the old one", ErrInvalidArgument)
-	}
-
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("repository: begin rotation: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
+// rotateAccountDEKsTx re-wraps every account DEK under newKEK inside tx
+// (docs/BLUEPRINT.md 3.1); credentials are never decrypted. Any unreadable
+// DEK or concurrent change returns an error so the caller rolls back and the
+// database is never half-rotated. Each new wrap is test-opened with newKEK
+// before it is stored. It is system-wide and therefore not user-scoped.
+func rotateAccountDEKsTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte) (int, error) {
 	type wrappedDEK struct{ id, dek string }
 	rows, err := tx.QueryContext(ctx,
 		`SELECT id, encrypted_dek FROM email_accounts ORDER BY id ASC`)
@@ -54,6 +41,9 @@ func (r *Repository) RotateAllAccountDEKs(ctx context.Context, oldKEK, newKEK []
 		if err != nil {
 			return 0, fmt.Errorf("repository: rotate DEK of account %s: %w", item.id, err)
 		}
+		if err := verifySealed(newKEK, rewrapped, nil); err != nil {
+			return 0, fmt.Errorf("repository: verify DEK of account %s: %w", item.id, err)
+		}
 		res, err := tx.ExecContext(ctx, `
 			UPDATE email_accounts SET encrypted_dek = ?, key_version = key_version + 1,
 				updated_at = ?
@@ -62,16 +52,9 @@ func (r *Repository) RotateAllAccountDEKs(ctx context.Context, oldKEK, newKEK []
 		if err != nil {
 			return 0, fmt.Errorf("repository: store rotated DEK: %w", err)
 		}
-		affected, err := res.RowsAffected()
-		if err != nil {
-			return 0, fmt.Errorf("repository: store rotated DEK: %w", err)
+		if err := requireOneRow(res, "account", item.id); err != nil {
+			return 0, err
 		}
-		if affected != 1 {
-			return 0, fmt.Errorf("repository: account %s changed during rotation: %w", item.id, ErrNotFound)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("repository: commit rotation: %w", err)
 	}
 	return len(pending), nil
 }
