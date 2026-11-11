@@ -52,7 +52,10 @@ export function InboxPage({ client }: InboxPageProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [remoteSearch, setRemoteSearch] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(null)
+  // 挂载时读一次 `?thread=`（系统通知点击直达），有值即打开该会话。
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('thread') || null,
+  )
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [actionError, setActionError] = useState<string | null>(null)
   const [, setCacheTick] = useState(0)
