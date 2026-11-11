@@ -60,61 +60,70 @@ unifold/
 | **后端单元测试** | `cd backend && go test -v -race ./...` | 跑通全部 Go 单元测试与竞态检测（含内存假 IMAP/SMTP 测试） |
 | **前端与共享包测试** | `pnpm --filter @unifold/shared test && pnpm --filter @unifold/web test` | 跑通前端与共享包测试 |
 | **全量测试** | `make test` | 依次执行后端与前端全部自动化测试 |
-| **代码静态检查 (Lint)** | `make lint` | 执行 `cd backend && go vet ./...` 与 `pnpm -r typecheck && pnpm -r lint` |
+| **代码静态检查 (Lint)** | `make lint` | 执行 `cd backend && go vet ./...` 加 `@unifold/shared`、`@unifold/web` 的 `typecheck` |
 | **本地开发起服务** | `make dev` | 启动 Go 后端（`:8080`）与 Vite 前端开发服（`:5173`） |
 | **编译单二进制** | `make build` | 编译前端静态资源并通过 `go:embed` 打包进 `backend/bin/unifold` |
 | **主密钥轮换** | `./backend/bin/unifold rotate-master-key --old-key <old> --new-key <new>` | 在不重填邮箱授权码的情况下重包所有 DEK |
 | **Docker 构建与运行** | `docker compose up --build -d` | 在限制 `1 vCPU / 1GB RAM` 条件下启动单容器服务 |
+| **可选集成测试** | `make itest` | 起 GreenMail 容器跑 `-tags integration` 用例，需要 docker，默认 `make test` 不跑 |
 
 ---
 
-## 4. 八条铁律（违反任意一条即视为任务失败）
+## 4. 九条铁律（违反任意一条即视为任务失败）
 
-### 铁律 1：洁净室与依赖协议白名单（License Whitelist）
+### 铁律 1：洁净室与依赖许可白名单（License Whitelist）
 * 本项目从零编写，**严禁复制、参考或改写任何其他邮件客户端或任何 GPL/AGPL/LGPL 项目的代码**。
-* 引入任何第三方 Go module 或 npm package 前，必须核查其 `LICENSE`：**仅允许使用 `MIT`、`Apache-2.0`、`BSD-2-Clause`、`BSD-3-Clause`、`ISC` 协议**（`dompurify` 明确按 `Apache-2.0` 选用；唯一例外见 `docs/DECISIONS.md` D-19：仅 `argparse`、`caniuse-lite`、`@csstools/color-helpers` 三个包名、仅限开发期传递依赖，其协议不因此进入白名单）。严禁引入任何传染性协议或商业受限协议依赖。
+* 第三方依赖许可**只允许 `MIT`、`Apache-2.0`、`BSD-2-Clause`、`BSD-3-Clause`、`ISC`**；`dompurify` 按 `Apache-2.0` 选用；唯一例外是 `docs/DECISIONS.md` D-19 点名的 `argparse`、`caniuse-lite`、`@csstools/color-helpers` 三个包名，仅限开发期传递依赖，协议不进白名单。
+* 新增依赖必须在提交说明里写出包名和协议。
 
-### 铁律 2：1核 1G 资源红线（Resource Hard Limits）
-* 部署目标为 **1 vCPU / 1GB RAM**（GCP `e2-micro`）单容器：
-  * **严禁引入外部重型中间件**（禁止 Redis、Elasticsearch、Meilisearch、PostgreSQL、MySQL、Kafka、RabbitMQ）。
-  * **双连接上限**：每个启用的邮箱账号最多同时维持 **2 条** IMAP 连接（1 条仅对 `INBOX` 做 `IDLE`，1 条 Worker 连接做轮询、拉正文与同步操作）。
-  * **头体分离与流式附件**：`messages` 主表严禁存正文；正文经 `zstd` 压缩后存入 `message_bodies`；`messages_fts` 必须使用 `content=''`（external content）模式；附件必须流式读写（单次请求内存增量 ≤ 4MB）。
-  * 单代码文件（`.go` / `.ts` / `.tsx`）行数不得超过 **350 行**，超限必须按职责拆分。
+### 铁律 2：1核 1G 资源红线与文件拆分约束（Resource & File Size Limits）
+* 部署目标为 **1 vCPU / 1GB RAM**（GCP `e2-micro`）单容器，**严禁引入外部重型中间件**（禁止 Redis、Elasticsearch、Meilisearch、PostgreSQL、MySQL、Kafka、RabbitMQ）。
+* 每个启用的邮箱账号最多同时维持 **2 条** IMAP 连接（1 条仅对 `INBOX` 做 `IDLE`，1 条 Worker 连接做轮询、拉正文与同步操作）。
+* `messages` 主表严禁存正文，正文经 `zstd` 压缩后存入 `message_bodies`；`messages_fts` 必须使用 `content=''`（external content）模式；附件必须流式读写（单次请求内存增量 ≤ 4MB）。
+* 单个 `.go`/`.ts`/`.tsx` 文件（含测试）**≤350 行**；拆分按业务动作命名，禁止 `_part2`、`_2`、`_ext`、`misc`、`common2`、`helper2`、`utils2`；确实拆不开时停下输出 `BLOCKED: 申请 350 行豁免 <路径>（原因）`，由任务卡加一行「350 行豁免：`路径`（原因）」后该文件放宽到 500 行，豁免只认任务卡里这一种写法。
 
 ### 铁律 3：全表 `user_id` 强制隔离（Multi-tenancy Isolation）
 * 数据库所有核心业务表（`email_accounts`, `folders`, `messages`, `message_bodies`, `attachments`, `sync_actions`, `drafts`, `agent_tokens`, `outbound_approvals`, `audit_logs`）**必须包含 `user_id` 列**。
-* `backend/internal/db/repository/` 下所有 CRUD 方法的签名必须以 `(ctx context.Context, userID string, ...)` 开头，且每条 SQL 查询/更新/删除语句必须包含 `WHERE user_id = ?`。严禁编写不带 `user_id` 过滤的业务 SQL。
+* `backend/internal/db/repository/` 下所有 CRUD 方法签名必须以 `(ctx context.Context, userID string, ...)` 开头，且每条查询/更新/删除 SQL 必须包含 `WHERE user_id = ?`。
 
 ### 铁律 4：数据库迁移只加不删（Additive-Only Migrations）
-* 所有 SQLite 迁移脚本放在 `backend/internal/db/migrations/` 下，按 `001_xxx.sql` 顺序编号。
-* 升级迁移**只允许做加法**（`CREATE TABLE`, `ALTER TABLE ADD COLUMN`, `CREATE INDEX`），**严禁删除已有表、严禁删除或破坏 `email_accounts` 中的加密凭据列**，确保任何版本升级都无需用户重填授权码。
+* 所有 SQLite 迁移脚本放在 `backend/internal/db/migrations/` 下并按 `001_xxx.sql` 顺序编号。
+* 升级迁移**只允许做加法**（`CREATE TABLE`, `ALTER TABLE ADD COLUMN`, `CREATE INDEX`），**严禁删除已有表、严禁删除或破坏 `email_accounts` 中的加密凭据列**。
 
 ### 铁律 5：密钥不进仓库，主密钥不进数据卷（Secrets Out of Repo & Data Volume）
-* **严禁将任何密码、私钥、`.master.key`、`.env`、真实邮箱账号或 Token 提交进 Git 仓库**（必须在 `.gitignore` 中拦截）。
-* 主密钥（Master Key / KEK）读取优先级必须严格为：环境变量 `UNIFOLD_MASTER_KEY` > 独立挂载密钥文件（`/run/secrets/unifold_master_key` 或 `/etc/unifold/master.key`）。**严禁将主密钥默认生成在 `./data/.master.key`（即与 SQLite 数据库相同的挂载卷内）**。
+* **严禁将任何密码、私钥、`.master.key`、`.env`、真实邮箱账号或 Token 提交进 Git 仓库**，且必须在 `.gitignore` 中拦截。
+* 主密钥（Master Key / KEK）读取优先级必须严格为环境变量 `UNIFOLD_MASTER_KEY` > 独立挂载密钥文件（`/run/secrets/unifold_master_key` 或 `/etc/unifold/master.key`），**严禁默认生成在 `./data/.master.key`（即与 SQLite 数据库相同的挂载卷内）**。
 
 ### 铁律 6：永不打印或回传凭据（Zero Credential Leakage）
-* **严禁在任何日志（`log` / `slog` / `fmt`）、错误消息或 `audit_logs` 中打印**：明文密码、邮箱授权码、OAuth Token、DEK、Master Key、TOTP Secret、`gy_pat_` 完整令牌或备份密码。
+* **严禁在任何日志（`log` / `slog` / `fmt`）、错误消息或 `audit_logs` 中打印**明文密码、邮箱授权码、OAuth Token、DEK、Master Key、TOTP Secret、`gy_pat_` 完整令牌或备份密码。
 * **严禁在任何 HTTP API 或 MCP 响应中返回** `encrypted_credential`、`encrypted_dek`、`password_hash`、`totp_secret_enc`、`token_hash`（Go struct 必须打上 `json:"-"` 标签）。
 
 ### 铁律 7：每次只做当前任务卡的一个小任务（One Task at a Time）
-* 严格按照 `docs/milestones/M1.md` 至 `M6.md` 的编号顺序推进。
-* 每次会话只聚焦完成当前指定的小任务（例如 `M1-T03`），**严禁跨任务、跨里程碑超前编写无关代码**，也严禁顺手重构未在当前任务卡中列出的模块。
+* 严格按照 `docs/milestones/M1.md` 至 `M6.md` 编号顺序每次只完成当前指定的小任务（如 `M1-T03`），**严禁跨任务、跨里程碑超前编写无关代码或顺手重构未在当前任务卡中列出的模块**。
 
 ### 铁律 8：改完必须跑通测试与静态检查（Test Before Commit）
-* 任何代码修改完成后，必须实际运行对应小任务卡中列出的**验收命令**以及 `go test ./...` / `pnpm typecheck`。测试未全部通过前，严禁标记任务完成或提交代码。
+* 改完必须实际运行任务卡「验收命令」和 `make test`（后端改动另跑 `make lint`），全部退出码 `0` 才能提交；不许为了通过而删测试或加 `skip`（任务卡明确要求的、或与本卡新行为直接矛盾的旧断言按卡改写的除外）。
+
+### 铁律 9：发信一律走审批闸（Mandatory Outbound Approval Gate）
+* 任何会真正发出邮件的新代码路径（HTTP API、MCP、后台任务）都必须经过现有的发信审批判定（`require_send_approval` 为 `1` 时进 `outbound_approvals` 待人工批准；免确认 Token 也要受每日发信上限约束），**严禁新增绕过审批判定或直接调 SMTP 发送的入口**；测试里用内存假 SMTP。
+
+---
+
+## 4A. 复用与类型规矩
+
+* **开工先读 `CODE_MAP.md`**：鉴权、错误返回、JSON 读写、数据库调用、邮件解析/清洗、事件发布等有现成函数的必须复用；新增公共函数（被别的包或别的文件调用的导出函数/组件/类型）必须在 `CODE_MAP.md` 补一行（卡内私有函数不用）。
+* **前后端类型统一**：`web/` 禁止自定义 API 请求/响应/实体类型，一律从 `@unifold/shared` 引用；缺类型按卡在 `packages/shared` 补。
+* 自查脚本和审计会检查本节以及铁律 1、2、8、9。
 
 ---
 
 ## 5. 完成定义（Definition of Done, DoD）
 
-一个里程碑小任务（如 `M1-T04`）只有在同时满足以下 6 项条件时才算「完成」：
-1. 任务卡指定要新建/修改的文件已全部实现，且每个代码文件不超过 350 行；
-2. 编写了对应的自动化测试（单元测试或集成测试），正常路径与异常边界均有覆盖；
-3. 运行该小任务的**验收命令**，退出码为 `0`；
-4. 运行全量 `make test` 与 `make lint` 零报错；
-5. 检查 `git status` 与 `git diff`，确认未混入任何临时密钥文件、测试数据库文件（`*.db`, `*.db-wal`）或未授权的第三方依赖；
-6. 已按规范格式完成一次独立的 Git Commit。
+一个里程碑小任务（如 `M1-T04`）只有在同时满足以下条件时才算「完成」：
+1. 任务卡指定新建/修改的文件已全部实现，并补齐覆盖正常路径与异常边界的自动化测试（纯文档/核对卡除外）；
+2. 逐项核对满足铁律 1～9（重点核查铁律 1、2、8、9）及第 4A 节复用与类型规矩；
+3. 检查 `git status` 与 `git diff`，确认未混入任何临时密钥文件、测试数据库文件（`*.db`, `*.db-wal`）或未授权的第三方依赖；
+4. 已按第 6 节规范格式完成一次独立的 Git Commit。
 
 ---
 
@@ -154,10 +163,3 @@ Signed-off-by: <Name> <email>
    - **建议默认值**：...
    ```
 3. 暂停当前受阻任务并向人类报告，等待人类拍板写入 `docs/DECISIONS.md` 后再继续。
-
-## 防屎山规矩（2026-11-10 起，所有卡适用）
-
-1. **开工先读 `CODE_MAP.md`**（根目录代码地图）。鉴权、错误返回、JSON 读写、数据库调用、邮件解析/清洗、事件发布等已有现成函数的，必须复用，不许另写一份。新增公共函数时，顺手在 `CODE_MAP.md` 对应位置补一行。
-2. **拆分按业务动作命名**：禁止 `_part2`、`_2`、`_ext`、`misc`、`common2`、`helper2`、`utils2` 这类无意义文件名（如 `send_validate.go`、`draft_autosave.ts` 才对）。确实拆不开、硬拆会更乱时，不要乱砍：停下输出 BLOCKED 说明原因，由任务卡加一行「350 行豁免：`路径`（原因）」，该文件放宽到 500 行。
-3. **前后端类型统一**：`web/` 里禁止自定义 API 数据类型（请求、响应、实体的 interface/type），一律从 `@unifold/shared`（`packages/shared`）引用；共享包缺类型，按卡在共享包里补。
-自查脚本和审计会检查以上三条。
