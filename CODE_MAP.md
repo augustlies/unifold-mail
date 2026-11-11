@@ -130,7 +130,7 @@
 - 界面语言下拉框（主导航右侧；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；挂载后 `client.getPreferences()` 与本地偏好不同时以服务端为准调 `setLocalePreference`，用户切换先 `setLocalePreference` 立即生效再 `client.updatePreferences`，失败保留本地选择并就地提示 `language.saveFailed`）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
 
 ### IMAP 引擎
-- 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`
+- 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`；重连补同步 + 15 分钟兜底：IDLE 断线重连后（非首次连上）`SELECT INBOX` 成功即调一次 `notifyNewMail`，periodic_resync.go : `PeriodicResyncInterval`（15 分钟）、`ConnManagerOptions.ResyncInterval`（0 取默认、负数关闭），私有 `runPeriodicResync` 定时走同一条 `OnNewMail` 链路，Close 或 auth_error 后退出
 - 同步 → sync_worker.go : `NewSyncWorker`、`SyncWorker.SyncAccount`、`SyncInitialFolder`；condstore.go : `SyncFolderIncremental`；body_backfill.go : `BackfillRecentBodies`
 - 文件夹分类 → folders.go : `ClassifyFolder`、`ClassifyListData`
 - 动作执行与 MOVE 回落 → action_executor.go : `NewActionExecutor`、`RunPendingActions`；move_fallback.go : `MoveMessagesWithFallback`

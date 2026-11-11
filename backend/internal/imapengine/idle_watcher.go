@@ -26,11 +26,12 @@ const (
 func (m *AccountConnManager) runIdleWatcher() {
 	backoff := NewBackoffWith(m.opts.Backoff.base, m.opts.Backoff.max,
 		m.opts.Backoff.factor, m.opts.Backoff.jitter)
+	reconnect := false // set after the first SELECT INBOX; only this goroutine touches it
 	for {
 		if m.stopping() || m.AuthFailed() {
 			return
 		}
-		wait, err := m.watchInbox(backoff)
+		wait, err := m.watchInbox(backoff, &reconnect)
 		if m.stopping() {
 			return
 		}
@@ -55,8 +56,9 @@ func (m *AccountConnManager) runIdleWatcher() {
 // watchInbox opens slot 1, selects INBOX and idles until the connection dies or
 // the manager stops. A nil error means the server does not support IDLE. The
 // backoff is reset only after an IDLE cycle completes or survives past
-// IdleStableWindow without dropping.
-func (m *AccountConnManager) watchInbox(backoff *Backoff) (time.Duration, error) {
+// IdleStableWindow without dropping. Every successful SELECT after the first
+// one triggers a resync, covering mail delivered while the connection was down.
+func (m *AccountConnManager) watchInbox(backoff *Backoff, reconnect *bool) (time.Duration, error) {
 	ctx, cancel := m.stopContext(m.opts.DialTimeout)
 	client, err := m.dial(ctx)
 	if err != nil {
@@ -76,6 +78,11 @@ func (m *AccountConnManager) watchInbox(backoff *Backoff) (time.Duration, error)
 	if err != nil {
 		return 0, err
 	}
+	if *reconnect {
+		// Mail that arrived while slot 1 was down raised no EXISTS: sync now.
+		m.notifyNewMail()
+	}
+	*reconnect = true
 
 	for {
 		if m.stopping() {
