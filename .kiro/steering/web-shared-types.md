@@ -11,6 +11,6 @@ fileMatchPattern: 'web/**/*.{ts,tsx}'
 
 #[[file:packages/shared/src/api-client/index.ts]]
 
-规矩原文见 `AGENTS.md`「防屎山规矩」第 3 条：
+规矩原文见 `AGENTS.md`「4A. 复用与类型规矩」第 2 条：
 
 #[[file:AGENTS.md]]
