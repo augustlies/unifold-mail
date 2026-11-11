@@ -68,7 +68,7 @@ afterEach(() => {
 })
 
 describe('SecuritySettingsPage 安全中心子导航', () => {
-  it('默认渲染四个标签并停在「两步验证」，其余面板惰性不挂载', async () => {
+  it('默认渲染五个标签并停在「两步验证」，其余面板惰性不挂载', async () => {
     const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
     renderPage(server.client)
 
@@ -78,6 +78,7 @@ describe('SecuritySettingsPage 安全中心子导航', () => {
       'AI 令牌管理',
       '发信待确认审批',
       '安全审计日志',
+      '备份与恢复',
     ])
     expect(tab('两步验证 (TOTP)').getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('tabpanel')).toBeTruthy()
@@ -87,6 +88,7 @@ describe('SecuritySettingsPage 安全中心子导航', () => {
     expect(screen.queryByTestId('security-panel-tokens')).toBeNull()
     expect(screen.queryByTestId('security-panel-approvals')).toBeNull()
     expect(screen.queryByTestId('security-panel-audit')).toBeNull()
+    expect(screen.queryByTestId('security-panel-backup')).toBeNull()
     expect(server.calls).toEqual([PENDING_BANNER])
   })
 

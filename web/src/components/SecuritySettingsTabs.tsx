@@ -3,15 +3,17 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AgentTokensPage } from '../pages/AgentTokensPage'
 import { ApprovalsPage } from '../pages/ApprovalsPage'
 import { AuditLogsPage } from '../pages/AuditLogsPage'
+import { BackupRestorePage } from '../pages/BackupRestorePage'
 
-/** 安全中心子导航的四个面板；`totp` 面板由宿主页面通过 `totpPanel` 注入。 */
-export type SecurityTabId = 'totp' | 'tokens' | 'approvals' | 'audit'
+/** 安全中心子导航的五个面板；`totp` 面板由宿主页面通过 `totpPanel` 注入。 */
+export type SecurityTabId = 'totp' | 'tokens' | 'approvals' | 'audit' | 'backup'
 
 export const SECURITY_TABS: ReadonlyArray<{ id: SecurityTabId; label: string }> = [
   { id: 'totp', label: '两步验证 (TOTP)' },
   { id: 'tokens', label: 'AI 令牌管理' },
   { id: 'approvals', label: '发信待确认审批' },
   { id: 'audit', label: '安全审计日志' },
+  { id: 'backup', label: '备份与恢复' },
 ]
 
 /** 当前标签写在 URL query 的 `tab` 参数上，支持直达与刷新保持。 */
@@ -44,7 +46,7 @@ export interface SecuritySettingsTabsProps {
 }
 
 /**
- * 安全中心子导航容器：四个面板惰性渲染（切到才挂载，避免一次性发起四组请求），
+ * 安全中心子导航容器：五个面板惰性渲染（切到才挂载，避免一次性发起多组请求），
  * 标签切换支持键盘左右/Home/End，并同步到 URL query。
  */
 export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabsProps) {
@@ -129,6 +131,7 @@ export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabs
       {visited.has('tokens') ? panel('tokens', <AgentTokensPage client={client} />) : null}
       {visited.has('approvals') ? panel('approvals', <ApprovalsPage client={client} />) : null}
       {visited.has('audit') ? panel('audit', <AuditLogsPage client={client} />) : null}
+      {visited.has('backup') ? panel('backup', <BackupRestorePage client={client} />) : null}
     </div>
   )
 }
