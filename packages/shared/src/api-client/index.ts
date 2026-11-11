@@ -24,8 +24,10 @@ import {
   getApproval as fetchApproval, type ApprovalDetail,
 } from './agent';
 import {
-  BACKUP_SNAPSHOT_PATH, exportBackup as postExportBackup, importBackup as postImportBackup,
+  BACKUP_SNAPSHOT_PATH, exportBackup as postExportBackup, getPreferences as fetchPreferences,
+  importBackup as postImportBackup, updatePreferences as patchPreferences,
   type BackupExportPayload, type BackupExportRequest, type BackupImportPayload, type BackupImportRequest,
+  type Preferences, type UpdatePreferencesRequest,
 } from './system';
 import type { components } from '../types/openapi';
 import {
@@ -74,9 +76,10 @@ export {
   getApproval, type ApprovalDetail,
 } from './agent';
 export {
-  BACKUP_ERROR_CODES, BACKUP_SNAPSHOT_PATH, backupErrorKind, exportBackup, importBackup,
+  BACKUP_ERROR_CODES, BACKUP_SNAPSHOT_PATH, backupErrorKind, exportBackup, getPreferences, importBackup, updatePreferences,
   type BackupErrorKind, type BackupExportPayload, type BackupExportRequest, type BackupImportPayload,
-  type BackupImportRequest, type BackupPackage, type BackupSnapshotRequest, type SystemTransport,
+  type BackupImportRequest, type BackupPackage, type BackupSnapshotRequest, type Preferences,
+  type SystemTransport, type UpdatePreferencesRequest,
 } from './system';
 
 type S = components['schemas'];
@@ -151,6 +154,11 @@ export class UnifoldClient extends UnifoldTransport {
   ackMasterKeyBackup(): Promise<AckBackupPayload> {
     return this.request<AckBackupPayload>('/api/v1/system/master-key/ack-backup', 'POST');
   }
+
+  /** Caller's own interface preferences (`locale`); human session only. */
+  getPreferences(): Promise<Preferences> { return fetchPreferences(this); }
+  /** Updates the caller's interface preferences (`system` | `zh-CN` | `en-US`). */
+  updatePreferences(input: UpdatePreferencesRequest): Promise<Preferences> { return patchPreferences(this, input); }
 
   // ---- backup & restore (M5, human admin session only) ----
   /** Encrypted config transfer package; checks the current login password first. */

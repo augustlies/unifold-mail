@@ -198,6 +198,27 @@ paths:
         '409': {description: 并发冲突（ERR_BACKUP_BUSY 的冲突语义，正常路径不会返回）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {description: 另一个备份操作进行中（ERR_BACKUP_BUSY）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '503': {description: 快照不可用（ERR_SNAPSHOT_UNAVAILABLE）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/preferences:
+    get:
+      tags: [system]
+      operationId: getPreferences
+      summary: 读取当前登录用户的界面语言偏好（需人类会话，不要求管理员）
+      responses:
+        '200': {description: 当前用户的界面偏好, content: {application/json: {schema: {$ref: '#/components/schemas/PreferencesEnvelope'}}}}
+        '401': {description: 未登录或使用了 Agent 令牌（UNAUTHORIZED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    patch:
+      tags: [system]
+      operationId: updatePreferences
+      summary: 更新当前登录用户的界面语言偏好（system / zh-CN / en-US）
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdatePreferencesRequest'}}}}
+      responses:
+        '200': {description: 更新后的界面偏好, content: {application/json: {schema: {$ref: '#/components/schemas/PreferencesEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或语言取值不在允许列表内（ERR_INVALID_LOCALE）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录或使用了 Agent 令牌（UNAUTHORIZED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/accounts/autodiscover:
     post:
       tags: [accounts]
@@ -1018,3 +1039,16 @@ components:
         skipped: {type: array, items: {type: string}, description: 因当前用户下已存在而跳过的邮箱地址}
         agent_tokens_not_restored: {type: integer, minimum: 0, description: 包内 AI 令牌数；令牌不恢复，需在新机器重新签发}
     BackupImportEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/BackupImportPayload'}, error: {type: "null"}}}
+    Preferences:
+      type: object
+      additionalProperties: false
+      required: [locale]
+      properties:
+        locale: {type: string, enum: [system, zh-CN, en-US], description: 界面语言偏好（system 表示跟随浏览器语言）}
+    UpdatePreferencesRequest:
+      type: object
+      additionalProperties: false
+      required: [locale]
+      properties:
+        locale: {type: string, enum: [system, zh-CN, en-US], description: 目标界面语言偏好}
+    PreferencesEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/Preferences'}, error: {type: "null"}}}
