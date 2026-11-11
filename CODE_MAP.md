@@ -144,7 +144,7 @@
 - 运行时聚合（API 层调用入口）→ backend/internal/api/runtime_mail.go : `runtimeMailServices`（`SyncAccount`、`EnsureMessageBody`、`StreamAttachment`、`SearchRemote` 等）；IDLE 触发的后台同步成功后经私有 `publishNewMail` 发 `message.new`（`data: {"source":"idle"}`，不含邮件内容；`events` 字段由 router.go 设为 `opts.Events`，nil 不发，同步失败不发）
 
 ### SMTP 引擎与搜索
-- 发信 → backend/internal/smtpengine/sender.go : `NewSender`、`Sender.SendEmail`、`SendRequest`、`SendResult`
+- 发信 → backend/internal/smtpengine/sender.go : `NewSender`、`Sender.SendEmail`、`SendRequest`、`SendResult`（投递成功后标已回复失败为非致命，见 `SendResult.AnsweredMarkFailed`）
 - Agent 发信核心（人工确认入队 / 免确认每日上限，HTTP 与 MCP 共用）→ backend/internal/api/handlers/agent_send.go : `NewAgentSendService`、`AgentSendService.DispatchAgentSend`、`AgentSendService.InterceptSend`、`AgentSendParams`、`AgentSendResult`、`DailySendLimitError`、`ErrDailySendLimitExceeded`
 - Agent 发信正文一致性校验与纯文本派生（仅传 HTML 时用 `SanitizeHTMLToText` 派生 `BodyText`，双正文按 `strings.Fields` 比较可见文本不一致拒发并记 `rejected_body_mismatch` 审计）→ backend/internal/api/handlers/agent_send_body.go : `ErrBodyMismatch`、`ErrCodeBodyMismatch`（包内私有 `approvalVisibleText`、`bodiesDiffer`、`normalizeAgentBody`）
 - 发信请求转换与已发送副本（handlers 包内私有）→ backend/internal/api/handlers/send_handler.go : `toEngineRequest`、`storeSentCopy`、`writeDailyLimitError`
