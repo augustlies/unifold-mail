@@ -108,6 +108,28 @@ describe('@unifold/shared/i18n catalogs', () => {
     expect(enUS.pwa.approvalTitle).toBeTruthy();
   });
 
+  it('carries tokens / approvals / audit / securityTabs groups for the security center', () => {
+    expect(Object.keys(zhCN)).toEqual(
+      expect.arrayContaining(['tokens', 'approvals', 'audit', 'securityTabs']),
+    );
+    expect(Object.keys(zhCN.approvals.status).sort()).toEqual(
+      ['approved_sent', 'auto_sent', 'failed', 'pending', 'rejected'],
+    );
+    expect(zhCN.approvals.status.pending).toBe('待确认');
+    expect(Object.keys(zhCN.audit.actor).sort()).toEqual(['agent_token', 'all', 'system', 'user']);
+    expect(Object.keys(zhCN.tokens.permission)).toEqual(
+      expect.arrayContaining(['read', 'organize', 'send']),
+    );
+    expect(Object.keys(zhCN.securityTabs).sort()).toEqual(
+      ['approvals', 'audit', 'backup', 'label', 'tokens', 'totp'],
+    );
+    expect(zhCN.securityTabs.backup).toBe('备份与恢复');
+    // Action keys must not contain i18n key separators.
+    for (const key of Object.keys(zhCN.audit.action)) expect(key).toMatch(/^[a-zA-Z]+$/);
+    // MCP config JSON keys and endpoint paths are not UI text.
+    expect(JSON.stringify(zhCN.tokens.mcp)).not.toContain('mcpServers');
+  });
+
   it('validator catches missing keys, empty leaves and mismatched {{var}} placeholders', () => {
     expect(() =>
       validateCatalogPair(
