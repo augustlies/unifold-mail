@@ -10,14 +10,16 @@ RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 
 # 只复制清单文件，依赖层可以在源码变化时复用缓存
 COPY pnpm-workspace.yaml ./
+COPY pnpm-lock.yaml ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/shared/tsconfig.json packages/shared/
 COPY web/package.json web/
-RUN pnpm install --no-frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 COPY packages/shared/src packages/shared/src
 COPY web/src web/src
 COPY web/vite.config.ts web/
+COPY web/public web/public
 RUN pnpm --filter @unifold/web build
 
 # ---------- Stage 2：CGO_ENABLED=0 静态编译单二进制 ----------
