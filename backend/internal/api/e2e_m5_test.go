@@ -208,9 +208,15 @@ func m5AssertBackupAudit(t *testing.T, env *m2Env, actions ...string) {
 	for _, row := range rows {
 		seen[row.Action] = true
 		raw, _ := json.Marshal(row)
-		for _, secret := range []string{m5BackupPassword, m2AdminPassword, m2MailboxSecret} {
-			if strings.Contains(string(raw), secret) || strings.Contains(row.DetailJSON, secret) {
-				t.Fatalf("audit row %s leaks a secret: %s", row.Action, raw)
+		secrets := []struct{ kind, value string }{
+			{"backup password", m5BackupPassword},
+			{"login password", m2AdminPassword},
+			{"mailbox credential", m2MailboxSecret},
+		}
+		for _, secret := range secrets {
+			if strings.Contains(string(raw), secret.value) || strings.Contains(row.DetailJSON, secret.value) {
+				// Name only the action and the kind of secret; never echo the row.
+				t.Fatalf("audit row %s leaks the %s", row.Action, secret.kind)
 			}
 		}
 	}
