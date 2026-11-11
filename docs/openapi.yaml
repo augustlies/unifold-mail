@@ -122,6 +122,62 @@ paths:
         '200': {description: 确认已记录, content: {application/json: {schema: {$ref: '#/components/schemas/AckBackupEnvelope'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+  /api/v1/system/backup/export:
+    post:
+      tags: [system]
+      operationId: exportBackup
+      summary: 校验当前登录密码后，用备份密码（Argon2id + AES-256-GCM）加密导出跨机器配置迁移包
+      description: |
+        仅限人类管理员会话（Agent 令牌不是会话，返回 401 UNAUTHORIZED）；非管理员返回 403 FORBIDDEN。
+        当前登录密码错误返回 401 INVALID_CREDENTIALS；备份密码不足 8 个字符返回 400 ERR_BACKUP_PASSWORD_TOO_SHORT；
+        请求体不是合法 JSON 返回 400 INVALID_REQUEST。同一时刻只允许一个备份操作（导出/导入/快照），
+        忙时返回 429 ERR_BACKUP_BUSY（短时限流为 429 RATE_LIMITED）；组装或加密失败返回 500 ERR_BACKUP_EXPORT_FAILED。
+        包内含用本机主密钥解开后的邮箱授权码（仅由备份密码保护）、文件夹设置与 AI 令牌元数据，不含令牌哈希与主密钥。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BackupExportRequest'}}}}
+      responses:
+        '200': {description: 已加密的备份包与建议文件名, content: {application/json: {schema: {$ref: '#/components/schemas/BackupExportEnvelope'}}}}
+        '400': {description: 请求不合法（INVALID_REQUEST）或备份密码过短（ERR_BACKUP_PASSWORD_TOO_SHORT）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或当前登录密码错误（INVALID_CREDENTIALS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: 非管理员（FORBIDDEN）或 Cookie 会话缺少/错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {description: 另一个备份操作进行中（ERR_BACKUP_BUSY）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/system/backup/import:
+    post:
+      tags: [system]
+      operationId: importBackup
+      summary: 用备份密码解开配置迁移包，并用本机主密钥为每个邮箱重新生成 DEK 入库
+      description: |
+        仅限人类管理员会话（Agent 令牌返回 401 UNAUTHORIZED）；非管理员返回 403 FORBIDDEN。请求体上限 1MB，超限返回 413 PAYLOAD_TOO_LARGE。
+        备份密码不足 8 个字符返回 400 ERR_BACKUP_PASSWORD_TOO_SHORT；密码错误或包被篡改返回 400 ERR_BACKUP_DECRYPT_FAILED；
+        不是合法备份包返回 400 ERR_BACKUP_FORMAT_INVALID；请求体不是合法 JSON 返回 400 INVALID_REQUEST。
+        忙时返回 429 ERR_BACKUP_BUSY；写库失败返回 500 ERR_BACKUP_IMPORT_FAILED。
+        当前用户下已存在的同邮箱地址跳过并列入 skipped；AI 令牌不恢复，只计数，需在新机器重新签发。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BackupImportRequest'}}}}
+      responses:
+        '200': {description: 恢复结果计数, content: {application/json: {schema: {$ref: '#/components/schemas/BackupImportEnvelope'}}}}
+        '400': {description: INVALID_REQUEST、ERR_BACKUP_PASSWORD_TOO_SHORT、ERR_BACKUP_DECRYPT_FAILED 或 ERR_BACKUP_FORMAT_INVALID, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: 非管理员（FORBIDDEN）或 Cookie 会话缺少/错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '413': {description: 请求体超过 1MB（PAYLOAD_TOO_LARGE）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {description: 另一个备份操作进行中（ERR_BACKUP_BUSY）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/system/backup/snapshot:
+    get:
+      tags: [system]
+      operationId: downloadBackupSnapshot
+      summary: 流式下载整库 SQLite 一致性快照（VACUUM INTO），不含主密钥
+      description: |
+        GET 以便浏览器 `<a href download>` 携带会话 Cookie 直接下载。仅限人类管理员会话（Agent 令牌返回 401 UNAUTHORIZED）；
+        非管理员返回 403 FORBIDDEN。服务端未配置快照或为内存库时返回 503 ERR_SNAPSHOT_UNAVAILABLE；
+        与导出/导入共用并发锁，忙时返回 429 ERR_BACKUP_BUSY；生成快照失败返回 500 ERR_SNAPSHOT_FAILED。
+        快照中的邮箱授权码仍由主密钥加密，恢复时必须另行提供主密钥。
+        响应头带 `Content-Disposition: attachment; filename="unifold-snapshot-<YYYYMMDD-HHMMSS>.db"`、`Cache-Control: no-store` 与 `Content-Length`。
+      responses:
+        '200': {description: SQLite 数据库文件二进制流, content: {application/vnd.sqlite3: {schema: {type: string, format: binary}}}}
+        '401': {description: 未登录（UNAUTHORIZED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: 非管理员（FORBIDDEN）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {description: 另一个备份操作进行中（ERR_BACKUP_BUSY）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '503': {description: 快照不可用（ERR_SNAPSHOT_UNAVAILABLE）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/accounts/autodiscover:
     post:
       tags: [accounts]
@@ -864,3 +920,41 @@ components:
         created_at: {type: integer, format: int64, description: Unix 毫秒}
     AuditLogList: {type: object, required: [audit_logs, limit, offset], properties: {audit_logs: {type: array, items: {$ref: '#/components/schemas/AuditLogEntry'}}, limit: {type: integer, description: 实际生效的页大小}, offset: {type: integer}}}
     AuditLogListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AuditLogList'}, error: {type: "null"}}}
+    BackupPackage:
+      type: object
+      additionalProperties: false
+      description: 配置迁移包外层（导出文件内容）；format 同时作为 GCM 附加数据绑定密文
+      required: [format, kdf, salt, nonce, ciphertext]
+      properties:
+        format: {type: string, const: unifold-backup-v1}
+        kdf: {type: string, const: argon2id}
+        salt: {type: string, description: 标准 Base64 的 Argon2id 盐}
+        nonce: {type: string, description: 标准 Base64 的 AES-256-GCM nonce}
+        ciphertext: {type: string, description: 标准 Base64 的 AES-256-GCM 密文（含认证标签）}
+    BackupExportRequest:
+      type: object
+      required: [current_password, backup_password]
+      properties:
+        current_password: {type: string, description: 当前登录密码，校验通过才导出}
+        backup_password: {type: string, minLength: 8, description: 备份密码（至少 8 个字符，按 Unicode 字符计），绝不写入日志或审计}
+    BackupExportPayload:
+      type: object
+      required: [filename, package]
+      properties:
+        filename: {type: string, description: '建议文件名，如 unifold-config-20261111.unifold.enc'}
+        package: {$ref: '#/components/schemas/BackupPackage'}
+    BackupExportEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/BackupExportPayload'}, error: {type: "null"}}}
+    BackupImportRequest:
+      type: object
+      required: [backup_password, package]
+      properties:
+        backup_password: {type: string, minLength: 8, description: 导出时设置的备份密码}
+        package: {$ref: '#/components/schemas/BackupPackage'}
+    BackupImportPayload:
+      type: object
+      required: [imported, skipped, agent_tokens_not_restored]
+      properties:
+        imported: {type: integer, minimum: 0, description: 新恢复的邮箱账号数}
+        skipped: {type: array, items: {type: string}, description: 因当前用户下已存在而跳过的邮箱地址}
+        agent_tokens_not_restored: {type: integer, minimum: 0, description: 包内 AI 令牌数；令牌不恢复，需在新机器重新签发}
+    BackupImportEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/BackupImportPayload'}, error: {type: "null"}}}
