@@ -27,7 +27,7 @@ import {
   type BackupExportPayload, type BackupExportRequest, type BackupImportPayload, type BackupImportRequest,
 } from './system';
 import {
-  UnifoldApiError, UnifoldTransport, readEnvelope,
+  UnifoldTransport,
   type AckBackupPayload, type Account, type AccountList, type AccountPayload,
   type ConnectionRequest, type CreateAccountRequest, type DeletedPayload,
   type DiscoveryConfig, type DiscoveryPayload, type FolderOptionsRequest,
@@ -150,17 +150,9 @@ export class UnifoldClient extends UnifoldTransport {
    * only sent, never stored.
    */
   async downloadBackupSnapshot(currentPassword: string): Promise<{ blob: Blob; filename: string }> {
-    const res = await this.send(BACKUP_SNAPSHOT_PATH, 'POST', { current_password: currentPassword });
-    if (!res.ok) {
-      const envelope = await readEnvelope<never>(res);
-      if (res.status === 401) this.onUnauthorized?.();
-      throw new UnifoldApiError(
-        envelope.error?.code ?? `HTTP_${res.status}`,
-        envelope.error?.message ?? `request failed with status ${res.status}`,
-        res.status,
-      );
-    }
-    return { blob: await res.blob(), filename: snapshotFilename(res.headers.get('Content-Disposition')) };
+    const { blob, headers } = await this.requestBlob(
+      BACKUP_SNAPSHOT_PATH, 'POST', { current_password: currentPassword });
+    return { blob, filename: snapshotFilename(headers.get('Content-Disposition')) };
   }
 
   // ---- accounts ----

@@ -160,14 +160,7 @@ export class UnifoldTransport {
       await this.rotateTokens();
       return this.request<T>(path, method, body, false);
     }
-    if (!res.ok || envelope.error) {
-      if (res.status === 401) this.onUnauthorized?.();
-      throw new UnifoldApiError(
-        envelope.error?.code ?? `HTTP_${res.status}`,
-        envelope.error?.message ?? `request failed with status ${res.status}`,
-        res.status,
-      );
-    }
+    if (!res.ok || envelope.error) throw this.failure(res, envelope);
     if (envelope.data === undefined || envelope.data === null) {
       throw new UnifoldApiError('EMPTY_RESPONSE', `empty response from ${path}`, res.status);
     }
@@ -177,20 +170,25 @@ export class UnifoldTransport {
   /**
    * Like `request`, but for endpoints that answer with a binary body (the
    * whole-database snapshot). A non-2xx answer is still a JSON envelope, so the
-   * error decoding is shared with `request` instead of being duplicated.
+   * error decoding is shared with `request` (via `failure`). Headers are
+   * returned so callers can read e.g. Content-Disposition.
    */
-  protected async requestBlob(path: string, method: HttpMethod, body?: unknown): Promise<Blob> {
+  protected async requestBlob(
+    path: string, method: HttpMethod, body?: unknown,
+  ): Promise<{ blob: Blob; headers: Headers }> {
     const res = await this.send(path, method, body);
-    if (!res.ok) {
-      const envelope = await readEnvelope<never>(res);
-      if (res.status === 401) this.onUnauthorized?.();
-      throw new UnifoldApiError(
-        envelope.error?.code ?? `HTTP_${res.status}`,
-        envelope.error?.message ?? `request failed with status ${res.status}`,
-        res.status,
-      );
-    }
-    return res.blob();
+    if (!res.ok) throw this.failure(res, await readEnvelope<never>(res));
+    return { blob: await res.blob(), headers: res.headers };
+  }
+
+  /** The one place a failed answer becomes an UnifoldApiError (401 also fires onUnauthorized). */
+  private failure(res: Response, envelope: Envelope<unknown>): UnifoldApiError {
+    if (res.status === 401) this.onUnauthorized?.();
+    return new UnifoldApiError(
+      envelope.error?.code ?? `HTTP_${res.status}`,
+      envelope.error?.message ?? `request failed with status ${res.status}`,
+      res.status,
+    );
   }
 
   protected rotateTokens(): Promise<SessionPayload> {

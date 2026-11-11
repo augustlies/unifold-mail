@@ -157,6 +157,23 @@ describe('downloadBackupSnapshot', () => {
     expect(backupErrorKind(err)).toBe('invalidCredentials');
   });
 
+  it('decodes failures through the same path as JSON requests (401 fires onUnauthorized, no blob read)', async () => {
+    const envelope = { data: null, error: { code: 'INVALID_CREDENTIALS', message: 'invalid password' } };
+    const onUnauthorized = vi.fn();
+    const blob = vi.fn();
+    const calls = vi.fn<typeof fetch>(async () =>
+      ({ ...jsonResponse(envelope, 401), headers: new Headers(), blob } as unknown as Response));
+    const client = new UnifoldClient({ fetch: calls, csrfToken: 'csrf-1', onUnauthorized });
+
+    const snapErr = await client.downloadBackupSnapshot('wrong-pw').catch((e) => e);
+    const jsonErr = await client.exportBackup({ current_password: 'wrong-pw', backup_password: 'backup-pw-8' })
+      .catch((e) => e);
+
+    expect(blob).not.toHaveBeenCalled();
+    expect(onUnauthorized).toHaveBeenCalledTimes(2);
+    expect([snapErr.code, snapErr.message, snapErr.status]).toEqual([jsonErr.code, jsonErr.message, jsonErr.status]);
+  });
+
   it('maps a busy snapshot to ERR_BACKUP_BUSY and a missing one to HTTP_503', async () => {
     const busy = vi.fn<typeof fetch>(async () => jsonResponse(
       { data: null, error: { code: 'ERR_BACKUP_BUSY', message: 'busy' } }, 429));
