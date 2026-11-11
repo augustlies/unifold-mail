@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SecuritySettingsTabs } from '../components/SecuritySettingsTabs'
 import { BACKUP_SEPARATION_GUIDE, BackupRestorePage } from './BackupRestorePage'
 
-type Reply = { status: number; body: unknown }
+type Reply = { status: number; body: unknown; blob?: Blob; headers?: Record<string, string> }
 
 const ok = (data: unknown): Reply => ({ status: 200, body: { data, error: null } })
 
@@ -23,6 +23,9 @@ function fakeServer(routes: Record<string, Reply[]> = {}) {
     const queue = routes[key]
     if (!queue || queue.length === 0) throw new Error(`unexpected request ${key}`)
     const reply = (queue.length > 1 ? queue.shift() : queue[0]) as Reply
+    if (reply.blob) {
+      return new Response(reply.blob, { status: reply.status, headers: reply.headers })
+    }
     return new Response(JSON.stringify(reply.body), {
       status: reply.status,
       headers: { 'Content-Type': 'application/json' },
@@ -88,29 +91,82 @@ describe('BackupRestorePage 备份与恢复页', () => {
 
     expect(screen.getByRole('heading', { name: '导出配置迁移包' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: '导入配置迁移包' })).toBeTruthy()
-    expect(screen.getByLabelText('当前登录密码')).toBeTruthy()
+    expect(screen.getByLabelText('登录密码（再次确认）')).toBeTruthy()
     expect(screen.getByLabelText('备份包文件')).toBeTruthy()
   })
 
-  it('「下载整库快照」链接指向快照接口且带 download 属性', () => {
+  it('快照区是密码表单，不再有直接指向快照接口的链接', () => {
     const server = fakeServer()
     renderPage(server.client)
 
-    const link = screen.getByRole('link', { name: '下载整库快照' }) as HTMLAnchorElement
-    expect(link.getAttribute('href')).toBe(SNAPSHOT_PATH)
-    expect(link.hasAttribute('download')).toBe(true)
+    expect(screen.queryByRole('link', { name: '下载整库快照' })).toBeNull()
+    const password = screen.getByLabelText('登录密码（再次确认）') as HTMLInputElement
+    expect(password.type).toBe('password')
+    expect(password.getAttribute('autocomplete')).toBe('current-password')
+    expect(screen.getByRole('button', { name: '下载整库快照' })).toBeTruthy()
   })
 
-  it('客户端带 baseUrl 时快照链接拼上该前缀', () => {
-    const fetch = vi.fn()
-    const client = new UnifoldClient({
-      baseUrl: 'https://mail.example.com/',
-      fetch: fetch as unknown as typeof globalThis.fetch,
+  it('提交密码后 POST 快照接口、带 CSRF 头并保存返回的 blob', async () => {
+    const createObjectURL = vi.fn(() => 'blob:snapshot')
+    const revokeObjectURL = vi.fn()
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const server = fakeServer({
+      [`POST ${SNAPSHOT_PATH}`]: [{
+        status: 200,
+        body: null,
+        blob: new Blob(['SQLite format 3'], { type: 'application/vnd.sqlite3' }),
+        headers: {
+          'Content-Type': 'application/vnd.sqlite3',
+          'Content-Disposition': 'attachment; filename="unifold-snapshot-20261111-101500.db"',
+        },
+      }],
     })
-    renderPage(client)
+    renderPage(server.client)
 
-    const link = screen.getByRole('link', { name: '下载整库快照' }) as HTMLAnchorElement
-    expect(link.getAttribute('href')).toBe(`https://mail.example.com${SNAPSHOT_PATH}`)
+    const password = screen.getByLabelText('登录密码（再次确认）') as HTMLInputElement
+    fireEvent.change(password, { target: { value: 'login-pw' } })
+    fireEvent.click(screen.getByRole('button', { name: '下载整库快照' }))
+
+    expect(await screen.findByText(/已开始下载 unifold-snapshot-20261111-101500\.db/)).toBeTruthy()
+    expect(server.calls).toEqual([`POST ${SNAPSHOT_PATH}`])
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:snapshot')
+    expect(click).toHaveBeenCalledTimes(1)
+    // 密码提交后立刻清空，不留在界面上。
+    expect(password.value).toBe('')
+  })
+
+  it('密码错误时提示「当前登录密码不正确」并清空输入', async () => {
+    const server = fakeServer({
+      [`POST ${SNAPSHOT_PATH}`]: [{
+        status: 401,
+        body: { data: null, error: { code: 'INVALID_CREDENTIALS', message: 'invalid password' } },
+      }],
+    })
+    renderPage(server.client)
+
+    const password = screen.getByLabelText('登录密码（再次确认）') as HTMLInputElement
+    fireEvent.change(password, { target: { value: 'wrong-pw' } })
+    fireEvent.click(screen.getByRole('button', { name: '下载整库快照' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('当前登录密码不正确。')
+    expect(password.value).toBe('')
+  })
+
+  it('另一个备份任务进行中时提示「正在备份，请稍后再试」', async () => {
+    const server = fakeServer({
+      [`POST ${SNAPSHOT_PATH}`]: [{
+        status: 429,
+        body: { data: null, error: { code: 'ERR_BACKUP_BUSY', message: 'busy' } },
+      }],
+    })
+    renderPage(server.client)
+
+    fireEvent.change(screen.getByLabelText('登录密码（再次确认）'), { target: { value: 'login-pw' } })
+    fireEvent.click(screen.getByRole('button', { name: '下载整库快照' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('正在备份，请稍后再试。')
   })
 })
 

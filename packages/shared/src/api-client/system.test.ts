@@ -5,7 +5,6 @@ import {
   UnifoldApiError,
   UnifoldClient,
   backupErrorKind,
-  backupSnapshotUrl,
   exportBackup,
   importBackup,
   type BackupErrorKind,
@@ -108,20 +107,66 @@ describe('importBackup', () => {
   });
 });
 
-describe('backupSnapshotUrl', () => {
-  it('joins the base URL and the snapshot path without double slashes', () => {
+describe('downloadBackupSnapshot', () => {
+  function blobResponse(disposition: string | null, status = 200): Response {
+    const headers = new Headers({ 'Content-Type': 'application/vnd.sqlite3' });
+    if (disposition) headers.set('Content-Disposition', disposition);
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers,
+      blob: async () => new Blob(['SQLite format 3'], { type: 'application/vnd.sqlite3' }),
+      json: async () => ({}),
+    } as unknown as Response;
+  }
+
+  it('POSTs the login password with the CSRF header and returns the blob', async () => {
+    const calls = vi.fn<typeof fetch>(async () =>
+      blobResponse('attachment; filename="unifold-snapshot-20261111-101500.db"'));
+    const client = new UnifoldClient({ baseUrl: 'https://mail.example.com/', fetch: calls, csrfToken: 'csrf-1' });
+
+    const result = await client.downloadBackupSnapshot('login-pw');
+
     expect(BACKUP_SNAPSHOT_PATH).toBe('/api/v1/system/backup/snapshot');
-    expect(backupSnapshotUrl('https://mail.example.com')).toBe('https://mail.example.com/api/v1/system/backup/snapshot');
-    expect(backupSnapshotUrl('https://mail.example.com///')).toBe('https://mail.example.com/api/v1/system/backup/snapshot');
-    expect(backupSnapshotUrl('')).toBe('/api/v1/system/backup/snapshot');
+    expect(result.filename).toBe('unifold-snapshot-20261111-101500.db');
+    expect(await result.blob.text()).toBe('SQLite format 3');
+    const [url, init] = calls.mock.calls[0]!;
+    expect(String(url)).toBe('https://mail.example.com/api/v1/system/backup/snapshot');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({ current_password: 'login-pw' });
+    expect((init?.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-1');
   });
 
-  it('is exposed on the client with its base URL and makes no request', () => {
-    const calls = mockFetch({ data: null, error: null });
-    const client = new UnifoldClient({ baseUrl: 'https://mail.example.com/', fetch: calls });
-    expect(client.backupSnapshotUrl()).toBe('https://mail.example.com/api/v1/system/backup/snapshot');
-    expect(new UnifoldClient({ fetch: calls }).backupSnapshotUrl()).toBe('/api/v1/system/backup/snapshot');
-    expect(calls).not.toHaveBeenCalled();
+  it('falls back to unifold-snapshot.db without a usable Content-Disposition', async () => {
+    const calls = vi.fn<typeof fetch>(async () => blobResponse(null));
+    const client = new UnifoldClient({ fetch: calls });
+
+    expect((await client.downloadBackupSnapshot('login-pw')).filename).toBe('unifold-snapshot.db');
+  });
+
+  it('throws INVALID_CREDENTIALS when the login password is wrong', async () => {
+    const calls = vi.fn<typeof fetch>(async () => jsonResponse(
+      { data: null, error: { code: 'INVALID_CREDENTIALS', message: 'invalid password' } }, 401));
+    const client = new UnifoldClient({ fetch: calls });
+
+    const err = await client.downloadBackupSnapshot('wrong-pw').catch((e) => e);
+
+    expect(err).toBeInstanceOf(UnifoldApiError);
+    expect(err.code).toBe('INVALID_CREDENTIALS');
+    expect(err.status).toBe(401);
+    expect(backupErrorKind(err)).toBe('invalidCredentials');
+  });
+
+  it('maps a busy snapshot to ERR_BACKUP_BUSY and a missing one to HTTP_503', async () => {
+    const busy = vi.fn<typeof fetch>(async () => jsonResponse(
+      { data: null, error: { code: 'ERR_BACKUP_BUSY', message: 'busy' } }, 429));
+    expect(backupErrorKind(await new UnifoldClient({ fetch: busy }).downloadBackupSnapshot('pw').catch((e) => e)))
+      .toBe('busy');
+
+    const missing = vi.fn<typeof fetch>(async () => jsonResponse({}, 503));
+    const err = await new UnifoldClient({ fetch: missing }).downloadBackupSnapshot('pw').catch((e) => e);
+    expect(err.code).toBe('HTTP_503');
+    expect(err.status).toBe(503);
   });
 });
 
