@@ -14,6 +14,7 @@ import (
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/sanitizer"
 	"github.com/unifold-project/unifold/backend/internal/search"
 )
 
@@ -263,9 +264,9 @@ func newSearchHitView(hit repository.MessageSummary) searchHitView {
 		MessageID: hit.ID,
 		ThreadID:  hit.ThreadID,
 		AccountID: hit.AccountID,
-		From:      from,
-		Subject:   hit.Subject,
-		Snippet:   hit.Snippet,
+		From:      sanitizer.WrapUntrustedField(from),
+		Subject:   sanitizer.WrapUntrustedField(hit.Subject),
+		Snippet:   sanitizer.WrapUntrustedField(hit.Snippet),
 		Date:      time.UnixMilli(hit.ReceivedAt).UTC().Format(time.RFC3339),
 		Unread:    !hit.IsRead,
 	}
