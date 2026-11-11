@@ -1,5 +1,6 @@
 import type { CreateAgentTokenResult } from '@unifold/shared'
 import { useState } from 'react'
+import { t } from '../appI18n'
 import { primary, secondary } from './AddAccountModalServerFields'
 
 /** 三种 AI 客户端的配置外壳；每种一个 tab 与独立「复制」按钮。 */
@@ -110,9 +111,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
   }
 
   function requestClose() {
-    const ok = window.confirm(
-      '关闭后无法再次查看这把钥匙的明文，只能重新创建一把新令牌。确定关闭吗？',
-    )
+    const ok = window.confirm(t('tokens.mcp.closeConfirm'))
     if (ok) onClose()
   }
 
@@ -127,15 +126,13 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
         <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
           <div>
             <h2 id="mcp-snippet-title" className="text-lg font-semibold text-slate-900">
-              接入 AI 助手
+              {t('tokens.mcp.title')}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              把下面的钥匙与配置片段填进 Claude Desktop、Cursor 或 Hark，即可让 AI 安全地读写你的邮箱。
-            </p>
+            <p className="mt-1 text-xs text-slate-500">{t('tokens.mcp.subtitle')}</p>
           </div>
           <button
             type="button"
-            aria-label="关闭"
+            aria-label={t('tokens.mcp.close')}
             onClick={requestClose}
             className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
           >
@@ -145,11 +142,9 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
 
         <div className="space-y-5 px-5 py-5">
           <section className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
-            <p className="text-sm font-semibold text-amber-900">
-              关闭后无法再次查看，请立即复制保存
-            </p>
+            <p className="text-sm font-semibold text-amber-900">{t('tokens.mcp.warningTitle')}</p>
             <p className="mt-1 text-xs text-amber-800">
-              令牌「{created.name}」的完整明文只显示这一次，服务端只保存哈希。
+              {t('tokens.mcp.warningBody', { name: created.name })}
             </p>
             <p
               data-testid="mcp-token-plaintext"
@@ -159,18 +154,18 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
             </p>
             <div className="mt-2 flex items-center gap-3">
               <button type="button" className={primary} onClick={() => void copy('token', created.token)}>
-                复制钥匙
+                {t('tokens.mcp.copyToken')}
               </button>
               {copied === 'token' ? (
                 <span role="status" className="text-xs font-medium text-emerald-700">
-                  已复制到剪贴板
+                  {t('tokens.mcp.copied')}
                 </span>
               ) : null}
             </div>
           </section>
 
           <section>
-            <div role="tablist" aria-label="客户端配置" className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <div role="tablist" aria-label={t('tokens.mcp.tabsLabel')} className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
               {MCP_CLIENT_TABS.map(([id, title]) => (
                 <button
                   key={id}
@@ -194,9 +189,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
             </div>
 
             <div role="tabpanel" aria-label={tab} className="mt-3">
-              <p className="text-xs text-slate-500">
-                含 /mcp（Streamable HTTP）与 /mcp/sse 两种端点写法，请求头带 Authorization: Bearer 令牌。
-              </p>
+              <p className="text-xs text-slate-500">{t('tokens.mcp.endpointsHint')}</p>
               {snippetValid ? (
                 <pre
                   data-testid="mcp-config-snippet"
@@ -206,7 +199,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
                 </pre>
               ) : (
                 <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                  配置片段生成失败，请刷新页面后重试。
+                  {t('tokens.mcp.snippetFailed')}
                 </p>
               )}
               <div className="mt-2 flex items-center gap-3">
@@ -216,11 +209,13 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
                   disabled={!snippetValid}
                   onClick={() => void copy(tab, snippet)}
                 >
-                  复制 {MCP_CLIENT_TABS.find(([id]) => id === tab)?.[1] ?? ''} 配置
+                  {t('tokens.mcp.copyConfig', {
+                    client: MCP_CLIENT_TABS.find(([id]) => id === tab)?.[1] ?? '',
+                  })}
                 </button>
                 {copied === tab ? (
                   <span role="status" className="text-xs font-medium text-emerald-700">
-                    已复制到剪贴板
+                    {t('tokens.mcp.copied')}
                   </span>
                 ) : null}
               </div>
@@ -229,13 +224,13 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
 
           {copyError ? (
             <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              复制失败，请手动选中文本复制。
+              {t('tokens.mcp.copyFailed')}
             </p>
           ) : null}
 
           <div className="flex justify-end">
             <button type="button" className={primary} onClick={requestClose}>
-              我已保存，关闭
+              {t('tokens.mcp.saved')}
             </button>
           </div>
         </div>
