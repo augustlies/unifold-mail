@@ -1,24 +1,30 @@
 import type { ApprovalStatus } from '@unifold/shared'
+import { t } from '../appI18n'
 
 /** 筛选取值：某个审批状态，或 `all`（不带 status 参数，拉全部记录）。 */
 export type ApprovalFilter = ApprovalStatus | 'all'
 
-/** 各状态的中文名，筛选栏与卡片状态徽章共用。 */
-export const APPROVAL_STATUS_LABELS: Record<ApprovalStatus, string> = {
-  pending: '待确认',
-  approved_sent: '已批准发出',
-  auto_sent: '免确认直发',
-  rejected: '已驳回',
-  failed: '发送失败',
+/** 各状态的词典 key，筛选栏与卡片状态徽章共用；渲染时再取词。 */
+export const APPROVAL_STATUS_LABEL_KEYS: Record<ApprovalStatus, string> = {
+  pending: 'approvals.status.pending',
+  approved_sent: 'approvals.status.approved_sent',
+  auto_sent: 'approvals.status.auto_sent',
+  rejected: 'approvals.status.rejected',
+  failed: 'approvals.status.failed',
 }
 
-export const APPROVAL_FILTERS: ReadonlyArray<{ value: ApprovalFilter; label: string }> = [
-  { value: 'all', label: '全部' },
-  { value: 'pending', label: APPROVAL_STATUS_LABELS.pending },
-  { value: 'approved_sent', label: APPROVAL_STATUS_LABELS.approved_sent },
-  { value: 'auto_sent', label: APPROVAL_STATUS_LABELS.auto_sent },
-  { value: 'rejected', label: APPROVAL_STATUS_LABELS.rejected },
-  { value: 'failed', label: APPROVAL_STATUS_LABELS.failed },
+/** 状态徽章文案（按当前界面语言取词）。 */
+export function approvalStatusLabel(status: ApprovalStatus): string {
+  return t(APPROVAL_STATUS_LABEL_KEYS[status])
+}
+
+export const APPROVAL_FILTERS: ReadonlyArray<{ value: ApprovalFilter; labelKey: string }> = [
+  { value: 'all', labelKey: 'approvals.filter.all' },
+  { value: 'pending', labelKey: APPROVAL_STATUS_LABEL_KEYS.pending },
+  { value: 'approved_sent', labelKey: APPROVAL_STATUS_LABEL_KEYS.approved_sent },
+  { value: 'auto_sent', labelKey: APPROVAL_STATUS_LABEL_KEYS.auto_sent },
+  { value: 'rejected', labelKey: APPROVAL_STATUS_LABEL_KEYS.rejected },
+  { value: 'failed', labelKey: APPROVAL_STATUS_LABEL_KEYS.failed },
 ]
 
 const tabBase = 'rounded-full px-3 py-1 text-sm font-medium transition'
@@ -33,7 +39,7 @@ export interface ApprovalStatusFilterProps {
 /** 发信记录状态筛选栏（全部 / 待确认 / 已批准发出 / 免确认直发 / 已驳回 / 发送失败）。 */
 export function ApprovalStatusFilter({ value, onChange }: ApprovalStatusFilterProps) {
   return (
-    <div role="tablist" aria-label="按状态筛选发信记录" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label={t('approvals.filter.label')} className="flex flex-wrap gap-2">
       {APPROVAL_FILTERS.map((option) => {
         const selected = option.value === value
         return (
@@ -47,7 +53,7 @@ export function ApprovalStatusFilter({ value, onChange }: ApprovalStatusFilterPr
               if (!selected) onChange(option.value)
             }}
           >
-            {option.label}
+            {t(option.labelKey)}
           </button>
         )
       })}
@@ -68,7 +74,7 @@ export function LoadMoreButton({ loaded, hasMore, loading, onLoadMore }: LoadMor
   if (loaded === 0) return null
   return (
     <div className="flex items-center justify-center gap-3 text-sm text-slate-500">
-      <span>{`已加载 ${loaded} 条`}</span>
+      <span>{t('approvals.loadMore.loaded', { count: loaded })}</span>
       {hasMore ? (
         <button
           type="button"
@@ -76,7 +82,7 @@ export function LoadMoreButton({ loaded, hasMore, loading, onLoadMore }: LoadMor
           onClick={onLoadMore}
           className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? '正在加载…' : '加载更多'}
+          {loading ? t('approvals.loadMore.loading') : t('approvals.loadMore.more')}
         </button>
       ) : null}
     </div>
