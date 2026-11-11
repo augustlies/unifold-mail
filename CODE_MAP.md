@@ -156,6 +156,7 @@
 ### 配置
 - 加载配置与主密钥 → backend/internal/config/config.go : `Load`、`NewLoader`、`Loader.Load`、`Config`、`MasterKeySource`
 - 主密钥解析与默认文件路径 → backend/internal/config/config.go : `ParseMasterKey`、`DefaultMasterKeyFilePaths`
+- 网络设置（Secure Cookie 模式 + 可信反代列表）→ backend/internal/config/network_settings.go : `LoadNetworkSettings(getenv)`、`NetworkSettings`、`CookieSecureMode`（`CookieSecureAlways`/`CookieSecureAuto`/`CookieSecureOff`）、常量 `EnvCookieSecure`/`EnvTrustedProxies`、错误 `ErrInvalidNetworkSetting`（错误信息只带变量名不回显值；`0.0.0.0/0`、`::/0` 拒绝）
 
 ### SPA 静态资源与 PWA 文件
 - 嵌入前端与 PWA 静态文件响应头 → backend/internal/api/spa_embed.go : `NewSPAHandler`、`spaHandler.ServeHTTP`（`/api`、`/mcp` 原样转后端，其余 GET/HEAD 走嵌入产物，未知无扩展名路由回 `index.html`）、`spaHandler.serveFile`（`assets/` 下 immutable 缓存；`sw.js` 额外 `Cache-Control: no-cache` + `Service-Worker-Allowed: /`；按扩展名查 `spaContentTypes` 显式设 `Content-Type`，`.webmanifest` → `application/manifest+json`，不依赖容器里的 `mime.types`）、`isBackendPath`、`serveEmbedded`（`X-Content-Type-Options: nosniff` + `http.ServeContent`）、常量 `spaSWFile`、`spaContentTypes`

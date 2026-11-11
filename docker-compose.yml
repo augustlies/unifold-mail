@@ -15,8 +15,9 @@ services:
     image: unifold:local
     container_name: unifold
     restart: unless-stopped
+    # 只绑宿主机回环：公网入口一律走 Cloudflare Tunnel，8080 不对外暴露
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     # 资源红线：单核 1GB（AGENTS.md 铁律 2）
     cpus: 1.0
     mem_limit: 1024m
@@ -28,10 +29,17 @@ services:
       # 两种主密钥来源二选一：环境变量（优先级最高）或独立挂载的密钥文件
       UNIFOLD_MASTER_KEY: ${UNIFOLD_MASTER_KEY:-}
       UNIFOLD_MASTER_KEY_FILE: ${UNIFOLD_MASTER_KEY_FILE:-}
+      # 会话 Cookie 的 Secure 开关（默认 always）；纯 HTTP 局域网测试才设 off
+      UNIFOLD_COOKIE_SECURE: ${UNIFOLD_COOKIE_SECURE:-always}
+      # 可信反代来源：默认就是下面 cloudflared 的固定地址
+      UNIFOLD_TRUSTED_PROXIES: ${UNIFOLD_TRUSTED_PROXIES:-172.30.53.53/32}
       TZ: ${TZ:-Asia/Shanghai}
     volumes:
       - ./data:/app/data
       - ./secrets:/etc/unifold
+    networks:
+      unifold-net:
+        ipv4_address: 172.30.53.52
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/system/health"]
       interval: 30s
@@ -49,3 +57,13 @@ services:
     depends_on:
       unifold:
         condition: service_healthy
+    networks:
+      unifold-net:
+        ipv4_address: 172.30.53.53
+
+networks:
+  # 固定网段：cloudflared 的地址写进 UNIFOLD_TRUSTED_PROXIES 默认值
+  unifold-net:
+    ipam:
+      config:
+        - subnet: 172.30.53.0/24
