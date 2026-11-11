@@ -205,6 +205,10 @@ describe('ApprovalsPage 发信记录筛选与分页', () => {
         ok({ approvals: [makeApproval({ id: 'p1-0', subject: 'p1 第 0 封', status: 'approved_sent' }), ...first.slice(1)] }),
       ],
       [listKey(undefined, APPROVALS_PAGE_SIZE)]: [ok({ approvals: page('p2', 1, { status: 'rejected' }) })],
+      ['GET /api/v1/approvals/p1-0']: [ok({
+        ...makeApproval({ id: 'p1-0' }), body_text: '正文', body_html: '', body_html_text: '',
+        display_body: 'text', body_mismatch: false,
+      })],
       ['POST /api/v1/approvals/p1-0/approve']: [ok(makeApproval({ id: 'p1-0', status: 'approved_sent' }))],
     })
     renderPage(server.client)
@@ -215,7 +219,11 @@ describe('ApprovalsPage 发信记录筛选与分页', () => {
     fireEvent.click(screen.getByRole('button', { name: '加载更多' }))
     await waitFor(() => expect(cards()).toHaveLength(APPROVALS_PAGE_SIZE + 1))
 
-    fireEvent.click(within(cards()[0] as HTMLElement).getByRole('button', { name: '批准' }))
+    const target = cards()[0] as HTMLElement
+    fireEvent.click(within(target).getByRole('button', { name: '查看全文' }))
+    fireEvent.click(await within(target).findByTestId('approval-read-confirm'))
+    await waitFor(() => expect((within(target).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(within(target).getByRole('button', { name: '批准' }))
     expect(await screen.findByText('已批准，邮件正在发送。')).toBeTruthy()
     await waitFor(() =>
       expect(within(cards()[0] as HTMLElement).getByTestId('approval-status').textContent).toBe('已批准发出'),
@@ -224,6 +232,7 @@ describe('ApprovalsPage 发信记录筛选与分页', () => {
       listKey('pending'),
       listKey(),
       listKey(undefined, APPROVALS_PAGE_SIZE),
+      'GET /api/v1/approvals/p1-0',
       'POST /api/v1/approvals/p1-0/approve',
       listKey(),
       listKey(undefined, APPROVALS_PAGE_SIZE),

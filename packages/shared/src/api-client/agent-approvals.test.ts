@@ -5,6 +5,7 @@ import {
   UnifoldClient,
   agentErrorKind,
   approveApproval,
+  getApproval,
   listApprovals,
   listAuditLogs,
   rejectApproval,
@@ -162,6 +163,30 @@ describe('approve and reject', () => {
     const error = await client.approveApproval('apr-1').catch((e: unknown) => e);
 
     expect(agentErrorKind(error)).toBe('sendFailed');
+  });
+
+  it('exposes 409 ERR_APPROVAL_BODY_MISMATCH as bodyMismatch, not alreadyDecided', async () => {
+    const client = new UnifoldClient({ fetch: errorFetch('ERR_APPROVAL_BODY_MISMATCH', 409) });
+
+    const error = await client.approveApproval('apr-1').catch((e: unknown) => e);
+
+    expect(agentErrorKind(error)).toBe('bodyMismatch');
+  });
+
+  it('gets one approval with its full body', async () => {
+    const detail = {
+      ...approval(), body_text: '全文', body_html: '<p>全文</p>', body_html_text: '全文',
+      display_body: 'html' as const, body_mismatch: false,
+    };
+    const calls = mockFetch({ data: detail, error: null });
+    const client = new UnifoldClient({ baseUrl: 'https://mail.example.com', fetch: calls });
+
+    expect(await client.getApproval('apr-1')).toEqual(detail);
+    expect(lastCall(calls)).toMatchObject({ url: 'https://mail.example.com/api/v1/approvals/apr-1', method: 'GET' });
+
+    const get = vi.fn(async () => detail as never);
+    await getApproval({ get, post: vi.fn(), patch: vi.fn(), delete: vi.fn() }, 'a b');
+    expect(get.mock.calls).toEqual([['/api/v1/approvals/a%20b']]);
   });
 
   it('builds the paths through the bare transport helpers', async () => {

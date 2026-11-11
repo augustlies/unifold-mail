@@ -60,6 +60,23 @@ function fakeServer(routes: Record<string, Reply[]>) {
 const LIST = 'GET /api/v1/approvals?status=pending&limit=20'
 const APPROVE = 'POST /api/v1/approvals/apr-1/approve'
 const REJECT = 'POST /api/v1/approvals/apr-1/reject'
+const DETAIL = 'GET /api/v1/approvals/apr-1'
+
+function detail(overrides: Record<string, unknown> = {}) {
+  return {
+    ...makeApproval(), body_text: '本周完成了三件事', body_html: '', body_html_text: '',
+    display_body: 'text', body_mismatch: false, ...overrides,
+  }
+}
+
+/** 展开全文并勾选「我已阅读」，之后该项的「批准」才可点。 */
+async function readFullBody(card: HTMLElement) {
+  fireEvent.click(within(card).getByRole('button', { name: '查看全文' }))
+  fireEvent.click(await within(card).findByTestId('approval-read-confirm'))
+  await waitFor(() => expect(
+    (within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled,
+  ).toBe(false))
+}
 
 function renderPage(client: UnifoldClient) {
   const queryClient = new QueryClient({
@@ -110,16 +127,19 @@ describe('ApprovalsPage 待确认队列', () => {
   it('点击「批准」调用 approve 接口，成功后刷新列表移除该项并提示', async () => {
     const server = fakeServer({
       [LIST]: [ok({ approvals: [makeApproval()] }), ok({ approvals: [] })],
+      [DETAIL]: [ok(detail())],
       [APPROVE]: [ok(makeApproval({ status: 'approved_sent', sent_at: NOW }))],
     })
     renderPage(server.client)
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
+    expect((within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(true)
+    await readFullBody(card)
     fireEvent.click(within(card).getByRole('button', { name: '批准' }))
 
     expect(await screen.findByText('已批准，邮件正在发送。')).toBeTruthy()
     await waitFor(() => expect(cards()).toHaveLength(0))
-    expect(server.calls).toEqual([LIST, APPROVE, LIST])
+    expect(server.calls).toEqual([LIST, DETAIL, APPROVE, LIST])
   })
 
   it('点击「驳回」调用 reject 接口，成功后刷新列表移除该项并提示', async () => {
@@ -140,16 +160,45 @@ describe('ApprovalsPage 待确认队列', () => {
   it('409 已被处理时提示并重新拉取列表', async () => {
     const server = fakeServer({
       [LIST]: [ok({ approvals: [makeApproval()] }), ok({ approvals: [] })],
+      [DETAIL]: [ok(detail())],
       [APPROVE]: [fail(409, 'ERR_APPROVAL_ALREADY_DECIDED')],
     })
     renderPage(server.client)
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
+    await readFullBody(card)
     fireEvent.click(within(card).getByRole('button', { name: '批准' }))
 
     expect((await screen.findByRole('alert')).textContent).toContain('该审批单已被处理')
     await waitFor(() => expect(cards()).toHaveLength(0))
-    expect(server.calls).toEqual([LIST, APPROVE, LIST])
+    expect(server.calls).toEqual([LIST, DETAIL, APPROVE, LIST])
+  })
+
+  it('后端 409 ERR_APPROVAL_BODY_MISMATCH 时提示内容不一致且不刷新列表', async () => {
+    const server = fakeServer({
+      [LIST]: [ok({ approvals: [makeApproval()] })],
+      [DETAIL]: [ok(detail())],
+      [APPROVE]: [fail(409, 'ERR_APPROVAL_BODY_MISMATCH')],
+    })
+    renderPage(server.client)
+
+    const card = (await screen.findByTestId('approval-card')) as HTMLElement
+    await readFullBody(card)
+    fireEvent.click(within(card).getByRole('button', { name: '批准' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('纯文本与 HTML 内容不一致')
+    expect(server.calls).toEqual([LIST, DETAIL, APPROVE])
+  })
+
+  it('收起全文后「批准」重新禁用，摘要恢复显示', async () => {
+    const server = fakeServer({ [LIST]: [ok({ approvals: [makeApproval()] })], [DETAIL]: [ok(detail())] })
+    renderPage(server.client)
+
+    const card = (await screen.findByTestId('approval-card')) as HTMLElement
+    await readFullBody(card)
+    fireEvent.click(within(card).getByRole('button', { name: '收起全文' }))
+    expect((within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(within(card).getByText('本周完成了三件事')).toBeTruthy()
   })
 
   it('403 ERR_AGENT_FORBIDDEN_APPROVAL 时提示重新登录且不刷新列表', async () => {
@@ -174,6 +223,7 @@ describe('ApprovalsPage 待确认队列', () => {
         ok({ approvals: [makeApproval(), makeApproval({ id: 'apr-2', subject: '另一封' })] }),
         ok({ approvals: [makeApproval({ id: 'apr-2', subject: '另一封' })] }),
       ],
+      [DETAIL]: [ok(detail())],
       [APPROVE]: [ok(makeApproval({ status: 'approved_sent' }))],
     })
     const original = server.fetch.getMockImplementation()!
@@ -185,6 +235,7 @@ describe('ApprovalsPage 待确认队列', () => {
 
     await waitFor(() => expect(cards()).toHaveLength(2))
     const [first, second] = cards() as [HTMLElement, HTMLElement]
+    await readFullBody(first)
     fireEvent.click(within(first).getByRole('button', { name: '批准' }))
 
     const busy = (await within(first).findByRole('button', { name: '正在批准…' })) as HTMLButtonElement

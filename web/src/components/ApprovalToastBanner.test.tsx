@@ -102,13 +102,31 @@ describe('ApprovalToastBanner', () => {
     expect(screen.queryByTestId('approval-toast-preview')).toBeNull()
   })
 
-  it('点击「一键批准发送」调用 approve 接口，成功后横幅消失', async () => {
-    const t = setup({ 'POST /api/v1/approvals/apr-1/approve': [ok(listItem({ status: 'approved_sent' }))] })
+  it('横幅不提供直接批准：点击「查看并审批」切到审批页标签，不调用 approve 接口', () => {
+    const t = setup({})
+    const tab = document.createElement('button')
+    tab.id = 'security-tab-approvals'
+    const onTab = vi.fn()
+    tab.addEventListener('click', onTab)
+    document.body.appendChild(tab)
     t.emit(pendingEvent('apr-1'))
-    fireEvent.click(screen.getByRole('button', { name: '一键批准发送' }))
-    await waitFor(() => expect(screen.queryByTestId('approval-toast')).toBeNull())
-    expect(t.calls).toEqual(['POST /api/v1/approvals/apr-1/approve'])
-    expect(screen.getByRole('status').textContent).toContain('已批准')
+    expect(screen.queryByRole('button', { name: /批准发送/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '查看并审批' }))
+    expect(onTab).toHaveBeenCalledTimes(1)
+    expect(t.calls).toEqual([])
+    tab.remove()
+  })
+
+  it('不在安全中心时「查看并审批」把 ?tab=approvals 写进 URL 并通知标签页跟随', () => {
+    const t = setup({})
+    const onPop = vi.fn()
+    window.addEventListener('popstate', onPop)
+    t.emit(pendingEvent('apr-1'))
+    fireEvent.click(screen.getByRole('button', { name: '查看并审批' }))
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('approvals')
+    expect(onPop).toHaveBeenCalledTimes(1)
+    expect(t.calls).toEqual([])
+    window.removeEventListener('popstate', onPop)
   })
 
   it('点击「驳回」调用 reject 接口并移除横幅', async () => {
@@ -122,17 +140,16 @@ describe('ApprovalToastBanner', () => {
 
   it('处理中禁用按钮；409 已被处理时移除，其它失败保留横幅并提示', async () => {
     const t = setup({
-      'POST /api/v1/approvals/apr-1/approve': [fail(500, 'ERR_INTERNAL')],
+      'POST /api/v1/approvals/apr-1/reject': [fail(500, 'ERR_INTERNAL')],
       'POST /api/v1/approvals/apr-2/reject': [fail(409, 'ERR_APPROVAL_ALREADY_DECIDED')],
     })
     t.emit(pendingEvent('apr-1'))
     t.emit(pendingEvent('apr-2', '第二封'))
-    fireEvent.click(screen.getByRole('button', { name: '一键批准发送' }))
-    expect((screen.getByRole('button', { name: '正在批准…' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: '驳回' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
+    expect((screen.getByRole('button', { name: '正在驳回…' }) as HTMLButtonElement).disabled).toBe(true)
     await waitFor(() => expect(screen.getByTestId('approval-toast-error').textContent).toContain('操作失败'))
     expect(screen.getByTestId('approval-toast').textContent).toContain('《周报》')
-    // 第一封失败仍在队首；SSE 通知它已在别处批准后移出，轮到第二封。
+    // 第一封失败仍在队首；SSE 通知它已在审批页批准后移出，轮到第二封。
     t.emit({
       type: 'approval.approved',
       data: { type: 'approval.approved', at: '2026-11-10T08:01:00Z', data: { approval_id: 'apr-1' } },
@@ -144,7 +161,7 @@ describe('ApprovalToastBanner', () => {
   })
 
   it('同一 approval_id 重复事件不重复弹卡，多请求堆叠显示未处理条数', async () => {
-    const t = setup({ 'POST /api/v1/approvals/apr-1/approve': [ok(listItem({ status: 'approved_sent' }))] })
+    const t = setup({ 'POST /api/v1/approvals/apr-1/reject': [ok(listItem({ status: 'rejected' }))] })
     t.emit(pendingEvent('apr-1'))
     t.emit(pendingEvent('apr-1'))
     expect(screen.getAllByTestId('approval-toast')).toHaveLength(1)
@@ -152,7 +169,7 @@ describe('ApprovalToastBanner', () => {
     t.emit(pendingEvent('apr-2', '第二封'))
     t.emit(pendingEvent('apr-3', '第三封'))
     expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 3 条待处理')
-    fireEvent.click(screen.getByRole('button', { name: '一键批准发送' }))
+    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
     await waitFor(() => expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待处理'))
     expect(screen.getByTestId('approval-toast').textContent).toContain('《第二封》')
     // 已处理的 apr-1 再次到达也不会复活。
