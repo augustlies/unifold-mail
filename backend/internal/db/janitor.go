@@ -1,0 +1,213 @@
+package db
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+)
+
+const (
+	// DefaultJanitorInterval is how often Run repeats the maintenance pass.
+	DefaultJanitorInterval = time.Hour
+	// DefaultAuditRetention is how long audit_logs rows are kept.
+	DefaultAuditRetention = 90 * 24 * time.Hour
+
+	// optimizeMinGap keeps the weekly checkpoint + optimize to one run per
+	// Sunday window even though Run fires every hour.
+	optimizeMinGap = 6 * 24 * time.Hour
+	// optimizeStartHour/optimizeEndHour bound the local low-traffic window
+	// [02:00, 05:00) on Sundays.
+	optimizeStartHour = 2
+	optimizeEndHour   = 5
+)
+
+// MaintenanceStore is the slice of the repository the janitor needs;
+// *repository.Repository satisfies it (M5-T05a).
+type MaintenanceStore interface {
+	ListUserIDs(ctx context.Context) ([]string, error)
+	DeleteExpiredSessions(ctx context.Context, userID string, nowMs int64) (int64, error)
+	DeleteAuditLogsBefore(ctx context.Context, userID string, cutoffMs int64) (int64, error)
+	DeleteOrphanMessageBodies(ctx context.Context, userID string) (int64, error)
+}
+
+// CacheTrimmer shrinks the on-disk attachment cache back under its limit.
+type CacheTrimmer interface {
+	Trim(ctx context.Context) error
+}
+
+// JanitorReport carries only counts; no user data or ids are reported.
+type JanitorReport struct {
+	Users           int
+	UserErrors      int
+	SessionsDeleted int64
+	AuditDeleted    int64
+	BodiesDeleted   int64
+	CacheTrimmed    bool
+	Optimized       bool
+}
+
+// Janitor runs the periodic maintenance pass. Store is required; Cache and
+// DB may be nil, which skips the cache trim and the weekly PRAGMAs.
+type Janitor struct {
+	Store          MaintenanceStore
+	Cache          CacheTrimmer
+	DB             *sql.DB
+	Now            func() time.Time
+	Interval       time.Duration
+	AuditRetention time.Duration
+
+	mu            sync.Mutex // serialises passes and guards lastOptimized
+	lastOptimized time.Time
+}
+
+// RunOnce performs one maintenance pass. A failure for one user is logged
+// and counted, then the next user is processed. Listing users, trimming the
+// cache or running the PRAGMAs fail the pass with a returned error, but the
+// remaining steps still run.
+func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+
+	var report JanitorReport
+	if j.Store == nil {
+		return report, errors.New("db: janitor store is nil")
+	}
+	now := j.now()
+	var errs []error
+
+	ids, err := j.Store.ListUserIDs(ctx)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("db: janitor list users: %w", err))
+	}
+	report.Users = len(ids)
+	nowMs := now.UnixMilli()
+	cutoffMs := now.Add(-j.retention()).UnixMilli()
+	for _, userID := range ids {
+		if ctx.Err() != nil {
+			return report, ctx.Err()
+		}
+		if err := j.cleanUser(ctx, userID, nowMs, cutoffMs, &report); err != nil {
+			report.UserErrors++
+			// Only the step error is logged; it never contains credentials.
+			slog.Warn("janitor user cleanup failed", "error", err)
+		}
+	}
+
+	if j.Cache != nil {
+		if err := j.Cache.Trim(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("db: janitor trim attachment cache: %w", err))
+		} else {
+			report.CacheTrimmed = true
+		}
+	}
+
+	if j.DB != nil && j.optimizeDue(now) {
+		if err := j.optimize(ctx); err != nil {
+			errs = append(errs, err)
+		} else {
+			report.Optimized = true
+			j.lastOptimized = now
+		}
+	}
+
+	slog.Info("janitor pass finished",
+		"users", report.Users, "user_errors", report.UserErrors,
+		"sessions_deleted", report.SessionsDeleted, "audit_deleted", report.AuditDeleted,
+		"bodies_deleted", report.BodiesDeleted, "cache_trimmed", report.CacheTrimmed,
+		"optimized", report.Optimized)
+	return report, errors.Join(errs...)
+}
+
+// Run executes a pass immediately and then every Interval until ctx is
+// cancelled. It returns once ctx is done and leaves no goroutine behind.
+func (j *Janitor) Run(ctx context.Context) {
+	interval := j.Interval
+	if interval <= 0 {
+		interval = DefaultJanitorInterval
+	}
+	j.runLogged(ctx)
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			j.runLogged(ctx)
+		}
+	}
+}
+
+func (j *Janitor) runLogged(ctx context.Context) {
+	if _, err := j.RunOnce(ctx); err != nil && ctx.Err() == nil {
+		slog.Warn("janitor pass failed", "error", err)
+	}
+}
+
+// cleanUser runs the three per-user deletes and adds their counts.
+func (j *Janitor) cleanUser(ctx context.Context, userID string, nowMs, cutoffMs int64, r *JanitorReport) error {
+	n, err := j.Store.DeleteExpiredSessions(ctx, userID, nowMs)
+	if err != nil {
+		return err
+	}
+	r.SessionsDeleted += n
+	if n, err = j.Store.DeleteAuditLogsBefore(ctx, userID, cutoffMs); err != nil {
+		return err
+	}
+	r.AuditDeleted += n
+	if n, err = j.Store.DeleteOrphanMessageBodies(ctx, userID); err != nil {
+		return err
+	}
+	r.BodiesDeleted += n
+	return nil
+}
+
+// optimizeDue reports whether now is inside the local Sunday 02:00–05:00
+// window and at least six days have passed since the last weekly run.
+func (j *Janitor) optimizeDue(now time.Time) bool {
+	local := now.Local()
+	if local.Weekday() != time.Sunday {
+		return false
+	}
+	if h := local.Hour(); h < optimizeStartHour || h >= optimizeEndHour {
+		return false
+	}
+	return j.lastOptimized.IsZero() || now.Sub(j.lastOptimized) >= optimizeMinGap
+}
+
+// optimize truncates the WAL and refreshes the query planner statistics.
+func (j *Janitor) optimize(ctx context.Context) error {
+	// The checkpoint reports (busy, log frames, checkpointed frames); busy=1
+	// means a reader blocked the truncate, which is surfaced as an error so
+	// the next Sunday pass retries instead of being skipped for a week.
+	var busy, logFrames, done int64
+	if err := j.DB.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").
+		Scan(&busy, &logFrames, &done); err != nil {
+		return fmt.Errorf("db: janitor wal checkpoint: %w", err)
+	}
+	if busy != 0 {
+		return errors.New("db: janitor wal checkpoint: database busy")
+	}
+	if _, err := j.DB.ExecContext(ctx, "PRAGMA optimize"); err != nil {
+		return fmt.Errorf("db: janitor optimize: %w", err)
+	}
+	return nil
+}
+
+func (j *Janitor) now() time.Time {
+	if j.Now != nil {
+		return j.Now()
+	}
+	return time.Now()
+}
+
+func (j *Janitor) retention() time.Duration {
+	if j.AuditRetention > 0 {
+		return j.AuditRetention
+	}
+	return DefaultAuditRetention
+}
