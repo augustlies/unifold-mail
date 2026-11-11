@@ -90,15 +90,17 @@ func (f *fakeReader) EnsureThreadBodies(_ context.Context, _, threadID string) (
 // fakeSearcher answers every query with one hit and records the request.
 type fakeSearcher struct {
 	requests []search.SearchRequest
+	hits     []repository.MessageSummary
 }
 
 func (f *fakeSearcher) SearchMessages(_ context.Context, _ string, req search.SearchRequest) (*search.SearchResult, error) {
 	f.requests = append(f.requests, req)
-	return &search.SearchResult{
-		Messages: []repository.MessageSummary{{MessageHeader: repository.MessageHeader{
-			ID: "hit-1", Subject: "增值税电子普通发票通知"}}},
-		Engine: "scan",
-	}, nil
+	hits := f.hits
+	if hits == nil {
+		hits = []repository.MessageSummary{{MessageHeader: repository.MessageHeader{
+			ID: "hit-1", Subject: "增值税电子普通发票通知"}}}
+	}
+	return &search.SearchResult{Messages: hits, Engine: "scan"}, nil
 }
 
 // fakeSyncer records the manual sync calls.

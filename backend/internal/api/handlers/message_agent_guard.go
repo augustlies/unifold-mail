@@ -21,7 +21,19 @@ func WrapAgentMessageBody(r *http.Request, detail MessageDetail) MessageDetail {
 		return detail
 	}
 	detail.BodyPlain, detail.BodyHTML = wrapAgentBody(detail.Message, detail.BodyHTML, detail.BodyPlain)
+	detail.Attachments = wrapAgentAttachments(detail.Attachments)
 	return detail
+}
+
+// wrapAgentAttachments returns a copy of the attachment metadata whose file
+// names are framed for the Agent; the caller's slice is never modified.
+func wrapAgentAttachments(items []repository.AttachmentRecord) []repository.AttachmentRecord {
+	out := make([]repository.AttachmentRecord, len(items))
+	for i, item := range items {
+		item.Filename = sanitizer.WrapUntrustedField(item.Filename)
+		out[i] = item
+	}
+	return out
 }
 
 // WrapAgentThreadBody applies WrapAgentMessageBody to every message of a
@@ -118,6 +130,10 @@ func (s *agentMailScope) filterSummaries(list []repository.MessageSummary) []rep
 			}
 		}
 		summary.Locations = visible
+		summary.Subject = sanitizer.WrapUntrustedField(summary.Subject)
+		summary.Snippet = sanitizer.WrapUntrustedField(summary.Snippet)
+		summary.FromName = sanitizer.WrapUntrustedField(summary.FromName)
+		summary.FromAddress = sanitizer.WrapUntrustedField(summary.FromAddress)
 		kept = append(kept, summary)
 	}
 	return s.guard.FilterSummaries(kept)

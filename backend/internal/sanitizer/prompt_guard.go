@@ -62,6 +62,17 @@ func WrapCleanText(subject, from, cleanText string) string {
 	return b.String()
 }
 
+// WrapUntrustedField frames one short email field (subject, sender, snippet,
+// attachment name) for an AI agent: an empty value stays empty, anything else
+// is flattened to a single line, has its forged boundary tags escaped and is
+// wrapped in exactly one pair of <untrusted_email_content> tags on one line.
+func WrapUntrustedField(s string) string {
+	if s == "" {
+		return ""
+	}
+	return untrustedOpenTag + EscapeUntrustedTags(singleLine(s)) + untrustedCloseTag
+}
+
 // EscapeUntrustedTags turns every forged </untrusted_email_content> (any case
 // or inner-whitespace variant) into &lt;/untrusted_email_content&gt; and every
 // forged opening/partial tag prefix into &lt;untrusted_email_content, so the
