@@ -23,6 +23,10 @@ import {
   type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval, type UpdateAgentTokenInput,
 } from './agent';
 import {
+  backupSnapshotUrl as buildBackupSnapshotUrl, exportBackup as postExportBackup, importBackup as postImportBackup,
+  type BackupExportPayload, type BackupExportRequest, type BackupImportPayload, type BackupImportRequest,
+} from './system';
+import {
   UnifoldTransport,
   type AckBackupPayload, type Account, type AccountList, type AccountPayload,
   type ConnectionRequest, type CreateAccountRequest, type DeletedPayload,
@@ -66,6 +70,11 @@ export {
   type AgentErrorKind, type ApprovalListItem, type ApprovalListResult, type ApprovalStatus, type AuditLogEntry,
   type AuditLogListResult, type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval,
 } from './agent';
+export {
+  BACKUP_ERROR_CODES, BACKUP_SNAPSHOT_PATH, backupErrorKind, backupSnapshotUrl, exportBackup, importBackup,
+  type BackupErrorKind, type BackupExportPayload, type BackupExportRequest, type BackupImportPayload,
+  type BackupImportRequest, type BackupPackage, type SystemTransport,
+} from './system';
 
 /**
  * Zero-dependency, strongly typed API client for the Unifold M1 contract.
@@ -119,6 +128,14 @@ export class UnifoldClient extends UnifoldTransport {
   ackMasterKeyBackup(): Promise<AckBackupPayload> {
     return this.request<AckBackupPayload>('/api/v1/system/master-key/ack-backup', 'POST');
   }
+
+  // ---- backup & restore (M5, human admin session only) ----
+  /** Encrypted config transfer package; checks the current login password first. */
+  exportBackup(input: BackupExportRequest): Promise<BackupExportPayload> { return postExportBackup(this, input); }
+  /** Restores a package with its backup password under this machine's master key. */
+  importBackup(input: BackupImportRequest): Promise<BackupImportPayload> { return postImportBackup(this, input); }
+  /** Absolute URL of the whole-database snapshot, for `<a href download>`. */
+  backupSnapshotUrl(): string { return buildBackupSnapshotUrl(this.baseUrl); }
 
   // ---- accounts ----
 
@@ -204,7 +221,7 @@ export class UnifoldClient extends UnifoldTransport {
   rejectApproval(id: string): Promise<OutboundApproval> { return postReject(this, id); }
   listAuditLogs(params: ListAuditLogsParams = {}): Promise<AuditLogListResult> { return fetchAuditLogs(this, params); }
 
-  // The transport surface the helpers in mail.ts, m3-actions.ts and agent.ts build on.
+  // The transport surface the helpers in mail.ts, m3-actions.ts, agent.ts and system.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
   post<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'POST', body); }
   patch<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'PATCH', body); }
