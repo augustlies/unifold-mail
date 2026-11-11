@@ -8,6 +8,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
 	"github.com/unifold-project/unifold/backend/internal/search"
 	"github.com/unifold-project/unifold/backend/internal/smtpengine"
@@ -23,6 +24,7 @@ type runtimeMailServices struct {
 	mu        sync.Mutex
 	managers  map[string]*imapengine.AccountConnManager
 	syncLocks map[string]*sync.Mutex
+	events    *events.Hub // nil: IDLE-triggered syncs publish nothing
 }
 
 func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMailServices {
@@ -104,7 +106,9 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 			go func() {
 				bgCtx, cancel := context.WithTimeout(context.Background(), handlers.ManualSyncTimeout)
 				defer cancel()
-				_ = r.SyncAccount(bgCtx, uid, aid)
+				if r.SyncAccount(bgCtx, uid, aid) == nil {
+					r.publishNewMail(uid, aid)
+				}
 			}()
 		},
 	})
@@ -112,6 +116,16 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 	r.managers[acc.ID] = mgr
 	r.mu.Unlock()
 	return mgr, acc, nil
+}
+
+// publishNewMail tells the user's clients that an IDLE-triggered sync stored
+// new mail. The payload carries no mail content (M5-T04b).
+func (r *runtimeMailServices) publishNewMail(userID, accountID string) {
+	if r.events == nil {
+		return
+	}
+	r.events.Publish(events.Event{Type: events.TypeMessageNew, UserID: userID,
+		AccountID: accountID, Data: map[string]string{"source": "idle"}})
 }
 
 func (r *runtimeMailServices) fetcherMap(ctx context.Context, userID, accountID string) (map[string]*imapengine.AccountConnManager, error) {
