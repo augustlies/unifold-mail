@@ -24,6 +24,7 @@
 - `backend/internal/smtpengine/` SMTP 发信、限速、回复头、「已发送」副本按服务商去重
 - `backend/pkg/fakemail/` 测试用内存假 IMAP/SMTP 服务器
 - `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名
+- `packages/shared/src/i18n/` Web 与 Expo 共用的中英双语词典（`zh-CN.json`、`en-US.json`）与语言解析（无 `i18next` 运行时依赖）
 - `packages/shared/src/types/` 由 `make gen-api` 从 `docs/openapi.yaml` 生成的 `openapi.d.ts`（已 gitignore，不提交）
 - `web/src/`（根文件）`App.tsx` 路由壳、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
 - `web/src/components/` 界面组件：侧栏、邮件列表、线程阅读器、沙箱 iframe、工具栏、收件人输入、添加账号弹窗、搜索栏
@@ -177,6 +178,7 @@
 - 备份与恢复（仅人类管理员会话）→ packages/shared/src/api-client/system.ts : `exportBackup`（POST /api/v1/system/backup/export，回 `{filename, package}`）、`importBackup`（POST /import，回 `{imported, skipped, agent_tokens_not_restored}`）、`BACKUP_SNAPSHOT_PATH`（POST 整库快照路径）；类型 `BackupPackage`、`BackupExportRequest`、`BackupExportPayload`、`BackupImportRequest`、`BackupImportPayload`、`BackupSnapshotRequest`、`SystemTransport`；错误判别 `BACKUP_ERROR_CODES`、`backupErrorKind`（ERR_BACKUP_PASSWORD_TOO_SHORT/DECRYPT_FAILED/FORMAT_INVALID/BUSY、INVALID_CREDENTIALS、FORBIDDEN → `BackupErrorKind`）；`UnifoldClient` 上有同名转发方法，另有 `downloadBackupSnapshot(currentPassword)`（POST 快照 + CSRF，回 `{blob, filename}`，文件名取自 `Content-Disposition`，取不到用 `unifold-snapshot.db`，经 `requestBlob` 发送，非 2xx 由其抛 `UnifoldApiError`）
 - 共享类型 → core.ts / mail.ts / m3-actions.ts 中 `export type X = S['X']` 别名（来源：生成的 `src/types/openapi.d.ts`）
 - 登录后系统详细状态（`GET /api/v1/system/status`，人类会话专用）→ packages/shared/src/api-client/index.ts : `UnifoldClient.systemStatus()`、`SystemStatusPayload`（别名定义在 index.ts，不改 core.ts）
+- 共享中英词典与语言解析（`@unifold/shared/i18n` 子路径导出，不依赖 `i18next`）→ packages/shared/src/i18n/index.ts : `resources`（`{'zh-CN':{translation},'en-US':{translation}}`，可直接传给 `i18next.init`）、`zhCN`、`enUS`、`SUPPORTED_LOCALES`、`LOCALE_PREFERENCES`、`resolveLocale`、`isLocalePreference`；类型 `Locale`、`LocalePreference`、`TranslationCatalog`
 - Web 全局客户端与登录状态 → web/src/auth.ts : `api`、`useAuthStore`、`AuthPhase`
 - Web 实时事件与缓存 → web/src/hooks/useRealtimeEvents.ts : `useRealtimeEvents`、`snapshotBatchCache`、`restoreBatchCache`；realtimeEvents.ts : `handleRealtimeEvent`；batchCache.ts : `applyBatchActionToCache`
 - Web 翻译 → web/src/appI18n.ts : `t`

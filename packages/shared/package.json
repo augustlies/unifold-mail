@@ -9,6 +9,7 @@
   "types": "./src/api-client/index.ts",
   "exports": {
     ".": "./src/api-client/index.ts",
+    "./i18n": "./src/i18n/index.ts",
     "./types": "./src/types/openapi.d.ts"
   },
   "files": [
