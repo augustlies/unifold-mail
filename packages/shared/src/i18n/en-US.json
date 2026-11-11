@@ -207,5 +207,200 @@
       "batchUnavailable": "Bulk actions are unavailable",
       "actionFailed": "The action failed and the previous state was restored."
     }
+  },
+  "accounts": {
+    "page": {
+      "title": "Email accounts",
+      "subtitle": "Manage every linked mailbox in one place. Credentials are stored with envelope encryption and can be changed or removed at any time.",
+      "signOut": "Sign out",
+      "boundCount": "{{count}} mailboxes linked",
+      "add": "Add mailbox",
+      "loading": "Loading mailboxes…",
+      "emptyTitle": "No mailbox linked yet",
+      "emptyHint": "Choose “Add mailbox” and enter an address — the server settings are discovered automatically."
+    },
+    "provider": {
+      "netease": "NetEase Mail",
+      "qq": "QQ Mail",
+      "gmail": "Gmail",
+      "outlook": "Outlook",
+      "icloud": "iCloud",
+      "aliyun": "Alibaba Mail",
+      "tencentExmail": "Tencent Exmail",
+      "neteaseQiye": "NetEase Enterprise Mail",
+      "custom": "Custom mailbox"
+    },
+    "status": {
+      "active": "Healthy",
+      "syncing": "Syncing",
+      "authError": "Authorization expired",
+      "networkError": "Network error"
+    },
+    "sync": {
+      "all": "All mail",
+      "recentDays": "Last {{days}} days",
+      "label": "Sync {{range}}"
+    },
+    "card": {
+      "receiveOnlyBadge": "Receive only",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteConfirm": "Delete {{email}}? Cached messages will be removed as well."
+    },
+    "edit": {
+      "displayName": "Display name",
+      "colorLabel": "Color label",
+      "colorOption": "Color {{color}}",
+      "receiveOnly": "Receive only",
+      "syncEnabled": "Enable automatic sync",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "save": "Save changes"
+    },
+    "wizard": {
+      "title": "Add mailbox",
+      "stepsLabel": "Wizard steps",
+      "stepEmail": "Enter address",
+      "stepServer": "Confirm servers",
+      "stepTest": "Test and save",
+      "close": "Close",
+      "emailLabel": "Email address",
+      "emailPlaceholder": "you@163.com, you@qq.com or you@school.example.edu.cn",
+      "emailHint": "Enter the full address and the provider plus incoming and outgoing servers are detected automatically — school and company mailboxes work too.",
+      "cancel": "Cancel",
+      "discovering": "Discovering…",
+      "next": "Next",
+      "back": "Back",
+      "source": "Detected via: {{source}}",
+      "imapIdSuffix": " · IMAP ID is sent on login (required by NetEase Mail)",
+      "imapTitle": "Incoming IMAP",
+      "smtpTitle": "Outgoing SMTP",
+      "smtpDisabled": "Disabled (receive only)",
+      "guideFallbackTitle": "How to get an app password",
+      "displayName": "Display name",
+      "colorLabel": "Color label",
+      "colorOption": "Color {{color}}",
+      "syncDays": "Initial sync range",
+      "receiveOnly": "Receive only",
+      "receiveOnlyHint": "No outgoing server is configured; only the inbox is synced.",
+      "advanced": "Advanced settings"
+    },
+    "syncChoice": {
+      "days30": "Last 30 days",
+      "days90": "Last 90 days",
+      "year1": "Last year",
+      "all": "All mail"
+    },
+    "security": {
+      "tls": "SSL/TLS (recommended)",
+      "starttls": "STARTTLS",
+      "none": "No encryption"
+    },
+    "source": {
+      "builtin": "Built-in provider list",
+      "ispdb": "Thunderbird autoconfig database",
+      "mx": "DNS MX inference"
+    },
+    "serverField": {
+      "host": "{{name}} host",
+      "port": "{{name}} port",
+      "security": "{{name}} encryption",
+      "username": "{{name}} username"
+    },
+    "credential": {
+      "label": "App password / authorization code",
+      "placeholder": "Not your mailbox login password",
+      "hint": "The app password is only used to open the connection and is stored with envelope encryption; the server never returns it in plain text.",
+      "missing": "Enter the app password or authorization code first."
+    },
+    "probe": {
+      "ok": "Connection succeeded — you can save now.",
+      "failed": "Connection failed",
+      "summary": "Incoming {{imap}} · Outgoing {{smtp}}",
+      "imapOk": "OK",
+      "imapFailed": "failed",
+      "smtpOk": "OK",
+      "smtpFailed": "failed",
+      "smtpUntested": "not tested",
+      "imapIdSent": " · IMAP ID sent",
+      "testing": "Testing…",
+      "test": "Test connection",
+      "saving": "Encrypting and saving…",
+      "save": "Save encrypted"
+    },
+    "error": {
+      "invalidEmail": "That email address is not valid. Check it and try again.",
+      "discoveryFailed": "Automatic discovery failed. Open “Advanced settings” and enter the servers manually.",
+      "sessionExpired": "Your session expired. Sign in again.",
+      "rateLimited": "Too many attempts. Try again later.",
+      "network": "Network error. Is the service running?"
+    }
+  },
+  "backup": {
+    "transfer": {
+      "exportTitle": "Export a config transfer package",
+      "exportHint": "Re-encrypt every mailbox's server settings and app password with a backup password and download them, then restore on another machine with the same backup password. The backup password is never stored on the server — if you forget it you can only export again.",
+      "currentPassword": "Current login password",
+      "backupPassword": "Backup password (for export)",
+      "confirmPassword": "Confirm backup password",
+      "passwordMismatch": "The two backup passwords do not match.",
+      "exporting": "Exporting…",
+      "export": "Export config package",
+      "exported": "Exported {{filename}}. Keep it apart from the backup password.",
+      "importTitle": "Import a config transfer package",
+      "importHint": "Pick a package exported on the old machine and enter the backup password used back then. Existing addresses are skipped and never overwritten.",
+      "file": "Package file",
+      "importPassword": "Backup password (for import)",
+      "importing": "Importing…",
+      "import": "Import and restore mailboxes",
+      "imported": "Restored {{imported}} mailboxes, skipped {{skipped}} (already present).",
+      "tokensNotRestored": "{{count}} AI tokens in the package were not restored; AI tokens must be issued again on the new machine."
+    },
+    "page": {
+      "transferTitle": "Cross-machine config package (recommended)",
+      "transferHint": "After exporting, the same backup password restores every mailbox on any new machine — no need to move the database or the master key.",
+      "snapshotTitle": "Keeping the full snapshot and the master key apart",
+      "separationGuide": "The full database backup (unifold.db) and the master key (UNIFOLD_MASTER_KEY or /etc/unifold/master.key) must be stored separately, and restoring needs both — a database without the master key cannot decrypt mailbox credentials, while a config package plus its backup password restores independently on any new machine.",
+      "snapshotHint": "The snapshot is a consistent copy of the current database. Store it apart from the master key and never on the same backup medium.",
+      "passwordLabel": "Login password (confirm again)",
+      "passwordHint": "A full snapshot is all of your data, so the login password is required once more before downloading.",
+      "snapshotBusy": "Creating snapshot…",
+      "snapshotDownload": "Download full snapshot",
+      "snapshotStarted": "Download of {{filename}} started. Keep it apart from the master key."
+    },
+    "error": {
+      "passwordTooShort": "The backup password needs at least {{count}} characters.",
+      "decryptFailed": "The backup password is wrong or the package is damaged and cannot be decrypted.",
+      "formatInvalid": "That file is not a valid backup package.",
+      "busy": "Another backup task is running. Try again later.",
+      "invalidCredentials": "The current login password is incorrect.",
+      "forbidden": "Only an administrator account can export or import a backup.",
+      "sessionExpired": "Your session expired. Sign in again.",
+      "tooLarge": "The package is too large. Check that you picked the right file.",
+      "rateLimited": "Too many requests. Try again later.",
+      "serviceBusy": "The service is busy. Try again later.",
+      "network": "Network error. Try again later.",
+      "snapshotBusy": "A backup is running. Try again later.",
+      "snapshotForbidden": "Only an administrator account can download a full snapshot.",
+      "snapshotDisabled": "Full snapshots are disabled on this host. Use the config package instead.",
+      "snapshotFailed": "Could not download the full snapshot. Try again later."
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again later.",
+    "network": "Network error. Try again later.",
+    "invalidCredentials": "Your session expired. Sign in again.",
+    "forbidden": "Only an administrator account can export or import a backup.",
+    "backupPasswordTooShort": "The backup password needs at least {{count}} characters.",
+    "backupDecryptFailed": "The backup password is wrong or the package is damaged and cannot be decrypted.",
+    "backupFormatInvalid": "That file is not a valid backup package.",
+    "backupBusy": "Another backup task is running. Try again later.",
+    "accountReceiveOnly": "This mailbox is set to receive only, so it cannot send mail.",
+    "dailySendLimitExceeded": "The daily send limit is reached. Try again tomorrow.",
+    "approvalAlreadyDecided": "That approval was already handled; the list has been refreshed.",
+    "approvalSendFailed": "Approved, but sending the message failed. Check the send log later for the reason.",
+    "agentForbiddenApproval": "This identity may not approve outgoing mail. Sign in again and retry.",
+    "agentForbiddenTokenAdmin": "This identity may not manage AI tokens. Sign in with an administrator account.",
+    "agentForbiddenAuditLog": "This identity may not view the audit log. Sign in with an administrator account."
   }
 }
