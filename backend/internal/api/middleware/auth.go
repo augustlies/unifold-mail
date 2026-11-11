@@ -18,9 +18,12 @@ type Authenticator struct {
 	CookieName     string
 	CSRFCookieName string
 	SecureCookies  bool
-	SessionTTL     time.Duration
-	RefreshTTL     time.Duration
-	Now            func() time.Time
+	// SecureCookiesAuto marks cookies Secure only on HTTPS requests
+	// (IsHTTPSRequest); SecureCookies wins when both are set.
+	SecureCookiesAuto bool
+	SessionTTL        time.Duration
+	RefreshTTL        time.Duration
+	Now               func() time.Time
 }
 
 // NewAuthenticator wires the production defaults.
@@ -118,8 +121,9 @@ func (a *Authenticator) StartSession(ctx context.Context, w http.ResponseWriter,
 		if err != nil {
 			return nil, err
 		}
-		a.setCookie(w, a.CookieName, raw, true, a.SessionTTL)
-		a.setCookie(w, a.CSRFCookieName, csrf, false, a.SessionTTL)
+		secure := a.SecureCookies || (a.SecureCookiesAuto && IsHTTPSRequest(r))
+		a.setCookie(w, a.CookieName, raw, true, secure, a.SessionTTL)
+		a.setCookie(w, a.CSRFCookieName, csrf, false, secure, a.SessionTTL)
 		return &SessionTokens{SessionID: session.ID, Client: client,
 			CSRFToken: csrf, ExpiresAt: session.ExpiresAt}, nil
 	}
@@ -174,13 +178,13 @@ func (a *Authenticator) Refresh(ctx context.Context, refreshToken string) (*Sess
 }
 
 func (a *Authenticator) ClearCookies(w http.ResponseWriter) {
-	a.setCookie(w, a.CookieName, "", true, -time.Second)
-	a.setCookie(w, a.CSRFCookieName, "", false, -time.Second)
+	a.setCookie(w, a.CookieName, "", true, a.SecureCookies, -time.Second)
+	a.setCookie(w, a.CSRFCookieName, "", false, a.SecureCookies, -time.Second)
 }
 
-func (a *Authenticator) setCookie(w http.ResponseWriter, name, value string, httpOnly bool, ttl time.Duration) {
+func (a *Authenticator) setCookie(w http.ResponseWriter, name, value string, httpOnly, secure bool, ttl time.Duration) {
 	cookie := &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: httpOnly,
-		Secure: a.SecureCookies, SameSite: http.SameSiteLaxMode, MaxAge: -1}
+		Secure: secure, SameSite: http.SameSiteLaxMode, MaxAge: -1}
 	if ttl > 0 {
 		cookie.MaxAge = int(ttl.Seconds())
 	}

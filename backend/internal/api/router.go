@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
@@ -26,6 +27,8 @@ type Options struct {
 	MasterKeyPath          string
 	Discovery              *autodiscover.Service // nil builds the production engine
 	SecureCookies          bool                  // marks the session cookie Secure
+	SecureCookiesAuto      bool                  // Secure only on HTTPS requests (TLS or trusted X-Forwarded-Proto)
+	TrustedProxies         []netip.Prefix        // proxies whose CF-Connecting-IP / X-Forwarded-Proto count
 	MailReader             handlers.MessageReader
 	Searcher               handlers.MessageSearcher
 	FolderLister           handlers.FolderLister
@@ -55,8 +58,10 @@ func New(opts Options) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("api: %w", err)
 	}
+	middleware.ConfigureTrustedProxies(opts.TrustedProxies)
 	authn := middleware.NewAuthenticator(opts.Repo, issuer)
 	authn.SecureCookies = opts.SecureCookies
+	authn.SecureCookiesAuto = opts.SecureCookiesAuto
 	if opts.Events == nil {
 		opts.Events = events.NewHub()
 	}
