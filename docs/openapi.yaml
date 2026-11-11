@@ -107,10 +107,22 @@ paths:
     get:
       tags: [system]
       operationId: health
-      summary: 数据库状态、进程内存占用与主密钥未备份标记
+      summary: 匿名存活探针，只回 status（详细状态见登录后的 /api/v1/system/status）
       security: []
       responses:
-        '200': {description: 服务健康, content: {application/json: {schema: {$ref: '#/components/schemas/HealthEnvelope'}}}}
+        '200': {description: 服务存活, content: {application/json: {schema: {$ref: '#/components/schemas/HealthEnvelope'}}}}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/v1/system/status:
+    get:
+      tags: [system]
+      operationId: systemStatus
+      summary: 数据库状态、进程内存占用与主密钥未备份标记（需人类会话）
+      description: |
+        仅限人类会话（Agent 令牌返回 401 UNAUTHORIZED）。匿名请求同样返回 401 UNAUTHORIZED，
+        因此内存占用、日志模式与主密钥备份状态不会在登录前泄露。
+      responses:
+        '200': {description: 详细状态, content: {application/json: {schema: {$ref: '#/components/schemas/SystemStatusEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /api/v1/system/master-key/ack-backup:
     post:
@@ -587,6 +599,7 @@ components:
     TotpStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpStatusPayload'}, error: {type: "null"}}}
     LogoutEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/LogoutPayload'}, error: {type: "null"}}}
     HealthEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/HealthPayload'}, error: {type: "null"}}}
+    SystemStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SystemStatusPayload'}, error: {type: "null"}}}
     AckBackupEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AckBackupPayload'}, error: {type: "null"}}}
     DiscoveryEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/DiscoveryPayload'}, error: {type: "null"}}}
     ProbeEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ProbeResult'}, error: {type: "null"}}}
@@ -603,7 +616,8 @@ components:
     TotpStatusPayload: {type: object, required: [totp_enabled], properties: {totp_enabled: {type: boolean}}}
     RefreshRequest: {type: object, required: [refresh_token], additionalProperties: false, properties: {refresh_token: {type: string}}}
     LogoutPayload: {type: object, required: [logged_out], properties: {logged_out: {const: true}}}
-    HealthPayload: {type: object, required: [status, database, alloc_mb, sys_mb, master_key_unbacked_up], properties: {status: {type: string, const: ok}, database: {type: object, required: [status, journal_mode], properties: {status: {type: string, const: ok}, journal_mode: {type: string, description: 'SQLite journal_mode，正常为 wal'}}}, alloc_mb: {type: number, description: Go runtime Alloc（MB）}, sys_mb: {type: number, description: Go runtime Sys（MB）}, master_key_unbacked_up: {type: boolean, description: true 时前端必须展示红色备份横幅}}}
+    HealthPayload: {type: object, required: [status], properties: {status: {type: string, const: ok, description: 匿名探针只回存活状态，不含内存、日志模式与主密钥备份状态}}}
+    SystemStatusPayload: {type: object, required: [status, database, alloc_mb, sys_mb, master_key_unbacked_up], properties: {status: {type: string, const: ok}, database: {type: object, required: [status, journal_mode], properties: {status: {type: string, const: ok}, journal_mode: {type: string, description: 'SQLite journal_mode，正常为 wal'}}}, alloc_mb: {type: number, description: Go runtime Alloc（MB）}, sys_mb: {type: number, description: Go runtime Sys（MB）}, master_key_unbacked_up: {type: boolean, description: true 时前端必须展示红色备份横幅}}}
     AckBackupPayload: {type: object, required: [acknowledged, master_key_unbacked_up], properties: {acknowledged: {const: true}, master_key_unbacked_up: {type: boolean}}}
     AutodiscoverRequest: {type: object, required: [email_address], additionalProperties: false, properties: {email_address: {type: string, format: email}}}
     ServerInput: {type: object, required: [host], properties: {host: {type: string}, port: {type: integer, minimum: 0, maximum: 65535}, security: {type: string, enum: [tls, starttls, none]}, username: {type: string}}}

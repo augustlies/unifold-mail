@@ -288,8 +288,15 @@ func TestHealthAndMasterKeyAcknowledgement(t *testing.T) {
 	api := newTestAPI(t)
 	anonymous := api.client("10.2.0.1")
 
-	env := wantStatus(t, anonymous.do(http.MethodGet, "/api/v1/system/health", nil, nil),
-		http.StatusOK)
+	wantStatus(t, anonymous.do(http.MethodGet, "/api/v1/system/health", nil, nil), http.StatusOK)
+	wantErrorCode(t, anonymous.do(http.MethodGet, "/api/v1/system/status", nil, nil),
+		http.StatusUnauthorized, "UNAUTHORIZED")
+	wantErrorCode(t, anonymous.post("/api/v1/system/master-key/ack-backup", nil),
+		http.StatusUnauthorized, "UNAUTHORIZED")
+
+	web := api.client("10.2.0.2")
+	wantStatus(t, web.login(nil), http.StatusOK)
+	env := wantStatus(t, web.do(http.MethodGet, "/api/v1/system/status", nil, nil), http.StatusOK)
 	if env.Data["master_key_unbacked_up"] != true {
 		t.Fatalf("master_key_unbacked_up = %v, want true", env.Data["master_key_unbacked_up"])
 	}
@@ -300,11 +307,6 @@ func TestHealthAndMasterKeyAcknowledgement(t *testing.T) {
 	if database["journal_mode"] != "wal" {
 		t.Fatalf("journal_mode = %v, want wal", database["journal_mode"])
 	}
-	wantErrorCode(t, anonymous.post("/api/v1/system/master-key/ack-backup", nil),
-		http.StatusUnauthorized, "UNAUTHORIZED")
-
-	web := api.client("10.2.0.2")
-	wantStatus(t, web.login(nil), http.StatusOK)
 	env = wantStatus(t, web.post("/api/v1/system/master-key/ack-backup", nil), http.StatusOK)
 	if env.Data["master_key_unbacked_up"] != false {
 		t.Fatalf("ack did not clear the warning: %v", env.Data)
@@ -316,8 +318,8 @@ func TestHealthAndMasterKeyAcknowledgement(t *testing.T) {
 	if perm := info.Mode().Perm(); perm != 0o600 {
 		t.Fatalf("ack marker mode = %o, want 600", perm)
 	}
-	env = wantStatus(t, anonymous.do(http.MethodGet, "/api/v1/system/health", nil, nil), http.StatusOK)
+	env = wantStatus(t, web.do(http.MethodGet, "/api/v1/system/status", nil, nil), http.StatusOK)
 	if env.Data["master_key_unbacked_up"] != false {
-		t.Fatalf("health still warns after ack: %v", env.Data)
+		t.Fatalf("status still warns after ack: %v", env.Data)
 	}
 }
