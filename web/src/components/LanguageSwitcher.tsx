@@ -1,0 +1,80 @@
+import { type UnifoldClient } from '@unifold/shared'
+import { isLocalePreference, LOCALE_PREFERENCES, type LocalePreference } from '@unifold/shared/i18n'
+import { useEffect, useRef, useState } from 'react'
+import { getLocalePreference, setLocalePreference, t } from '../appI18n'
+
+export interface LanguageSwitcherProps {
+  client: UnifoldClient
+}
+
+/** 三个选项的文案 key；「简体中文」「English」在任何语言下都显示原文。 */
+const OPTION_LABEL_KEYS: Record<LocalePreference, string> = {
+  system: 'language.system',
+  'zh-CN': 'language.zhCN',
+  'en-US': 'language.enUS',
+}
+
+/**
+ * 界面语言下拉框：挂载后以服务端偏好为准，切换时先本地生效再写回用户设置。
+ * 保存失败只提示，不回滚已切换的语言（本地偏好仍可用）。
+ */
+export function LanguageSwitcher({ client }: LanguageSwitcherProps) {
+  const [preference, setPreference] = useState<LocalePreference>(getLocalePreference)
+  const [saveFailed, setSaveFailed] = useState(false)
+  /** 用户已手动切换过就不再让服务端结果覆盖，避免慢响应把选择弹回去。 */
+  const touched = useRef(false)
+
+  useEffect(() => {
+    let alive = true
+    client
+      .getPreferences()
+      .then((remote) => {
+        if (!alive || touched.current || !isLocalePreference(remote.locale)) return
+        if (remote.locale === getLocalePreference()) return
+        setPreference(remote.locale)
+        setLocalePreference(remote.locale)
+      })
+      .catch(() => {
+        // 读不到服务端偏好时沿用本地值，不打扰用户。
+      })
+    return () => {
+      alive = false
+    }
+  }, [client])
+
+  const change = (next: LocalePreference) => {
+    touched.current = true
+    setPreference(next)
+    setSaveFailed(false)
+    setLocalePreference(next)
+    client.updatePreferences({ locale: next }).catch(() => setSaveFailed(true))
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <label htmlFor="language-switcher" className="text-sm text-slate-600">
+        {t('language.label')}
+      </label>
+      <select
+        id="language-switcher"
+        value={preference}
+        onChange={(event) => {
+          const next = event.target.value
+          if (isLocalePreference(next)) change(next)
+        }}
+        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700 shadow-sm transition hover:bg-slate-50"
+      >
+        {LOCALE_PREFERENCES.map((value) => (
+          <option key={value} value={value}>
+            {t(OPTION_LABEL_KEYS[value])}
+          </option>
+        ))}
+      </select>
+      {saveFailed ? (
+        <span role="alert" className="text-xs font-medium text-red-600">
+          {t('language.saveFailed')}
+        </span>
+      ) : null}
+    </div>
+  )
+}
