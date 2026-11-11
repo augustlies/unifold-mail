@@ -72,7 +72,7 @@ unifold/
 
 ### 铁律 1：洁净室与依赖协议白名单（License Whitelist）
 * 本项目从零编写，**严禁复制、参考或改写任何其他邮件客户端或任何 GPL/AGPL/LGPL 项目的代码**。
-* 引入任何第三方 Go module 或 npm package 前，必须核查其 `LICENSE`：**仅允许使用 `MIT`、`Apache-2.0`、`BSD-2-Clause`、`BSD-3-Clause`、`ISC` 协议**（`dompurify` 明确按 `Apache-2.0` 选用）。严禁引入任何传染性协议或商业受限协议依赖。
+* 引入任何第三方 Go module 或 npm package 前，必须核查其 `LICENSE`：**仅允许使用 `MIT`、`Apache-2.0`、`BSD-2-Clause`、`BSD-3-Clause`、`ISC` 协议**（`dompurify` 明确按 `Apache-2.0` 选用；唯一例外见 `docs/DECISIONS.md` D-19：仅 `argparse`、`caniuse-lite`、`@csstools/color-helpers` 三个包名、仅限开发期传递依赖，其协议不因此进入白名单）。严禁引入任何传染性协议或商业受限协议依赖。
 
 ### 铁律 2：1核 1G 资源红线（Resource Hard Limits）
 * 部署目标为 **1 vCPU / 1GB RAM**（GCP `e2-micro`）单容器：
