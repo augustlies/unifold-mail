@@ -207,5 +207,200 @@
       "batchUnavailable": "批量整理接口不可用",
       "actionFailed": "整理操作失败，已恢复原状态。"
     }
+  },
+  "accounts": {
+    "page": {
+      "title": "邮箱账号",
+      "subtitle": "聚合管理所有已绑定的邮箱，授权码以信封加密保存，可随时修改或移除。",
+      "signOut": "退出登录",
+      "boundCount": "已绑定 {{count}} 个邮箱",
+      "add": "添加邮箱",
+      "loading": "正在加载邮箱…",
+      "emptyTitle": "还没有绑定任何邮箱",
+      "emptyHint": "点击「添加邮箱」，输入地址即可自动发现服务器配置。"
+    },
+    "provider": {
+      "netease": "网易邮箱",
+      "qq": "QQ 邮箱",
+      "gmail": "Gmail",
+      "outlook": "Outlook",
+      "icloud": "iCloud",
+      "aliyun": "阿里邮箱",
+      "tencentExmail": "腾讯企业邮",
+      "neteaseQiye": "网易企业邮",
+      "custom": "自定义邮箱"
+    },
+    "status": {
+      "active": "正常",
+      "syncing": "同步中",
+      "authError": "授权失效",
+      "networkError": "网络异常"
+    },
+    "sync": {
+      "all": "全部邮件",
+      "recentDays": "最近 {{days}} 天",
+      "label": "同步 {{range}}"
+    },
+    "card": {
+      "receiveOnlyBadge": "只收不发",
+      "edit": "编辑",
+      "delete": "删除",
+      "deleteConfirm": "确定删除 {{email}} 吗？本地缓存的邮件也会一并清理。"
+    },
+    "edit": {
+      "displayName": "显示名称",
+      "colorLabel": "颜色标签",
+      "colorOption": "颜色 {{color}}",
+      "receiveOnly": "只收不发（Receive Only）",
+      "syncEnabled": "启用自动同步",
+      "cancel": "取消",
+      "saving": "正在保存…",
+      "save": "保存修改"
+    },
+    "wizard": {
+      "title": "添加邮箱",
+      "stepsLabel": "向导步骤",
+      "stepEmail": "输入邮箱",
+      "stepServer": "确认服务器",
+      "stepTest": "测试并保存",
+      "close": "关闭",
+      "emailLabel": "邮箱地址",
+      "emailPlaceholder": "you@163.com、you@qq.com 或 you@ecut.edu.cn",
+      "emailHint": "输入完整邮箱地址，系统会自动识别服务商与收发信服务器，学校和企业邮箱同样适用。",
+      "cancel": "取消",
+      "discovering": "正在自动发现…",
+      "next": "下一步",
+      "back": "上一步",
+      "source": "识别方式：{{source}}",
+      "imapIdSuffix": " · 登录时自动发送 IMAP ID（网易邮箱必需）",
+      "imapTitle": "收信 IMAP",
+      "smtpTitle": "发信 SMTP",
+      "smtpDisabled": "未启用（只收不发）",
+      "guideFallbackTitle": "如何获取授权码",
+      "displayName": "显示名称",
+      "colorLabel": "颜色标签",
+      "colorOption": "颜色 {{color}}",
+      "syncDays": "首次同步天数",
+      "receiveOnly": "只收不发（Receive Only）",
+      "receiveOnlyHint": "不配置发信服务器，仅同步收件。",
+      "advanced": "高级设置"
+    },
+    "syncChoice": {
+      "days30": "最近 30 天",
+      "days90": "最近 90 天",
+      "year1": "最近 1 年",
+      "all": "全部邮件"
+    },
+    "security": {
+      "tls": "SSL/TLS（推荐）",
+      "starttls": "STARTTLS",
+      "none": "不加密"
+    },
+    "source": {
+      "builtin": "内置服务商库",
+      "ispdb": "Thunderbird 配置库",
+      "mx": "DNS MX 推断"
+    },
+    "serverField": {
+      "host": "{{name}} 主机",
+      "port": "{{name}} 端口",
+      "security": "{{name}} 加密方式",
+      "username": "{{name}} 用户名"
+    },
+    "credential": {
+      "label": "授权码 / 应用专用密码",
+      "placeholder": "不是邮箱登录密码",
+      "hint": "授权码仅用于建立连接，并会以信封加密方式保存，服务端不会回传明文。",
+      "missing": "请先填写授权码或应用专用密码。"
+    },
+    "probe": {
+      "ok": "连接成功，可以保存了。",
+      "failed": "连接失败",
+      "summary": "收信 {{imap}} · 发信 {{smtp}}",
+      "imapOk": "正常",
+      "imapFailed": "失败",
+      "smtpOk": "正常",
+      "smtpFailed": "失败",
+      "smtpUntested": "未测试",
+      "imapIdSent": " · 已发送 IMAP ID",
+      "testing": "正在测试…",
+      "test": "测试连接",
+      "saving": "正在加密保存…",
+      "save": "保存并加密"
+    },
+    "error": {
+      "invalidEmail": "邮箱地址格式不正确，请检查后重试。",
+      "discoveryFailed": "自动发现失败，请展开「高级设置」手动填写收发信服务器。",
+      "sessionExpired": "登录状态已过期，请重新登录。",
+      "rateLimited": "尝试次数过多，请稍后再试。",
+      "network": "网络异常，请确认服务已启动。"
+    }
+  },
+  "backup": {
+    "transfer": {
+      "exportTitle": "导出配置迁移包",
+      "exportHint": "把全部邮箱的服务器设置与授权码用「备份密码」重新加密后下载，可在另一台机器上用同一个备份密码恢复。备份密码不会保存在服务器上，忘记后只能重新导出。",
+      "currentPassword": "当前登录密码",
+      "backupPassword": "备份密码（导出用）",
+      "confirmPassword": "确认备份密码",
+      "passwordMismatch": "两次输入的备份密码不一致。",
+      "exporting": "正在导出…",
+      "export": "导出配置迁移包",
+      "exported": "已导出配置迁移包 {{filename}}，请与备份密码分开保管。",
+      "importTitle": "导入配置迁移包",
+      "importHint": "选择在旧机器导出的备份包并输入当时的备份密码。已存在的邮箱地址会被跳过，不会覆盖现有设置。",
+      "file": "备份包文件",
+      "importPassword": "备份密码（导入用）",
+      "importing": "正在导入…",
+      "import": "导入并恢复邮箱",
+      "imported": "已恢复 {{imported}} 个邮箱，跳过 {{skipped}} 个（已存在）。",
+      "tokensNotRestored": "备份包内有 {{count}} 个 AI 令牌未恢复，AI 令牌需在新机器重新签发。"
+    },
+    "page": {
+      "transferTitle": "跨机器配置迁移包（推荐）",
+      "transferHint": "导出后用同一个备份密码即可在任何新机器上恢复全部邮箱，无需搬运数据库与主密钥。",
+      "snapshotTitle": "整库快照与主密钥分离备份说明",
+      "separationGuide": "整库备份（unifold.db）与主密钥（UNIFOLD_MASTER_KEY 或 /etc/unifold/master.key）必须分开保管，且恢复时两者缺一不可——只有数据库没有主密钥无法解开邮箱授权码；只有配置备份包 + 备份密码则可以在任何新机器上独立恢复。",
+      "snapshotHint": "快照是当前数据库的一致性副本，下载后请与主密钥分开存放，切勿放在同一个备份介质里。",
+      "passwordLabel": "登录密码（再次确认）",
+      "passwordHint": "整库快照等于全部数据，下载前需再输一次登录密码确认。",
+      "snapshotBusy": "正在生成快照…",
+      "snapshotDownload": "下载整库快照",
+      "snapshotStarted": "已开始下载 {{filename}}，请与主密钥分开存放。"
+    },
+    "error": {
+      "passwordTooShort": "备份密码至少 {{count}} 个字符。",
+      "decryptFailed": "备份密码不正确，或备份包已损坏，无法解密。",
+      "formatInvalid": "文件不是有效的备份包。",
+      "busy": "另一个备份任务正在进行，请稍后再试。",
+      "invalidCredentials": "当前登录密码不正确。",
+      "forbidden": "只有管理员账号可以导出或导入备份。",
+      "sessionExpired": "登录状态已过期，请重新登录。",
+      "tooLarge": "备份包过大，请检查文件是否选错。",
+      "rateLimited": "操作过于频繁，请稍后再试。",
+      "serviceBusy": "服务正忙，请稍后再试。",
+      "network": "网络异常，请稍后重试。",
+      "snapshotBusy": "正在备份，请稍后再试。",
+      "snapshotForbidden": "只有管理员账号可以下载整库快照。",
+      "snapshotDisabled": "本机未启用整库快照，请改用配置迁移包。",
+      "snapshotFailed": "下载整库快照失败，请稍后重试。"
+    }
+  },
+  "errors": {
+    "generic": "操作失败，请稍后重试。",
+    "network": "网络异常，请稍后重试。",
+    "invalidCredentials": "登录状态已过期，请重新登录。",
+    "forbidden": "只有管理员账号可以导出或导入备份。",
+    "backupPasswordTooShort": "备份密码至少 {{count}} 个字符。",
+    "backupDecryptFailed": "备份密码不正确，或备份包已损坏，无法解密。",
+    "backupFormatInvalid": "文件不是有效的备份包。",
+    "backupBusy": "另一个备份任务正在进行，请稍后再试。",
+    "accountReceiveOnly": "该邮箱设置为只收不发，无法发信。",
+    "dailySendLimitExceeded": "今日发信已达上限，请明天再试。",
+    "approvalAlreadyDecided": "该审批单已被处理，列表已刷新。",
+    "approvalSendFailed": "已批准，但邮件发送失败，请稍后在发信记录中查看原因。",
+    "agentForbiddenApproval": "当前身份无权审批发信，请重新登录后再试。",
+    "agentForbiddenTokenAdmin": "当前身份无权管理 AI 令牌，请用管理员账号登录。",
+    "agentForbiddenAuditLog": "当前身份无权查看审计日志，请用管理员账号登录。"
   }
 }
