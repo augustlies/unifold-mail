@@ -78,6 +78,8 @@ export type ApprovalStatus = S['ApprovalStatus'];
 export type OutboundApproval = S['OutboundApproval'];
 export type ApprovalListItem = S['ApprovalListItem'];
 export type ApprovalListResult = S['ApprovalList'];
+/** One approval plus the full, untruncated body that would be sent. */
+export type ApprovalDetail = S['ApprovalDetail'];
 export type AuditLogEntry = S['AuditLogEntry'];
 export type AuditLogListResult = S['AuditLogList'];
 
@@ -101,6 +103,7 @@ export const AGENT_ERROR_CODES = {
   alreadyDecided: 'ERR_APPROVAL_ALREADY_DECIDED',
   sendFailed: 'ERR_APPROVAL_SEND_FAILED',
   dailyLimit: 'ERR_DAILY_SEND_LIMIT_EXCEEDED',
+  bodyMismatch: 'ERR_APPROVAL_BODY_MISMATCH',
 } as const;
 
 /** Which approval-flow failure an error is, so the UI can pick its message. */
@@ -139,7 +142,12 @@ export function listApprovals(
   return client.get<ApprovalListResult>(withQuery(APPROVALS, { status, limit, offset }));
 }
 
-/** Approves and sends one pending mail; 409 if decided, 502 if SMTP failed. */
+/** One approval with its full body (human reviewers only); 404 if not the caller's. */
+export function getApproval(client: AgentTransport, id: string): Promise<ApprovalDetail> {
+  return client.get<ApprovalDetail>(`${APPROVALS}/${encodeURIComponent(id)}`);
+}
+
+/** Approves and sends one pending mail; 409 if decided or bodies differ, 502 if SMTP failed. */
 export function approveApproval(client: AgentTransport, id: string): Promise<OutboundApproval> {
   return client.post<OutboundApproval>(`${APPROVALS}/${encodeURIComponent(id)}/approve`);
 }
