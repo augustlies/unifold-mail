@@ -115,6 +115,7 @@
 - BODYSTRUCTURE 解析附件/正文分段 → backend/internal/imapengine/mime_parser.go : `ParseBodyStructure`、`ParseBodyParts`、`AttachmentMeta`、`BodyPart`
 - RFC 2047 头与文件名解码 → backend/internal/imapengine/mime_filename.go : `DecodeRFC2047Header`、`DecodeMIMEFilename`
 - 字符集（GBK 等）→ backend/internal/imapengine/charset.go : `CanonicalCharset`（包内私有 `charsetReader`、`decodeCharset`、`decodeCharsetString`）
+- 传输解码（base64 / quoted-printable，先传输解码再字符集解码；正文、列表摘要、附件流式共用同一套）→ backend/internal/imapengine/transfer_decode.go : `DecodeTransferEncoding(encoding, raw, truncated)`（去空白/CRLF，截断时 base64 裁到 4 的整数倍、QP 去掉末尾不完整的 `=`/`=X`；出错保留已解前缀，一个字节没解出回原文）；包内私有 `transferDecodeReader`（附件 `copyDecoded` 用）、`decodeBodySection(part, raw, limit)`（`fetchMessageText`/`fetchTextParts`/`attachSnippets` 用，`len(raw) >= limit` 视为截断）；测试夹具 `fakemail.Message.BodyEncoding`/`BodyCharset` 让正文分段按该编码上线
 - 摘要提取 → backend/internal/imapengine/mime_snippet.go : `ExtractSnippet`
 - 线程归并 → backend/internal/imapengine/threading.go : `ResolveThreadID`、`NormalizeThreadSubject`、`NormalizeMessageID`、`ReferenceMessageIDs`
 - 已发送副本 RFC822 解析（私有）→ backend/internal/smtpengine/sent_copy_parse.go : `parseSentRFC822`、`extractMIMEBodies`
