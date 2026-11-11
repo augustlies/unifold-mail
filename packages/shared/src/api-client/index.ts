@@ -23,11 +23,11 @@ import {
   type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval, type UpdateAgentTokenInput,
 } from './agent';
 import {
-  backupSnapshotUrl as buildBackupSnapshotUrl, exportBackup as postExportBackup, importBackup as postImportBackup,
+  BACKUP_SNAPSHOT_PATH, exportBackup as postExportBackup, importBackup as postImportBackup,
   type BackupExportPayload, type BackupExportRequest, type BackupImportPayload, type BackupImportRequest,
 } from './system';
 import {
-  UnifoldTransport,
+  UnifoldApiError, UnifoldTransport, readEnvelope,
   type AckBackupPayload, type Account, type AccountList, type AccountPayload,
   type ConnectionRequest, type CreateAccountRequest, type DeletedPayload,
   type DiscoveryConfig, type DiscoveryPayload, type FolderOptionsRequest,
@@ -71,10 +71,20 @@ export {
   type AuditLogListResult, type ListApprovalsParams, type ListAuditLogsParams, type OutboundApproval,
 } from './agent';
 export {
-  BACKUP_ERROR_CODES, BACKUP_SNAPSHOT_PATH, backupErrorKind, backupSnapshotUrl, exportBackup, importBackup,
+  BACKUP_ERROR_CODES, BACKUP_SNAPSHOT_PATH, backupErrorKind, exportBackup, importBackup,
   type BackupErrorKind, type BackupExportPayload, type BackupExportRequest, type BackupImportPayload,
-  type BackupImportRequest, type BackupPackage, type SystemTransport,
+  type BackupImportRequest, type BackupPackage, type BackupSnapshotRequest, type SystemTransport,
 } from './system';
+
+/** Fallback name when the snapshot response carries no usable Content-Disposition. */
+const SNAPSHOT_FALLBACK_FILENAME = 'unifold-snapshot.db';
+
+/** Reads `filename="..."` out of a Content-Disposition header, else the fallback. */
+function snapshotFilename(header: string | null): string {
+  const match = header ? /filename="?([^";]+)"?/i.exec(header) : null;
+  const name = match?.[1]?.trim();
+  return name ? name : SNAPSHOT_FALLBACK_FILENAME;
+}
 
 /**
  * Zero-dependency, strongly typed API client for the Unifold M1 contract.
@@ -134,8 +144,24 @@ export class UnifoldClient extends UnifoldTransport {
   exportBackup(input: BackupExportRequest): Promise<BackupExportPayload> { return postExportBackup(this, input); }
   /** Restores a package with its backup password under this machine's master key. */
   importBackup(input: BackupImportRequest): Promise<BackupImportPayload> { return postImportBackup(this, input); }
-  /** Absolute URL of the whole-database snapshot, for `<a href download>`. */
-  backupSnapshotUrl(): string { return buildBackupSnapshotUrl(this.baseUrl); }
+  /**
+   * Downloads the whole-database snapshot after re-checking the login password
+   * (POST + CSRF, so a plain link cannot pull the database). The password is
+   * only sent, never stored.
+   */
+  async downloadBackupSnapshot(currentPassword: string): Promise<{ blob: Blob; filename: string }> {
+    const res = await this.send(BACKUP_SNAPSHOT_PATH, 'POST', { current_password: currentPassword });
+    if (!res.ok) {
+      const envelope = await readEnvelope<never>(res);
+      if (res.status === 401) this.onUnauthorized?.();
+      throw new UnifoldApiError(
+        envelope.error?.code ?? `HTTP_${res.status}`,
+        envelope.error?.message ?? `request failed with status ${res.status}`,
+        res.status,
+      );
+    }
+    return { blob: await res.blob(), filename: snapshotFilename(res.headers.get('Content-Disposition')) };
+  }
 
   // ---- accounts ----
 
