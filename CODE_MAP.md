@@ -103,7 +103,7 @@
 - 正文（zstd）→ body_repo.go : `SaveMessageBody`、`GetMessageBody`
 - 线程 → message_thread_repo.go : `ListThreadCandidates`、`ListThreadCandidatesByMessageIDs`；thread_query_repo.go : `GetThreadMessages`
 - 附件 → attachment_repo.go : `ReplaceMessageAttachments`、`ListAttachmentsByMessage`、`GetAttachment`、`GetInlineAttachmentByCID`、`UpdateAttachmentCache`、`TouchAttachmentAccess`、`ListCachedAttachmentsByLRU`、`ClearAttachmentCachePath`
-- 同步动作队列 → sync_action_repo.go : `ClaimPendingActions`、`MarkActionDone`、`MarkActionFailed`、`ListSyncActions`；批量 → sync_action_batch.go : `ApplyBatchAction`（事务内私有 helper 在 sync_action_queue.go : `queueSyncActions`）
+- 同步动作队列 → sync_action_repo.go : `ClaimPendingActions`（同一事务先把 `updated_at` 早于 `SyncActionStaleAfter`（10 分钟）的滞留 `processing` 行回收为 `pending`，再领取 pending/failed）、`MarkActionDone`、`MarkActionFailed`（第 `SyncActionMaxRetries`（8）次失败转 `SyncActionDead`，`dead` 行留表不删、不再被领取，`ListSyncActions` 仍可见）、`ListSyncActions`；批量 → sync_action_batch.go : `ApplyBatchAction`（事务内私有 helper 在 sync_action_queue.go : `queueSyncActions`）
 - 草稿 → draft_repo.go : `CreateOrUpdateDraft`、`GetDraft`、`ListDrafts`、`DeleteDraft`
 - 发信审批 → approval_repo.go : `CreateApproval`、`GetApproval`、`ListApprovals`；approval_status.go : `UpdateApprovalStatus`（流转：pending→其余四态，approved_sent→failed 供批准后发信失败回写）
 - 审计日志 → audit_repo.go : `InsertAuditLog`、`ListAuditLogs`

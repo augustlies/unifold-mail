@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Action types accepted by ApplyBatchAction and stored in sync_actions. The
@@ -24,10 +25,24 @@ const (
 // Statuses of one sync_actions row. A row is 'pending' until a Worker claims it,
 // 'processing' while the IMAP write is in flight, and 'failed' once the write
 // failed; a failed row stays in the queue so the next Worker pass retries it.
+// After SyncActionMaxRetries failures the row turns 'dead': it stays in the
+// table (ListSyncActions still shows it) but is never claimed again, so one
+// poisoned write cannot block the queue. A 'processing' row whose updated_at is
+// older than SyncActionStaleAfter (its Worker crashed or was cancelled) goes
+// back to 'pending' on the next claim.
 const (
 	SyncActionPending    = "pending"
 	SyncActionProcessing = "processing"
 	SyncActionFailed     = "failed"
+	SyncActionDead       = "dead"
+)
+
+const (
+	// SyncActionMaxRetries is how many failed deliveries turn a row 'dead'.
+	SyncActionMaxRetries = 8
+	// SyncActionStaleAfter must exceed handlers.ManualSyncTimeout (2 minutes) so
+	// a row still in flight is never handed to a second Worker.
+	SyncActionStaleAfter = 10 * time.Minute
 )
 
 // SyncAction is one row of sync_actions: a remote IMAP write that the local
@@ -68,6 +83,15 @@ func (r *Repository) ClaimPendingActions(ctx context.Context, userID, accountID 
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	now := nowMillis()
+	staleBefore := now - SyncActionStaleAfter.Milliseconds()
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sync_actions SET status = ?, updated_at = ?
+		WHERE user_id = ? AND account_id = ? AND status = ? AND updated_at < ?`,
+		SyncActionPending, now, userID, accountID, SyncActionProcessing, staleBefore); err != nil {
+		return nil, fmt.Errorf("repository: recover stale sync actions: %w", err)
+	}
+
 	query := `SELECT ` + syncActionColumns + ` FROM sync_actions
 		WHERE user_id = ? AND account_id = ? AND status IN (?, ?)
 		ORDER BY id ASC`
@@ -95,10 +119,12 @@ func (r *Repository) ClaimPendingActions(ctx context.Context, userID, accountID 
 	}
 	rows.Close()
 	if len(claimed) == 0 {
+		if err := tx.Commit(); err != nil {
+			return nil, fmt.Errorf("repository: claim sync actions: %w", err)
+		}
 		return claimed, nil
 	}
 
-	now := nowMillis()
 	for _, action := range claimed {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE sync_actions SET status = ?, updated_at = ?
@@ -133,17 +159,20 @@ func (r *Repository) MarkActionDone(ctx context.Context, userID string, id int64
 
 // MarkActionFailed records why one action could not be delivered and puts it
 // back in the queue as 'failed' with an incremented retry_count, so the next
-// Worker pass picks it up again. errMsg is stored for the user-facing sync
+// Worker pass picks it up again; the SyncActionMaxRetries-th failure marks it
+// 'dead' instead. errMsg is stored for the user-facing sync
 // status; callers must not put credentials in it (AGENTS.md 铁律 6).
 func (r *Repository) MarkActionFailed(ctx context.Context, userID string, id int64, errMsg string) error {
 	if strings.TrimSpace(userID) == "" || id <= 0 {
 		return fmt.Errorf("%w: user id and action id are required", ErrInvalidArgument)
 	}
 	res, err := r.db.ExecContext(ctx, `
-		UPDATE sync_actions SET status = ?, retry_count = retry_count + 1,
-			last_error = ?, updated_at = ?
+		UPDATE sync_actions SET
+			status = CASE WHEN retry_count + 1 >= ? THEN ? ELSE ? END,
+			retry_count = retry_count + 1, last_error = ?, updated_at = ?
 		WHERE user_id = ? AND id = ?`,
-		SyncActionFailed, errMsg, nowMillis(), userID, id)
+		SyncActionMaxRetries, SyncActionDead, SyncActionFailed,
+		errMsg, nowMillis(), userID, id)
 	if err != nil {
 		return fmt.Errorf("repository: mark sync action failed: %w", err)
 	}
