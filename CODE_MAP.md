@@ -102,7 +102,7 @@
 - 草稿 → draft_repo.go : `CreateOrUpdateDraft`、`GetDraft`、`ListDrafts`、`DeleteDraft`
 - 发信审批 → approval_repo.go : `CreateApproval`、`GetApproval`、`ListApprovals`；approval_status.go : `UpdateApprovalStatus`（流转：pending→其余四态，approved_sent→failed 供批准后发信失败回写）
 - 审计日志 → audit_repo.go : `InsertAuditLog`、`ListAuditLogs`
-- 主密钥轮换重包 DEK → account_key_rotation.go : `RotateAllAccountDEKs`
+- 主密钥轮换（同一事务重包全部 DEK + 重封全部 TOTP 密钥，乐观锁、试解校验，任一失败整体回滚）→ master_key_rotation.go : `RotateMasterKey`、`MasterKeyRotation`（Accounts/TOTPSecrets 计数）；事务内 DEK 重包（私有）→ account_key_rotation.go : `rotateAccountDEKsTx`
 - 定期维护清理（供清理协程用）→ maintenance_repo.go : `ListUserIDs`（系统级枚举用户 id，不带 userID，同 `HasUsers`）、`DeleteExpiredSessions`（expires_at < nowMs）、`DeleteAuditLogsBefore`（created_at < cutoffMs）、`DeleteOrphanMessageBodies`（message_id 不在同用户 messages 里的正文兜底删除）；均回删除行数，空 userID 回 `ErrInvalidArgument`
 - 事务：无通用 helper，各方法内直接 `r.db.BeginTx`，示例见 `UpsertFolders`、`SaveMessageBody`、`ApplyBatchAction`、`ClaimPendingActions`、`ReplaceMessageAttachments`
 
@@ -158,6 +158,8 @@
 ### 配置
 - 加载配置与主密钥 → backend/internal/config/config.go : `Load`、`NewLoader`、`Loader.Load`、`Config`、`MasterKeySource`
 - 主密钥解析与默认文件路径 → backend/internal/config/config.go : `ParseMasterKey`、`DefaultMasterKeyFilePaths`
+- 主密钥文件读写与原子替换（供 rotate-master-key 用）→ backend/internal/config/master_key_file.go : `ReadMasterKeyFile`、`StageMasterKeyFile`（写同目录 `path.new`，0600 + fsync，已存在则拒绝）、`CommitMasterKeyFile`（原文件先复制为 `.old-<UTC 时间戳>` 再 rename 原子替换并 fsync 目录，回备份路径）、`DiscardStagedMasterKey`
+- rotate-master-key 子命令（`--key-file` 缺省取 `UNIFOLD_MASTER_KEY_FILE`、再 `/etc/unifold/master.key`；先核对文件密钥等于 --old-key，暂存 → 事务轮换 → 原子替换）→ backend/cmd/unifold/rotate_master_key.go : `runRotateMasterKey`
 - 网络设置（Secure Cookie 模式 + 可信反代列表）→ backend/internal/config/network_settings.go : `LoadNetworkSettings(getenv)`、`NetworkSettings`、`CookieSecureMode`（`CookieSecureAlways`/`CookieSecureAuto`/`CookieSecureOff`）、常量 `EnvCookieSecure`/`EnvTrustedProxies`、错误 `ErrInvalidNetworkSetting`（错误信息只带变量名不回显值；`0.0.0.0/0`、`::/0` 拒绝）
 
 ### SPA 静态资源与 PWA 文件

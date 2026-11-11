@@ -201,52 +201,6 @@ func bootstrapAdmin(ctx context.Context, repo *repository.Repository, stdout io.
 	return nil
 }
 
-func runRotateMasterKey(ctx context.Context, args []string, stdout io.Writer) error {
-	flags := flag.NewFlagSet("rotate-master-key", flag.ContinueOnError)
-	// Parsing errors must not echo a key, so flag's own output is discarded
-	// and only the sanitised error below is returned.
-	flags.SetOutput(io.Discard)
-	dbPath := flags.String("db", databasePath(), "SQLite database file")
-	oldKey := flags.String("old-key", "", "current master key (hex or base64)")
-	newKey := flags.String("new-key", "", "replacement master key (hex or base64)")
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprint(stdout, usageText)
-			return nil
-		}
-		return errors.New("rotate-master-key: invalid arguments; run 'unifold --help'")
-	}
-	if *oldKey == "" || *newKey == "" {
-		return errors.New("rotate-master-key: --old-key and --new-key are required")
-	}
-	oldKEK, err := config.ParseMasterKey(*oldKey)
-	if err != nil {
-		return fmt.Errorf("rotate-master-key: --old-key: %w", err)
-	}
-	newKEK, err := config.ParseMasterKey(*newKey)
-	if err != nil {
-		return fmt.Errorf("rotate-master-key: --new-key: %w", err)
-	}
-
-	database, err := db.Open(ctx, *dbPath)
-	if err != nil {
-		return err
-	}
-	defer database.Close()
-	if err := database.Migrate(ctx); err != nil {
-		return err
-	}
-
-	repo := repository.New(database.SQLDB())
-	rotated, err := repo.RotateAllAccountDEKs(ctx, oldKEK, newKEK)
-	if err != nil {
-		return fmt.Errorf("rotate-master-key: %w", err)
-	}
-	fmt.Fprintf(stdout, "unifold: rotated %d mailbox DEK(s) in %s\n", rotated, database.Path())
-	fmt.Fprintf(stdout, "unifold: now replace the stored master key with the new one (%s or the key file) before restarting\n", config.EnvMasterKey)
-	return nil
-}
-
 func databasePath() string {
 	if path := os.Getenv(EnvDBPath); path != "" {
 		return path

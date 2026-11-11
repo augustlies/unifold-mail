@@ -153,8 +153,8 @@ func TestMilestone1EndToEnd(t *testing.T) {
 	// 9. Rotation re-wraps only the DEK: the ciphertext is untouched, the old
 	// KEK fails, the new one opens the mailbox and it still connects.
 	newKEK := randomKey(t)
-	if rotated, err := env.repo.RotateAllAccountDEKs(ctx, env.kek, newKEK); err != nil || rotated != 1 {
-		t.Fatalf("RotateAllAccountDEKs = %d, %v", rotated, err)
+	if rotated, err := env.repo.RotateMasterKey(ctx, env.kek, newKEK); err != nil || rotated.Accounts != 1 {
+		t.Fatalf("RotateMasterKey = %+v, %v", rotated, err)
 	}
 	accounts, err = env.repo.ListAccounts(ctx, env.userID)
 	if err != nil || len(accounts) != 1 {
