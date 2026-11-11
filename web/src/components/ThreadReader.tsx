@@ -1,6 +1,7 @@
 import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
+import { t } from '../appI18n'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
 
 export interface ThreadReaderProps {
@@ -42,32 +43,33 @@ function recipientLabel(entry: RecipientLike | string): string {
   return name || address
 }
 
-/** 收件人/抄送人 JSON 数组格式化为 `姓名 <地址>`，以「、」连接；无效输入返回「—」。 */
+/** 收件人/抄送人 JSON 数组格式化为 `姓名 <地址>`，以「、」连接；无效输入返回占位符。 */
 export function formatRecipients(rawJson: string): string {
-  if (!rawJson) return '—'
+  const empty = t('mail.reader.emptyValue')
+  if (!rawJson) return empty
   let parsed: unknown
   try {
     parsed = JSON.parse(rawJson)
   } catch {
-    return '—'
+    return empty
   }
-  if (!Array.isArray(parsed)) return '—'
+  if (!Array.isArray(parsed)) return empty
   const labels = parsed
     .map((entry) => (typeof entry === 'string' || (entry && typeof entry === 'object')
       ? recipientLabel(entry as RecipientLike | string)
       : ''))
     .filter((label) => label.length > 0)
-  return labels.length > 0 ? labels.join('、') : '—'
+  return labels.length > 0 ? labels.join('、') : empty
 }
 
 function senderLabel(message: MessageDetail['message']): string {
-  return message.from_name || message.from_address || '（未知发件人）'
+  return message.from_name || message.from_address || t('mail.reader.unknownSender')
 }
 
 function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; url: (attachment: AttachmentMeta) => string }) {
   if (attachments.length === 0) return null
   return (
-    <ul aria-label="附件列表" className="mt-3 flex flex-wrap gap-2">
+    <ul aria-label={t('mail.reader.attachmentList')} className="mt-3 flex flex-wrap gap-2">
       {attachments.map((attachment) => (
         <li key={attachment.id}>
           <a href={url(attachment)} download={attachment.filename || undefined}
@@ -75,7 +77,7 @@ function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; 
             className="flex max-w-xs items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50">
             <span aria-hidden="true" className="text-base">📎</span>
             <span className="min-w-0">
-              <span className="block truncate font-medium text-slate-800">{attachment.filename || '未命名附件'}</span>
+              <span className="block truncate font-medium text-slate-800">{attachment.filename || t('mail.reader.unnamedAttachment')}</span>
               <span className="block text-[11px] text-slate-500">
                 {formatSize(attachment.size_bytes)} · {attachment.content_type || 'application/octet-stream'}
               </span>
@@ -118,12 +120,14 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
       {expanded ? (
         <div className="border-t border-slate-100 px-3 py-3">
           <p className="text-xs text-slate-500">
-            收件人：{formatRecipients(message.to_json)}
-            {message.cc_json && message.cc_json !== '[]' ? ` · 抄送：${formatRecipients(message.cc_json)}` : ''}
+            {t('mail.reader.to', { recipients: formatRecipients(message.to_json) })}
+            {message.cc_json && message.cc_json !== '[]'
+              ? ` · ${t('mail.reader.cc', { recipients: formatRecipients(message.cc_json) })}`
+              : ''}
           </p>
           <div className="mt-2">
             <EmailSandboxFrame
-              title={`邮件正文 ${message.id}`}
+              title={t('mail.reader.bodyTitleWithId', { id: message.id })}
               html={detail.body_html}
               plainText={detail.body_plain}
               attachments={detail.attachments}
@@ -133,7 +137,7 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
           <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
         </div>
       ) : (
-        <p className="truncate px-3 pb-2.5 text-xs text-slate-500">{message.snippet || '（无摘要）'}</p>
+        <p className="truncate px-3 pb-2.5 text-xs text-slate-500">{message.snippet || t('mail.reader.noSnippet')}</p>
       )}
     </li>
   )
@@ -154,17 +158,19 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const latestId = messages.length > 0 ? messages[messages.length - 1]?.message.id : undefined
 
   return (
-    <aside aria-label="邮件详情" className="flex min-h-0 flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
       <header className="flex items-baseline gap-2 px-1 py-1">
         <h2 className="truncate text-sm font-semibold text-slate-800">
-          {messages[0]?.message.subject || '（无主题）'}
+          {messages[0]?.message.subject || t('mail.reader.noSubject')}
         </h2>
-        <span className="ml-auto shrink-0 text-xs text-slate-500">{messages.length} 封</span>
+        <span className="ml-auto shrink-0 text-xs text-slate-500">
+          {t('mail.reader.messageCount', { count: messages.length })}
+        </span>
       </header>
 
-      {query.isLoading ? <p className="px-2 py-6 text-sm text-slate-500">正在加载对话…</p> : null}
+      {query.isLoading ? <p className="px-2 py-6 text-sm text-slate-500">{t('mail.reader.loading')}</p> : null}
       {query.isError ? (
-        <p role="alert" className="px-2 py-6 text-sm text-red-600">对话加载失败，请稍后重试。</p>
+        <p role="alert" className="px-2 py-6 text-sm text-red-600">{t('mail.reader.loadFailed')}</p>
       ) : null}
 
       <ol className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
