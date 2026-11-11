@@ -142,6 +142,7 @@
 - 真服务器集成测试（可选，需 docker；`make itest` 起 GreenMail 容器，CI job `integration`；默认 `make test` 不跑）→ backend/internal/imapengine/greenmail_integration_test.go（build tag `integration`，`TestGreenMail*`）
 - 连接探测 → probe.go : `TestAccountConnection`；退避与鉴权错误 → backoff.go : `NewBackoff`、`IsAuthFailed`
 - 运行时聚合（API 层调用入口）→ backend/internal/api/runtime_mail.go : `runtimeMailServices`（`SyncAccount`、`EnsureMessageBody`、`StreamAttachment`、`SearchRemote` 等）；IDLE 触发的后台同步成功后经私有 `publishNewMail` 发 `message.new`（`data: {"source":"idle"}`，不含邮件内容；`events` 字段由 router.go 设为 `opts.Events`，nil 不发，同步失败不发）
+- 改授权码 / 改 IMAP 服务器 / 删邮箱后丢弃旧连接管理器 → backend/internal/api/runtime_mail_invalidate.go : `runtimeMailServices.InvalidateAccount(accountID)`（锁内从 `managers`、`syncLocks` 删掉该项，释放锁后 `AccountConnManager.Close()`；不在缓存里时空操作；下次 `managerFor` 按库里最新凭据重建，`authFail` 随之清掉）；挂钩 → backend/internal/api/handlers/account_handler.go : `AccountHandler.OnAccountChanged`（nil 不通知；`Update` 带非空 `credential` 或带 `imap` 时、`Delete` 删库成功后调用；只改显示名/SMTP/同步天数不调；routes_app.go 设为 `runtime.InvalidateAccount`）
 
 ### SMTP 引擎与搜索
 - 发信 → backend/internal/smtpengine/sender.go : `NewSender`、`Sender.SendEmail`、`SendRequest`、`SendResult`（投递成功后标已回复失败为非致命，见 `SendResult.AnsweredMarkFailed`）
