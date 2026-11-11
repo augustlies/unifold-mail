@@ -139,6 +139,7 @@
 ### 加密
 - 信封加密 → backend/internal/crypto/envelope.go : `SealCredential`、`OpenCredential`、`RewrapDEK`、`GenerateDEK`、`SealWithKey`、`OpenWithKey`
 - 密码哈希 → backend/internal/crypto/password.go : `HashPassword`、`VerifyPassword`
+- 备份包加解密（备份密码 Argon2id 派生 + AES-256-GCM，format 作附加数据）→ backend/internal/crypto/backup_cipher.go : `EncryptBackupPayload`、`DecryptBackupPayload`、`BackupPackage`、`BackupFormatV1`、`BackupKDFArgon2id`、`BackupPasswordMinLen`（8，按 rune 计）、错误 `ErrBackupPasswordTooShort`/`ErrBackupFormat`/`ErrBackupDecrypt`
 - TOTP → backend/internal/crypto/totp.go : `GenerateTOTPSecret`、`TOTPURI`、`ValidateTOTP`、`GenerateRecoveryCodes`、`HashRecoveryCode`、`VerifyRecoveryCode`
 
 ### 配置
