@@ -1,0 +1,147 @@
+package repository
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"fmt"
+
+	"github.com/unifold-project/unifold/backend/internal/crypto"
+)
+
+// MasterKeyRotation reports how many KEK-sealed values were re-encrypted.
+type MasterKeyRotation struct {
+	Accounts    int
+	TOTPSecrets int
+}
+
+// RotateMasterKey re-encrypts every value sealed directly with the master key
+// (KEK) inside one transaction: all email_accounts.encrypted_dek wraps and
+// every non-empty users.totp_secret_enc. Any unreadable value or concurrent
+// change rolls the whole rotation back, so the database is never left with a
+// mix of old and new keys. It is a system-wide maintenance operation and
+// therefore not user-scoped.
+func (r *Repository) RotateMasterKey(ctx context.Context, oldKEK, newKEK []byte) (MasterKeyRotation, error) {
+	var result MasterKeyRotation
+	if len(oldKEK) != crypto.KeySize || len(newKEK) != crypto.KeySize {
+		return result, fmt.Errorf("%w: both KEKs must be %d bytes", ErrInvalidArgument, crypto.KeySize)
+	}
+	if bytes.Equal(oldKEK, newKEK) {
+		return result, fmt.Errorf("%w: new master key equals the old one", ErrInvalidArgument)
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return result, fmt.Errorf("repository: begin rotation: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	accounts, err := rotateAccountDEKsTx(ctx, tx, oldKEK, newKEK)
+	if err != nil {
+		return result, err
+	}
+	secrets, err := rotateTOTPSecretsTx(ctx, tx, oldKEK, newKEK)
+	if err != nil {
+		return result, err
+	}
+	if err := tx.Commit(); err != nil {
+		return result, fmt.Errorf("repository: commit rotation: %w", err)
+	}
+	return MasterKeyRotation{Accounts: accounts, TOTPSecrets: secrets}, nil
+}
+
+// rotateTOTPSecretsTx opens each stored TOTP secret with oldKEK, seals it
+// again with newKEK and stores it with an optimistic lock on the old
+// ciphertext. Plaintext buffers are zeroed as soon as they are no longer used.
+func rotateTOTPSecretsTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte) (int, error) {
+	type sealedSecret struct{ id, enc string }
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id, totp_secret_enc FROM users WHERE totp_secret_enc <> '' ORDER BY id ASC`)
+	if err != nil {
+		return 0, fmt.Errorf("repository: list TOTP secrets: %w", err)
+	}
+	var pending []sealedSecret
+	for rows.Next() {
+		var item sealedSecret
+		if err := rows.Scan(&item.id, &item.enc); err != nil {
+			rows.Close()
+			return 0, fmt.Errorf("repository: scan TOTP secret: %w", err)
+		}
+		pending = append(pending, item)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, fmt.Errorf("repository: list TOTP secrets: %w", err)
+	}
+	rows.Close()
+
+	now := nowMillis()
+	for _, item := range pending {
+		resealed, err := resealWithNewKEK(oldKEK, newKEK, item.enc)
+		if err != nil {
+			return 0, fmt.Errorf("repository: rotate TOTP secret of user %s: %w", item.id, err)
+		}
+		res, err := tx.ExecContext(ctx, `
+			UPDATE users SET totp_secret_enc = ?, updated_at = ?
+			WHERE id = ? AND totp_secret_enc = ?`,
+			resealed, now, item.id, item.enc)
+		if err != nil {
+			return 0, fmt.Errorf("repository: store rotated TOTP secret: %w", err)
+		}
+		if err := requireOneRow(res, "user", item.id); err != nil {
+			return 0, err
+		}
+	}
+	return len(pending), nil
+}
+
+// resealWithNewKEK decrypts encoded with oldKEK, encrypts it with newKEK and
+// verifies the new ciphertext opens back to the same plaintext.
+func resealWithNewKEK(oldKEK, newKEK []byte, encoded string) (string, error) {
+	plain, err := crypto.OpenWithKey(oldKEK, encoded)
+	if err != nil {
+		return "", err
+	}
+	defer zero(plain)
+	resealed, err := crypto.SealWithKey(newKEK, plain)
+	if err != nil {
+		return "", err
+	}
+	if err := verifySealed(newKEK, resealed, plain); err != nil {
+		return "", err
+	}
+	return resealed, nil
+}
+
+// verifySealed test-opens encoded with key; when want is non-nil the
+// plaintext must also match it. The recovered plaintext is zeroed.
+func verifySealed(key []byte, encoded string, want []byte) error {
+	got, err := crypto.OpenWithKey(key, encoded)
+	if err != nil {
+		return fmt.Errorf("new ciphertext does not open with the new key: %w", err)
+	}
+	defer zero(got)
+	if want != nil && !bytes.Equal(got, want) {
+		return fmt.Errorf("new ciphertext does not round-trip")
+	}
+	return nil
+}
+
+// requireOneRow fails unless exactly one row changed, which detects a row
+// that was modified or deleted between the read and the optimistic update.
+func requireOneRow(res sql.Result, what, id string) error {
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("repository: rotate %s %s: %w", what, id, err)
+	}
+	if affected != 1 {
+		return fmt.Errorf("repository: %s %s changed during rotation: %w", what, id, ErrNotFound)
+	}
+	return nil
+}
+
+func zero(buf []byte) {
+	for i := range buf {
+		buf[i] = 0
+	}
+}
