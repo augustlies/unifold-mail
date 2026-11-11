@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +56,7 @@ type SendResult struct {
 	MessageID, AnsweredMessageID string
 	Raw                          []byte
 	SkippedAppend                bool
+	AnsweredMarkFailed           bool
 }
 type Sender struct {
 	accounts          AccountStore
@@ -118,14 +120,17 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	if err := s.submit(ctx, account, credential, msg); err != nil {
 		return nil, err
 	}
+	var answeredMarkFailed bool
 	if req.InReplyToMessageID != "" {
 		if err := s.markAnswered(ctx, userID, req.InReplyToMessageID, orig); err != nil {
-			return nil, fmt.Errorf("smtpengine: mark message %s answered: %w", req.InReplyToMessageID, err)
+			slog.Warn("smtpengine: mark answered failed after send", "message_id", req.InReplyToMessageID, "error", err)
+			answeredMarkFailed = true
 		}
 	}
 	return &SendResult{
 		MessageID: messageID, AnsweredMessageID: req.InReplyToMessageID,
 		Raw: raw.Bytes(), SkippedAppend: ShouldSkipImapAppend(account.ProviderCode, account.SMTPHost),
+		AnsweredMarkFailed: answeredMarkFailed,
 	}, nil
 }
 
