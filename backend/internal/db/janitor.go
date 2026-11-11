@@ -92,8 +92,8 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 		}
 		if err := j.cleanUser(ctx, userID, nowMs, cutoffMs, &report); err != nil {
 			report.UserErrors++
-			// Only the step error is logged; it never contains credentials.
-			slog.Warn("janitor user cleanup failed", "error", err)
+			// Logs carry counts only: the raw error may embed SQL or user ids.
+			slog.Warn("janitor user cleanup failed", "user_errors", report.UserErrors)
 		}
 	}
 
@@ -117,8 +117,7 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 	slog.Info("janitor pass finished",
 		"users", report.Users, "user_errors", report.UserErrors,
 		"sessions_deleted", report.SessionsDeleted, "audit_deleted", report.AuditDeleted,
-		"bodies_deleted", report.BodiesDeleted, "cache_trimmed", report.CacheTrimmed,
-		"optimized", report.Optimized)
+		"bodies_deleted", report.BodiesDeleted)
 	return report, errors.Join(errs...)
 }
 
@@ -143,8 +142,10 @@ func (j *Janitor) Run(ctx context.Context) {
 }
 
 func (j *Janitor) runLogged(ctx context.Context) {
+	// The error detail stays out of the log (counts only); RunOnce returns it
+	// to callers that need it.
 	if _, err := j.RunOnce(ctx); err != nil && ctx.Err() == nil {
-		slog.Warn("janitor pass failed", "error", err)
+		slog.Warn("janitor pass failed")
 	}
 }
 
