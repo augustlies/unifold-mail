@@ -10,7 +10,7 @@ PNPM        ?= pnpm
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-backend itest lint build gen-api dev dev-backend dev-web clean
+.PHONY: help test test-backend itest license-check lint build gen-api dev dev-backend dev-web clean
 
 help: ## 显示可用命令
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -34,7 +34,10 @@ itest: ## 可选集成测试：起 GreenMail 容器（需 docker），跑 -tags 
 		-p 127.0.0.1:3025:3025 -p 127.0.0.1:3143:3143 $(GREENMAIL_IMAGE) >/dev/null && \
 	cd $(BACKEND_DIR) && $(GO) test -tags integration -race -count=1 -run 'TestGreenMail' ./internal/imapengine/...
 
-lint: ## 后端 go vet + 前端类型检查与 Lint
+license-check: ## 依赖协议白名单 + 源码文件行数检查
+	bash scripts/check-licenses.sh
+
+lint: license-check ## 协议与行数检查 + 后端 go vet + 前端类型检查
 	cd $(BACKEND_DIR) && $(GO) vet ./...
 	@if [ -f packages/shared/package.json ]; then $(PNPM) --filter @unifold/shared typecheck; else echo "skip @unifold/shared typecheck (not initialised yet)"; fi
 	@if [ -f $(WEB_DIR)/package.json ]; then $(PNPM) --filter @unifold/web typecheck; else echo "skip @unifold/web typecheck (not initialised yet)"; fi
