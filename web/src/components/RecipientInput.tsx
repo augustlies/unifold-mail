@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { t } from '../appI18n'
 
 export interface RecipientInputProps {
   /** 已确认的收件人邮箱列表（受控）。 */
@@ -89,7 +90,7 @@ export function RecipientInput({
     }
     setDraft('')
     setRejected(bad)
-    setNotice(duplicated > 0 ? `已忽略 ${duplicated} 个重复邮箱` : null)
+    setNotice(duplicated > 0 ? t('mail.recipient.duplicatesIgnored', { count: duplicated }) : null)
     if (next.length !== value.length) onChange(next)
   }
 
@@ -138,7 +139,7 @@ export function RecipientInput({
             <span className="truncate">{email}</span>
             <button
               type="button"
-              aria-label={`移除 ${email}`}
+              aria-label={t('mail.recipient.remove', { email })}
               disabled={disabled}
               onClick={(event) => {
                 event.stopPropagation()
@@ -175,7 +176,7 @@ export function RecipientInput({
 
       {rejected.length > 0 ? (
         <p id={`${inputId}-error`} role="alert" className="mt-1 text-red-600">
-          邮箱格式不正确：{rejected.join('、')}
+          {t('mail.recipient.invalid', { emails: rejected.join('、') })}
         </p>
       ) : invalid && errorMessage ? (
         <p id={`${inputId}-error`} role="alert" className="mt-1 text-red-600">
