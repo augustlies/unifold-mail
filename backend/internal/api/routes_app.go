@@ -90,6 +90,7 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 		backupHandler.Snapshot = database
 	}
 	backupHandler.RegisterProtected(mux)
+	handlers.NewPreferencesHandler(opts.Repo, authn).RegisterProtected(mux) // GET/PATCH /api/v1/preferences
 
 	app := &appRoutes{
 		Repo:           opts.Repo,
