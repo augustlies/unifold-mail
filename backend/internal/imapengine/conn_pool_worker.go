@@ -117,3 +117,14 @@ func (m *AccountConnManager) dropWorker(client *imapclient.Client) {
 	m.mu.Unlock()
 	_ = client.Close()
 }
+
+// clientClosed reports whether the client's connection is already gone; the
+// read loop closes Closed() as soon as the server hangs up.
+func clientClosed(client *imapclient.Client) bool {
+	select {
+	case <-client.Closed():
+		return true
+	default:
+		return false
+	}
+}

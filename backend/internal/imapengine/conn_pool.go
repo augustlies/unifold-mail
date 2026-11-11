@@ -212,6 +212,11 @@ func (m *AccountConnManager) workerClient(ctx context.Context) (*imapclient.Clie
 		return nil, ErrAuthFailed
 	}
 	client := m.worker
+	if client != nil && clientClosed(client) {
+		// The server hung up while the worker sat idle (e.g. its inactivity
+		// timeout): forget the dead connection and dial a fresh one.
+		m.worker, client = nil, nil
+	}
 	m.mu.Unlock()
 	if client != nil {
 		return client, nil
