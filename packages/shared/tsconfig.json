@@ -12,6 +12,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
+    "resolveJsonModule": true,
     "types": []
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts"]

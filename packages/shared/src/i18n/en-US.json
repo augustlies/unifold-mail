@@ -1,0 +1,90 @@
+{
+  "app": {
+    "brand": "Unifold",
+    "tagline": "Self-hosted mailbox aggregation and a safe gateway for AI agents",
+    "logout": "Sign out"
+  },
+  "login": {
+    "title": "Sign in",
+    "subtitle": "Use your administrator account to enter Unifold",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "totpTitle": "Two-factor verification",
+    "totpHint": "Enter the 6-digit code from your authenticator app.",
+    "code": "Code",
+    "verify": "Verify and continue",
+    "verifying": "Verifying…",
+    "useRecovery": "Use a recovery code",
+    "useTotp": "Use an authenticator code",
+    "recoveryCode": "Recovery code",
+    "recoveryHint": "Enter one of the 8 single-use recovery codes (e.g. A1B2-C3D4).",
+    "back": "Back",
+    "invalidCredentials": "Incorrect username or password.",
+    "invalidCode": "That code is not valid. Try again.",
+    "ticketExpired": "The verification window expired. Sign in again.",
+    "rateLimited": "Too many attempts. Try again in 15 minutes.",
+    "networkError": "Network error. Is the service running?",
+    "errorGeneric": "Sign-in failed. Try again later."
+  },
+  "security": {
+    "title": "Security",
+    "subtitle": "Protect the administrator account with TOTP two-factor authentication.",
+    "totpName": "Two-factor authentication (TOTP)",
+    "enabled": "Enabled",
+    "enabledHint": "Two-factor authentication is active. Future sign-ins need both the password and a code.",
+    "viewCodes": "View recovery codes",
+    "intro": "Once enabled, every sign-in also requires a code from your authenticator app, so a leaked password alone is not enough.",
+    "start": "Set up",
+    "starting": "Generating…",
+    "manual": "Cannot scan? Enter this secret manually:",
+    "scan": "Scan the QR code with Google Authenticator, 1Password or a similar app.",
+    "codeLabel": "Enter the 6-digit code shown by your app",
+    "activate": "Activate two-factor authentication",
+    "activating": "Activating…",
+    "recoveryTitle": "Save your recovery codes now",
+    "recoveryHint": "These 8 codes are shown only once. Each code works a single time; keep them apart from your password.",
+    "copy": "Copy all",
+    "copied": "Copied",
+    "copyFailed": "Copy failed. Select the text manually.",
+    "download": "Download .txt",
+    "saved": "I saved them, close",
+    "errorEnabled": "Two-factor authentication is already enabled. Disable it first to re-enrol.",
+    "errorTicket": "The enrolment window expired. Start again.",
+    "errorCode": "That code is not valid. Check it and try again.",
+    "errorExpired": "Your session expired. Sign in again.",
+    "errorGeneric": "Something went wrong. Try again later."
+  },
+  "banner": {
+    "title": "Master key not backed up",
+    "body": "The master key was generated automatically on first start (/etc/unifold/master.key). Copy that key file to a safe place right now — the database and the master key are both required.",
+    "ack": "I have backed it up",
+    "acking": "Confirming…",
+    "ackNeedLogin": "Sign in as the administrator before confirming the backup.",
+    "ackFailed": "Could not record the confirmation. Try again later."
+  },
+  "nav": {
+    "inbox": "Inbox",
+    "accounts": "Email accounts",
+    "security": "Security",
+    "mainNav": "Main navigation"
+  },
+  "language": {
+    "label": "Language",
+    "system": "Follow system",
+    "zhCN": "简体中文",
+    "enUS": "English",
+    "saveFailed": "Could not save language preference; applied to this browser only."
+  },
+  "pwa": {
+    "install": "Install app",
+    "iosInstallHint": "On iPhone or iPad, tap Share → Add to Home Screen to install",
+    "enableNotifications": "Enable new mail notifications",
+    "notificationsDenied": "Notifications are blocked. Allow them in your browser settings.",
+    "newMailTitle": "New mail",
+    "newMailBody": "Open Unifold to view your latest mail.",
+    "approvalTitle": "AI email awaiting approval",
+    "approvalBody": "An email requested by an AI agent is waiting for your review."
+  }
+}
