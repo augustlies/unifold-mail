@@ -9,6 +9,7 @@ import { AccountsPage } from './pages/AccountsPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage'
+import { registerServiceWorker } from './pwa/registerServiceWorker'
 
 export type { AuthPhase } from './auth'
 
@@ -140,3 +141,4 @@ createRoot(container).render(
     <App />
   </StrictMode>,
 )
+void registerServiceWorker()
