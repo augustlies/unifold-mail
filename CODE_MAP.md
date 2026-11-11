@@ -140,6 +140,7 @@
 - 信封加密 → backend/internal/crypto/envelope.go : `SealCredential`、`OpenCredential`、`RewrapDEK`、`GenerateDEK`、`SealWithKey`、`OpenWithKey`
 - 密码哈希 → backend/internal/crypto/password.go : `HashPassword`、`VerifyPassword`
 - 备份包加解密（备份密码 Argon2id 派生 + AES-256-GCM，format 作附加数据）→ backend/internal/crypto/backup_cipher.go : `EncryptBackupPayload`、`DecryptBackupPayload`、`BackupPackage`、`BackupFormatV1`、`BackupKDFArgon2id`、`BackupPasswordMinLen`（8，按 rune 计）、错误 `ErrBackupPasswordTooShort`/`ErrBackupFormat`/`ErrBackupDecrypt`
+- 备份载荷组装与跨 KEK 恢复（handlers 包内私有，供备份接口用）→ backend/internal/api/handlers/backup_payload.go : `buildBackupPayload`（本机 KEK 解出明文凭据 + 文件夹 + 令牌元数据，不含 token_hash/encrypted_*，返回 JSON 与账号数）、`restoreBackupPayload`（新 KEK 逐账号 `SealCredential` 新 DEK → `CreateAccount` → `UpsertFolders`；同邮箱已存在跳过记入 Skipped，令牌只计数 `AgentTokensNotRestored`；载荷坏返回 `errBackupPayload`）、`backupPayload`、`backupRestoreResult`
 - TOTP → backend/internal/crypto/totp.go : `GenerateTOTPSecret`、`TOTPURI`、`ValidateTOTP`、`GenerateRecoveryCodes`、`HashRecoveryCode`、`VerifyRecoveryCode`
 
 ### 配置
