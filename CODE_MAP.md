@@ -124,7 +124,7 @@
 - 连接取消钩子与断线判定（包内私有）→ backoff.go : `closeOnCancel`（返回的 unhook 执行后保证不再关连接，返回 false 表示取消已先生效）、`isConnBroken`（含 EOF）；conn_pool_worker.go : `clientClosed`（Worker 复用前丢弃已被服务端断开的连接）
 - 测试用服务端主动断线 → backend/pkg/fakemail/imap_hangup.go : `Server.DropIMAPConnections`（从服务端关闭全部 IMAP 连接，模拟空闲超时）、`Server.DropNextSelects`（接下来 n 次 SELECT/EXAMINE 直接断开连接）
 - 连接探测 → probe.go : `TestAccountConnection`；退避与鉴权错误 → backoff.go : `NewBackoff`、`IsAuthFailed`
-- 运行时聚合（API 层调用入口）→ backend/internal/api/runtime_mail.go : `runtimeMailServices`（`SyncAccount`、`EnsureMessageBody`、`StreamAttachment`、`SearchRemote` 等）
+- 运行时聚合（API 层调用入口）→ backend/internal/api/runtime_mail.go : `runtimeMailServices`（`SyncAccount`、`EnsureMessageBody`、`StreamAttachment`、`SearchRemote` 等）；IDLE 触发的后台同步成功后经私有 `publishNewMail` 发 `message.new`（`data: {"source":"idle"}`，不含邮件内容；`events` 字段由 router.go 设为 `opts.Events`，nil 不发，同步失败不发）
 
 ### SMTP 引擎与搜索
 - 发信 → backend/internal/smtpengine/sender.go : `NewSender`、`Sender.SendEmail`、`SendRequest`、`SendResult`

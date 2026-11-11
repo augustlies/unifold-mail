@@ -54,10 +54,11 @@ func New(opts Options) (http.Handler, error) {
 	}
 	authn := middleware.NewAuthenticator(opts.Repo, issuer)
 	authn.SecureCookies = opts.SecureCookies
-	runtime := newRuntimeMailServices(opts.Repo, opts.KEK)
 	if opts.Events == nil {
 		opts.Events = events.NewHub()
 	}
+	runtime := newRuntimeMailServices(opts.Repo, opts.KEK)
+	runtime.events = opts.Events
 
 	mux := http.NewServeMux()
 	mountAppRoutes(mux, opts, authn, runtime)
