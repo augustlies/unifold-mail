@@ -132,50 +132,70 @@ func TestEventsStreamIsolatesTenants(t *testing.T) {
 }
 
 // TestEventsStreamSlowClientGetsResync proves a client that stops reading is
-// told to resync instead of stalling the publisher.
+// told to resync instead of stalling the publisher. The client is stalled
+// deterministically: the handler blocks on its first frame write, so every
+// later frame must queue in the 32-slot subscription buffer and overflow.
 func TestEventsStreamSlowClientGetsResync(t *testing.T) {
 	f := newMailFixture(t)
-	// Freeze the reader before the first frame can be read: the handler then
-	// blocks on the socket and the subscription buffer fills up, which is
-	// exactly a slow client.
-	stream := f.openEventsPaused(true)
+	handler := handlers.NewEventsHandler(f.auth, f.hub)
+	// No ping may slip in between the frames under test.
+	handler.PingInterval = time.Hour
+	writer := newStalledWriter(events.SubscriberBuffer + 2)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/events", nil).WithContext(ctx)
+	for name, value := range f.cookies {
+		req.AddCookie(&http.Cookie{Name: name, Value: value})
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f.auth.Middleware(http.HandlerFunc(handler.Stream)).ServeHTTP(writer, req)
+	}()
 	waitSubscribers(t, f.hub, f.userID, 1)
-	// Let the handler reach its select loop, so the frames really queue in the
-	// subscription buffer instead of waiting in the socket.
-	time.Sleep(50 * time.Millisecond)
-	// Publishing far more than the buffer plus the socket window guarantees
-	// a drop. The bound is generous on purpose: it only proves the publisher
-	// is not blocked by the slow client, not how fast the machine is.
-	published := 0
-	pubDeadline := time.Now().Add(30 * time.Second)
-	for published < events.SubscriberBuffer*64 {
-		f.hub.Publish(events.Event{Type: events.TypeMessageNew, UserID: f.userID, MessageID: "msg"})
-		published++
-		if time.Now().After(pubDeadline) {
-			t.Fatalf("publishing blocked after %d events", published)
-		}
-	}
-	stream.resume()
 
-	// Drain until the hint arrives. The deadline is generous because the
-	// socket window can hold a few hundred frames before the drop happens,
-	// and -race on a shared CI runner makes draining them several times slower.
-	sawResync := false
-	deadline := time.After(90 * time.Second)
-	for !sawResync {
-		select {
-		case frame, ok := <-stream.frames:
-			if !ok {
-				t.Fatal("the stream closed while draining")
-			}
-			sawResync = frame.Name == events.TypeResyncRequired
-		case <-deadline:
-			t.Fatal("timed out draining the stream")
-		}
+	// The first frame leaves the buffer and gets the handler stuck on write.
+	f.hub.Publish(events.Event{Type: events.TypeMessageNew, UserID: f.userID, MessageID: "first"})
+	select {
+	case <-writer.stalled:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the handler never tried to write the first frame")
 	}
-	if !sawResync {
-		t.Fatal("no resync_required frame reached the slow client")
+
+	// Three buffers' worth of frames: the buffer overflows on frame 33.
+	// Publish is synchronous, so returning at all proves it never blocked.
+	start := time.Now()
+	for i := 0; i < events.SubscriberBuffer*3; i++ {
+		f.hub.Publish(events.Event{Type: events.TypeMessageNew, UserID: f.userID, MessageID: "msg"})
 	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("publishing to a stalled client took %v", elapsed)
+	}
+
+	writer.release()
+	if first := writer.nextWritten(t); !strings.Contains(first, `"message_id":"first"`) {
+		t.Fatalf("first frame = %q", first)
+	}
+	// The buffer holds exactly SubscriberBuffer frames and the newest one
+	// must be the resync hint.
+	var last string
+	for i := 0; i < events.SubscriberBuffer; i++ {
+		last = writer.nextWritten(t)
+	}
+	if !strings.HasPrefix(last, "event: "+events.TypeResyncRequired+"\n") {
+		t.Fatalf("newest frame = %q, want a resync_required hint", last)
+	}
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the handler did not return after the client went away")
+	}
+	if extra := len(writer.written); extra != 0 {
+		t.Fatalf("%d frames beyond the %d-slot buffer reached the client", extra, events.SubscriberBuffer)
+	}
+	waitSubscribers(t, f.hub, f.userID, 0)
 }
 
 // TestEventsStreamCleansUpOnDisconnect proves a closed connection unregisters

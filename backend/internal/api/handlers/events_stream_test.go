@@ -27,22 +27,11 @@ type sseStream struct {
 	cancel context.CancelFunc
 	frames chan sseFrame
 	lines  chan string
-	// mu guards paused, which stops the reader goroutine: that is how a slow
-	// client is simulated, so the frames pile up in the subscription buffer.
-	mu     sync.Mutex
-	paused bool
 }
 
 // openEvents dials the stream with the fixture's session cookie and returns
 // once the response headers are committed.
 func (f *mailFixture) openEvents() *sseStream {
-	f.t.Helper()
-	return f.openEventsPaused(false)
-}
-
-// openEventsPaused dials the stream with its reader frozen, so the frames pile
-// up in the subscription buffer instead of being consumed.
-func (f *mailFixture) openEventsPaused(paused bool) *sseStream {
 	f.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.server.URL+"/api/v1/events", nil)
@@ -59,7 +48,7 @@ func (f *mailFixture) openEventsPaused(paused bool) *sseStream {
 		f.t.Fatalf("dial events: %v", err)
 	}
 	stream := &sseStream{t: f.t, resp: resp, cancel: cancel,
-		frames: make(chan sseFrame, 64), lines: make(chan string, 64), paused: paused}
+		frames: make(chan sseFrame, 64), lines: make(chan string, 64)}
 	go stream.pump()
 	f.t.Cleanup(stream.close)
 	return stream
@@ -73,7 +62,6 @@ func (s *sseStream) pump() {
 	var name string
 	var data strings.Builder
 	for scanner.Scan() {
-		s.waitWhilePaused()
 		line := scanner.Text()
 		switch {
 		case line == "":
@@ -92,33 +80,6 @@ func (s *sseStream) pump() {
 		case strings.HasPrefix(line, "data: "):
 			data.WriteString(strings.TrimPrefix(line, "data: "))
 		}
-	}
-}
-
-// pause stops the reader so the subscription buffer can overflow.
-func (s *sseStream) pause() {
-	s.mu.Lock()
-	s.paused = true
-	s.mu.Unlock()
-}
-
-// resume lets the reader drain the body again.
-func (s *sseStream) resume() {
-	s.mu.Lock()
-	s.paused = false
-	s.mu.Unlock()
-}
-
-// waitWhilePaused blocks the reader until resume is called.
-func (s *sseStream) waitWhilePaused() {
-	for {
-		s.mu.Lock()
-		paused := s.paused
-		s.mu.Unlock()
-		if !paused {
-			return
-		}
-		time.Sleep(2 * time.Millisecond)
 	}
 }
 
@@ -165,4 +126,49 @@ func waitSubscribers(t *testing.T, hub *events.Hub, userID string, want int) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+// stalledWriter is an SSE response writer whose client stops reading. The
+// first frame write blocks until release is called, which is exactly a full
+// socket: the handler is stuck and the subscription buffer must absorb the
+// rest. A real loopback socket cannot model this, because the kernel buffers
+// megabytes of frames before a write ever blocks.
+type stalledWriter struct {
+	header  http.Header
+	stalled chan struct{} // closed once the handler blocks on its first write
+	gate    chan struct{} // closed by release; writes pass from then on
+	once    sync.Once
+	written chan string
+}
+
+func newStalledWriter(capacity int) *stalledWriter {
+	return &stalledWriter{header: http.Header{}, stalled: make(chan struct{}),
+		gate: make(chan struct{}), written: make(chan string, capacity)}
+}
+
+func (w *stalledWriter) Header() http.Header { return w.header }
+func (w *stalledWriter) WriteHeader(int)     {}
+func (w *stalledWriter) Flush()              {}
+
+// Write blocks every frame until release, then hands it to the test.
+func (w *stalledWriter) Write(p []byte) (int, error) {
+	w.once.Do(func() { close(w.stalled) })
+	<-w.gate
+	w.written <- string(p)
+	return len(p), nil
+}
+
+// release lets the stuck client read again.
+func (w *stalledWriter) release() { close(w.gate) }
+
+// nextWritten waits for the next frame the handler wrote after release.
+func (w *stalledWriter) nextWritten(t *testing.T) string {
+	t.Helper()
+	select {
+	case frame := <-w.written:
+		return frame
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for a written frame")
+	}
+	return ""
 }
