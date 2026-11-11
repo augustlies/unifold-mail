@@ -48,4 +48,6 @@ See [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) and [`AGENTS.md`](<AGENTS.md>) fo
 
 本项目采用 **GNU Affero General Public License v3.0 (AGPL-3.0)** 协议开源（第三方依赖 100% 采用 MIT/Apache-2.0/BSD/ISC 宽松协议）。个人与企业自建部署完全免费；若修改源码并通过网络提供服务，必须按 AGPL-3.0 公开完整源码。项目作者保留商业双授权（Dual-Licensing）权利。外部贡献代码提交 PR 时必须附带 **DCO 签名**（`git commit -s`）。
 
-Licensed under the **AGPL-3.0** license (with Dual-Licensing reserved by the author). All external contributions must include a **DCO sign-off** (`git commit -s`).
+完整协议文本见仓库根目录 `LICENSE`；作者保留的商业双授权需另行书面约定。
+
+Licensed under the **AGPL-3.0** license (with Dual-Licensing reserved by the author). All external contributions must include a **DCO sign-off** (`git commit -s`). The full license text is in [`LICENSE`](<LICENSE>) at the repository root; any commercial dual-licensing must be agreed separately in writing.
