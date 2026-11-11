@@ -42,6 +42,7 @@
 - 取当前身份 → backend/internal/api/middleware/identity.go : `UserID`、`Role`、`SessionID`、`IsAdmin`
 - 会话持久化 → backend/internal/db/repository/user_session_repo.go : `CreateSession`、`SessionByTokenHash`、`RevokeSession`、`RevokeAllSessions`
 - 登录接口 → backend/internal/api/handlers/auth_handler.go : `AuthHandler.Login`、`AuthHandler.VerifyTOTP`；会话刷新/登出在 auth_handler_session.go : `Refresh`、`Logout`
+- 改密码与登出所有设备接口（POST /api/v1/auth/password 与 /api/v1/auth/sessions/revoke-all，仅人类会话 `Auth.Middleware`、Agent 令牌 401；改密码外层套 `LoginLimiter.Middleware`，旧密码错记 `LoginLimiter.Failure` 并回 403 `INVALID_CREDENTIALS`，新密码按 rune 计 < 12 或与旧密码相同回 400 `PASSWORD_TOO_WEAK`，成功后更新 Argon2id 哈希、吊销该用户全部会话、清 Cookie 并写 `auth.password_changed` 审计；登出所有设备吊销全部会话、清 Cookie 并写 `auth.sessions_revoked_all` 审计）→ backend/internal/api/handlers/auth_handler_password.go : `AuthHandler.ChangePassword`、`AuthHandler.RevokeAllSessions`、`MinLoginPasswordLen`（12）
 
 ### 鉴权：Agent 令牌
 - Agent Bearer 令牌中间件 → backend/internal/api/middleware/agent_auth.go : `AgentAuthenticator.Middleware`（构造 `NewAgentAuthenticator`）

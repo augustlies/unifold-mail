@@ -38,6 +38,8 @@ func (h *AuthHandler) RegisterProtected(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/auth/totp/enable", protect(h.EnableTOTP))
 	mux.Handle("POST /api/v1/auth/totp/disable", protect(h.DisableTOTP))
 	mux.Handle("POST /api/v1/auth/logout", protect(h.Logout))
+	mux.Handle("POST /api/v1/auth/password", h.LoginLimiter.Middleware(protect(h.ChangePassword)))
+	mux.Handle("POST /api/v1/auth/sessions/revoke-all", protect(h.RevokeAllSessions))
 }
 
 // Login checks the password; with TOTP enabled it returns a ticket instead
