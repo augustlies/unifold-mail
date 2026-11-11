@@ -23,6 +23,8 @@ type AccountHandler struct {
 	Discovery *autodiscover.Service
 	Limiter   *middleware.Limiter
 	Probe     func(context.Context, imapengine.Config) *imapengine.Result
+	// OnAccountChanged drops cached IMAP connections after a credential/IMAP change or delete; nil = no-op.
+	OnAccountChanged func(accountID string)
 }
 
 // NewAccountHandler wires the production defaults; tests may replace Probe.

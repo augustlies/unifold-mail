@@ -125,6 +125,9 @@ func (h *AccountHandler) Update(w http.ResponseWriter, r *http.Request) *apiErro
 			return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not reload the mailbox")
 		}
 	}
+	if h.OnAccountChanged != nil && (req.IMAP != nil || (req.Credential != nil && *req.Credential != "")) {
+		h.OnAccountChanged(accountID)
+	}
 	h.audit(r, "account.updated", updated)
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{"account": updated})
 	return nil
@@ -143,6 +146,9 @@ func (h *AccountHandler) Delete(w http.ResponseWriter, r *http.Request) *apiErro
 			return fail(http.StatusNotFound, "NOT_FOUND", "mailbox not found")
 		}
 		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not remove the mailbox")
+	}
+	if h.OnAccountChanged != nil {
+		h.OnAccountChanged(accountID)
 	}
 	h.audit(r, "account.deleted", account)
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": accountID})
