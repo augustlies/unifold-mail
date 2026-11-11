@@ -132,6 +132,7 @@
 ### SMTP 引擎与搜索
 - 发信 → backend/internal/smtpengine/sender.go : `NewSender`、`Sender.SendEmail`、`SendRequest`、`SendResult`
 - Agent 发信核心（人工确认入队 / 免确认每日上限，HTTP 与 MCP 共用）→ backend/internal/api/handlers/agent_send.go : `NewAgentSendService`、`AgentSendService.DispatchAgentSend`、`AgentSendService.InterceptSend`、`AgentSendParams`、`AgentSendResult`、`DailySendLimitError`、`ErrDailySendLimitExceeded`
+- Agent 发信正文一致性校验与纯文本派生（仅传 HTML 时用 `SanitizeHTMLToText` 派生 `BodyText`，双正文按 `strings.Fields` 比较可见文本不一致拒发并记 `rejected_body_mismatch` 审计）→ backend/internal/api/handlers/agent_send_body.go : `ErrBodyMismatch`、`ErrCodeBodyMismatch`（包内私有 `approvalVisibleText`、`bodiesDiffer`、`normalizeAgentBody`）
 - 发信请求转换与已发送副本（handlers 包内私有）→ backend/internal/api/handlers/send_handler.go : `toEngineRequest`、`storeSentCopy`、`writeDailyLimitError`
 - 已发送去重 → backend/internal/smtpengine/sent_copy.go : `ShouldSkipImapAppend`、`NewSentCopyHandler`、`HandleSentCopy`；sent_copy_store.go : `WorkerAppender`、`RepoSentStore`
 - 本地搜索 → backend/internal/search/engine.go : `NewEngine`、`Engine.SearchMessages`；远端 → remote_search.go : `WorkerRemoteSearcher.SearchRemote/FetchRemoteHeaders`

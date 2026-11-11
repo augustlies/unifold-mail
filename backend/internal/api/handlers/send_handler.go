@@ -162,6 +162,10 @@ func (h *SendHandler) sendAsAgent(w http.ResponseWriter, r *http.Request, userID
 		writeDailyLimitError(w, limitErr)
 		return nil
 	}
+	if errors.Is(err, ErrBodyMismatch) {
+		return fail(http.StatusUnprocessableEntity, ErrCodeBodyMismatch,
+			"body_text 与 body_html 显示的文字不一致；请只提供其中一种，或让两者一致")
+	}
 	if err != nil {
 		return sendError(err, "could not send the message")
 	}

@@ -123,6 +123,10 @@ func (s *AgentSendService) DispatchAgentSend(ctx context.Context, p AgentSendPar
 	if err != nil {
 		return nil, err
 	}
+	if err := normalizeAgentBody(&req); err != nil {
+		s.audit(ctx, "", req, "rejected_body_mismatch", nil)
+		return nil, err
+	}
 	if p.Agent.RequireSendApproval {
 		return s.queueForApproval(ctx, p.Agent, account, req)
 	}
