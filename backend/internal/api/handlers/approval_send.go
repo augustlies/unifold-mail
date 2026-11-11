@@ -15,7 +15,10 @@ import (
 
 // ErrCodeApprovalSendFailed is returned when an approved mail could not be
 // handed to SMTP; the approval is then marked failed with the reason.
-const ErrCodeApprovalSendFailed = "ERR_APPROVAL_SEND_FAILED"
+const (
+	ErrCodeApprovalSendFailed   = "ERR_APPROVAL_SEND_FAILED"
+	ErrCodeApprovalBodyMismatch = "ERR_APPROVAL_BODY_MISMATCH"
+)
 
 // approvalErrorRunes bounds the failure text stored in error_message.
 const approvalErrorRunes = 500
@@ -36,6 +39,11 @@ func (h *ApprovalHandler) Approve(w http.ResponseWriter, r *http.Request) *apiEr
 	approval, err := h.Repo.GetApproval(r.Context(), userID, id)
 	if err != nil {
 		return approvalError(err, "could not load the approval")
+	}
+	if bodiesDiffer(approval.BodyText, approval.BodyHTML) {
+		h.audit(r, userID, "approval.approve_mismatch", approval)
+		return fail(http.StatusConflict, ErrCodeApprovalBodyMismatch,
+			"body_text and body_html visible text do not match")
 	}
 	changed, err := h.Repo.UpdateApprovalStatus(r.Context(), userID, approval.ID,
 		repository.ApprovalStatusPending, repository.ApprovalStatusApprovedSent, "")
