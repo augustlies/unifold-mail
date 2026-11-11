@@ -3,7 +3,7 @@ import {
 } from '@unifold/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { writeSecurityTab } from './SecuritySettingsTabs'
+import { openSecurityTab } from './SecuritySettingsTabs'
 
 export interface ApprovalToastBannerProps {
   client: UnifoldClient
@@ -53,17 +53,6 @@ function fromListItem(item: ApprovalListItem): BannerItem {
 function describeError(error: unknown): string {
   if (agentErrorKind(error) === 'forbiddenApproval') return '当前身份无权审批发信，请重新登录后再试。'
   return '操作失败，请稍后重试。'
-}
-
-/**
- * 切到安全中心的「发信待确认审批」标签：横幅不提供批准，批准只能在审批页读完全文后进行。
- * 优先点标签按钮（走标签页自身的切换与惰性挂载）；不在安全中心时只写 URL 并通知跟随。
- */
-function openApprovalsPage() {
-  const tab = document.getElementById('security-tab-approvals')
-  if (tab) return tab.click()
-  writeSecurityTab('approvals')
-  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 const primary =
@@ -217,7 +206,8 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
             <button type="button" className={danger} disabled={busy} onClick={() => void reject()}>
               {busy ? '正在驳回…' : '驳回'}
             </button>
-            <button type="button" className={primary} onClick={openApprovalsPage}>
+            {/* 横幅不提供批准：批准只能在审批标签读完全文后进行。 */}
+            <button type="button" className={primary} onClick={() => openSecurityTab('approvals')}>
               查看并审批
             </button>
           </div>
