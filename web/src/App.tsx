@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
 import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
+import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { AccountsPage } from './pages/AccountsPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
@@ -110,13 +111,14 @@ function AppShell() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-10">
       <MasterKeyWarningBanner />
-      <nav className="mb-6 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label={t('nav.mainNav')}>
+      <nav className="mb-6 flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label={t('nav.mainNav')}>
         {MAIN_VIEWS.map((item) => (
           <button key={item.id} type="button" onClick={() => setView(item.id)} aria-pressed={view === item.id}
             className={view === item.id ? 'rounded-lg bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700' : 'rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50'}>
             {t(item.labelKey)}
           </button>
         ))}
+        <div className="ml-auto pr-1"><LanguageSwitcher client={api} /></div>
       </nav>
       {view === 'inbox' ? <InboxPage client={api} /> : null}
       {view === 'accounts' ? <AccountsPage client={api} username={username} onSignOut={signOut} /> : null}
