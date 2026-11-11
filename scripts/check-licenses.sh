@@ -39,11 +39,11 @@ classify_license_file() {
 check_go() {
   local main_mod mods path dir f kind any
   if ! main_mod="$(cd "$ROOT/backend" && go list -m)" \
-    || ! mods="$(cd "$ROOT/backend" && go list -deps -test -f '{{with .Module}}{{.Path}} {{.Dir}}{{end}}' ./... | sort -u)"; then
+    || ! mods="$(cd "$ROOT/backend" && go list -deps -test -f '{{with .Module}}{{.Path}} {{.Version}} {{.Dir}}{{end}}' ./... | sort -u)"; then
     fail "go: go list 运行失败"
     return
   fi
-  while read -r path dir; do
+  while read -r path ver dir; do
     [ -n "$path" ] || continue
     [ "$path" = "$main_mod" ] && continue
     any=""
@@ -51,13 +51,13 @@ check_go() {
       [ -f "$f" ] || continue
       kind="$(classify_license_file "$f")"
       case "$kind" in
-        DENY:*) fail "go $path: 禁用协议 ${kind#DENY:}（$(basename "$f")）；引入路径：cd backend && go mod why -m $path"; any="deny"; break ;;
-        "") fail "go $path: 无法识别协议（$(basename "$f")）；引入路径：cd backend && go mod why -m $path"; any="deny"; break ;;
+        DENY:*) fail "go $path@$ver: 禁用协议 ${kind#DENY:}（$(basename "$f")）；引入路径：cd backend && go mod why -m $path"; any="deny"; break ;;
+        "") fail "go $path@$ver: 无法识别协议（$(basename "$f")）；引入路径：cd backend && go mod why -m $path"; any="deny"; break ;;
         *) any="$any $kind" ;;
       esac
     done
     if [ -z "$any" ]; then
-      fail "go $path: 模块目录 $dir 下没有 LICENSE/COPYING 文件；引入路径：cd backend && go mod why -m $path"
+      fail "go $path@$ver: 模块目录 $dir 下没有 LICENSE/COPYING 文件；引入路径：cd backend && go mod why -m $path"
     fi
   done <<< "$mods"
 }
