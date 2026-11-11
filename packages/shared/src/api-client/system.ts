@@ -18,11 +18,15 @@ export type BackupImportRequest = S['BackupImportRequest'];
 export type BackupImportPayload = S['BackupImportPayload'];
 /** Re-asks for the login password before the whole-database snapshot is built. */
 export type BackupSnapshotRequest = S['BackupSnapshotRequest'];
+/** Caller's own interface preferences (`system` | `zh-CN` | `en-US`). */
+export type Preferences = S['Preferences'];
+export type UpdatePreferencesRequest = S['UpdatePreferencesRequest'];
 
-/** The slice of the client the backup helpers need (same as the M3 helpers). */
+/** The slice of the client the backup and preference helpers need. */
 export type SystemTransport = M3Transport;
 
 const BACKUP = '/api/v1/system/backup';
+const PREFERENCES = '/api/v1/preferences';
 /** POST path of the SQLite snapshot download (relative to the API base URL). */
 export const BACKUP_SNAPSHOT_PATH = `${BACKUP}/snapshot`;
 
@@ -44,6 +48,19 @@ export function importBackup(
   input: BackupImportRequest,
 ): Promise<BackupImportPayload> {
   return client.post<BackupImportPayload>(`${BACKUP}/import`, input);
+}
+
+/** Reads the signed-in user's interface preferences (human session only, non-admin allowed). */
+export function getPreferences(client: SystemTransport): Promise<Preferences> {
+  return client.get<Preferences>(PREFERENCES);
+}
+
+/** Updates the signed-in user's interface locale preference (`system` | `zh-CN` | `en-US`). */
+export function updatePreferences(
+  client: SystemTransport,
+  input: UpdatePreferencesRequest,
+): Promise<Preferences> {
+  return client.patch<Preferences>(PREFERENCES, input);
 }
 
 /** Backend error codes of the backup flow, keyed by what the UI shows. */
