@@ -4,6 +4,7 @@ import {
 } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { t } from '../appI18n'
 import { CreateTokenModal } from '../components/CreateTokenModal'
 import { McpConfigSnippetModal } from '../components/McpConfigSnippetModal'
 
@@ -14,15 +15,15 @@ export interface AgentTokensPageProps {
 const TOKENS_KEY = ['agent-tokens'] as const
 const ACCOUNTS_KEY = ['accounts'] as const
 
-const PERMISSION_LABELS: Record<AgentPermissionLevel, string> = {
-  read: '只读',
-  organize: '允许整理',
-  send: '允许发信',
+const PERMISSION_LABEL_KEYS: Record<AgentPermissionLevel, string> = {
+  read: 'tokens.permission.read',
+  organize: 'tokens.permission.organize',
+  send: 'tokens.permission.send',
 }
-const PERMISSION_HINTS: Record<AgentPermissionLevel, string> = {
-  read: '只能读取邮件与搜索',
-  organize: '可读取，并可归档、移动、标记',
-  send: '可读取、整理，并可代你发信',
+const PERMISSION_HINT_KEYS: Record<AgentPermissionLevel, string> = {
+  read: 'tokens.permission.readHint',
+  organize: 'tokens.permission.organizeHint',
+  send: 'tokens.permission.sendHint',
 }
 const PERMISSION_STYLES: Record<AgentPermissionLevel, string> = {
   read: 'bg-slate-100 text-slate-700 ring-slate-200',
@@ -39,12 +40,12 @@ const danger =
 
 function describeError(error: unknown): string {
   if (error instanceof UnifoldApiError) {
-    if (error.status === 401) return '登录状态已过期，请重新登录。'
-    if (error.status === 403) return '当前身份无权管理 AI 令牌，请用管理员账号登录。'
-    if (error.status === 429) return '操作过于频繁，请稍后再试。'
+    if (error.status === 401) return t('errors.invalidCredentials')
+    if (error.status === 403) return t('errors.agentForbiddenTokenAdmin')
+    if (error.status === 429) return t('errors.rateLimited')
     return error.message
   }
-  return '网络异常，请稍后重试。'
+  return t('errors.network')
 }
 
 /** 令牌明文只回传前 12 个字符，界面再补省略号，避免被误当成完整钥匙。 */
@@ -52,19 +53,19 @@ function maskPrefix(prefix: string): string {
   return `${prefix}…`
 }
 
-function formatTime(ms: number, never: string): string {
-  if (!ms) return never
+function formatTime(ms: number, neverKey: string): string {
+  if (!ms) return t(neverKey)
   return new Date(ms).toLocaleString('zh-CN', { hour12: false })
 }
 
 function accountScope(token: AgentToken): string {
-  if (token.allowed_account_ids.includes('*')) return '全部邮箱'
+  if (token.allowed_account_ids.includes('*')) return t('tokens.row.allAccounts')
   return token.allowed_account_ids.join('、')
 }
 
 function approvalLabel(token: AgentToken): string {
-  if (token.require_send_approval) return '发信需人工确认'
-  return `免确认直发 · 每日上限 ${token.daily_send_limit} 封`
+  if (token.require_send_approval) return t('tokens.row.requireApproval')
+  return t('tokens.row.autoSend', { count: token.daily_send_limit })
 }
 
 interface RowProps {
@@ -90,17 +91,17 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
               className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
                 PERMISSION_STYLES[token.permission_level]
               }`}
-              title={PERMISSION_HINTS[token.permission_level]}
+              title={t(PERMISSION_HINT_KEYS[token.permission_level])}
             >
-              {PERMISSION_LABELS[token.permission_level]}
+              {t(PERMISSION_LABEL_KEYS[token.permission_level])}
             </span>
             {revoked ? (
               <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
-                已吊销
+                {t('tokens.row.revokedBadge')}
               </span>
             ) : null}
           </div>
-          <p className="mt-1 font-mono text-sm text-slate-500" title="令牌前缀（完整钥匙只在创建时显示一次）">
+          <p className="mt-1 font-mono text-sm text-slate-500" title={t('tokens.row.prefixTitle')}>
             {maskPrefix(token.token_prefix)}
           </p>
         </div>
@@ -110,25 +111,29 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
           disabled={revoked || revoking}
           onClick={() => onRevoke(token)}
         >
-          {revoking ? '正在吊销…' : revoked ? '已失效' : '吊销'}
+          {revoking
+            ? t('tokens.row.revoking')
+            : revoked
+              ? t('tokens.row.inactive')
+              : t('tokens.row.revoke')}
         </button>
       </div>
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">邮箱范围：</dt>
+          <dt className="shrink-0 text-slate-400">{t('tokens.row.scope')}</dt>
           <dd className="min-w-0 break-all text-slate-600">{accountScope(token)}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">发信确认：</dt>
+          <dt className="shrink-0 text-slate-400">{t('tokens.row.approval')}</dt>
           <dd className="text-slate-600">{approvalLabel(token)}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">最近使用：</dt>
-          <dd className="text-slate-600">{formatTime(token.last_used_at, '从未使用')}</dd>
+          <dt className="shrink-0 text-slate-400">{t('tokens.row.lastUsed')}</dt>
+          <dd className="text-slate-600">{formatTime(token.last_used_at, 'tokens.row.neverUsed')}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">过期时间：</dt>
-          <dd className="text-slate-600">{formatTime(token.expires_at, '永不过期')}</dd>
+          <dt className="shrink-0 text-slate-400">{t('tokens.row.expires')}</dt>
+          <dd className="text-slate-600">{formatTime(token.expires_at, 'tokens.row.neverExpires')}</dd>
         </div>
       </dl>
     </li>
@@ -163,7 +168,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
       setError(null)
       setCreated(result)
       setCreating(false)
-      setNotice(`已创建「${result.name}」，请立即复制保存钥匙，关闭后无法再次查看。`)
+      setNotice(t('tokens.page.created', { name: result.name }))
       void queryClient.invalidateQueries({ queryKey: TOKENS_KEY })
     },
     onError: (cause) => setError(describeError(cause)),
@@ -173,7 +178,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
     mutationFn: (id: string) => client.revokeAgentToken(id),
     onSuccess: (token) => {
       setError(null)
-      setNotice(`已吊销「${token.name}」，该令牌立即失效。`)
+      setNotice(t('tokens.page.revoked', { name: token.name }))
       void queryClient.invalidateQueries({ queryKey: TOKENS_KEY })
     },
     onError: (cause) => setError(describeError(cause)),
@@ -182,9 +187,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
   function confirmRevoke(token: AgentToken) {
     setNotice(null)
     setError(null)
-    const ok = window.confirm(
-      `确定吊销「${token.name}」吗？吊销后使用该令牌的 AI 助手会立即失去访问权限，且无法恢复。`,
-    )
+    const ok = window.confirm(t('tokens.page.revokeConfirm', { name: token.name }))
     if (ok) revoke.mutate(token.id)
   }
 
@@ -194,10 +197,8 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">AI 令牌管理</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            给 AI 助手签发独立钥匙（gy_pat_），按档位限制它能读、能整理还是能发信；随时可一键吊销。
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t('tokens.page.title')}</h1>
+          <p className="mt-2 text-sm text-slate-500">{t('tokens.page.subtitle')}</p>
         </div>
         <button
           type="button"
@@ -208,7 +209,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
             setCreating(true)
           }}
         >
-          创建 AI 令牌
+          {t('tokens.page.create')}
         </button>
       </header>
 
@@ -223,21 +224,21 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
         </p>
       ) : null}
 
-      {tokens.isLoading ? <p className="text-sm text-slate-500">正在加载令牌…</p> : null}
+      {tokens.isLoading ? <p className="text-sm text-slate-500">{t('tokens.page.loading')}</p> : null}
 
       {tokens.isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           <p>{describeError(tokens.error)}</p>
           <button type="button" className={`${secondary} mt-2`} onClick={() => void tokens.refetch()}>
-            重试
+            {t('tokens.page.retry')}
           </button>
         </div>
       ) : null}
 
       {!tokens.isLoading && !tokens.isError && list.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">还没有 AI 令牌</p>
-          <p className="mt-1 text-sm text-slate-500">创建一把只读令牌，即可让 AI 助手安全地读取你的邮件。</p>
+          <p className="text-sm font-medium text-slate-700">{t('tokens.page.emptyTitle')}</p>
+          <p className="mt-1 text-sm text-slate-500">{t('tokens.page.emptyHint')}</p>
         </div>
       ) : null}
 
