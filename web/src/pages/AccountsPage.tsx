@@ -3,6 +3,7 @@ import {
 } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { t } from '../appI18n'
 import { ACCOUNT_COLORS, AddAccountModal } from '../components/AddAccountModal'
 
 export interface AccountsPageProps {
@@ -11,14 +12,18 @@ export interface AccountsPageProps {
   onSignOut: () => Promise<void>
 }
 
+/** 服务商代码 → [词典 key, 图标字符]。 */
 const PROVIDERS: Record<string, [string, string]> = {
-  netease: ['网易邮箱', '网'], qq: ['QQ 邮箱', 'QQ'], gmail: ['Gmail', 'G'], outlook: ['Outlook', 'O'],
-  icloud: ['iCloud', 'i'], aliyun: ['阿里邮箱', '阿'], tencent_exmail: ['腾讯企业邮', '企'],
-  netease_qiye: ['网易企业邮', '企'], custom: ['自定义邮箱', '邮'],
+  netease: ['accounts.provider.netease', '网'], qq: ['accounts.provider.qq', 'QQ'],
+  gmail: ['accounts.provider.gmail', 'G'], outlook: ['accounts.provider.outlook', 'O'],
+  icloud: ['accounts.provider.icloud', 'i'], aliyun: ['accounts.provider.aliyun', '阿'],
+  tencent_exmail: ['accounts.provider.tencentExmail', '企'],
+  netease_qiye: ['accounts.provider.neteaseQiye', '企'], custom: ['accounts.provider.custom', '邮'],
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  active: '正常', syncing: '同步中', auth_error: '授权失效', network_error: '网络异常',
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  active: 'accounts.status.active', syncing: 'accounts.status.syncing',
+  auth_error: 'accounts.status.authError', network_error: 'accounts.status.networkError',
 }
 const STATUS_STYLES: Record<string, string> = {
   active: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
@@ -35,15 +40,15 @@ const input =
   'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20'
 
 function syncLabel(days: number): string {
-  return days === 0 ? '全部邮件' : `最近 ${days} 天`
+  return days === 0 ? t('accounts.sync.all') : t('accounts.sync.recentDays', { days })
 }
 
 function describeError(error: unknown): string {
   if (error instanceof UnifoldApiError) {
-    if (error.status === 401) return '登录状态已过期，请重新登录。'
+    if (error.status === 401) return t('errors.invalidCredentials')
     return error.message
   }
-  return '网络异常，请稍后重试。'
+  return t('errors.network')
 }
 
 interface EditFormProps {
@@ -79,15 +84,18 @@ function EditAccountForm({ client, account, onSaved, onCancel }: EditFormProps) 
       {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="block text-xs font-medium text-slate-600" htmlFor={`name-${account.id}`}>显示名称</label>
+          <label className="block text-xs font-medium text-slate-600" htmlFor={`name-${account.id}`}>
+            {t('accounts.edit.displayName')}
+          </label>
           <input id={`name-${account.id}`} value={displayName} className={input}
             onChange={(event) => setDisplayName(event.target.value)} />
         </div>
         <div>
-          <span className="block text-xs font-medium text-slate-600">颜色标签</span>
+          <span className="block text-xs font-medium text-slate-600">{t('accounts.edit.colorLabel')}</span>
           <div className="mt-2 flex flex-wrap gap-2">
             {ACCOUNT_COLORS.map((item) => (
-              <button key={item} type="button" aria-label={`颜色 ${item}`} aria-pressed={color === item}
+              <button key={item} type="button" aria-pressed={color === item}
+                aria-label={t('accounts.edit.colorOption', { color: item })}
                 onClick={() => setColor(item)} style={{ backgroundColor: item }}
                 className={color === item
                   ? 'h-6 w-6 rounded-full ring-2 ring-slate-900 ring-offset-2'
@@ -99,17 +107,17 @@ function EditAccountForm({ client, account, onSaved, onCancel }: EditFormProps) 
       <div className="flex flex-wrap gap-4 text-sm text-slate-700">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={receiveOnly} onChange={(event) => setReceiveOnly(event.target.checked)} />
-          只收不发（Receive Only）
+          {t('accounts.edit.receiveOnly')}
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={syncEnabled} onChange={(event) => setSyncEnabled(event.target.checked)} />
-          启用自动同步
+          {t('accounts.edit.syncEnabled')}
         </label>
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" className={secondary} onClick={onCancel}>取消</button>
+        <button type="button" className={secondary} onClick={onCancel}>{t('accounts.edit.cancel')}</button>
         <button type="submit" className={primary} disabled={save.isPending}>
-          {save.isPending ? '正在保存…' : '保存修改'}
+          {save.isPending ? t('accounts.edit.saving') : t('accounts.edit.save')}
         </button>
       </div>
     </form>
@@ -127,7 +135,8 @@ interface CardProps {
 }
 
 function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete, onSaved }: CardProps) {
-  const [providerName, mark] = PROVIDERS[account.provider_code] ?? ['自定义邮箱', '邮']
+  const [providerKey, mark] = PROVIDERS[account.provider_code] ?? ['accounts.provider.custom', '邮']
+  const providerName = t(providerKey)
   const status = account.status || 'active'
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -146,12 +155,14 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
                 {providerName}
               </span>
               {account.receive_only ? (
-                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">只收不发</span>
+                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">
+                  {t('accounts.card.receiveOnlyBadge')}
+                </span>
               ) : null}
             </div>
             <p className="mt-0.5 truncate text-sm text-slate-500">{account.email_address}</p>
             <p className="mt-1 text-xs text-slate-400">
-              {account.imap_host}:{account.imap_port} · 同步 {syncLabel(account.sync_days)}
+              {account.imap_host}:{account.imap_port} · {t('accounts.sync.label', { range: syncLabel(account.sync_days) })}
             </p>
             {account.last_error ? (
               <p className="mt-1 text-xs text-red-600" role="status">{account.last_error}</p>
@@ -160,12 +171,12 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLES[status] ?? 'bg-slate-100 text-slate-600 ring-slate-200'}`}>
-            {STATUS_LABELS[status] ?? status}
+            {STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status}
           </span>
-          <button type="button" className={secondary} onClick={onEdit}>编辑</button>
+          <button type="button" className={secondary} onClick={onEdit}>{t('accounts.card.edit')}</button>
           <button type="button" onClick={onDelete}
             className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 shadow-sm transition hover:bg-red-50">
-            删除
+            {t('accounts.card.delete')}
           </button>
         </div>
       </div>
@@ -201,7 +212,7 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
   })
 
   function confirmDelete(account: Account) {
-    if (window.confirm(`确定删除 ${account.email_address} 吗？本地缓存的邮件也会一并清理。`)) {
+    if (window.confirm(t('accounts.card.deleteConfirm', { email: account.email_address }))) {
       remove.mutate(account.id)
     }
   }
@@ -212,24 +223,22 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">邮箱账号</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            聚合管理所有已绑定的邮箱，授权码以信封加密保存，可随时修改或移除。
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t('accounts.page.title')}</h1>
+          <p className="mt-2 text-sm text-slate-500">{t('accounts.page.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           {username ? <span className="hidden text-sm text-slate-500 sm:inline">{username}</span> : null}
           <button type="button" onClick={() => void onSignOut()}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50">
-            退出登录
+            {t('accounts.page.signOut')}
           </button>
         </div>
       </header>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">已绑定 {accounts.data?.total ?? 0} 个邮箱</p>
+        <p className="text-sm text-slate-500">{t('accounts.page.boundCount', { count: accounts.data?.total ?? 0 })}</p>
         <button type="button" className={primary} onClick={() => { setError(null); setAdding(true) }}>
-          添加邮箱
+          {t('accounts.page.add')}
         </button>
       </div>
 
@@ -242,12 +251,12 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
         </p>
       ) : null}
 
-      {accounts.isLoading ? <p className="text-sm text-slate-500">正在加载邮箱…</p> : null}
+      {accounts.isLoading ? <p className="text-sm text-slate-500">{t('accounts.page.loading')}</p> : null}
 
       {!accounts.isLoading && !accounts.isError && list.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">还没有绑定任何邮箱</p>
-          <p className="mt-1 text-sm text-slate-500">点击「添加邮箱」，输入地址即可自动发现服务器配置。</p>
+          <p className="text-sm font-medium text-slate-700">{t('accounts.page.emptyTitle')}</p>
+          <p className="mt-1 text-sm text-slate-500">{t('accounts.page.emptyHint')}</p>
         </div>
       ) : null}
 
