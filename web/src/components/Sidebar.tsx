@@ -1,16 +1,17 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { t } from '../appI18n'
 
 /** 聚合视图（跨全部邮箱）的角色；`starred` 由后端按星标过滤。 */
 export const AGGREGATE_VIEWS = [
-  { role: 'inbox', label: '所有收件箱' },
-  { role: 'starred', label: '星标邮件' },
-  { role: 'sent', label: '已发送' },
-  { role: 'drafts', label: '草稿箱' },
-  { role: 'archive', label: '归档' },
-  { role: 'junk', label: '垃圾箱' },
-  { role: 'trash', label: '废纸篓' },
+  { role: 'inbox', labelKey: 'mail.sidebar.viewInbox' },
+  { role: 'starred', labelKey: 'mail.sidebar.viewStarred' },
+  { role: 'sent', labelKey: 'mail.sidebar.viewSent' },
+  { role: 'drafts', labelKey: 'mail.sidebar.viewDrafts' },
+  { role: 'archive', labelKey: 'mail.sidebar.viewArchive' },
+  { role: 'junk', labelKey: 'mail.sidebar.viewJunk' },
+  { role: 'trash', labelKey: 'mail.sidebar.viewTrash' },
 ] as const
 
 export type AggregateRole = (typeof AGGREGATE_VIEWS)[number]['role']
@@ -29,8 +30,11 @@ export interface SidebarProps {
   onSelect: (selection: MailSelection) => void
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  active: '正常', syncing: '同步中', auth_error: '授权失效', network_error: '网络异常',
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  active: 'mail.sidebar.statusActive',
+  syncing: 'mail.sidebar.statusSyncing',
+  auth_error: 'mail.sidebar.statusAuthError',
+  network_error: 'mail.sidebar.statusNetworkError',
 }
 const STATUS_DOTS: Record<string, string> = {
   active: 'bg-emerald-500', syncing: 'bg-sky-500 animate-pulse',
@@ -78,14 +82,15 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
   const sync = useMutation({
     mutationFn: () => client.syncAccount(account.id),
     onSuccess: (payload) => {
-      setNotice(payload.message || '同步完成')
+      setNotice(payload.message || t('mail.sidebar.syncDone'))
       void queryClient.invalidateQueries({ queryKey: ['folders', account.id] })
       void queryClient.invalidateQueries({ queryKey: ['messages'] })
     },
-    onError: () => setNotice('同步失败，请稍后重试。'),
+    onError: () => setNotice(t('mail.sidebar.syncFailed')),
   })
 
   const status = account.status || 'active'
+  const statusLabel = STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status
   const name = account.display_name || account.email_address
   const list: Folder[] = folders.data?.folders ?? []
 
@@ -99,17 +104,19 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
           {name}
         </button>
         <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status] ?? 'bg-slate-400'}`}
-          role="img" aria-label={`同步状态：${STATUS_LABELS[status] ?? status}`}
-          title={STATUS_LABELS[status] ?? status} />
-        <button type="button" aria-label={`刷新 ${name}`} disabled={sync.isPending}
+          role="img" aria-label={t('mail.sidebar.syncStatus', { status: statusLabel })}
+          title={statusLabel} />
+        <button type="button" aria-label={t('mail.sidebar.refreshAccount', { name })} disabled={sync.isPending}
           className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-600 transition hover:bg-slate-50 disabled:opacity-60"
           onClick={() => { setNotice(null); sync.mutate() }}>
-          {sync.isPending ? '同步中…' : '刷新'}
+          {sync.isPending ? t('mail.sidebar.refreshing') : t('mail.sidebar.refresh')}
         </button>
       </div>
 
       {notice ? <p role="status" className="px-1 pb-1 text-xs text-slate-500">{notice}</p> : null}
-      {folders.isError ? <p role="alert" className="px-1 pb-1 text-xs text-red-600">文件夹加载失败</p> : null}
+      {folders.isError ? (
+        <p role="alert" className="px-1 pb-1 text-xs text-red-600">{t('mail.sidebar.foldersLoadFailed')}</p>
+      ) : null}
 
       {open ? (
         <ul className="space-y-0.5">
@@ -121,14 +128,16 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
                 onClick={() => onSelect({ accountId: account.id, folderRole: folder.role, folderId: folder.id })}>
                 <span className="truncate">{folder.display_name || folder.remote_name}</span>
                 {folder.sync_enabled ? null : (
-                  <span className="rounded bg-slate-100 px-1 text-[10px] text-slate-500">未同步</span>
+                  <span className="rounded bg-slate-100 px-1 text-[10px] text-slate-500">
+                    {t('mail.sidebar.notSynced')}
+                  </span>
                 )}
                 <UnreadBadge count={folder.unread_count} />
               </button>
             </li>
           ))}
           {!folders.isLoading && list.length === 0 ? (
-            <li className="px-2.5 py-1 text-xs text-slate-400">暂无文件夹</li>
+            <li className="px-2.5 py-1 text-xs text-slate-400">{t('mail.sidebar.noFolders')}</li>
           ) : null}
         </ul>
       ) : null}
@@ -139,9 +148,11 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
 /** 左侧导航：聚合视图 + 每个邮箱的文件夹树。 */
 export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps) {
   return (
-    <nav aria-label="邮箱导航" className="space-y-4">
+    <nav aria-label={t('mail.sidebar.navLabel')} className="space-y-4">
       <section>
-        <h2 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">聚合视图</h2>
+        <h2 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          {t('mail.sidebar.aggregateHeading')}
+        </h2>
         <ul className="space-y-0.5">
           {AGGREGATE_VIEWS.map((view) => (
             <li key={view.role}>
@@ -149,7 +160,7 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
                 className={isSelected(selection, 'all', view.role) ? rowActive : rowIdle}
                 aria-pressed={isSelected(selection, 'all', view.role)}
                 onClick={() => onSelect({ accountId: 'all', folderRole: view.role, folderId: '' })}>
-                <span className="truncate">{view.label}</span>
+                <span className="truncate">{t(view.labelKey)}</span>
                 <span className="ml-auto text-xs text-slate-400">{view.role}</span>
               </button>
             </li>
@@ -158,9 +169,11 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
       </section>
 
       <section>
-        <h2 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">我的邮箱</h2>
+        <h2 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          {t('mail.sidebar.accountsHeading')}
+        </h2>
         {accounts.length === 0 ? (
-          <p className="px-2 py-1 text-xs text-slate-400">还没有绑定邮箱</p>
+          <p className="px-2 py-1 text-xs text-slate-400">{t('mail.sidebar.noAccounts')}</p>
         ) : (
           <ul className="space-y-1.5">
             {accounts.map((account) => (
