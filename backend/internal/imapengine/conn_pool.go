@@ -50,7 +50,10 @@ type ConnManagerOptions struct {
 	WorkerIdle   time.Duration
 	IdleRestart  time.Duration
 	PollInterval time.Duration
-	OnNewMail    func(accountID string)
+	// ResyncInterval is the periodic safety-net sync; 0 selects
+	// PeriodicResyncInterval and a negative value disables it.
+	ResyncInterval time.Duration
+	OnNewMail      func(accountID string)
 }
 
 // AccountConnManager owns the two connection slots of one mailbox account.
@@ -107,14 +110,18 @@ func (o ConnManagerOptions) withDefaults() ConnManagerOptions {
 	if o.PollInterval <= 0 {
 		o.PollInterval = InboxPollInterval
 	}
+	if o.ResyncInterval == 0 {
+		o.ResyncInterval = PeriodicResyncInterval
+	}
 	return o
 }
 
-// Start launches the IDLE watcher and the worker loop.
+// Start launches the IDLE watcher, the worker loop and the periodic resync.
 func (m *AccountConnManager) Start() {
-	m.wg.Add(2)
+	m.wg.Add(3)
 	go func() { defer m.wg.Done(); m.runIdleWatcher() }()
 	go func() { defer m.wg.Done(); m.runWorker() }()
+	go func() { defer m.wg.Done(); m.runPeriodicResync() }()
 }
 
 // Close stops both loops and closes every open connection. closed is set under
