@@ -99,6 +99,7 @@
 - 发信审批 → approval_repo.go : `CreateApproval`、`GetApproval`、`ListApprovals`；approval_status.go : `UpdateApprovalStatus`（流转：pending→其余四态，approved_sent→failed 供批准后发信失败回写）
 - 审计日志 → audit_repo.go : `InsertAuditLog`、`ListAuditLogs`
 - 主密钥轮换重包 DEK → account_key_rotation.go : `RotateAllAccountDEKs`
+- 定期维护清理（供清理协程用）→ maintenance_repo.go : `ListUserIDs`（系统级枚举用户 id，不带 userID，同 `HasUsers`）、`DeleteExpiredSessions`（expires_at < nowMs）、`DeleteAuditLogsBefore`（created_at < cutoffMs）、`DeleteOrphanMessageBodies`（message_id 不在同用户 messages 里的正文兜底删除）；均回删除行数，空 userID 回 `ErrInvalidArgument`
 - 事务：无通用 helper，各方法内直接 `r.db.BeginTx`，示例见 `UpsertFolders`、`SaveMessageBody`、`ApplyBatchAction`、`ClaimPendingActions`、`ReplaceMessageAttachments`
 
 ### 邮件解析与清洗
