@@ -83,6 +83,7 @@
 
 ### 数据库调用
 - 打开 SQLite / 迁移 → backend/internal/db/db.go : `Open`、`DB.SQLDB`、`DB.Ping`；backend/internal/db/migrate.go : `DB.Migrate`
+- 整库在线一致性快照 → backend/internal/db/snapshot.go : `DB.VacuumInto(ctx, dest)`（参数化 `VACUUM INTO ?`；内存库回 `ErrSnapshotUnsupported`；dest 已存在或目录不存在报错，失败删残留文件；整库运维语句，不带 user_id）
 - repository 入口 → backend/internal/db/repository/user_repo.go : `New(sqlDB) *Repository`
 - 用户 → user_repo.go : `CreateUser`、`GetUserByID`、`GetUserByUsername`、`UpdatePassword`、`EnableTOTP`、`DisableTOTP`、`EnsureAdmin`
 - 邮箱账号 → account_repo.go : `CreateAccount`、`ListAccounts`、`GetAccount`、`UpdateAccount`、`UpdateAccountCredential`、`DeleteAccount`
