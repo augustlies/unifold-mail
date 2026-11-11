@@ -121,7 +121,7 @@
 - 文件夹分类 → folders.go : `ClassifyFolder`、`ClassifyListData`
 - 动作执行与 MOVE 回落 → action_executor.go : `NewActionExecutor`、`RunPendingActions`；move_fallback.go : `MoveMessagesWithFallback`
 - 按需拉正文 → on_demand_body.go : `NewBodyService`、`EnsureMessageBody`、`EnsureThreadBodies`
-- 附件流式与缓存 → attachment_stream.go : `NewAttachmentStreamer`、`StreamAttachment`、`StreamInlineByCID`；attachment_cache.go : `NewAttachmentCache`、`NewDefaultAttachmentCache`
+- 附件流式与缓存 → attachment_stream.go : `NewAttachmentStreamer`、`StreamAttachment`、`StreamInlineByCID`；attachment_cache.go : `NewAttachmentCache`、`NewDefaultAttachmentCache`、`AttachmentCache.Reserve`（LRU 淘汰 + 孤儿 `.bin` 清理）；attachment_cache_trim.go : `AttachmentCache.Trim`（定时清理入口，`Reserve(ctx, 1)` 把占用压回上限以内，满足 `db.CacheTrimmer`）
 - 附件下载断线重连重试（私有）→ attachment_fetch_retry.go : `fetchWithRetry`（连接坏掉且客户端尚未收到任何字节时，换新连接重试一次，并清空暂存缓存文件）
 - 连接取消钩子与断线判定（包内私有）→ backoff.go : `closeOnCancel`（返回的 unhook 执行后保证不再关连接，返回 false 表示取消已先生效）、`isConnBroken`（含 EOF）；conn_pool_worker.go : `clientClosed`（Worker 复用前丢弃已被服务端断开的连接）
 - 测试用服务端主动断线 → backend/pkg/fakemail/imap_hangup.go : `Server.DropIMAPConnections`（从服务端关闭全部 IMAP 连接，模拟空闲超时）、`Server.DropNextSelects`（接下来 n 次 SELECT/EXAMINE 直接断开连接）
