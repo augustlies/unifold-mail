@@ -1,0 +1,33 @@
+# Docker 构建上下文排除清单（M5-S18）：只送构建要用的源码与清单，库、密钥和本地产物一律不进上下文。
+# 注意：不排除 pnpm-lock.yaml、pnpm-workspace.yaml、packages/、web/（含 web/public）、backend/、docs/。
+
+# 版本库与 CI 配置，镜像里用不到
+.git
+.github
+
+# 依赖目录与 pnpm 本地仓库，容器内按 lockfile 重新安装
+**/node_modules
+.pnpm-store
+
+# 本地构建产物（backend/internal/api/dist 由 Dockerfile 从 web stage 重新拷入）
+**/dist
+backend/bin
+
+# 运行数据与密钥挂载目录（铁律 5：密钥不进镜像）
+data
+secrets
+
+# SQLite 数据库及其 WAL/SHM 文件
+**/*.db
+**/*.db-wal
+**/*.db-shm
+
+# 主密钥与环境变量文件
+*.key
+.master.key
+.env
+.env.*
+
+# 测试覆盖率与日志
+coverage.out
+**/*.log

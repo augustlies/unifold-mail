@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 24
       - name: pnpm install
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: typecheck
         run: |
           if [ -f packages/shared/package.json ]; then pnpm --filter @unifold/shared typecheck; fi
