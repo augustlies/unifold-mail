@@ -3,9 +3,10 @@ import {
 } from '@unifold/shared'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
+import { t } from '../appI18n'
 import { ApprovalFullBody } from '../components/ApprovalFullBody'
 import {
-  APPROVAL_STATUS_LABELS, ApprovalStatusFilter, LoadMoreButton, type ApprovalFilter,
+  ApprovalStatusFilter, LoadMoreButton, approvalStatusLabel, type ApprovalFilter,
 } from './ApprovalStatusFilter'
 
 export interface ApprovalsPageProps {
@@ -38,17 +39,23 @@ const danger =
 /** 把失败映射为文案；`refresh` 表示服务端状态已变，需要重新拉列表。 */
 function describeError(error: unknown): { message: string; refresh: boolean } {
   const kind = agentErrorKind(error)
-  if (kind === 'alreadyDecided') return { message: '该审批单已被处理，列表已刷新。', refresh: true }
+  if (kind === 'alreadyDecided') {
+    return { message: t('errors.approvalAlreadyDecided'), refresh: true }
+  }
   // 后端安全拦截：只有 Agent 令牌会命中，正常人类会话不应出现。
-  if (kind === 'forbiddenApproval') return { message: '当前身份无权审批发信，请重新登录后再试。', refresh: false }
-  if (kind === 'bodyMismatch') return { message: '纯文本与 HTML 内容不一致，已禁止批准。', refresh: false }
-  if (kind === 'sendFailed') return { message: '已批准，但邮件发送失败，请稍后在发信记录中查看原因。', refresh: true }
+  if (kind === 'forbiddenApproval') {
+    return { message: t('errors.agentForbiddenApproval'), refresh: false }
+  }
+  if (kind === 'bodyMismatch') {
+    return { message: t('approvals.page.errorBodyMismatch'), refresh: false }
+  }
+  if (kind === 'sendFailed') return { message: t('errors.approvalSendFailed'), refresh: true }
   if (error instanceof UnifoldApiError) {
-    if (error.status === 401) return { message: '登录状态已过期，请重新登录。', refresh: false }
-    if (error.status === 429) return { message: '操作过于频繁，请稍后再试。', refresh: false }
+    if (error.status === 401) return { message: t('errors.invalidCredentials'), refresh: false }
+    if (error.status === 429) return { message: t('errors.rateLimited'), refresh: false }
     return { message: error.message, refresh: false }
   }
-  return { message: '网络异常，请稍后重试。', refresh: false }
+  return { message: t('errors.network'), refresh: false }
 }
 
 function formatTime(ms: number): string {
@@ -56,7 +63,7 @@ function formatTime(ms: number): string {
 }
 
 function recipients(item: ApprovalListItem): string {
-  return [...item.to, ...item.cc, ...item.bcc].join('、') || '（无收件人）'
+  return [...item.to, ...item.cc, ...item.bcc].join('、') || t('approvals.card.noRecipients')
 }
 
 interface CardProps {
@@ -90,51 +97,53 @@ function ApprovalCard({ client, item, busy, locked, mismatched, onDecide }: Card
             data-testid="approval-status"
             className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${badgeTone[item.status]}`}
           >
-            {APPROVAL_STATUS_LABELS[item.status]}
+            {approvalStatusLabel(item.status)}
           </span>
-          <p className="min-w-0 truncate text-sm font-semibold text-slate-900">{item.subject || '（无主题）'}</p>
+          <p className="min-w-0 truncate text-sm font-semibold text-slate-900">
+            {item.subject || t('approvals.card.noSubject')}
+          </p>
         </div>
         {item.status === 'pending' ? (
           <div className="flex gap-2">
             <button type="button" className={secondary} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
-              {expanded ? '收起全文' : '查看全文'}
+              {expanded ? t('approvals.card.collapse') : t('approvals.card.expand')}
             </button>
             <button type="button" className={primary} disabled={locked || !ready || mismatched} onClick={() => onDecide(item, 'approve')}>
-              {busy === 'approve' ? '正在批准…' : '批准'}
+              {busy === 'approve' ? t('approvals.card.approving') : t('approvals.card.approve')}
             </button>
             <button type="button" className={danger} disabled={locked} onClick={() => onDecide(item, 'reject')}>
-              {busy === 'reject' ? '正在驳回…' : '驳回'}
+              {busy === 'reject' ? t('approvals.card.rejecting') : t('approvals.card.reject')}
             </button>
           </div>
         ) : null}
       </div>
       {mismatched ? (
         <p data-testid="approval-card-mismatch" className="mt-2 rounded-lg border-2 border-red-500 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-          内容不一致：纯文本与 HTML 不一致，已禁止批准，只能驳回。
+          {t('approvals.card.mismatch')}
         </p>
       ) : null}
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">发件邮箱：</dt>
+          <dt className="shrink-0 text-slate-400">{t('approvals.card.from')}</dt>
           <dd className="min-w-0 break-all text-slate-600">{sender}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">收件人：</dt>
+          <dt className="shrink-0 text-slate-400">{t('approvals.card.recipients')}</dt>
           <dd className="min-w-0 break-all text-slate-600">{recipients(item)}</dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">发起令牌：</dt>
+          <dt className="shrink-0 text-slate-400">{t('approvals.card.token')}</dt>
           <dd className="min-w-0 break-all text-slate-600">
             {item.token_name} <span className="font-mono">{`${item.token_prefix}…`}</span>
           </dd>
         </div>
         <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">提交时间：</dt>
+          <dt className="shrink-0 text-slate-400">{t('approvals.card.createdAt')}</dt>
           <dd className="text-slate-600">{formatTime(item.created_at)}</dd>
         </div>
         {item.sent_at > 0 ? (
           <div className="flex gap-1">
-            <dt className="shrink-0 text-slate-400">发出时间：</dt>
+            <dt className="shrink-0 text-slate-400">{t('approvals.card.sentAt')}</dt>
             <dd className="text-slate-600">{formatTime(item.sent_at)}</dd>
           </div>
         ) : null}
@@ -142,13 +151,13 @@ function ApprovalCard({ client, item, busy, locked, mismatched, onDecide }: Card
       {/* auto_sent：令牌开启了免确认直发；列表接口不返回当日额度，故只标注方式与令牌前缀。 */}
       {item.status === 'auto_sent' ? (
         <p className="mt-2 text-xs text-sky-700">
-          {`免确认直发 · 令牌 ${item.token_prefix}…`}
+          {t('approvals.card.autoSent', { prefix: item.token_prefix })}
         </p>
       ) : null}
       {/* failed：error_message 由后端脱敏（不含凭据与 SMTP 原始细节），前端原样展示。 */}
       {item.status === 'failed' && item.error_message ? (
         <p data-testid="approval-error" className="mt-2 break-all rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-          {`失败原因：${item.error_message}`}
+          {t('approvals.card.failureReason', { message: item.error_message })}
         </p>
       ) : null}
       {expanded && item.status === 'pending' ? (
@@ -157,7 +166,7 @@ function ApprovalCard({ client, item, busy, locked, mismatched, onDecide }: Card
         </div>
       ) : (
         <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          {item.body_preview || '（无正文）'}
+          {item.body_preview || t('approvals.card.noBody')}
         </p>
       )}
     </li>
@@ -197,7 +206,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
       decision === 'approve' ? client.approveApproval(id) : client.rejectApproval(id),
     onSuccess: (_result, { decision }) => {
       setError(null)
-      setNotice(decision === 'approve' ? '已批准，邮件正在发送。' : '已驳回。')
+      setNotice(decision === 'approve' ? t('approvals.page.approved') : t('approvals.page.rejected'))
       refresh()
     },
     onError: (cause, { id, decision }) => {
@@ -230,10 +239,10 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">发信待确认</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          AI 助手请求代你发出的邮件会先停在这里，确认无误后再批准发送；不认可的直接驳回。
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          {t('approvals.page.title')}
+        </h1>
+        <p className="mt-2 text-sm text-slate-500">{t('approvals.page.subtitle')}</p>
       </header>
 
       <ApprovalStatusFilter value={filter} onChange={onFilter} />
@@ -249,13 +258,15 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
         </p>
       ) : null}
 
-      {pending.isLoading ? <p className="text-sm text-slate-500">正在加载待确认请求…</p> : null}
+      {pending.isLoading ? (
+        <p className="text-sm text-slate-500">{t('approvals.page.loading')}</p>
+      ) : null}
 
       {pending.isError ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           <p>{describeError(pending.error).message}</p>
           <button type="button" className={`${secondary} mt-2`} onClick={() => void pending.refetch()}>
-            重试
+            {t('approvals.page.retry')}
           </button>
         </div>
       ) : null}
@@ -264,11 +275,11 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
         <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
           {filter === 'pending' ? (
             <>
-              <p className="text-sm font-medium text-slate-700">没有待确认的发信请求</p>
-              <p className="mt-1 text-sm text-slate-500">AI 助手提交发信后，会在这里等你确认。</p>
+              <p className="text-sm font-medium text-slate-700">{t('approvals.page.emptyPendingTitle')}</p>
+              <p className="mt-1 text-sm text-slate-500">{t('approvals.page.emptyPendingHint')}</p>
             </>
           ) : (
-            <p className="text-sm font-medium text-slate-700">暂无符合条件的发信记录</p>
+            <p className="text-sm font-medium text-slate-700">{t('approvals.page.emptyFiltered')}</p>
           )}
         </div>
       ) : null}
