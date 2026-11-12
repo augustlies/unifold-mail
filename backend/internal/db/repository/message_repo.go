@@ -138,7 +138,7 @@ func (r *Repository) InsertMessage(ctx context.Context, userID string, msg Messa
 			cc_json = excluded.cc_json,
 			bcc_json = excluded.bcc_json,
 			reply_to_json = excluded.reply_to_json,
-			snippet = excluded.snippet,
+			snippet = CASE WHEN excluded.snippet <> '' THEN excluded.snippet ELSE messages.snippet END,
 			is_read = excluded.is_read,
 			is_starred = excluded.is_starred,
 			is_answered = excluded.is_answered,
