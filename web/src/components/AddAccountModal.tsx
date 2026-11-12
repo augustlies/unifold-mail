@@ -1,12 +1,18 @@
 import type { Account, CreateAccountRequest, DiscoveryConfig, ProbeResult, UnifoldClient } from '@unifold/shared'
+import { Loader2, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { t, useLocale } from '../appI18n'
 import {
   ACCOUNT_COLORS, SYNC_CHOICES, blankServer, describeError,
   fromServerInput, toServerInput, type ServerForm, type WizardForm,
 } from './AddAccountModalForm'
-import { ServerFields, input, label, primary, secondary } from './AddAccountModalServerFields'
+import { ServerFields, selectField } from './AddAccountModalServerFields'
 import { AddAccountModalStep3 } from './AddAccountModalStep3'
+import { Alert } from './ui/alert'
+import { Button } from './ui/button'
+import { Checkbox } from './ui/checkbox'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 export { ACCOUNT_COLORS } from './AddAccountModalForm'
 
@@ -117,119 +123,119 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
   const guide = discovery ? guideText(discovery.guide, locale) : null
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="add-account-title"
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
-        <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card text-card-foreground shadow-lg">
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b bg-card px-6 py-4">
           <div>
-            <h2 id="add-account-title" className="text-lg font-semibold text-slate-900">
+            <h2 id="add-account-title" className="text-base font-semibold leading-tight text-foreground">
               {t('accounts.wizard.title')}
             </h2>
-            <ol className="mt-2 flex flex-wrap items-center gap-2 text-xs" aria-label={t('accounts.wizard.stepsLabel')}>
+            <ol className="mt-3 flex flex-wrap items-center gap-1 text-xs" aria-label={t('accounts.wizard.stepsLabel')}>
               {STEP_KEYS.map((key, index) => (
-                <li key={key} className={index + 1 === step
-                  ? 'rounded-full bg-indigo-600 px-2.5 py-1 font-medium text-white'
-                  : 'rounded-full bg-slate-100 px-2.5 py-1 text-slate-500'}>{index + 1}. {t(key)}</li>
+                <li key={key} aria-current={index + 1 === step ? 'step' : undefined}
+                  className={index + 1 === step
+                    ? 'rounded-md bg-selected px-2.5 py-1 font-medium text-foreground tabular-nums'
+                    : 'rounded-md px-2.5 py-1 text-muted-foreground tabular-nums'}>{index + 1}. {t(key)}</li>
               ))}
             </ol>
           </div>
-          <button type="button" aria-label={t('accounts.wizard.close')} onClick={onClose}
-            className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-600">×</button>
+          <Button type="button" variant="ghost" size="icon" aria-label={t('accounts.wizard.close')} onClick={onClose}>
+            <X aria-hidden="true" strokeWidth={1.75} />
+          </Button>
         </header>
 
-        <div className="space-y-4 px-5 py-5">
-          {error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+        <div className="space-y-4 px-6 py-5">
+          {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
 
           {step === 1 ? (
             <form onSubmit={discover} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700" htmlFor="account-email">
-                  {t('accounts.wizard.emailLabel')}
-                </label>
-                <input id="account-email" type="email" required autoFocus value={email} className={input}
+              <div className="space-y-1.5">
+                <Label htmlFor="account-email">{t('accounts.wizard.emailLabel')}</Label>
+                <Input id="account-email" type="email" required autoFocus value={email} className="font-mono"
                   placeholder={t('accounts.wizard.emailPlaceholder')}
                   onChange={(event) => setEmail(event.target.value)} />
-                <p className="mt-2 text-xs text-slate-500">{t('accounts.wizard.emailHint')}</p>
+                <p className="text-xs text-muted-foreground">{t('accounts.wizard.emailHint')}</p>
               </div>
               <div className="flex justify-end gap-2">
-                <button type="button" className={secondary} onClick={onClose}>{t('accounts.wizard.cancel')}</button>
-                <button type="submit" className={primary} disabled={busy === 'discover'}>
+                <Button type="button" variant="outline" onClick={onClose}>{t('accounts.wizard.cancel')}</Button>
+                <Button type="submit" disabled={busy === 'discover'}>
+                  {busy === 'discover' ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
                   {busy === 'discover' ? t('accounts.wizard.discovering') : t('accounts.wizard.next')}
-                </button>
+                </Button>
               </div>
             </form>
           ) : null}
 
           {step === 2 && discovery ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
-                <p className="text-sm font-semibold text-slate-900">{discovery.email_address}</p>
-                <p className="mt-1 text-xs text-slate-500">
+              <div className="rounded-md bg-muted p-4">
+                <p className="font-mono text-sm font-medium text-foreground">{discovery.email_address}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
                   {t('accounts.wizard.source', { source: t(`accounts.source.${discovery.source}`) })}
                   {discovery.send_imap_id ? t('accounts.wizard.imapIdSuffix') : ''}
                 </p>
-                <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                  <div className="rounded-lg bg-white/80 px-3 py-2">
-                    <dt className="text-xs text-slate-500">{t('accounts.wizard.imapTitle')}</dt>
-                    <dd className="mt-0.5 font-mono text-slate-800">{form.imap.host}:{form.imap.port}</dd>
+                <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t('accounts.wizard.imapTitle')}</dt>
+                    <dd className="mt-0.5 font-mono text-foreground">{form.imap.host}:{form.imap.port}</dd>
                   </div>
-                  <div className="rounded-lg bg-white/80 px-3 py-2">
-                    <dt className="text-xs text-slate-500">{t('accounts.wizard.smtpTitle')}</dt>
-                    <dd className="mt-0.5 font-mono text-slate-800">{smtpText}</dd>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t('accounts.wizard.smtpTitle')}</dt>
+                    <dd className="mt-0.5 font-mono text-foreground">{smtpText}</dd>
                   </div>
                 </dl>
               </div>
 
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <p className="text-sm font-semibold text-amber-900">
+              <div className="rounded-md bg-warning-soft p-4">
+                <p className="text-sm font-medium text-warning">
                   {guide?.title || t('accounts.wizard.guideFallbackTitle')}
                 </p>
-                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-amber-800">
+                <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-foreground">
                   {(guide?.steps ?? []).map((item) => <li key={item}>{item}</li>)}
                 </ol>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className={label} htmlFor="account-name">{t('accounts.wizard.displayName')}</label>
-                  <input id="account-name" value={form.displayName} className={input}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="account-name">{t('accounts.wizard.displayName')}</Label>
+                  <Input id="account-name" value={form.displayName}
                     onChange={(event) => patch({ displayName: event.target.value })} />
                 </div>
-                <div className="sm:col-span-2">
-                  <span className={label}>{t('accounts.wizard.colorLabel')}</span>
-                  <div className="mt-1.5 flex flex-wrap gap-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <span className="text-sm font-medium leading-none">{t('accounts.wizard.colorLabel')}</span>
+                  <div className="flex flex-wrap gap-2 pt-1">
                     {ACCOUNT_COLORS.map((color) => (
                       <button key={color} type="button" aria-pressed={form.color === color}
                         aria-label={t('accounts.wizard.colorOption', { color })}
                         onClick={() => patch({ color })} style={{ backgroundColor: color }}
-                        className={form.color === color
-                          ? 'h-7 w-7 rounded-full ring-2 ring-slate-900 ring-offset-2'
-                          : 'h-7 w-7 rounded-full opacity-80'} />
+                        className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${form.color === color
+                          ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : ''}`} />
                     ))}
                   </div>
                 </div>
-                <div>
-                  <label className={label} htmlFor="account-sync-days">{t('accounts.wizard.syncDays')}</label>
-                  <select id="account-sync-days" value={form.syncDays} className={input}
+                <div className="space-y-1.5">
+                  <Label htmlFor="account-sync-days">{t('accounts.wizard.syncDays')}</Label>
+                  <select id="account-sync-days" value={form.syncDays} className={selectField}
                     onChange={(event) => patch({ syncDays: Number(event.target.value) })}>
                     {SYNC_CHOICES.map(([value, key]) => <option key={value} value={value}>{t(key)}</option>)}
                   </select>
                 </div>
-                <label className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 sm:mt-5">
-                  <input type="checkbox" checked={form.receiveOnly} className="mt-0.5 h-4 w-4"
-                    onChange={(event) => patch({ receiveOnly: event.target.checked })} />
-                  <span>
-                    <span className="block text-sm font-medium text-slate-800">{t('accounts.wizard.receiveOnly')}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">{t('accounts.wizard.receiveOnlyHint')}</span>
-                  </span>
-                </label>
+                <div className="flex items-start gap-3 rounded-md border px-3 py-2.5 sm:mt-5">
+                  <Checkbox id="account-receive-only" checked={form.receiveOnly} className="mt-0.5"
+                    onCheckedChange={(checked) => patch({ receiveOnly: checked === true })} />
+                  <Label htmlFor="account-receive-only" className="font-normal">
+                    <span className="block text-sm font-medium text-foreground">{t('accounts.wizard.receiveOnly')}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{t('accounts.wizard.receiveOnlyHint')}</span>
+                  </Label>
+                </div>
               </div>
 
-              <details className="rounded-xl border border-slate-200 bg-slate-50/60">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-slate-700">
+              <details className="rounded-md border">
+                <summary className="cursor-pointer rounded-md px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted">
                   {t('accounts.wizard.advanced')}
                 </summary>
-                <div className="space-y-4 border-t border-slate-200 px-4 py-4">
+                <div className="space-y-5 border-t px-4 py-4">
                   <ServerFields kind="imap" title={t('accounts.wizard.imapTitle')} server={form.imap}
                     disabled={false} onChange={(next) => patchServer('imap', next)} />
                   <ServerFields kind="smtp" title={t('accounts.wizard.smtpTitle')} server={form.smtp}
@@ -238,9 +244,9 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
               </details>
 
               <div className="flex justify-between gap-2">
-                <button type="button" className={secondary} onClick={goBack}>{t('accounts.wizard.back')}</button>
-                <button type="button" className={primary} disabled={!form.imap.host.trim()}
-                  onClick={() => { setError(null); setStep(3) }}>{t('accounts.wizard.next')}</button>
+                <Button type="button" variant="outline" onClick={goBack}>{t('accounts.wizard.back')}</Button>
+                <Button type="button" disabled={!form.imap.host.trim()}
+                  onClick={() => { setError(null); setStep(3) }}>{t('accounts.wizard.next')}</Button>
               </div>
             </div>
           ) : null}
