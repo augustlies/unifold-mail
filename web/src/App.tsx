@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { UnifoldApiError, type SystemStatusPayload } from '@unifold/shared'
-import { AtSign, Inbox, MailCheck, Shield, type LucideIcon } from 'lucide-react'
+import { AtSign, ChevronDown, Inbox, LogOut, MailCheck, Settings, Shield, User, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
@@ -10,12 +10,19 @@ import { ApprovalToastBanner } from './components/ApprovalToastBanner'
 import { BrandLogo } from './components/BrandLogo'
 import { InstallAppButton } from './components/InstallAppButton'
 import { Button } from './components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './components/ui/dropdown-menu'
 import { useNewMailNotifications } from './hooks/useNewMailNotifications'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { OAuth2ReturnNotice } from './components/OAuth2ReturnNotice'
 import { PendingCountBadge, usePendingApprovalCount } from './components/PendingApprovals'
 import { MAIL_SIDEBAR_SLOT_ID } from './components/Sidebar'
-import { initialViewFromUrl, pushViewUrl, UserMenu, type MainView } from './AppUserMenu'
 import { AccountsPage } from './pages/AccountsPage'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { InboxPage } from './pages/InboxPage'
@@ -100,6 +107,72 @@ function MasterKeyWarningBanner() {
         </button>
       </div>
     </div>
+  )
+}
+
+export type MainView = 'inbox' | 'approvals' | 'accounts' | 'security'
+
+const VALID_VIEWS: ReadonlySet<string> = new Set<MainView>(['inbox', 'approvals', 'accounts', 'security'])
+
+/** 从 URL 查询参数解析初始/当前主视图：支持 `?view=`，并兼容旧链接 `?tab=approvals` 与 `?tab=其他`。 */
+export function initialViewFromUrl(search: string = window.location.search): MainView {
+  const params = new URLSearchParams(search)
+  const wanted = params.get('view')
+  if (wanted && VALID_VIEWS.has(wanted)) return wanted as MainView
+  const tab = params.get('tab')
+  if (tab === 'approvals') return 'approvals'
+  if (tab) return 'security'
+  return 'inbox'
+}
+
+/** 切换主视图时同步地址栏 `?view=`，并清掉不属于该视图的 `tab` / `approval` 参数。 */
+export function pushViewUrl(next: MainView, options?: { tab?: string }): void {
+  const url = new URL(window.location.href)
+  url.searchParams.set('view', next)
+  if (next !== 'security') url.searchParams.delete('tab')
+  else if (options?.tab) url.searchParams.set('tab', options.tab)
+  if (next !== 'approvals') url.searchParams.delete('approval')
+  const nextHref = `${url.pathname}${url.search}${url.hash}`
+  if (nextHref !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    window.history.pushState(null, '', nextHref)
+  }
+}
+
+export function UserMenu({
+  username,
+  onOpenSettings,
+  onSignOut,
+}: {
+  username: string | null
+  onOpenSettings: () => void
+  onSignOut: () => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="sm" aria-label={t('nav.userMenu')} className="gap-1.5">
+          <User className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="max-w-[10rem] truncate">{username || t('nav.userMenu')}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        {username ? (
+          <>
+            <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{username}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        <DropdownMenuItem onSelect={onOpenSettings}>
+          <Settings className="mr-2 h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          {t('nav.settings')}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSignOut}>
+          <LogOut className="mr-2 h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          {t('nav.signOut')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -231,11 +304,11 @@ export default function App() {
 }
 
 const container = document.getElementById('root')
-if (!container) throw new Error('Unifold web: #root element is missing')
-
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
-void registerServiceWorker()
+if (container) {
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+  void registerServiceWorker()
+}
