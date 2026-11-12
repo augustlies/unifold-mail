@@ -1,9 +1,12 @@
 package smtpengine
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
+	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -153,34 +156,84 @@ func TestSMTPXOAuth2PasswordAccountKeepsSealedCredential(t *testing.T) {
 	}
 }
 
-// applyAuthOptions applies the options to a client, which is the only way to
-// exercise them: go-mail keeps the AUTH type and the password unexported.
-func applyAuthOptions(t *testing.T, account *repository.Account, credential string) {
+// authOverPipe dials a scripted SMTP server that advertises both PLAIN and
+// XOAUTH2, applies authOptions and returns the mechanism and the decoded
+// initial response the client actually sent. go-mail keeps the chosen AUTH
+// type unexported, so the wire is the only place to observe it.
+func authOverPipe(t *testing.T, account *repository.Account, credential string) (string, string) {
 	t.Helper()
-	client, err := mail.NewClient("smtp.example.com", mail.WithPort(465))
+	clientConn, serverConn := net.Pipe()
+	authLine := make(chan string, 1)
+	go func() {
+		defer serverConn.Close()
+		r := bufio.NewReader(serverConn)
+		write := func(s string) { _, _ = serverConn.Write([]byte(s)) }
+		write("220 localhost ESMTP\r\n")
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return
+			}
+			switch verb := strings.ToUpper(strings.Fields(line + " x")[0]); verb {
+			case "EHLO":
+				write("250-localhost\r\n250 AUTH PLAIN XOAUTH2\r\n")
+			case "AUTH":
+				authLine <- strings.TrimSpace(line)
+				write("235 2.7.0 accepted\r\n")
+			case "QUIT":
+				write("221 bye\r\n")
+				return
+			default: // NOOP liveness checks
+				write("250 ok\r\n")
+			}
+		}
+	}()
+	opts := []mail.Option{
+		mail.WithPort(587), mail.WithTLSPolicy(mail.NoTLS), mail.WithUsername("alice@gmail.com"),
+		mail.WithDialContextFunc(func(context.Context, string, string) (net.Conn, error) { return clientConn, nil }),
+	}
+	client, err := mail.NewClient("localhost", append(opts, authOptions(account, credential)...)...)
 	if err != nil {
 		t.Fatalf("NewClient: %v", err)
 	}
-	opts := authOptions(account, credential)
-	if len(opts) != 2 {
-		t.Fatalf("auth options = %d, want 2 (mechanism + secret)", len(opts))
+	if err := client.DialWithContext(context.Background()); err != nil {
+		t.Fatalf("dial and authenticate: %v", err)
 	}
-	for _, opt := range opts {
-		if err := opt(client); err != nil {
-			t.Fatalf("apply auth option: %v", err)
-		}
+	_ = client.Close()
+	var line string
+	select {
+	case line = <-authLine:
+	case <-time.After(5 * time.Second):
+		t.Fatal("client never sent AUTH")
 	}
+	fields := strings.Fields(line)
+	if len(fields) != 3 || !strings.EqualFold(fields[0], "AUTH") {
+		t.Fatalf("unexpected AUTH command shape (%d fields)", len(fields))
+	}
+	payload, err := base64.StdEncoding.DecodeString(fields[2])
+	if err != nil {
+		t.Fatalf("decode AUTH initial response: %v", err)
+	}
+	return fields[1], string(payload)
 }
 
 func TestSMTPXOAuth2AuthOptions(t *testing.T) {
-	applyAuthOptions(t, &repository.Account{AuthType: authTypeOAuth2}, testOAuthToken)
-	applyAuthOptions(t, &repository.Account{AuthType: "password"}, testPassword)
-	applyAuthOptions(t, &repository.Account{}, testPassword)
+	mech, payload := authOverPipe(t, &repository.Account{AuthType: authTypeOAuth2}, testOAuthToken)
+	if mech != string(mail.SMTPAuthXOAUTH2) {
+		t.Fatalf("oauth2 account mechanism = %q, want %q", mech, mail.SMTPAuthXOAUTH2)
+	}
+	if payload != "user=alice@gmail.com\x01auth=Bearer "+testOAuthToken+"\x01\x01" {
+		t.Fatal("XOAUTH2 initial response does not carry the access token as bearer")
+	}
 
-	// The mechanism constants are the ones the options select; keep them
-	// referenced so a go-mail rename breaks this test instead of production.
-	if mail.SMTPAuthXOAUTH2 == mail.SMTPAuthPlain {
-		t.Fatal("XOAUTH2 and PLAIN must be distinct mechanisms")
+	for _, authType := range []string{"password", ""} {
+		mech, payload := authOverPipe(t, &repository.Account{AuthType: authType}, testPassword)
+		if mech != string(mail.SMTPAuthPlain) {
+			t.Fatalf("auth_type %q mechanism = %q, want %q", authType, mech, mail.SMTPAuthPlain)
+		}
+		if payload != "\x00alice@gmail.com\x00"+testPassword {
+			t.Fatalf("auth_type %q PLAIN response does not carry the app password", authType)
+		}
 	}
 }
 
