@@ -41,6 +41,11 @@ func NewAuthenticator(repo *repository.Repository, issuer *TokenIssuer) *Authent
 func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if raw := bearerToken(r); raw != "" {
+			if strings.HasPrefix(raw, "gy_pat_") {
+				WriteError(w, http.StatusUnauthorized, "AGENT_TOKEN_NOT_ALLOWED",
+					"Agent 令牌不能访问此接口，请改用 /mcp 或 /api/v1/agent/…")
+				return
+			}
 			claims, err := a.Issuer.Verify(raw, TokenTypeAccess)
 			if err != nil {
 				WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired access token")

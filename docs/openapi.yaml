@@ -257,7 +257,7 @@ paths:
       summary: 读取当前登录用户的界面语言偏好（需人类会话，不要求管理员）
       responses:
         '200': {description: 当前用户的界面偏好, content: {application/json: {schema: {$ref: '#/components/schemas/PreferencesEnvelope'}}}}
-        '401': {description: 未登录或使用了 Agent 令牌（UNAUTHORIZED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
     patch:
       tags: [system]
@@ -268,7 +268,7 @@ paths:
       responses:
         '200': {description: 更新后的界面偏好, content: {application/json: {schema: {$ref: '#/components/schemas/PreferencesEnvelope'}}}}
         '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或语言取值不在允许列表内（ERR_INVALID_LOCALE）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
-        '401': {description: 未登录或使用了 Agent 令牌（UNAUTHORIZED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
   /api/v1/accounts/autodiscover:
@@ -775,7 +775,7 @@ components:
     ServerPatch: {type: object, properties: {host: {type: string}, port: {type: integer, minimum: 0, maximum: 65535}, security: {type: string, enum: [tls, starttls, none]}, username: {type: string}}}
     Guide: {type: object, required: [title_zh, steps_zh, title_en, steps_en], properties: {title_zh: {type: string}, steps_zh: {type: array, items: {type: string}}, title_en: {type: string}, steps_en: {type: array, items: {type: string}}}}
     DiscoveryPayload: {type: object, required: [config], properties: {config: {$ref: '#/components/schemas/DiscoveryConfig'}}}
-    DiscoveryConfig: {type: object, required: [email_address, domain, provider_code, source, imap, smtp, send_imap_id, guide], properties: {email_address: {type: string}, domain: {type: string}, provider_code: {type: string, description: '如 netease-163、tencent-exmail、gmail'}, source: {type: string, enum: [builtin, ispdb, mx], description: 命中的发现层级}, imap: {$ref: '#/components/schemas/ServerInput'}, smtp: {$ref: '#/components/schemas/ServerInput'}, send_imap_id: {type: boolean, description: 登录后是否必须发送 RFC 2971 IMAP ID}, guide: {$ref: '#/components/schemas/Guide'}}}
+    DiscoveryConfig: {type: object, required: [email_address, domain, provider_code, source, imap, smtp, send_imap_id, guide], properties: {email_address: {type: string}, domain: {type: string}, provider_code: {type: string, description: '如 netease-163、tencent-exmail、gmail'}, source: {type: string, enum: [builtin, ispdb, mx, guess], description: 命中的发现层级}, imap: {$ref: '#/components/schemas/ServerInput'}, smtp: {$ref: '#/components/schemas/ServerInput'}, send_imap_id: {type: boolean, description: 登录后是否必须发送 RFC 2971 IMAP ID}, guide: {$ref: '#/components/schemas/Guide'}}}
     ConnectionRequest: {type: object, required: [email_address, credential], properties: {email_address: {type: string, format: email}, provider_code: {type: string}, credential: {type: string, description: 明文授权码，仅用于探测或加密入库，绝不回传}, imap: {$ref: '#/components/schemas/ServerInput'}, smtp: {$ref: '#/components/schemas/ServerInput'}, send_imap_id: {type: boolean}, receive_only: {type: boolean, description: true 时跳过 SMTP 探测}}}
     ProbeResult: {type: object, required: [ok, imap_ok, send_imap_id], properties: {ok: {type: boolean}, imap_ok: {type: boolean}, smtp_ok: {type: [boolean, "null"], description: 未测试 SMTP 时为 null}, send_imap_id: {type: boolean}, detail: {type: string}, diagnosis: {$ref: '#/components/schemas/Diagnosis'}}}
     Diagnosis: {type: object, required: [code, message_zh, message_en], properties: {code: {type: string, description: '如 AUTH_FAILED_NEED_APP_PASSWORD、NETEASE_UNSAFE_LOGIN、TLS_HANDSHAKE_ERROR'}, message_zh: {type: string}, message_en: {type: string}}}
