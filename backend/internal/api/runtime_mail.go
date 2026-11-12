@@ -88,6 +88,7 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 		return mgr, acc, nil
 	}
 	r.mu.Unlock()
+	uid := userID
 	var cred []byte
 	var accessToken func(context.Context) (string, error)
 	if acc.AuthType == "oauth2" {
@@ -95,7 +96,7 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 			return nil, nil, errors.New("api: OAuth2 token source not configured")
 		}
 		src, aid := r.oauth, acc.ID
-		accessToken = func(ctx context.Context) (string, error) { return src.AccessToken(ctx, userID, aid) }
+		accessToken = func(ctx context.Context) (string, error) { return src.AccessToken(ctx, uid, aid) }
 	} else if cred, err = crypto.OpenCredential(r.kek, acc.EncryptedCredential, acc.EncryptedDEK); err != nil {
 		return nil, nil, err
 	}
@@ -104,7 +105,6 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 		r.mu.Unlock()
 		return mgr, acc, nil
 	}
-	uid := userID
 	mgr := imapengine.NewAccountConnManager(imapengine.AccountConnConfig{
 		UserID: uid, AccountID: acc.ID, EmailAddress: acc.EmailAddress,
 		IMAPHost: acc.IMAPHost, IMAPPort: acc.IMAPPort,
