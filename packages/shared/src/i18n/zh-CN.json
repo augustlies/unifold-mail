@@ -217,6 +217,12 @@
       "unnamedAttachment": "未命名附件",
       "emptyValue": "—"
     },
+    "thread": {
+      "slow": "加载较慢，可以重试",
+      "retry": "重试",
+      "loadFailed": "会话加载失败",
+      "noSubject": "（无主题）"
+    },
     "toolbar": {
       "regionLabel": "邮件整理操作栏",
       "selectAll": "全选",

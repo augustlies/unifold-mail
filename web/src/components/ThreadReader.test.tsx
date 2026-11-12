@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EmailSandboxFrame, sanitizeEmailHtml } from './EmailSandboxFrame'
 import { ThreadReader, formatMoment, formatRecipients, formatSize } from './ThreadReader'
@@ -228,7 +228,7 @@ describe('ThreadReader 对话串阅读器', () => {
     renderReader(client)
 
     expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.getByText('对话加载失败，请稍后重试。')).toBeTruthy()
+    expect(screen.getByText('会话加载失败')).toBeTruthy()
   })
 
   it('formatSize 覆盖 B / KB / MB 三档', () => {
@@ -271,5 +271,47 @@ describe('ThreadReader 对话串阅读器', () => {
     expect(within(entry).getByText(/收件人：张三 <zs@example\.com>/)).toBeTruthy()
     expect(within(entry).getByText(/抄送：李四 <ls@example\.com>/)).toBeTruthy()
     expect(within(entry).queryByText(/\[\{/)).toBeNull()
+  })
+
+  it('会话请求挂起 15 秒后出现加载较慢提示与重试按钮', async () => {
+    vi.useFakeTimers()
+    try {
+      const client = {
+        ...fakeClient(),
+        getThread: vi.fn().mockImplementation(() => new Promise(() => {})),
+      }
+      renderReader(client as unknown as ReturnType<typeof fakeClient>)
+
+      expect(screen.queryByText('加载较慢，可以重试')).toBeNull()
+      act(() => {
+        vi.advanceTimersByTime(15_000)
+      })
+      expect(screen.getByText('加载较慢，可以重试')).toBeTruthy()
+      const retry = screen.getByRole('button', { name: '重试' })
+      await act(async () => {
+        fireEvent.click(retry)
+      })
+      expect(client.getThread).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('纯文本里的 https 网址渲染为安全外链，javascript: 不变成链接，空主题显示（无主题）', async () => {
+    const plainOnly = detail('msg-plain', '', '')
+    plainOnly.body_html = ''
+    plainOnly.body_plain = '请访问 https://example.com/docs?a=1 或忽略 javascript:alert(1)'
+    const thread: ThreadDetail = {
+      thread_id: 'thr-1',
+      messages: [plainOnly],
+    }
+    renderReader(fakeClient(thread))
+
+    const link = await screen.findByRole('link', { name: 'https://example.com/docs?a=1' })
+    expect(screen.getByText('（无主题）')).toBeTruthy()
+    expect(link.getAttribute('href')).toBe('https://example.com/docs?a=1')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow')
+    expect(screen.queryByRole('link', { name: /javascript:/i })).toBeNull()
   })
 })
