@@ -42,6 +42,8 @@ type AgentSendStore interface {
 	middleware.AuditLogWriter
 	CreateApproval(ctx context.Context, userID string, in repository.NewApproval) (*repository.Approval, error)
 	CountTodaySentByToken(ctx context.Context, userID, tokenID string, dayStartMs int64) (int, error)
+	GetMessage(ctx context.Context, userID, messageID string) (*repository.MessageHeader, error)
+	ListFoldersByAccount(ctx context.Context, userID, accountID string) ([]repository.Folder, error)
 }
 
 // AgentSendParams is one Agent send. The identity is explicit so the approval
@@ -123,6 +125,10 @@ func (s *AgentSendService) DispatchAgentSend(ctx context.Context, p AgentSendPar
 	if err != nil {
 		return nil, err
 	}
+	if err := s.checkReplyTarget(ctx, p.Agent.UserID, req.InReplyToMessageID); err != nil {
+		s.audit(ctx, "", req, "rejected_reply_target", nil)
+		return nil, err
+	}
 	if err := normalizeAgentBody(&req); err != nil {
 		s.audit(ctx, "", req, "rejected_body_mismatch", nil)
 		return nil, err
@@ -147,6 +153,37 @@ func (s *AgentSendService) sendingAccount(ctx context.Context, userID, accountID
 		return nil, smtpengine.ErrAccountReceiveOnly
 	}
 	return account, nil
+}
+
+// checkReplyTarget applies the MCP reply rule to the HTTP send route: the mail
+// an Agent replies to must sit in a mailbox of the token whitelist and outside
+// trash/junk, so a reply cannot touch mail the token may not read.
+func (s *AgentSendService) checkReplyTarget(ctx context.Context, userID, messageID string) error {
+	if messageID == "" {
+		return nil
+	}
+	header, err := s.Store.GetMessage(ctx, userID, messageID)
+	if err != nil {
+		return err
+	}
+	if header == nil {
+		return repository.ErrNotFound
+	}
+	if err := middleware.CheckAccountAllowedCtx(ctx, header.AccountID); err != nil {
+		return err
+	}
+	folders, err := s.Store.ListFoldersByAccount(ctx, userID, header.AccountID)
+	if err != nil {
+		return err
+	}
+	role := ""
+	for _, folder := range folders {
+		if folder.ID == header.FolderID {
+			role = folder.Role
+			break
+		}
+	}
+	return middleware.AgentFolderFilter(ctx).CheckRole(role)
 }
 
 // queueForApproval is case A: store a pending approval, notify the web/App
