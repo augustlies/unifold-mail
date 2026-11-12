@@ -12,7 +12,6 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
-	"github.com/unifold-project/unifold/backend/internal/sanitizer"
 )
 
 // Approval decision events. events/hub.go only defines approval.pending; the
@@ -241,11 +240,11 @@ func (h *ApprovalHandler) audit(r *http.Request, userID, action string, a *repos
 }
 
 // approvalPreview is a short plain-text summary of the body. HTML-only mail
-// goes through the sanitizer so hidden text never reaches the card.
+// uses the same on-screen text as the body comparison (approvalVisibleText).
 func approvalPreview(bodyText, bodyHTML string) string {
 	text := bodyText
 	if strings.TrimSpace(text) == "" && bodyHTML != "" {
-		text, _ = sanitizer.SanitizeHTMLToText(bodyHTML)
+		text = approvalVisibleText(bodyHTML)
 	}
 	text = strings.Join(strings.Fields(text), " ")
 	if utf8.RuneCountInString(text) <= approvalPreviewRunes {
