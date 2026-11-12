@@ -1,6 +1,6 @@
 import type { AttachmentMeta } from '@unifold/shared'
 import DOMPurify from 'dompurify'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../appI18n'
 
 export interface EmailSandboxFrameProps {
@@ -121,19 +121,38 @@ export function sanitizeEmailHtml(
   return { html, blockedImages }
 }
 
+const DEFAULT_FRAME_HEIGHT = 288
+
 /** 安全 HTML 邮件渲染器：DOMPurify 清洗 + 沙箱 iframe + 外部图片默认拦截。 */
 export function EmailSandboxFrame({
   html, attachments = [], attachmentUrl, plainText = '', title,
 }: EmailSandboxFrameProps) {
   const [showImages, setShowImages] = useState(false)
+  const [frameHeight, setFrameHeight] = useState(DEFAULT_FRAME_HEIGHT)
+  const containerRef = useRef<HTMLDivElement | null>(null)
 
   const sanitized = useMemo(
     () => sanitizeEmailHtml(html || plainTextToHtml(plainText), { attachments, attachmentUrl, showImages }),
     [html, plainText, attachments, attachmentUrl, showImages],
   )
 
+  useEffect(() => {
+    const host = containerRef.current
+    if (!host || typeof document === 'undefined') return
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none;padding:16px;box-sizing:border-box;'
+    probe.style.width = `${host.clientWidth || 640}px`
+    probe.innerHTML = sanitized.html
+    document.body.appendChild(probe)
+    const measured = probe.scrollHeight
+    document.body.removeChild(probe)
+    if (measured > 0) {
+      setFrameHeight(Math.max(DEFAULT_FRAME_HEIGHT, measured + 24))
+    }
+  }, [sanitized.html])
+
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div ref={containerRef} className="flex min-h-0 flex-col gap-2">
       {sanitized.blockedImages > 0 && !showImages ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <span>{t('mail.sandbox.imagesBlocked')}</span>
@@ -149,7 +168,8 @@ export function EmailSandboxFrame({
         sandbox={SANDBOX_ATTRS}
         referrerPolicy="no-referrer"
         srcDoc={sanitized.html}
-        className="min-h-[18rem] w-full flex-1 rounded-lg border border-slate-200 bg-white"
+        style={{ height: `${frameHeight}px` }}
+        className="min-h-[18rem] w-full rounded-lg border border-slate-200 bg-white"
       />
     </div>
   )

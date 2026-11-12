@@ -52,32 +52,32 @@ export function applyBatchActionToCache(
 
   const isRemoval = REMOVAL_ACTIONS.has(action)
 
-  queryClient.setQueriesData<InfiniteData<MessageList>>(
-    { queryKey: ['messages'] },
-    (current) => {
-      if (!current) return current
-      let removedCount = 0
-      const pages = current.pages.map((page) => {
-        if (isRemoval) {
-          const next = page.messages.filter((msg) => !idSet.has(msg.id))
-          removedCount += page.messages.length - next.length
-          return next.length === page.messages.length ? page : { ...page, messages: next }
-        }
-        let changed = false
-        const next = page.messages.map((msg) => {
-          if (!idSet.has(msg.id)) return msg
-          const updated = updateFlagOnMessage(msg, action)
-          if (updated !== msg) changed = true
-          return updated
-        })
-        return changed ? { ...page, messages: next } : page
-      })
-      if (removedCount > 0 && pages[0]) {
-        pages[0] = { ...pages[0], total: Math.max(0, pages[0].total - removedCount) }
+  for (const [queryKey, data] of queryClient.getQueriesData<InfiniteData<MessageList>>({ queryKey: ['messages'] })) {
+    if (!data) continue
+    const filter = queryKey[1] as { starred?: boolean; folder_role?: string } | undefined
+    const removeOnUnstar = action === 'unstar' && Boolean(filter?.starred || filter?.folder_role === 'flagged')
+    const shouldRemove = isRemoval || removeOnUnstar
+    let removedCount = 0
+    const pages = data.pages.map((page) => {
+      if (shouldRemove) {
+        const next = page.messages.filter((msg) => !idSet.has(msg.id))
+        removedCount += page.messages.length - next.length
+        return next.length === page.messages.length ? page : { ...page, messages: next }
       }
-      return { ...current, pages }
-    },
-  )
+      let changed = false
+      const next = page.messages.map((msg) => {
+        if (!idSet.has(msg.id)) return msg
+        const updated = updateFlagOnMessage(msg, action)
+        if (updated !== msg) changed = true
+        return updated
+      })
+      return changed ? { ...page, messages: next } : page
+    })
+    if (removedCount > 0 && pages[0]) {
+      pages[0] = { ...pages[0], total: Math.max(0, pages[0].total - removedCount) }
+    }
+    queryClient.setQueryData(queryKey, { ...data, pages })
+  }
 
   queryClient.setQueriesData<ThreadDetail>(
     { queryKey: ['thread'] },
@@ -115,6 +115,14 @@ export function applyBatchActionToCache(
       addDelta(unreadDeltaByFolder, msg.folder_id, -1)
     } else if (action === 'mark_unread' && msg.is_read) {
       addDelta(unreadDeltaByFolder, msg.folder_id, 1)
+    } else if ((action === 'star' && !msg.is_starred) || (action === 'unstar' && msg.is_starred)) {
+      const sign = action === 'star' ? 1 : -1
+      const key = `${msg.account_id}:flagged`
+      const prev = roleTargets.get(key) ?? { unreadDelta: 0, totalDelta: 0 }
+      roleTargets.set(key, {
+        unreadDelta: prev.unreadDelta + (msg.is_read ? 0 : sign),
+        totalDelta: prev.totalDelta + sign,
+      })
     } else if (isRemoval) {
       if (!msg.is_read) addDelta(unreadDeltaByFolder, msg.folder_id, -1)
       addDelta(totalDeltaByFolder, msg.folder_id, -1)

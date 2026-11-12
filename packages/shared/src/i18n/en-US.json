@@ -217,6 +217,12 @@
       "unnamedAttachment": "Unnamed attachment",
       "emptyValue": "—"
     },
+    "thread": {
+      "slow": "Loading is taking longer than expected. You can retry.",
+      "retry": "Retry",
+      "loadFailed": "Failed to load thread",
+      "noSubject": "(No subject)"
+    },
     "toolbar": {
       "regionLabel": "Message actions",
       "selectAll": "Select all",

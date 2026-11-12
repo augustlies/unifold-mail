@@ -1,7 +1,7 @@
 import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Paperclip } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
@@ -79,6 +79,23 @@ function senderInitial(message: MessageDetail['message']): string {
   return first ? first.toUpperCase() : '?'
 }
 
+const SLOW_LOAD_MS = 15_000
+const HTTP_URL_RE = /(https?:\/\/[^\s<>"'`]+)/gi
+
+function renderPlainTextWithLinks(text: string) {
+  if (!text) return null
+  return (
+    <pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-foreground">
+      {text.split(HTTP_URL_RE).map((part, index) => (
+        index % 2 === 1 && /^https?:\/\//i.test(part) ? (
+          <a key={`${index}-${part}`} href={part} target="_blank" rel="noopener noreferrer nofollow"
+            className="text-primary underline underline-offset-2 hover:opacity-80">{part}</a>
+        ) : <Fragment key={index}>{part}</Fragment>
+      ))}
+    </pre>
+  )
+}
+
 function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; url: (attachment: AttachmentMeta) => string }) {
   if (attachments.length === 0) return null
   return (
@@ -154,13 +171,10 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
               : ''}
           </p>
           <div className="mt-4">
-            <EmailSandboxFrame
-              title={t('mail.reader.bodyTitleWithId', { id: message.id })}
-              html={detail.body_html}
-              plainText={detail.body_plain}
-              attachments={detail.attachments}
-              attachmentUrl={inlineUrl}
-            />
+            {detail.body_html ? (
+              <EmailSandboxFrame title={t('mail.reader.bodyTitleWithId', { id: message.id })}
+                html={detail.body_html} plainText={detail.body_plain} attachments={detail.attachments} attachmentUrl={inlineUrl} />
+            ) : renderPlainTextWithLinks(detail.body_plain)}
           </div>
           <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
         </div>
@@ -196,12 +210,21 @@ function ThreadSkeleton() {
  */
 export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [slowLoading, setSlowLoading] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
 
   const query = useQuery({
-    queryKey: ['thread', threadId],
+    queryKey: ['thread', threadId, retryTick],
     queryFn: () => client.getThread(threadId),
     enabled: Boolean(threadId),
   })
+
+  useEffect(() => {
+    setSlowLoading(false)
+    if (!query.isLoading) return
+    const timer = setTimeout(() => setSlowLoading(true), SLOW_LOAD_MS)
+    return () => clearTimeout(timer)
+  }, [query.isLoading, threadId, retryTick])
 
   const thread: ThreadDetail | undefined = query.data
   const messages = thread?.messages ?? []
@@ -212,17 +235,28 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
       <div className="flex w-full max-w-[640px] min-h-0 flex-1 flex-col">
         <header className="mb-4 flex items-baseline gap-3">
           <h2 className="min-w-0 flex-1 break-words font-serif text-[22px] font-bold leading-8 tracking-[.01em] text-foreground">
-            {messages[0]?.message.subject || t('mail.reader.noSubject')}
+            {messages[0]?.message.subject || t('mail.thread.noSubject')}
           </h2>
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {t('mail.reader.messageCount', { count: messages.length })}
           </span>
         </header>
 
-        {query.isLoading ? <ThreadSkeleton /> : null}
+        {query.isLoading ? (
+          <>
+            <ThreadSkeleton />
+            {slowLoading ? (
+              <Alert className="mb-4 flex items-center justify-between gap-3">
+                <AlertDescription>{t('mail.thread.slow')}</AlertDescription>
+                <Button type="button" variant="outline" size="sm" onClick={() => setRetryTick((n) => n + 1)}>{t('mail.thread.retry')}</Button>
+              </Alert>
+            ) : null}
+          </>
+        ) : null}
         {query.isError ? (
-          <Alert variant="destructive" className="mb-4">
-            <AlertDescription>{t('mail.reader.loadFailed')}</AlertDescription>
+          <Alert variant="destructive" className="mb-4 flex items-center justify-between gap-3">
+            <AlertDescription>{t('mail.thread.loadFailed')}</AlertDescription>
+            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>{t('mail.thread.retry')}</Button>
           </Alert>
         ) : null}
 
