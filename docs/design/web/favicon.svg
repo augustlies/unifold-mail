@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="440 440 1050 1050" width="512" height="512" role="img" aria-label="归一">
+  <title>归一</title>
+  <defs>
+    <clipPath id="f1-red"><rect x="458" y="650" width="942" height="630" rx="46"/></clipPath>
+    <clipPath id="f1-sage"><rect x="530" y="650" width="942" height="702" rx="46"/></clipPath>
+  </defs>
+  <g style="isolation:isolate">
+    <!-- 赭红 envelope (left) -->
+    <rect x="458" y="650" width="942" height="630" rx="46" fill="#C8643F" fill-opacity=".88"/>
+    <!-- 鼠尾草 envelope (front, offset right/down) -->
+    <rect x="530" y="650" width="942" height="702" rx="46" fill="#9DB394" fill-opacity=".88"/>
+    <!-- 赭黄 folds of the sage envelope -->
+    <g clip-path="url(#f1-sage)" fill="none" stroke="#EAB068" stroke-width="54" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".9">
+      <path d="M548 664 L948 1040 Q1010 1096 1072 1040 L1458 664"/>
+      <path d="M545 1340 L840 980 M1460 1340 L1135 975"/>
+    </g>
+    <!-- 赭红 folds -->
+    <g clip-path="url(#f1-red)" fill="none" stroke="#B4533A" stroke-width="54" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".72">
+      <path d="M472 664 L864 1040 Q925 1096 986 1040 L1386 664"/>
+      <path d="M470 1270 L760 950"/>
+    </g>
+    <!-- 墨蓝 open flap on top -->
+    <path d="M530 628 Q530 580 578 580 H1352 Q1400 580 1400 628 V640 L1046 934 Q965 1000 884 934 L530 640 Z" fill="#2A254E" fill-opacity=".97"/>
+  </g>
+</svg>

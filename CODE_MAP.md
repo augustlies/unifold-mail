@@ -31,6 +31,7 @@
 - `web/src/hooks/` 实时事件订阅与 React Query 缓存的乐观更新/回滚
 - `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置、AI 令牌管理
 - `docs/` 蓝图、决定、问题、OpenAPI 契约；`docs/milestones/` M1–M6 任务卡
+- `docs/design/web/` 网页版界面定稿（截图、HTML、`shared.css`、`logo.svg`、`TOKENS.md` 设计令牌）；网页前端卡以此为准
 
 ## 二、公共函数/工具在哪
 
