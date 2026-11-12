@@ -226,7 +226,7 @@ func (e *ActionExecutor) move(ctx context.Context, client *imapclient.Client, gr
 
 // recordMovedUIDs stores the destination UID of every moved message. A failure
 // is not fatal: the remote move already landed, and the next sync of the target
-// folder adopts the real UID by Message-ID.
+// folder settles the placeholder (repository.SettleMovedPlaceholders).
 func (e *ActionExecutor) recordMovedUIDs(ctx context.Context, userID string, group *actionGroup) {
 	recorder, ok := e.queue.(MovedUIDRecorder)
 	if !ok {

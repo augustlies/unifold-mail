@@ -148,6 +148,9 @@ func (w *SyncWorker) syncInitialOnClient(ctx context.Context, client *imapclient
 	if err := w.syncUIDBatches(ctx, client, userID, folder, uids); err != nil {
 		return err
 	}
+	if err := w.settleMovedPlaceholders(ctx, userID, folder, 1); err != nil {
+		return err
+	}
 	return w.repo.UpdateFolderSyncState(ctx, userID, folder.ID,
 		int64(selected.UIDValidity), int64(selected.UIDNext), int64(selected.HighestModSeq))
 }

@@ -110,3 +110,20 @@ type syncThreadRepo struct{ repo SyncRepository }
 
 // ErrSyncUnsupported marks a folder the server refuses to select.
 var ErrSyncUnsupported = errors.New("imapengine: folder cannot be selected")
+
+// MovedPlaceholderSettler is the optional SyncRepository extension that
+// resolves messages moved into a folder without a COPYUID
+// (repository.SettleMovedPlaceholders).
+type MovedPlaceholderSettler interface {
+	SettleMovedPlaceholders(ctx context.Context, userID, folderID string, minArrivalUID int64) error
+}
+
+// settleMovedPlaceholders runs after the new arrivals of folder (UID >=
+// minArrivalUID) are stored, so a moved message is never kept twice.
+func (w *SyncWorker) settleMovedPlaceholders(ctx context.Context, userID string, folder *repository.Folder, minArrivalUID int64) error {
+	settler, ok := w.repo.(MovedPlaceholderSettler)
+	if !ok {
+		return nil
+	}
+	return settler.SettleMovedPlaceholders(ctx, userID, folder.ID, minArrivalUID)
+}
