@@ -134,14 +134,35 @@ func TestReviewDeleteAfterMoveSparesInnocentMail(t *testing.T) {
 			if innocent == 0 {
 				t.Fatalf("fixture: no Archive message took old uid %d", oldUID)
 			}
-			f.runActions(t)
+			if done := f.runActions(t); done != 1 {
+				t.Fatalf("delivered %d archive actions, want 1", done)
+			}
+			// Without COPYUID the moved row learns its Archive UID on this sync.
+			f.syncFolders(t)
+			if folderID, uid := f.localUID(t, moved); folderID != archive.ID || uid <= 0 {
+				t.Fatalf("moved message stored as folder=%s uid=%d, want Archive with a real uid", folderID, uid)
+			}
 			if err := f.repo.ApplyBatchAction(ctx, f.userID, []string{moved}, repository.ActionDeletePermanently, ""); err != nil {
 				t.Fatalf("ApplyBatchAction DELETE_PERMANENTLY: %v", err)
 			}
-			f.runActions(t)
+			if done := f.runActions(t); done != 1 {
+				t.Fatalf("delivered %d delete actions, want 1", done)
+			}
+			if left := f.pendingActions(t); len(left) != 0 {
+				t.Fatalf("actions left in queue: %+v", left)
+			}
 			remote := f.remoteUIDs(t, "Archive")
 			if !containsUID(remote, innocent) {
 				t.Fatalf("unrelated Archive uid %d was deleted; remote Archive = %v", innocent, remote)
+			}
+			got := f.remoteSubjects(t, "Archive")
+			if len(got) != 3 {
+				t.Fatalf("remote Archive = %v, want only the three other-client messages", got)
+			}
+			for uid, subject := range got {
+				if subject == "inbox-3" {
+					t.Fatalf("moved message (uid %d) was not deleted; remote Archive = %v", uid, got)
+				}
 			}
 		})
 	}

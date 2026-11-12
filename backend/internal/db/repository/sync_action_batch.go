@@ -188,8 +188,9 @@ func moveMessages(ctx context.Context, tx *sql.Tx, userID string, ids []string, 
 	}
 	// IMAP UIDs are folder-local: the source UID means nothing (or another
 	// message) in the target folder. A moved row gets the placeholder -rowid,
-	// unique and never a real UID, until RecordMovedUID or the next sync of the
-	// target folder (InsertMessage, matched by Message-ID) stores the real one.
+	// unique and never a real UID, until RecordMovedUID (COPYUID) stores the
+	// real one or the next sync of the target folder settles it
+	// (SettleMovedPlaceholders).
 	res, err := tx.ExecContext(ctx, `
 		UPDATE messages SET folder_id = ?,
 			remote_uid = CASE WHEN folder_id = ? THEN remote_uid ELSE -rowid END,

@@ -52,6 +52,9 @@ func (w *SyncWorker) SyncFolderIncremental(ctx context.Context, userID string, a
 		if err := w.syncNewUIDs(ctx, client, userID, folder, selected); err != nil {
 			return err
 		}
+		if err := w.settleMovedPlaceholders(ctx, userID, folder, folder.UIDNext); err != nil {
+			return err
+		}
 		highestModSeq, err := w.syncExistingFlags(ctx, client, userID, folder, selected)
 		if err != nil {
 			return err

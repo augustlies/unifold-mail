@@ -111,9 +111,6 @@ func (r *Repository) InsertMessage(ctx context.Context, userID string, msg Messa
 		return nil, fmt.Errorf("%w: folder does not belong to account", ErrInvalidArgument)
 	}
 
-	if err := r.adoptMovedPlaceholder(ctx, userID, msg); err != nil {
-		return nil, err
-	}
 	now := nowMillis()
 	id := defaultString(strings.TrimSpace(msg.ID), newID())
 	receivedAt := msg.ReceivedAt
