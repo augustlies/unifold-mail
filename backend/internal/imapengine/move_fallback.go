@@ -46,6 +46,10 @@ type MoveResult struct {
 	// because another client had already marked a message \Deleted; the moved
 	// messages then keep their \Deleted flag and disappear on the next expunge.
 	Expunged bool
+	// DestUIDs maps each moved source UID to its UID in the destination
+	// mailbox, taken from the COPYUID response code (RFC 4315). It is empty
+	// when the server sent none (no UIDPLUS).
+	DestUIDs map[imap.UID]imap.UID
 }
 
 // MoveMessagesWithFallback moves uidSet from srcMailbox to dstMailbox, picking
@@ -80,40 +84,72 @@ func MoveMessagesWithFallback(ctx context.Context, client *imapclient.Client, ui
 	caps := client.Caps()
 	switch {
 	case caps.Has(imap.CapMove):
-		if _, err := client.Move(uidSet, dstMailbox).Wait(); err != nil {
+		data, err := client.Move(uidSet, dstMailbox).Wait()
+		if err != nil {
 			return nil, fmt.Errorf("imapengine: uid move to %s: %w", dstMailbox, err)
 		}
-		return &MoveResult{Level: MoveLevelMove, Expunged: true}, nil
+		result := &MoveResult{Level: MoveLevelMove, Expunged: true}
+		if data != nil {
+			src, _ := data.SourceUIDs.(imap.UIDSet)
+			dst, _ := data.DestUIDs.(imap.UIDSet)
+			result.DestUIDs = pairCopyUIDs(src, dst)
+		}
+		return result, nil
 	case caps.Has(imap.CapUIDPlus):
-		if err := copyAndMarkDeleted(client, uidSet, dstMailbox); err != nil {
+		dest, err := copyAndMarkDeleted(client, uidSet, dstMailbox)
+		if err != nil {
 			return nil, err
 		}
 		if err := client.UIDExpunge(uidSet).Close(); err != nil {
 			return nil, fmt.Errorf("imapengine: uid expunge: %w", err)
 		}
-		return &MoveResult{Level: MoveLevelUIDPlus, Expunged: true}, nil
+		return &MoveResult{Level: MoveLevelUIDPlus, Expunged: true, DestUIDs: dest}, nil
 	default:
-		if err := copyAndMarkDeleted(client, uidSet, dstMailbox); err != nil {
+		dest, err := copyAndMarkDeleted(client, uidSet, dstMailbox)
+		if err != nil {
 			return nil, err
 		}
 		expunged, err := expungeWhenSafe(client, uidSet)
 		if err != nil {
 			return nil, err
 		}
-		return &MoveResult{Level: MoveLevelExpunge, Expunged: expunged}, nil
+		return &MoveResult{Level: MoveLevelExpunge, Expunged: expunged, DestUIDs: dest}, nil
 	}
 }
 
 // copyAndMarkDeleted runs the two steps every fallback shares: UID COPY into
-// the destination, then UID STORE +FLAGS.SILENT (\Deleted) on the source.
-func copyAndMarkDeleted(client *imapclient.Client, uidSet imap.UIDSet, dstMailbox string) error {
-	if _, err := client.Copy(uidSet, dstMailbox).Wait(); err != nil {
-		return fmt.Errorf("imapengine: uid copy to %s: %w", dstMailbox, err)
+// the destination, then UID STORE +FLAGS.SILENT (\Deleted) on the source. It
+// returns the source → destination UID pairs of the COPYUID response, if any.
+func copyAndMarkDeleted(client *imapclient.Client, uidSet imap.UIDSet, dstMailbox string) (map[imap.UID]imap.UID, error) {
+	data, err := client.Copy(uidSet, dstMailbox).Wait()
+	if err != nil {
+		return nil, fmt.Errorf("imapengine: uid copy to %s: %w", dstMailbox, err)
 	}
 	if err := storeFlags(client, uidSet, imap.StoreFlagsAdd, imap.FlagDeleted); err != nil {
-		return fmt.Errorf("imapengine: mark deleted: %w", err)
+		return nil, fmt.Errorf("imapengine: mark deleted: %w", err)
 	}
-	return nil
+	if data == nil {
+		return nil, nil
+	}
+	return pairCopyUIDs(data.SourceUIDs, data.DestUIDs), nil
+}
+
+// pairCopyUIDs zips the two UID sets of a COPYUID response, which list the
+// source and destination UIDs in corresponding order (RFC 4315 §3). Sets that
+// do not line up (dynamic or of different length) yield no pairs.
+func pairCopyUIDs(src, dst imap.UIDSet) map[imap.UID]imap.UID {
+	if len(src) == 0 || len(dst) == 0 || src.Dynamic() || dst.Dynamic() {
+		return nil
+	}
+	from, to := uidsSlice(src), uidsSlice(dst)
+	if len(from) != len(to) {
+		return nil
+	}
+	pairs := make(map[imap.UID]imap.UID, len(from))
+	for i, uid := range from {
+		pairs[uid] = to[i]
+	}
+	return pairs
 }
 
 // expungeWhenSafe runs the plain EXPUNGE of Level 3 only when the folder holds
