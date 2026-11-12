@@ -66,30 +66,42 @@ func (w *SyncWorker) attachSnippets(client *imapclient.Client, buffers []*imapcl
 	if len(uids) == 0 {
 		return
 	}
-	sections := make([]*imap.FetchItemBodySection, 0, len(uids))
+	// One FETCH carries one section list for every UID in it, so the UIDs are
+	// grouped by the part path their own BODYSTRUCTURE selected: a batch that
+	// mixed a text/plain letter with a multipart/alternative one would
+	// otherwise answer both with the same section.
+	groups := make(map[string][]imap.UID, 2)
+	paths := make([]string, 0, 2)
 	for _, uid := range uids {
-		sections = append(sections, &imap.FetchItemBodySection{
-			Part:    partPath(parts[uid].PartID),
-			Partial: &imap.SectionPartial{Offset: 0, Size: SnippetPartBytes},
-			Peek:    true,
-		})
+		path := joinPartPath(partPath(parts[uid].PartID))
+		if _, ok := groups[path]; !ok {
+			paths = append(paths, path)
+		}
+		groups[path] = append(groups[path], uid)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), SnippetFetchTimeout)
 	defer cancel()
 	unhook := closeOnCancel(ctx, client)
 	defer unhook()
 
-	fetched, err := client.Fetch(imap.UIDSetNum(uids...),
-		&imap.FetchOptions{UID: true, BodySection: sections}).Collect()
-	if err != nil {
-		return
-	}
-	byUID := make(map[imap.UID][]byte, len(fetched))
-	for _, buf := range fetched {
-		if buf == nil || len(buf.BodySection) == 0 {
+	byUID := make(map[imap.UID][]byte, len(uids))
+	for _, path := range paths {
+		section := &imap.FetchItemBodySection{
+			Part:    partPath(parts[groups[path][0]].PartID),
+			Partial: &imap.SectionPartial{Offset: 0, Size: SnippetPartBytes},
+			Peek:    true,
+		}
+		fetched, err := client.Fetch(imap.UIDSetNum(groups[path]...),
+			&imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{section}}).Collect()
+		if err != nil {
 			continue
 		}
-		byUID[buf.UID] = buf.BodySection[0].Bytes
+		for _, buf := range fetched {
+			if buf == nil || len(buf.BodySection) == 0 {
+				continue
+			}
+			byUID[buf.UID] = buf.BodySection[0].Bytes
+		}
 	}
 	for _, buf := range buffers {
 		raw, ok := byUID[buf.UID]
