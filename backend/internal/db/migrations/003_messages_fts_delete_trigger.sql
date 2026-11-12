@@ -5,6 +5,9 @@
 -- 索引永久膨胀，且 messages.rowid 被复用时新邮件会命中旧邮件的文本。
 -- 触发器挂在 messages 上，三条删除路径都会经过它。
 --
+-- 按 rowid 删除依赖 001_init.sql 建表时的 contentless_delete=1（SQLite ≥ 3.43，
+-- 内嵌 modernc.org/sqlite 为 3.46）；不能去掉该选项。
+--
 -- 铁律 4：只做加法（新增触发器），不改动任何已有表或列。
 
 CREATE TRIGGER trg_messages_fts_delete AFTER DELETE ON messages
