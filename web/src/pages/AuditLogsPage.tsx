@@ -1,7 +1,13 @@
 import { UnifoldApiError, agentErrorKind, type AuditLogEntry, type UnifoldClient } from '@unifold/shared'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { FileText } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../appI18n'
+import { Alert, AlertDescription } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Input } from '../components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table'
 import { LoadMoreButton } from './ApprovalStatusFilter'
 
 export interface AuditLogsPageProps {
@@ -60,17 +66,11 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   'tools/call': 'audit.action.toolsCall',
 }
 
-const badgeTone: Record<string, string> = {
-  user: 'bg-slate-100 text-slate-700 ring-slate-200',
-  agent_token: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  system: 'bg-sky-50 text-sky-700 ring-sky-200',
+const actorBadgeVariant: Record<string, 'secondary' | 'outline' | 'success'> = {
+  user: 'secondary',
+  agent_token: 'outline',
+  system: 'success',
 }
-
-const tabBase = 'rounded-full px-3 py-1 text-sm font-medium transition'
-const tabActive = `${tabBase} bg-indigo-600 text-white shadow-sm`
-const tabIdle = `${tabBase} border border-slate-300 bg-white text-slate-600 hover:bg-slate-50`
-const secondary =
-  'inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60'
 
 function describeError(error: unknown): string {
   // 后端安全拦截：只有 Agent 令牌会命中，正常人类会话不应出现。
@@ -131,11 +131,11 @@ function DetailBlock({ raw }: { raw: string }) {
   const truncated = formatted.length > AUDIT_DETAIL_MAX_CHARS
   const shown = truncated ? `${formatted.slice(0, AUDIT_DETAIL_MAX_CHARS)}…` : formatted
   return (
-    <div className="mt-2">
+    <div className="mt-1.5">
       <button
         type="button"
         aria-expanded={open}
-        className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
+        className="text-xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setOpen((value) => !value)}
       >
         {open ? t('audit.row.collapseDetail') : t('audit.row.expandDetail')}
@@ -143,7 +143,7 @@ function DetailBlock({ raw }: { raw: string }) {
       {open ? (
         <pre
           data-testid="audit-detail"
-          className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600"
+          className="mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs text-muted-foreground"
         >
           {shown}
         </pre>
@@ -155,51 +155,43 @@ function DetailBlock({ raw }: { raw: string }) {
 function AuditRow({ entry }: { entry: AuditLogEntry }) {
   const token = tokenIdentity(entry)
   return (
-    <li data-testid="audit-row" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            data-testid="audit-actor"
-            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${badgeTone[entry.actor_type] ?? badgeTone.system}`}
-          >
-            {actorLabel(entry.actor_type)}
-          </span>
-          <p className="min-w-0 truncate text-sm font-semibold text-slate-900">
-            {actionLabel(entry.action)}
-            <span className="ml-2 font-mono text-xs font-normal text-slate-400">{entry.action}</span>
-          </p>
+    <TableRow data-testid="audit-row" className="hover:bg-muted/60">
+      <TableCell className="py-3 align-top">
+        <Badge data-testid="audit-actor" variant={actorBadgeVariant[entry.actor_type] ?? 'secondary'}>
+          {actorLabel(entry.actor_type)}
+        </Badge>
+      </TableCell>
+      <TableCell className="py-3 align-top">
+        <div className="font-medium text-foreground">
+          {actionLabel(entry.action)}
+          <span className="ml-2 font-mono text-xs font-normal text-faint">{entry.action}</span>
         </div>
-        <time className="text-xs text-slate-500">{formatTime(entry.created_at)}</time>
-      </div>
-      <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
-        <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">{t('audit.row.actor')}</dt>
-          <dd className="min-w-0 break-all text-slate-600">
-            {token ? (
-              <>
-                {token.name || t('audit.row.unnamedToken')}
-                {token.prefix ? <span className="ml-1 font-mono">{`${token.prefix}…`}</span> : null}
-              </>
-            ) : (
-              <span className="font-mono">{entry.actor_id || '—'}</span>
-            )}
-          </dd>
-        </div>
-        <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">{t('audit.row.target')}</dt>
-          <dd className="min-w-0 break-all text-slate-600">
-            {entry.target_type || '—'}
-            {entry.target_id ? <span className="ml-1 font-mono">{entry.target_id}</span> : null}
-          </dd>
-        </div>
-        <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">{t('audit.row.ip')}</dt>
-          <dd className="min-w-0 break-all font-mono text-slate-600">{entry.ip_address || '—'}</dd>
-        </div>
-      </dl>
-      {/* detail_json 已由后端脱敏，前端只做格式化展示，绝不还原任何内容。 */}
-      <DetailBlock raw={entry.detail_json} />
-    </li>
+        <DetailBlock raw={entry.detail_json} />
+      </TableCell>
+      <TableCell className="py-3 align-top text-xs text-muted-foreground">
+        <span className="sr-only">{t('audit.row.actor')}</span>
+        {token ? (
+          <>
+            {token.name || t('audit.row.unnamedToken')}
+            {token.prefix ? <span className="ml-1 font-mono">{`${token.prefix}…`}</span> : null}
+          </>
+        ) : (
+          <span className="font-mono">{entry.actor_id || '—'}</span>
+        )}
+      </TableCell>
+      <TableCell className="py-3 align-top text-xs text-muted-foreground">
+        <span className="sr-only">{t('audit.row.target')}</span>
+        {entry.target_type || '—'}
+        {entry.target_id ? <span className="ml-1 font-mono">{entry.target_id}</span> : null}
+      </TableCell>
+      <TableCell className="py-3 align-top font-mono text-xs text-muted-foreground">
+        <span className="sr-only">{t('audit.row.ip')}</span>
+        {entry.ip_address || '—'}
+      </TableCell>
+      <TableCell className="py-3 align-top text-right text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+        <time>{formatTime(entry.created_at)}</time>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -238,8 +230,8 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t('audit.page.title')}</h1>
-        <p className="mt-2 text-sm text-slate-500">{t('audit.page.subtitle')}</p>
+        <h1 className="font-serif text-xl font-bold tracking-tight text-foreground">{t('audit.page.title')}</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">{t('audit.page.subtitle')}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -247,56 +239,76 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
           {AUDIT_ACTOR_FILTERS.map((option) => {
             const selected = option.value === actor
             return (
-              <button
+              <Button
                 key={option.value}
                 type="button"
                 role="tab"
+                size="sm"
+                variant={selected ? 'default' : 'outline'}
                 aria-selected={selected}
-                className={selected ? tabActive : tabIdle}
                 onClick={() => setActor(option.value)}
               >
                 {t(option.labelKey)}
-              </button>
+              </Button>
             )
           })}
         </div>
-        <input
+        <Input
           type="search"
           aria-label={t('audit.page.keywordLabel')}
           placeholder={t('audit.page.keywordPlaceholder')}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
-          className="min-w-56 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none"
+          className="min-w-56 flex-1"
         />
       </div>
 
-      {logs.isLoading ? <p className="text-sm text-slate-500">{t('audit.page.loading')}</p> : null}
+      {logs.isLoading ? <p className="text-sm text-muted-foreground">{t('audit.page.loading')}</p> : null}
 
       {logs.isError ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          <p>{describeError(logs.error)}</p>
-          <button type="button" className={`${secondary} mt-2`} onClick={() => void logs.refetch()}>
-            {t('audit.page.retry')}
-          </button>
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription className="space-y-2">
+            <p>{describeError(logs.error)}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void logs.refetch()}>
+              {t('audit.page.retry')}
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {!logs.isLoading && !logs.isError && all.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">{t('audit.page.emptyTitle')}</p>
-          <p className="mt-1 text-sm text-slate-500">{t('audit.page.emptyHint')}</p>
+        <div className="flex flex-col items-center rounded-md border border-dashed border-border bg-card px-6 py-12 text-center">
+          <FileText className="mb-3 h-8 w-8 text-muted-foreground" />
+          <p className="text-sm font-medium text-foreground">{t('audit.page.emptyTitle')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('audit.page.emptyHint')}</p>
         </div>
       ) : null}
 
       {!logs.isLoading && !logs.isError && all.length > 0 && visible.length === 0 ? (
-        <p className="text-sm text-slate-500">{t('audit.page.noMatch')}</p>
+        <p className="text-sm text-muted-foreground">{t('audit.page.noMatch')}</p>
       ) : null}
 
-      <ul className="space-y-3">
-        {visible.map((entry) => (
-          <AuditRow key={entry.id} entry={entry} />
-        ))}
-      </ul>
+      {visible.length > 0 ? (
+        <div className="rounded-md border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('audit.row.actor')}</TableHead>
+                <TableHead>{t('audit.page.title')}</TableHead>
+                <TableHead>{t('audit.row.actor')}</TableHead>
+                <TableHead>{t('audit.row.target')}</TableHead>
+                <TableHead>{t('audit.row.ip')}</TableHead>
+                <TableHead className="text-right">UTC</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {visible.map((entry) => (
+                <AuditRow key={entry.id} entry={entry} />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
 
       {!logs.isError ? (
         <LoadMoreButton
