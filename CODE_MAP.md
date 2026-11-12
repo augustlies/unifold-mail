@@ -13,6 +13,7 @@
 - `backend/internal/mcpserver/` 原生 MCP 服务端：/mcp（Streamable HTTP）、/mcp/sse 与 /mcp/message，仅接受 gy_pat_ 令牌，工具调用审计钩子
 - `backend/internal/autodiscover/` 三级自动发现：内置服务商表 + Thunderbird ISPDB + DNS MX
 - `backend/internal/config/` 环境变量与主密钥（KEK）加载
+- `backend/internal/mailoauth/` Gmail / Microsoft OAuth2 配置（环境变量）与令牌 JSON 读写、过期判断、刷新（叶子包，api 与 IMAP/SMTP 引擎可引用，它不反向依赖）
 - `backend/internal/crypto/` AES-256-GCM 信封加密、Argon2id 密码哈希、TOTP 与恢复码
 - `backend/internal/db/` SQLite 打开、WAL、迁移执行器（`db.go`、`migrate.go`）
 - `backend/internal/db/migrations/` 只加不删的增量 SQL 迁移（`001_init.sql`、`002_...sql`）
@@ -174,6 +175,10 @@
 - 主密钥文件读写与原子替换（供 rotate-master-key 用）→ backend/internal/config/master_key_file.go : `ReadMasterKeyFile`、`StageMasterKeyFile`（写同目录 `path.new`，0600 + fsync，已存在则拒绝）、`CommitMasterKeyFile`（原文件先复制为 `.old-<UTC 时间戳>` 再 rename 原子替换并 fsync 目录，回备份路径）、`DiscardStagedMasterKey`
 - rotate-master-key 子命令（`--key-file` 缺省取 `UNIFOLD_MASTER_KEY_FILE`、再 `/etc/unifold/master.key`；先核对文件密钥等于 --old-key，暂存 → 事务轮换 → 原子替换）→ backend/cmd/unifold/rotate_master_key.go : `runRotateMasterKey`
 - 网络设置（Secure Cookie 模式 + 可信反代列表）→ backend/internal/config/network_settings.go : `LoadNetworkSettings(getenv)`、`NetworkSettings`、`CookieSecureMode`（`CookieSecureAlways`/`CookieSecureAuto`/`CookieSecureOff`）、常量 `EnvCookieSecure`/`EnvTrustedProxies`、错误 `ErrInvalidNetworkSetting`（错误信息只带变量名不回显值；`0.0.0.0/0`、`::/0` 拒绝）
+
+### 邮箱 OAuth2（mailoauth）
+- 提供方配置 → backend/internal/mailoauth/config.go : `Provider`（`ProviderGoogle`/`ProviderMicrosoft`）、`Providers`、`ClientCredentials`、`LoadProvidersFromEnv(getenv)`（读 `UNIFOLD_PUBLIC_URL` 与 `UNIFOLD_OAUTH_{GOOGLE,MICROSOFT}_CLIENT_{ID,SECRET}`、`UNIFOLD_OAUTH_MICROSOFT_TENANT`（缺省 `common`），常量 `Env*`）、`Providers.Enabled()`（ClientID 与 PublicURL 都非空才启用，nil 不启用）、`Providers.OAuth2Config(p)`（Scope `GoogleScopes`/`MicrosoftScopes`，RedirectURL = PublicURL + `CallbackPath`；未启用回 `ErrProviderDisabled`）、`ProviderForEmail(email)`（gmail/googlemail → google，outlook/hotmail/live/msn → microsoft）、`MailServers(p)`（回 IMAP/SMTP `ServerEndpoint`，Security 为 `tls`/`starttls`，取 `autodiscover.SecurityTLS`/`SecurityStartTLS`）
+- 令牌 → backend/internal/mailoauth/token.go : `Token`（provider/access_token/refresh_token/token_type/expiry，含密钥，不得打印或回传）、`ParseToken`、`Token.Marshal`、`Token.NeedsRefresh(now)`（距过期 < `RefreshLeeway`（5 分钟）或 Expiry 为零值）、`Refresh(ctx, cfg, tok)`（HTTP 客户端经 ctx 的 `oauth2.HTTPClient` 注入；新响应无 refresh_token 时保留旧的；invalid_grant 回 `ErrInvalidGrant`，其余回 `ErrRefreshFailed`，不带上游响应内容）、`ErrInvalidToken`
 
 ### SPA 静态资源与 PWA 文件
 - 嵌入前端与 PWA 静态文件响应头 → backend/internal/api/spa_embed.go : `NewSPAHandler`、`spaHandler.ServeHTTP`（`/api`、`/mcp` 原样转后端，其余 GET/HEAD 走嵌入产物，未知无扩展名路由回 `index.html`）、`spaHandler.serveFile`（`assets/` 下 immutable 缓存；`sw.js` 额外 `Cache-Control: no-cache` + `Service-Worker-Allowed: /`；按扩展名查 `spaContentTypes` 显式设 `Content-Type`，`.webmanifest` → `application/manifest+json`，不依赖容器里的 `mime.types`）、`isBackendPath`、`serveEmbedded`（`X-Content-Type-Options: nosniff` + `http.ServeContent`）、常量 `spaSWFile`、`spaContentTypes`
