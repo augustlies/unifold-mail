@@ -143,6 +143,8 @@
       "syncDone": "同步完成",
       "syncFailed": "同步失败，请稍后重试。",
       "notSynced": "未同步",
+      "notSyncedDuplicate": "不单独同步",
+      "notSyncedDuplicateHint": "与收件箱重复，归一不单独同步",
       "statusActive": "正常",
       "statusSyncing": "同步中",
       "statusAuthError": "授权失效",
