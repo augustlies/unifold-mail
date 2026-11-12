@@ -4,7 +4,6 @@ import i18n from 'i18next'
 import { QRCodeSVG } from 'qrcode.react'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { ApprovalToastBanner } from '../components/ApprovalToastBanner'
 import { PasswordSessionPanel } from '../components/PasswordSessionPanel'
 import { ThemePicker } from '../components/ThemePicker'
 import { UsernameChangePanel } from '../components/UsernameChangePanel'
@@ -200,8 +199,6 @@ export function SecuritySettingsPage({
 
   return (
     <section className="space-y-6">
-      <ApprovalToastBanner client={client} />
-
       <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div>
           <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em]">
