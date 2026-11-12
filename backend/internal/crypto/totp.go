@@ -71,24 +71,35 @@ func GenerateTOTPCode(secret string, at time.Time) (string, error) {
 // ValidateTOTP checks code against the current step and its immediate
 // neighbours, allowing for clock drift of one step in either direction.
 func ValidateTOTP(secret, code string, at time.Time) bool {
+	_, ok := MatchTOTPStep(secret, code, at)
+	return ok
+}
+
+// MatchTOTPStep is ValidateTOTP that also returns the matched time step, so
+// callers can refuse a step that was already used (replay within the window).
+func MatchTOTPStep(secret, code string, at time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != TOTPDigits || !isDigits(code) {
-		return false
+		return 0, false
 	}
 	key, err := decodeTOTPSecret(secret)
 	if err != nil {
-		return false
+		return 0, false
 	}
 	counter := at.Unix() / TOTPPeriod
 	ok := 0
+	var matched int64
 	for delta := -TOTPSkew; delta <= TOTPSkew; delta++ {
-		if counter+int64(delta) < 0 {
+		step := counter + int64(delta)
+		if step < 0 {
 			continue
 		}
-		candidate := hotp(key, uint64(counter+int64(delta)))
-		ok |= subtle.ConstantTimeCompare([]byte(candidate), []byte(code))
+		candidate := hotp(key, uint64(step))
+		hit := subtle.ConstantTimeCompare([]byte(candidate), []byte(code))
+		matched = int64(subtle.ConstantTimeSelect(hit, int(step), int(matched)))
+		ok |= hit
 	}
-	return ok == 1
+	return matched, ok == 1
 }
 
 // GenerateRecoveryCodes returns RecoveryCodeCount one-time codes in

@@ -112,7 +112,7 @@ func TestUserLookupsTOTPAndPassword(t *testing.T) {
 		t.Fatalf("user after TOTP enable = %+v", updated)
 	}
 	wantErr(t, repo.EnableTOTP(ctx, alice.ID, "s", "not-json"), ErrInvalidArgument)
-	if err := repo.UpdateTOTPRecoveryHashes(ctx, alice.ID, `["h2"]`); err != nil {
+	if err := repo.UpdateTOTPRecoveryHashes(ctx, alice.ID, `["h1","h2"]`, `["h2"]`); err != nil {
 		t.Fatalf("UpdateTOTPRecoveryHashes: %v", err)
 	}
 	if err := repo.DisableTOTP(ctx, alice.ID); err != nil {
