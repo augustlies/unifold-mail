@@ -36,11 +36,14 @@ func ShouldSkipImapAppend(providerCode, smtpHost string) bool {
 type SentFolderStore interface {
 	ListFoldersByAccount(ctx context.Context, userID, accountID string) ([]repository.Folder, error)
 }
+
+// SentAppender uploads one message into a mailbox and returns the UID the
+// server assigned to it (0 when the server does not report one).
 type SentAppender interface {
-	AppendToMailbox(ctx context.Context, userID, accountID, mailbox string, flags []string, raw []byte) error
+	AppendToMailbox(ctx context.Context, userID, accountID, mailbox string, flags []string, raw []byte) (int64, error)
 }
 type LocalSentStore interface {
-	StoreSentCopy(ctx context.Context, userID string, account *repository.Account, folder *repository.Folder, rawRFC822 []byte) error
+	StoreSentCopy(ctx context.Context, userID string, account *repository.Account, folder *repository.Folder, rawRFC822 []byte, remoteUID int64) error
 }
 type SentFolderPuller interface {
 	PullSentFolder(ctx context.Context, userID, accountID, folderID string) error
@@ -128,13 +131,14 @@ func (h *SentCopyHandler) appendSentCopy(ctx context.Context, userID string, acc
 	if h.opts.Appender == nil {
 		return fmt.Errorf("smtpengine: no IMAP appender configured for account %s", account.ID)
 	}
-	if err := h.opts.Appender.AppendToMailbox(ctx, userID, account.ID, folder.RemoteName, []string{`\Seen`}, rawRFC822); err != nil {
+	remoteUID, err := h.opts.Appender.AppendToMailbox(ctx, userID, account.ID, folder.RemoteName, []string{`\Seen`}, rawRFC822)
+	if err != nil {
 		return fmt.Errorf("smtpengine: append sent copy of account %s: %w", account.ID, err)
 	}
 	if h.opts.Local == nil {
 		return nil
 	}
-	if err := h.opts.Local.StoreSentCopy(ctx, userID, account, folder, rawRFC822); err != nil {
+	if err := h.opts.Local.StoreSentCopy(ctx, userID, account, folder, rawRFC822, remoteUID); err != nil {
 		return fmt.Errorf("smtpengine: store sent copy of account %s: %w", account.ID, err)
 	}
 	return nil
