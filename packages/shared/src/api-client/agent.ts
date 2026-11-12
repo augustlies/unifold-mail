@@ -94,6 +94,7 @@ export interface ListApprovalsParams {
 export interface ListAuditLogsParams {
   limit?: number;
   offset?: number;
+  action?: string;
 }
 
 /** Backend error codes of the approval/audit/send flow, keyed by what the UI shows. */
@@ -162,6 +163,6 @@ export function listAuditLogs(
   client: AgentTransport,
   params: ListAuditLogsParams = {},
 ): Promise<AuditLogListResult> {
-  const { limit, offset } = params;
-  return client.get<AuditLogListResult>(withQuery('/api/v1/audit-logs', { limit, offset }));
+  const { limit, offset, action } = params;
+  return client.get<AuditLogListResult>(withQuery('/api/v1/audit-logs', { limit, offset, action }));
 }
