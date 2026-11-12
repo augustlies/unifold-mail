@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
 import { MessageList } from '../components/MessageList'
+import { MobileMailNav, useIsDesktop } from '../components/MobileMailNav'
 import { SearchBar } from '../components/SearchBar'
 import { MAIL_SIDEBAR_SLOT_ID, Sidebar, type MailSelection } from '../components/Sidebar'
 import { ThreadReader } from '../components/ThreadReader'
@@ -115,6 +116,7 @@ export function InboxPage({ client }: InboxPageProps) {
 
   const list = accounts.data?.accounts ?? []
   const sidebarSlot = useSidebarSlot()
+  const isDesktop = useIsDesktop()
 
   const messagePages = queryClient.getQueryData<InfiniteData<MessageListPage>>([
     'messages',
@@ -211,6 +213,53 @@ export function InboxPage({ client }: InboxPageProps) {
     setActionError(null)
   }
 
+  const listControls = (
+    <>
+      <div className="shrink-0 px-4 pb-3">
+        <SearchBar
+          query={searchQuery}
+          unreadOnly={unreadOnly}
+          remoteSearch={remoteSearch}
+          onQueryChange={(next) => {
+            setSearchQuery(next)
+            setRemoteSearch(false)
+          }}
+          onUnreadOnlyChange={setUnreadOnly}
+          onRemoteSearch={() => setRemoteSearch(true)}
+        />
+      </div>
+      <ActionToolbar
+        messages={visibleMessages}
+        selectedIds={selectedIds}
+        activeMessageId={activeMessage?.id ?? null}
+        folderRole={selection.folderRole}
+        folders={availableFolders}
+        errorMessage={actionError}
+        onToggleSelectAll={handleToggleSelectAll}
+        onAction={handleAction}
+        onDismissError={() => setActionError(null)}
+      />
+    </>
+  )
+
+  if (!isDesktop) {
+    return (
+      <MobileMailNav
+        client={client}
+        accounts={list}
+        selection={selection}
+        onSelect={select}
+        activeThreadId={activeThreadId}
+        onSelectThread={setActiveThreadId}
+        searchQuery={searchQuery}
+        remoteSearch={remoteSearch}
+        unreadOnly={unreadOnly}
+        accountsError={accounts.isError}
+        toolbar={listControls}
+      />
+    )
+  }
+
   const sidebar = (
     <div className="flex min-h-0 flex-1 flex-col">
       {accounts.isError ? (
@@ -234,30 +283,7 @@ export function InboxPage({ client }: InboxPageProps) {
         <div className="flex h-[52px] shrink-0 items-center px-4">
           <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">{t('nav.inbox')}</h1>
         </div>
-        <div className="shrink-0 px-4 pb-3">
-          <SearchBar
-            query={searchQuery}
-            unreadOnly={unreadOnly}
-            remoteSearch={remoteSearch}
-            onQueryChange={(next) => {
-              setSearchQuery(next)
-              setRemoteSearch(false)
-            }}
-            onUnreadOnlyChange={setUnreadOnly}
-            onRemoteSearch={() => setRemoteSearch(true)}
-          />
-        </div>
-        <ActionToolbar
-          messages={visibleMessages}
-          selectedIds={selectedIds}
-          activeMessageId={activeMessage?.id ?? null}
-          folderRole={selection.folderRole}
-          folders={availableFolders}
-          errorMessage={actionError}
-          onToggleSelectAll={handleToggleSelectAll}
-          onAction={handleAction}
-          onDismissError={() => setActionError(null)}
-        />
+        {listControls}
         <MessageList
           client={client}
           accounts={list}

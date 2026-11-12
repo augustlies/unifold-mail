@@ -249,6 +249,11 @@
       "accountsLoadFailed": "Could not load mailboxes",
       "batchUnavailable": "Bulk actions are unavailable",
       "actionFailed": "The action failed and the previous state was restored."
+    },
+    "mobile": {
+      "back": "Back",
+      "mailboxes": "Mailboxes",
+      "folders": "Folders"
     }
   },
   "accounts": {

@@ -1,6 +1,6 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Archive, FileText, Folder as FolderIcon, Inbox, RefreshCw, Send, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
@@ -29,24 +29,15 @@ export type AggregateRole = (typeof AGGREGATE_VIEWS)[number]['role']
 export const MAIL_SIDEBAR_SLOT_ID = 'unifold-mail-sidebar-slot'
 
 /** 当前选中的视图：聚合视图只带角色，单邮箱视图可再指定具体文件夹。 */
-export interface MailSelection {
-  accountId: string
-  folderRole: string
-  folderId: string
-}
+export interface MailSelection { accountId: string; folderRole: string; folderId: string }
 
 export interface SidebarProps {
-  client: UnifoldClient
-  accounts: Account[]
-  selection: MailSelection
-  onSelect: (selection: MailSelection) => void
+  client: UnifoldClient; accounts: Account[]; selection: MailSelection; onSelect: (selection: MailSelection) => void
 }
 
 const STATUS_LABEL_KEYS: Record<string, string> = {
-  active: 'mail.sidebar.statusActive',
-  syncing: 'mail.sidebar.statusSyncing',
-  auth_error: 'mail.sidebar.statusAuthError',
-  network_error: 'mail.sidebar.statusNetworkError',
+  active: 'mail.sidebar.statusActive', syncing: 'mail.sidebar.statusSyncing',
+  auth_error: 'mail.sidebar.statusAuthError', network_error: 'mail.sidebar.statusNetworkError',
 }
 const STATUS_DOTS: Record<string, string> = {
   active: 'bg-success-dot', syncing: 'bg-warning-dot animate-pulse',
@@ -70,9 +61,7 @@ function rowClass(active: boolean): string {
 }
 
 function isSelected(selection: MailSelection, accountId: string, folderRole: string, folderId = ''): boolean {
-  return selection.accountId === accountId
-    && selection.folderRole === folderRole
-    && selection.folderId === folderId
+  return selection.accountId === accountId && selection.folderRole === folderRole && selection.folderId === folderId
 }
 
 function RoleIcon({ role }: { role: string }) {
@@ -93,25 +82,97 @@ function SectionHeading({ children }: { children: string }) {
   return <h2 className="flex h-5 items-center px-2 pb-1 text-xs font-normal text-muted-foreground">{children}</h2>
 }
 
-interface AccountSectionProps {
-  client: UnifoldClient
+export interface FolderRowProps {
+  folder: Folder
+  active: boolean
+  onSelect: () => void
+  className?: string
+  trailing?: ReactNode
+}
+
+/** 单个文件夹行（图标、名称、F04 同步标注与未读徽章），桌面侧栏与手机文件夹页共用。 */
+export function FolderRow({ folder, active, onSelect, className, trailing }: FolderRowProps) {
+  return (
+    <button type="button" className={cn(rowClass(active), className)} aria-pressed={active} onClick={onSelect}>
+      <RoleIcon role={folder.role} />
+      <span className="min-w-0 flex-1 truncate">{folder.display_name || folder.remote_name}</span>
+      {folder.sync_enabled ? null : folder.role === 'all' || folder.role === 'important' ? (
+        <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground"
+          title={t('mail.sidebar.notSyncedDuplicateHint')} aria-label={t('mail.sidebar.notSyncedDuplicateHint')}>
+          {t('mail.sidebar.notSyncedDuplicate')}
+        </Badge>
+      ) : (
+        <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground">
+          {t('mail.sidebar.notSynced')}
+        </Badge>
+      )}
+      <UnreadBadge count={folder.unread_count} />
+      {trailing}
+    </button>
+  )
+}
+
+export interface AccountHeaderProps {
   account: Account
-  selection: MailSelection
-  onSelect: (selection: MailSelection) => void
+  expanded?: boolean
+  syncing?: boolean
+  unreadCount?: number
+  trailing?: ReactNode
+  className?: string
+  onActivate: () => void
+  onRefresh?: () => void
+}
+
+/** 邮箱头部（服务商图标、地址、颜色点、状态点、可选未读徽章/刷新/右箭头），桌面与手机共用。 */
+export function AccountHeader({
+  account, expanded, syncing = false, unreadCount = 0, trailing, className, onActivate, onRefresh,
+}: AccountHeaderProps) {
+  const status = account.status || 'active'
+  const statusLabel = STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status
+  const name = account.display_name || account.email_address
+  return (
+    <div onClick={!onRefresh ? onActivate : undefined}
+      className={cn('flex h-11 items-center gap-2.5 rounded-md px-2', className)}>
+      <ProviderIcon email={account.email_address} size={28} />
+      <button type="button" aria-expanded={expanded}
+        onClick={(e) => { if (!onRefresh) e.stopPropagation(); onActivate() }}
+        className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="block truncate text-[13px] leading-[18px] text-foreground">{name}</span>
+        {name !== account.email_address ? (
+          <span className="block truncate font-mono text-[11px] leading-4 text-muted-foreground">
+            {account.email_address}
+          </span>
+        ) : null}
+      </button>
+      <span aria-hidden="true" data-testid={`account-dot-${account.id}`}
+        className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: account.color }} />
+      <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status] ?? 'bg-faint'}`}
+        role="img" aria-label={t('mail.sidebar.syncStatus', { status: statusLabel })} title={statusLabel} />
+      <UnreadBadge count={unreadCount} />
+      {onRefresh ? (
+        <Button type="button" variant="ghost" size="icon" className="h-7 w-7"
+          aria-label={t('mail.sidebar.refreshAccount', { name })} title={t('mail.sidebar.refresh')}
+          disabled={syncing} onClick={onRefresh}>
+          <RefreshCw aria-hidden="true" strokeWidth={1.75} className={syncing ? 'animate-spin' : undefined} />
+        </Button>
+      ) : null}
+      {trailing}
+    </div>
+  )
 }
 
 /** 单个邮箱：颜色圆点、同步状态、手动刷新与文件夹列表。 */
-function AccountSection({ client, account, selection, onSelect }: AccountSectionProps) {
+function AccountSection({ client, account, selection, onSelect }: SidebarProps['accounts'][number] extends never ? never : {
+  client: UnifoldClient; account: Account; selection: MailSelection; onSelect: (selection: MailSelection) => void
+}) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
-
   const folders = useQuery({
     queryKey: ['folders', account.id],
     queryFn: () => client.listFolders(account.id),
     staleTime: 30_000,
   })
-
   const sync = useMutation({
     mutationFn: () => client.syncAccount(account.id),
     onSuccess: () => {
@@ -121,73 +182,25 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
     },
     onError: () => setNotice(t('mail.sidebar.syncFailed')),
   })
-
-  const status = account.status || 'active'
-  const statusLabel = STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status
   const name = account.display_name || account.email_address
   const list: Folder[] = folders.data?.folders ?? []
 
   return (
     <li>
-      <div className="flex h-11 items-center gap-2.5 rounded-md px-2">
-        <ProviderIcon email={account.email_address} size={28} />
-        <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}
-          className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="block truncate text-[13px] leading-[18px] text-foreground">{name}</span>
-          {name !== account.email_address ? (
-            <span className="block truncate font-mono text-[11px] leading-4 text-muted-foreground">
-              {account.email_address}
-            </span>
-          ) : null}
-        </button>
-        <span aria-hidden="true" data-testid={`account-dot-${account.id}`}
-          className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: account.color }} />
-        <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status] ?? 'bg-faint'}`}
-          role="img" aria-label={t('mail.sidebar.syncStatus', { status: statusLabel })}
-          title={statusLabel} />
-        <Button type="button" variant="ghost" size="icon" className="h-7 w-7"
-          aria-label={t('mail.sidebar.refreshAccount', { name })} title={t('mail.sidebar.refresh')}
-          disabled={sync.isPending} onClick={() => { setNotice(null); sync.mutate() }}>
-          <RefreshCw aria-hidden="true" strokeWidth={1.75} className={sync.isPending ? 'animate-spin' : undefined} />
-        </Button>
-      </div>
-
+      <AccountHeader account={account} expanded={open} syncing={sync.isPending}
+        onActivate={() => setOpen((value) => !value)} onRefresh={() => { setNotice(null); sync.mutate() }} />
       {notice ? <p role="status" className="px-2 pb-1 text-xs text-muted-foreground">{notice}</p> : null}
       {folders.isError ? (
         <p role="alert" className="px-2 pb-1 text-xs text-destructive">{t('mail.sidebar.foldersLoadFailed')}</p>
       ) : null}
-
       {open ? (
         <ul aria-label={name} className="space-y-0.5 pb-1 pl-4">
-          {list.map((folder) => {
-            const active = isSelected(selection, account.id, folder.role, folder.id)
-            return (
-              <li key={folder.id}>
-                <button type="button" className={rowClass(active)} aria-pressed={active}
-                  onClick={() => onSelect({ accountId: account.id, folderRole: folder.role, folderId: folder.id })}>
-                  <RoleIcon role={folder.role} />
-                  <span className="min-w-0 truncate">{folder.display_name || folder.remote_name}</span>
-                  {folder.sync_enabled ? null : (
-                    folder.role === 'all' || folder.role === 'important' ? (
-                      <Badge
-                        variant="outline"
-                        className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground"
-                        title={t('mail.sidebar.notSyncedDuplicateHint')}
-                        aria-label={t('mail.sidebar.notSyncedDuplicateHint')}
-                      >
-                        {t('mail.sidebar.notSyncedDuplicate')}
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground">
-                        {t('mail.sidebar.notSynced')}
-                      </Badge>
-                    )
-                  )}
-                  <UnreadBadge count={folder.unread_count} />
-                </button>
-              </li>
-            )
-          })}
+          {list.map((folder) => (
+            <li key={folder.id}>
+              <FolderRow folder={folder} active={isSelected(selection, account.id, folder.role, folder.id)}
+                onSelect={() => onSelect({ accountId: account.id, folderRole: folder.role, folderId: folder.id })} />
+            </li>
+          ))}
           {!folders.isLoading && list.length === 0 ? (
             <li className="px-2 py-1 text-xs text-faint">{t('mail.sidebar.noFolders')}</li>
           ) : null}
