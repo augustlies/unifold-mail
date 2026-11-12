@@ -36,7 +36,7 @@ func (h *AuthHandler) RegisterProtected(mux *http.ServeMux) {
 	}
 	mux.Handle("POST /api/v1/auth/totp/setup", protect(h.SetupTOTP))
 	mux.Handle("POST /api/v1/auth/totp/enable", protect(h.EnableTOTP))
-	mux.Handle("POST /api/v1/auth/totp/disable", protect(h.DisableTOTP))
+	mux.Handle("POST /api/v1/auth/totp/disable", h.TOTPLimiter.Middleware(protect(h.DisableTOTP)))
 	mux.Handle("POST /api/v1/auth/logout", protect(h.Logout))
 	mux.Handle("POST /api/v1/auth/password", h.LoginLimiter.Middleware(protect(h.ChangePassword)))
 	mux.Handle("POST /api/v1/auth/sessions/revoke-all", protect(h.RevokeAllSessions))
