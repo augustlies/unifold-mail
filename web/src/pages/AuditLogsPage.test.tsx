@@ -15,6 +15,7 @@ function makeEntry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
     user_id: 'u1',
     actor_type: 'user',
     actor_id: 'u1',
+    actor_name: '',
     action: 'auth.login',
     target_type: 'session',
     target_id: 'sess-1',
