@@ -1,8 +1,13 @@
 import { UnifoldApiError, backupErrorKind, type UnifoldClient } from '@unifold/shared'
+import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { t } from '../appI18n'
 import { BackupConfigTransfer } from '../components/BackupConfigTransfer'
-import { input, label, primary } from '../components/AddAccountModalServerFields'
+import { Alert, AlertDescription } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
+import { Input } from '../components/ui/input'
+import { Label } from '../components/ui/label'
 
 /** 整库备份与主密钥分离保管的指引词典 key（测试与页面共用同一份文案）。 */
 export const BACKUP_SEPARATION_GUIDE_KEY = 'backup.page.separationGuide'
@@ -70,65 +75,63 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
 
   return (
     <div className="space-y-6">
-      <section
-        aria-labelledby="backup-transfer-title"
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
-      >
-        <h2 id="backup-transfer-title" className="text-base font-semibold text-slate-900">
-          {t('backup.page.transferTitle')}
-        </h2>
-        <p className="mt-2 text-sm text-slate-500">{t('backup.page.transferHint')}</p>
-        <div className="mt-5">
+      <Card aria-labelledby="backup-transfer-title" className="shadow-none">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">
+            <h2 id="backup-transfer-title">{t('backup.page.transferTitle')}</h2>
+          </CardTitle>
+          <CardDescription>{t('backup.page.transferHint')}</CardDescription>
+        </CardHeader>
+        <CardContent>
           <BackupConfigTransfer client={client} />
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
-      <section
-        aria-labelledby="backup-snapshot-title"
-        className="rounded-2xl border border-amber-300 bg-amber-50 p-6 shadow-sm sm:p-8"
-      >
-        <h2 id="backup-snapshot-title" className="text-base font-semibold text-amber-900">
-          {t('backup.page.snapshotTitle')}
-        </h2>
-        <p role="note" className="mt-3 text-sm leading-relaxed text-amber-900">
-          {t(BACKUP_SEPARATION_GUIDE_KEY)}
-        </p>
-        <p className="mt-3 text-xs text-amber-800">{t('backup.page.snapshotHint')}</p>
-        <form className="mt-5 space-y-3" onSubmit={submit}>
-          <div>
-            <label htmlFor="snapshot-password" className={label}>
-              {t('backup.page.passwordLabel')}
-            </label>
-            <input
-              id="snapshot-password"
-              type="password"
-              autoComplete="current-password"
-              className={input}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-            <p className="mt-1 text-xs text-amber-800">{t('backup.page.passwordHint')}</p>
-          </div>
-          <button
-            type="submit"
-            disabled={busy || password.length === 0}
-            className={`${primary} border border-amber-400 bg-white text-amber-900 hover:bg-amber-100 disabled:opacity-60`}
-          >
-            {busy ? t('backup.page.snapshotBusy') : t('backup.page.snapshotDownload')}
-          </button>
-          {error ? (
-            <p role="alert" className="text-sm text-red-700">
-              {error}
-            </p>
-          ) : null}
-          {done ? (
-            <p role="status" className="text-sm text-emerald-800">
-              {done}
-            </p>
-          ) : null}
-        </form>
-      </section>
+      <Card aria-labelledby="backup-snapshot-title" className="shadow-none">
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">
+            <h2 id="backup-snapshot-title">{t('backup.page.snapshotTitle')}</h2>
+          </CardTitle>
+          <CardDescription>{t('backup.page.snapshotHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <Alert role="note" className="border-warning/40 bg-warning-soft text-warning [&>svg]:text-warning">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription className="leading-relaxed">
+              {t(BACKUP_SEPARATION_GUIDE_KEY)}
+            </AlertDescription>
+          </Alert>
+
+          <form className="space-y-3" onSubmit={submit}>
+            <div className="space-y-1.5">
+              <Label htmlFor="snapshot-password">{t('backup.page.passwordLabel')}</Label>
+              <Input
+                id="snapshot-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <p className="text-xs text-muted-foreground">{t('backup.page.passwordHint')}</p>
+            </div>
+            <Button type="submit" variant="outline" disabled={busy || password.length === 0}>
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {busy ? t('backup.page.snapshotBusy') : t('backup.page.snapshotDownload')}
+            </Button>
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
+            {done ? (
+              <p role="status" className="text-sm text-success">
+                {done}
+              </p>
+            ) : null}
+          </form>
+        </CardContent>
+      </Card>
     </div>
   )
 }
