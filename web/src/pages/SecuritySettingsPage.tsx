@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { ApprovalToastBanner } from '../components/ApprovalToastBanner'
 import { PasswordSessionPanel } from '../components/PasswordSessionPanel'
+import { ThemePicker } from '../components/ThemePicker'
 import { UsernameChangePanel } from '../components/UsernameChangePanel'
 import { SecuritySettingsTabs } from '../components/SecuritySettingsTabs'
 import { Alert } from '../components/ui/alert'
@@ -191,6 +192,7 @@ export function SecuritySettingsPage({
           {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
         </CardContent>
       </Card>
+      <ThemePicker />
       <UsernameChangePanel client={client} username={username} />
       <PasswordSessionPanel client={client} />
     </div>

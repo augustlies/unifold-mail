@@ -129,7 +129,8 @@
 
 ## 深浅色用法
 
-- `.dark` 类切换（Tailwind `darkMode: 'class'`）。未加 `.dark` 时默认跟随系统 `prefers-color-scheme`（`.light` 类可强制浅色）；目前只做令牌与跟随系统，不加切换按钮。
+- `.dark` 类切换（Tailwind `darkMode: 'class'`）。未加 `.dark` 时默认跟随系统 `prefers-color-scheme`（`.light` 类可强制浅色）；深浅色不加切换按钮（仍跟随系统/`.light`/`.dark`），浅色底色可选纯白/米色。
+- 浅色有两套底色——默认纯白（`:root`），可选米色（`<html>` 加 `.theme-cream`，值为 #93 前的米白暖色），在安全设置「外观主题」里切换、存 localStorage `unifold.web.theme`、启动时由 HTML 内联脚本套用。
 - 浏览器自带部分按令牌主题化：选中文字（`::selection` 用 `--accent-soft` 底）、光标（`caret-color: --accent`）、滚动条（`--input` 滑块）、焦点环（`--ring`）。
 
 ## 禁用清单
