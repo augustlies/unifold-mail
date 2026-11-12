@@ -139,7 +139,7 @@ describe('Sidebar / MessageList / SearchBar 双语化', () => {
     sidebar.unmount()
 
     const list = renderList(client, 'invoice')
-    expect(await screen.findByText('1 messages')).toBeTruthy()
+    expect(await screen.findByText('1 message')).toBeTruthy()
     expect(screen.getByText('· Search “invoice”')).toBeTruthy()
     expect(screen.getByText('· Engine fts5')).toBeTruthy()
     expect(screen.getByText('(Unknown sender)')).toBeTruthy()

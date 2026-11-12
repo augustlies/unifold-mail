@@ -172,8 +172,14 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     expect(await screen.findByText('同步完成')).toBeTruthy()
   })
 
-  it('输入 2 字词「发票」搜索，再点击按钮触发 remote=true 远端穿透', async () => {
+  it('输入 2 字词「发票」搜索无结果时，点击按钮触发 remote=true 远端穿透', async () => {
     const client = fakeClient()
+    client.listMessages.mockImplementation(async (params: { q?: string; remote?: boolean }) => ({
+      messages: [],
+      total: 0,
+      next_cursor: '',
+      engine: params?.q ? 'fts5' : undefined,
+    }))
     renderPage(client)
 
     const input = await screen.findByLabelText('搜索邮件')

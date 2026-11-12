@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setLocalePreference } from '../appI18n'
+import { MessageList } from './MessageList'
+
+const ACCOUNT = {
+  id: 'acc-1',
+  email_address: 'me@example.com',
+  display_name: 'Me',
+  color: '#2f6fed',
+} as unknown as Account
+
+const MESSAGE = {
+  id: 'msg-1',
+  account_id: 'acc-1',
+  folder_id: 'fld-1',
+  thread_id: 'thr-1',
+  from_address: 'a@example.com',
+  from_name: 'Alice',
+  subject: 'Hello',
+  snippet: 'Snippet',
+  received_at: 1_700_000_000_000,
+  sent_at: 1_700_000_000_000,
+  is_read: false,
+  is_starred: false,
+  has_attachments: false,
+  thread_count: 1,
+} as unknown as MessageSummary
+
+function fakeClient(messages: MessageSummary[] = [MESSAGE]) {
+  return {
+    listMessages: vi.fn().mockResolvedValue({
+      messages,
+      total: messages.length,
+      next_cursor: '',
+      engine: 'fts5',
+    }),
+  } as unknown as UnifoldClient
+}
+
+describe('MessageList 标题、复数与切换清除搜索', () => {
+  afterEach(() => {
+    cleanup()
+    setLocalePreference('system')
+  })
+
+  it('打开「已发送」时标题显示「已发送」/ Sent，英文 1 条显示 1 message', async () => {
+    setLocalePreference('zh-CN')
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient()} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'sent', folderId: 'fld-sent' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByRole('heading', { name: '已发送' })).toBeTruthy()
+    expect(await screen.findByText('共 1 封')).toBeTruthy()
+
+    setLocalePreference('en-US')
+    rerender(
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient()} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'sent', folderId: 'fld-sent' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByRole('heading', { name: 'Sent' })).toBeTruthy()
+    expect(await screen.findByText('1 message')).toBeTruthy()
+  })
+
+  it('切换文件夹时派发 unifold:clear-search 事件', () => {
+    const onClear = vi.fn()
+    window.addEventListener('unifold:clear-search', onClear)
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient()} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'inbox', folderId: 'fld-1' }}
+          searchQuery="发票" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    rerender(
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient()} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'sent', folderId: 'fld-2' }}
+          searchQuery="发票" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(onClear).toHaveBeenCalledTimes(1)
+    window.removeEventListener('unifold:clear-search', onClear)
+  })
+})

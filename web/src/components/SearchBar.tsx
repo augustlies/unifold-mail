@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Search, X } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import { t } from '../appI18n'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
@@ -24,8 +24,30 @@ export function SearchBar({
   query, unreadOnly, remoteSearch, onQueryChange, onUnreadOnlyChange, onRemoteSearch,
 }: SearchBarProps) {
   const [draft, setDraft] = useState(query)
+  const [searchEmpty, setSearchEmpty] = useState(true)
   const trimmed = draft.trim()
   const unreadId = `search-unread-${useId()}`
+
+  useEffect(() => {
+    setDraft(query)
+  }, [query])
+
+  useEffect(() => {
+    const onClear = () => {
+      setDraft('')
+      onQueryChange('')
+    }
+    const onEmpty = (event: Event) => {
+      const detail = (event as CustomEvent<{ empty: boolean }>).detail
+      if (detail && typeof detail.empty === 'boolean') setSearchEmpty(detail.empty)
+    }
+    window.addEventListener('unifold:clear-search', onClear)
+    window.addEventListener('unifold:search-empty', onEmpty)
+    return () => {
+      window.removeEventListener('unifold:clear-search', onClear)
+      window.removeEventListener('unifold:search-empty', onEmpty)
+    }
+  }, [onQueryChange])
 
   return (
     <form role="search" className="flex flex-col gap-2"
@@ -39,7 +61,14 @@ export function SearchBar({
             className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" aria-label={t('mail.search.inputLabel')} placeholder={t('mail.search.placeholder')}
             value={draft} onChange={(event) => setDraft(event.target.value)}
-            className="h-8 border-transparent bg-background pl-8 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:border-input" />
+            className="h-8 border-transparent bg-background pl-8 pr-7 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:border-input" />
+          {draft ? (
+            <button type="button" aria-label={t('mail.search.clear')}
+              onClick={() => { setDraft(''); onQueryChange('') }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <X aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          ) : null}
         </div>
         <Button type="submit" variant="outline" size="sm">
           {t('mail.search.submit')}
@@ -53,7 +82,7 @@ export function SearchBar({
             {t('mail.search.unreadOnly')}
           </Label>
         </div>
-        {trimmed ? (
+        {trimmed && (searchEmpty || remoteSearch) ? (
           <Button type="button" variant="ghost" size="sm" onClick={onRemoteSearch} disabled={remoteSearch}
             className="ml-auto h-7 px-2 text-muted-foreground">
             {remoteSearch ? t('mail.search.remoteSearching') : t('mail.search.remoteSearch')}
