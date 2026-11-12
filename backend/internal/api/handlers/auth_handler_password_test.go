@@ -258,9 +258,9 @@ func TestAuthPasswordRejectsAgentTokenAndLocksOutBruteForce(t *testing.T) {
 	wantErrorCode(t, agentClient.do(http.MethodPost, "/api/v1/auth/password", map[string]any{
 		"current_password": testPassword,
 		"new_password":     "agent-must-not-change-pw",
-	}, bearer), http.StatusUnauthorized, "UNAUTHORIZED")
+	}, bearer), http.StatusUnauthorized, "AGENT_TOKEN_NOT_ALLOWED")
 	wantErrorCode(t, agentClient.do(http.MethodPost, "/api/v1/auth/sessions/revoke-all", nil, bearer),
-		http.StatusUnauthorized, "UNAUTHORIZED")
+		http.StatusUnauthorized, "AGENT_TOKEN_NOT_ALLOWED")
 
 	// 5 consecutive wrong current passwords return 403; the 6th returns 429 RATE_LIMITED.
 	loginClient := api.client("10.13.0.2")
