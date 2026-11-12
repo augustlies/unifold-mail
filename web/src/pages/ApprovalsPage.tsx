@@ -10,7 +10,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Skeleton } from '../components/ui/skeleton'
 import { ApprovalCard, type ApprovalDecision } from './ApprovalCard'
-import { ApprovalStatusFilter, LoadMoreButton, type ApprovalFilter } from './ApprovalStatusFilter'
+import { APPROVAL_FILTERS, ApprovalStatusFilter, LoadMoreButton, type ApprovalFilter } from './ApprovalStatusFilter'
 import { useApprovalHighlight } from './useApprovalHighlight'
 
 export interface ApprovalsPageProps {
@@ -120,11 +120,13 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
     onMissing: setError,
   })
 
+  const activeFilter = APPROVAL_FILTERS.find((option) => option.value === filter)
+
   return (
     <section className="space-y-6">
       <header>
         <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
-          {t('approvals.page.title')}
+          {t(activeFilter ? activeFilter.labelKey : 'approvals.page.title')}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">{t('approvals.page.subtitle')}</p>
       </header>
@@ -177,12 +179,6 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
           ) : (
             <p className="text-sm font-medium text-foreground">{t('approvals.page.emptyFiltered')}</p>
           )}
-          {/* 唯一主操作：切到「全部」查看历史发信记录。 */}
-          {filter !== 'all' ? (
-            <Button type="button" size="sm" className="mt-2" onClick={() => onFilter('all')}>
-              {t('approvals.filter.all')}
-            </Button>
-          ) : null}
         </Card>
       ) : null}
 

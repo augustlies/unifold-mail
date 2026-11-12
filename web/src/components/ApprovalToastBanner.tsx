@@ -16,11 +16,14 @@ import { Button, buttonVariants } from './ui/button'
 
 export interface ApprovalToastBannerProps {
   client: UnifoldClient
+  /** 在审批页（view=approvals）时隐藏弹窗，只保留后台 SSE 刷新角标。 */
+  hidden?: boolean
 }
 
 /** 横幅队列里的一条待批请求：取自 approval.pending 事件负载或 pending 列表。 */
 type BannerItem = Pick<ApprovalListItem, 'id' | 'subject' | 'to' | 'cc'> & {
   from: string
+  createdAt?: number
   /** 正文摘要；事件负载不带正文，展开时再从 pending 列表补。 */
   preview?: string
 }
@@ -49,13 +52,14 @@ function fromEvent(event: ParsedEvent): BannerItem | null {
     to: strings(data.to),
     cc: strings(data.cc),
     subject: typeof data.subject === 'string' ? data.subject : '',
+    createdAt: typeof data.created_at === 'number' ? data.created_at : Date.now(),
   }
 }
 
 function fromListItem(item: ApprovalListItem): BannerItem {
   return {
     id: item.id, from: item.from_account.email_address, to: item.to, cc: item.cc,
-    subject: item.subject, preview: item.body_preview,
+    subject: item.subject, createdAt: item.created_at, preview: item.body_preview,
   }
 }
 
@@ -68,7 +72,7 @@ function describeError(error: unknown): string {
  * 全局「AI 发信待确认」提醒横幅：自带 SSE 订阅（复用 client.subscribeEvents）与右上角定位，
  * 宿主页面一行挂载即可。每次（重）连上后补拉 pending 列表，补齐断线期间错过的请求。
  */
-export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
+export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBannerProps) {
   const queryClient = useQueryClient()
   const [queue, setQueue] = useState<BannerItem[]>([])
   const [expanded, setExpanded] = useState(false)
@@ -86,7 +90,7 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
     const fresh = items.filter((item) => !seen.current.has(item.id))
     if (fresh.length === 0) return
     for (const item of fresh) seen.current.add(item.id)
-    setQueue((prev) => [...prev, ...fresh])
+    setQueue((prev) => [...prev, ...fresh].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)))
   }, [])
 
   const remove = useCallback((id: string) => {
@@ -195,14 +199,14 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
     setExpanded((value) => !value)
   }
 
-  if (!head && !notice && !error) return null
+  if (hidden || (!head && !notice && !error)) return null
 
   const recipients = head
     ? [...head.to, ...head.cc].join('、') || t('approvals.banner.noRecipients')
     : ''
 
   return (
-    <div className="fixed right-4 top-4 z-50 w-[min(26rem,calc(100vw-2rem))] space-y-2">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 space-y-2 sm:left-auto sm:w-[min(26rem,calc(100vw-2rem))]">
       {head ? (
         <Alert
           data-testid="approval-toast"
@@ -214,7 +218,7 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
             <AlertTitle className="text-sm font-semibold text-foreground">{t('approvals.banner.title')}</AlertTitle>
             {queue.length > 1 ? (
               <Badge data-testid="approval-toast-count" variant="warning" className="shrink-0 tabular-nums">
-                {t('approvals.banner.count', { count: queue.length })}
+                {t('banner.queueCount', { count: queue.length })}
               </Badge>
             ) : null}
           </div>
