@@ -45,21 +45,25 @@ var blockElements = map[atom.Atom]bool{
 // tables, links keep both text and URL). Malformed HTML never panics; the
 // parser is tolerant by design. The result is at most MaxSanitizedTextBytes.
 func SanitizeHTMLToText(rawHTML string) (cleanText string, strippedCount int) {
-	return sanitizeHTML(rawHTML, IsHiddenOrDeceptiveNode)
+	return sanitizeHTML(rawHTML, renderer{hidden: IsHiddenOrDeceptiveNode, textHidden: textColorHidden})
 }
 
-// SanitizeHTMLToRenderedText is SanitizeHTMLToText for the text a human
-// recipient sees on screen: it keeps aria-hidden="true" subtrees (hidden only
-// from screen readers, still painted) and drops everything else the same way.
-// Outbound approval uses it so text cannot be smuggled past the reviewer.
+// SanitizeHTMLToRenderedText renders every piece of text that might reach the
+// recipient's screen, for outbound approval (body comparison, reviewer text
+// and preview). It is the opposite of SanitizeHTMLToText: nothing is dropped
+// because of styling or ARIA (aria-hidden, hidden, display:none, transparent
+// or same-colour text, tiny font-size, low opacity all stay), so no CSS trick
+// can hide text from the reviewer. Only non-text markup (script, style,
+// iframe, ... and comments) is removed.
 func SanitizeHTMLToRenderedText(rawHTML string) string {
-	text, _ := sanitizeHTML(rawHTML, isHiddenFromScreen)
+	text, _ := sanitizeHTML(rawHTML, renderer{hidden: neverHidden, textHidden: neverHidden})
 	return text
 }
 
-// sanitizeHTML renders rawHTML as plain text, dropping subtrees for which
-// hidden reports true.
-func sanitizeHTML(rawHTML string, hidden func(*html.Node) bool) (cleanText string, strippedCount int) {
+func neverHidden(*html.Node) bool { return false }
+
+// sanitizeHTML renders rawHTML as plain text with the hidden-node rules of r.
+func sanitizeHTML(rawHTML string, r renderer) (cleanText string, strippedCount int) {
 	defer func() {
 		// html.Parse does not panic on any input we know of, but a broken
 		// body must never take the mail pipeline down.
@@ -75,7 +79,7 @@ func sanitizeHTML(rawHTML string, hidden func(*html.Node) bool) (cleanText strin
 		return "", 0
 	}
 	var b strings.Builder
-	r := renderer{b: &b, hidden: hidden}
+	r.b = &b
 	for _, n := range nodes {
 		strippedCount += r.node(n)
 	}
@@ -83,10 +87,12 @@ func sanitizeHTML(rawHTML string, hidden func(*html.Node) bool) (cleanText strin
 	return truncateUTF8(text, MaxSanitizedTextBytes), strippedCount
 }
 
-// renderer carries the output buffer and the hidden-node rule of one run.
+// renderer carries the output buffer and the hidden-node rules of one run:
+// hidden drops an element subtree, textHidden drops a single text node.
 type renderer struct {
-	b      *strings.Builder
-	hidden func(*html.Node) bool
+	b          *strings.Builder
+	hidden     func(*html.Node) bool
+	textHidden func(*html.Node) bool
 }
 
 // node appends the readable form of n (and its subtree) to the buffer and
@@ -104,7 +110,7 @@ func (r renderer) node(n *html.Node) int {
 	case html.TextNode:
 		// An ancestor with an invisible colour is kept when a descendant
 		// re-declares its colour; its own text is still unreadable.
-		if textColorHidden(n) {
+		if r.textHidden(n) {
 			if strings.TrimSpace(n.Data) == "" {
 				return 0
 			}
