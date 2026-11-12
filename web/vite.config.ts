@@ -47,6 +47,29 @@ const LIGHT_VARS = `
     --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(26, 24, 22, 0.08);
     color-scheme: light;`
 
+const CREAM_VARS = `
+    --background: 40 25% 95.3%;
+    --foreground: 30 8.3% 9.4%;
+    --card: 34.3 100% 98.6%;
+    --card-foreground: 30 8.3% 9.4%;
+    --popover: 34.3 100% 98.6%;
+    --popover-foreground: 30 8.3% 9.4%;
+    --sidebar: 40 25% 95.3%;
+    --sidebar-foreground: 30 8.3% 9.4%;
+    --muted: 37.5 25% 93.7%;
+    --muted-foreground: 30 4.5% 34.5%;
+    --secondary: 37.5 25% 93.7%;
+    --secondary-foreground: 30 8.3% 9.4%;
+    --faint: 30 4.1% 52.2%;
+    --selected: 35 23.1% 89.8%;
+    --primary: 30 8.3% 9.4%;
+    --primary-foreground: 34.3 100% 98.6%;
+    --accent-foreground: 34.3 100% 98.6%;
+    --border: 36 17.9% 89%;
+    --input: 36.9 14.6% 82.5%;
+    --destructive-foreground: 34.3 100% 98.6%;
+    --logo-tile: 34.3 100% 98.6%;`
+
 const DARK_VARS = `
     --background: 30 5.9% 6.7%;
     --foreground: 0 0% 92.9%;
@@ -99,6 +122,14 @@ const CSS_CODE = `@tailwind base;
   @media (prefers-color-scheme: dark) {
     :root:not(.light) {${DARK_VARS}
     }
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root.theme-cream:not(.dark) {${CREAM_VARS}
+    }
+  }
+
+  :root.light.theme-cream {${CREAM_VARS}
   }
 
   * {
@@ -183,6 +214,7 @@ function shell(body: string): string {
       content="归一 Unifold —— 自托管多邮箱聚合与 AI Agent 安全网关"
     />
     <title>归一 Unifold</title>
+    <script>try { if (localStorage.getItem('unifold.web.theme') === 'cream') document.documentElement.classList.add('theme-cream') } catch (e) {}</script>
   </head>
   <body>
     <div id="root"></div>
