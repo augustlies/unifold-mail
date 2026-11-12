@@ -78,6 +78,12 @@ async function readFullBody(card: HTMLElement) {
   ).toBe(false))
 }
 
+/** 点卡片「驳回」后在二次确认框里点「驳回」。 */
+async function confirmReject(card: HTMLElement) {
+  fireEvent.click(within(card).getByRole('button', { name: '驳回' }))
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '驳回' }))
+}
+
 function renderPage(client: UnifoldClient) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -133,7 +139,7 @@ describe('ApprovalsPage 待确认队列', () => {
     renderPage(server.client)
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
-    expect((within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(false)
     await readFullBody(card)
     fireEvent.click(within(card).getByRole('button', { name: '批准' }))
 
@@ -150,7 +156,7 @@ describe('ApprovalsPage 待确认队列', () => {
     renderPage(server.client)
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
-    fireEvent.click(within(card).getByRole('button', { name: '驳回' }))
+    await confirmReject(card)
 
     expect(await screen.findByText('已驳回。')).toBeTruthy()
     await waitFor(() => expect(cards()).toHaveLength(0))
@@ -216,15 +222,17 @@ describe('ApprovalsPage 待确认队列', () => {
     expect(server.calls).toEqual([LIST, DETAIL])
   })
 
-  it('收起全文后「批准」重新禁用，摘要恢复显示', async () => {
+  it('收起全文后撤销已读：摘要恢复显示，再点「批准」只重新展开全文不发请求', async () => {
     const server = fakeServer({ [LIST]: [ok({ approvals: [makeApproval()] })], [DETAIL]: [ok(detail())] })
     renderPage(server.client)
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
     await readFullBody(card)
     fireEvent.click(within(card).getByRole('button', { name: '收起全文' }))
-    expect((within(card).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(true)
     expect(within(card).getByText('本周完成了三件事')).toBeTruthy()
+    fireEvent.click(within(card).getByRole('button', { name: '批准' }))
+    expect(await within(card).findByTestId('approval-read-confirm')).toBeTruthy()
+    expect(server.calls).toEqual([LIST, DETAIL])
   })
 
   it('403 ERR_AGENT_FORBIDDEN_APPROVAL 时提示重新登录且不刷新列表', async () => {
@@ -235,7 +243,7 @@ describe('ApprovalsPage 待确认队列', () => {
     renderPage(server.client)
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
-    fireEvent.click(within(card).getByRole('button', { name: '驳回' }))
+    await confirmReject(card)
 
     expect((await screen.findByRole('alert')).textContent).toContain('请重新登录')
     expect(cards()).toHaveLength(1)

@@ -177,6 +177,7 @@ describe('ApprovalsPage 双语化', () => {
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
     fireEvent.click(within(card).getByRole('button', { name: '驳回' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '驳回' }))
     expect(await screen.findByText('已驳回。')).toBeTruthy()
     expect(await screen.findByText('没有待确认的发信请求')).toBeTruthy()
   })
@@ -201,6 +202,7 @@ describe('ApprovalsPage 双语化', () => {
     expect(page.container.textContent).not.toMatch(CJK)
 
     fireEvent.click(within(card).getByRole('button', { name: 'Reject' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Reject' }))
     expect(await screen.findByText('Rejected.')).toBeTruthy()
     expect(await screen.findByText('No pending send requests')).toBeTruthy()
     expect(page.container.textContent).not.toMatch(CJK)
