@@ -677,5 +677,11 @@
   "labels": {
     "title": "Labels",
     "empty": "Labels are not available yet. You will be able to organize emails with labels later."
+  },
+  "appearance": {
+    "title": "Appearance",
+    "intro": "Background tone in light mode; dark mode and follow-system are unaffected.",
+    "white": "White",
+    "cream": "Cream"
   }
 }

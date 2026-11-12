@@ -143,6 +143,7 @@
 - 收件人多邮箱胶囊输入（回车/逗号/失焦成片、Backspace 删最后一片、粘贴拆分、非法标红、重复去重；文案走 `t('mail.recipient.*')`）→ web/src/components/RecipientInput.tsx : `RecipientInput`、`RecipientInputProps`、`isValidEmail`、`splitRecipientText`；外观（M6-U03）：收件人片为 shadcn `Badge variant="secondary"`（等宽地址 + lucide `X` 删除按钮），外框照 `Input` 样式（36px、`border-input`，错误 `border-destructive`），内层用 shadcn `Input` 去边框
 - 测试用 ResizeObserver 替身（jsdom 缺它，shadcn `Checkbox` 的隐藏表单输入要用；只被 *.test.tsx 引入，不进生产构建）→ web/src/testing/resizeObserverStub.ts
 - 界面语言下拉框（主导航右侧；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；挂载后 `client.getPreferences()` 与本地偏好不同时以服务端为准调 `setLocalePreference`，用户切换先 `setLocalePreference` 立即生效再 `client.updatePreferences`，失败保留本地选择并就地提示 `language.saveFailed`）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
+- 浅色外观主题切换（安全设置页最上方：纯白 `:root` / 米色 `.theme-cream`，存 `unifold.web.theme`、HTML 内联脚本启动即套用）→ web/src/components/ThemePicker.tsx : `ThemePicker`、`readLightTheme`、`applyLightTheme`、`THEME_STORAGE_KEY`、`LightTheme`
 
 ### IMAP 引擎
 - 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`；重连补同步 + 15 分钟兜底：IDLE 断线重连后（非首次连上）`SELECT INBOX` 成功即调一次 `notifyNewMail`，periodic_resync.go : `PeriodicResyncInterval`（15 分钟）、`ConnManagerOptions.ResyncInterval`（0 取默认、负数关闭），私有 `runPeriodicResync` 定时走同一条 `OnNewMail` 链路，Close 或 auth_error 后退出
