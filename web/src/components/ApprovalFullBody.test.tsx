@@ -106,7 +106,7 @@ describe('ApprovalFullBody 审批全文', () => {
     })))
     const warning = await screen.findByTestId('approval-body-mismatch')
     expect(warning.textContent).toContain('纯文本与 HTML 内容不一致，已禁止批准')
-    expect(warning.className).toContain('border-red-500')
+    expect(warning.className).toContain('border-destructive')
     fireEvent.click(screen.getByTestId('approval-read-confirm'))
     expect((screen.getByTestId('approval-read-confirm') as HTMLInputElement).checked).toBe(true)
     expect(t.onReadChange).not.toHaveBeenCalledWith(true)
