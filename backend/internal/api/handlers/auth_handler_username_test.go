@@ -167,7 +167,7 @@ func TestChangeUsernameRejectsAgentAndOpenAPISpec(t *testing.T) {
 	wantErrorCode(t, agent.do(http.MethodPost, "/api/v1/auth/username", map[string]any{
 		"current_password": testPassword,
 		"new_username":     "agent_renamed",
-	}, bearer), http.StatusUnauthorized, "UNAUTHORIZED")
+	}, bearer), http.StatusUnauthorized, "AGENT_TOKEN_NOT_ALLOWED")
 
 	lines := specLines(t)
 	op := specOperation(t, lines, "/api/v1/auth/username", "post")
