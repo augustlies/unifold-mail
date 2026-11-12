@@ -100,6 +100,9 @@ type Server struct {
 	// upcoming SELECTs answered by hanging up (imap_hangup.go).
 	live        map[*imapConn]struct{}
 	selectDrops int
+	// copyFailures is the number of upcoming COPY/MOVE commands answered NO
+	// (imap_copy_failure.go); guarded by mu.
+	copyFailures int
 }
 
 // New starts both listeners. Call Close when the test finishes.
