@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../testing/resizeObserverStub'
 import type { ParsedEvent, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'

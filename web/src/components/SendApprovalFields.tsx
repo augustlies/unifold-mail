@@ -1,5 +1,8 @@
+import { useId } from 'react'
 import { t } from '../appI18n'
-import { input, label } from './AddAccountModalServerFields'
+import { Checkbox } from './ui/checkbox'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 /** 免确认直发时的每日上限默认封数（与后端默认值一致）。 */
 export const DEFAULT_DAILY_SEND_LIMIT = 20
@@ -42,8 +45,13 @@ function dailyLimitHintCount(raw: string): number {
 /**
  * 「AI 发信需人工确认（默认开启）」/「免确认直发 + 每日上限封数」区块。
  * 关闭人工确认属于高风险设置，勾选时先弹一次风险二次确认。
+ * 外观用 shadcn `Checkbox`/`Label`/`Input`，说明文字 `muted-foreground`。
  */
 export function SendApprovalFields({ value, editable, onChange, error }: SendApprovalFieldsProps) {
+  const baseId = useId()
+  const requireId = `require-send-approval-${baseId}`
+  const requireHintId = `${requireId}-hint`
+
   function toggleApproval(checked: boolean) {
     if (!checked) {
       const ok = window.confirm(t('tokens.sendApproval.disableConfirm'))
@@ -53,44 +61,52 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
   }
 
   return (
-    <fieldset className="rounded-lg border border-slate-200 px-3 py-3">
-      <legend className={label}>{t('tokens.sendApproval.legend')}</legend>
-      <label className="mt-1 flex items-start gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
+    <fieldset className="rounded-md border border-border px-3 py-3">
+      <legend className="px-1 text-xs font-medium text-muted-foreground">{t('tokens.sendApproval.legend')}</legend>
+      <div className="mt-1 flex items-start gap-2">
+        <Checkbox
+          id={requireId}
           checked={value.requireApproval}
           disabled={!editable}
-          className="mt-0.5 h-4 w-4 disabled:cursor-not-allowed"
-          onChange={(event) => toggleApproval(event.target.checked)}
+          aria-describedby={requireHintId}
+          className="mt-0.5"
+          onCheckedChange={(checked) => toggleApproval(checked === true)}
         />
-        <span>
-          <span className="block font-medium text-slate-800">{t('tokens.sendApproval.require')}</span>
-          <span className="mt-0.5 block text-xs text-slate-500">{t('tokens.sendApproval.requireHint')}</span>
-        </span>
-      </label>
+        <div className="min-w-0">
+          <Label htmlFor={requireId} className="block leading-5 text-foreground">
+            {t('tokens.sendApproval.require')}
+          </Label>
+          <p id={requireHintId} className="mt-0.5 text-xs text-muted-foreground">
+            {t('tokens.sendApproval.requireHint')}
+          </p>
+        </div>
+      </div>
 
       {!value.requireApproval ? (
-        <div className="mt-3">
-          <label className={label} htmlFor="daily-send-limit">{t('tokens.sendApproval.dailyLimit')}</label>
-          <input
+        <div className="mt-3 space-y-1.5">
+          <Label htmlFor="daily-send-limit" className="block text-xs text-muted-foreground">
+            {t('tokens.sendApproval.dailyLimit')}
+          </Label>
+          <Input
             id="daily-send-limit"
             inputMode="numeric"
             value={value.dailyLimit}
             disabled={!editable}
-            className={input}
+            aria-invalid={error ? true : undefined}
+            className="tabular-nums"
             onChange={(event) => onChange({ ...value, dailyLimit: event.target.value })}
           />
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             {t('tokens.sendApproval.dailyLimitHint', { count: dailyLimitHintCount(value.dailyLimit) })}
           </p>
           {error ? (
-            <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>
+            <p role="alert" className="text-xs text-destructive">{error}</p>
           ) : null}
         </div>
       ) : null}
 
       {!editable ? (
-        <p className="mt-2 text-xs text-slate-500">{t('tokens.sendApproval.notEditable')}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t('tokens.sendApproval.notEditable')}</p>
       ) : null}
     </fieldset>
   )
