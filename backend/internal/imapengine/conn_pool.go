@@ -166,7 +166,16 @@ func (m *AccountConnManager) Do(ctx context.Context, fn func(*imapclient.Client)
 	if err != nil {
 		return err
 	}
-	if err := fn(client); err != nil {
+	// go-imap's blocking calls ignore ctx and dial cleared the socket deadline,
+	// so a half-open connection would hold the task slot forever: close the
+	// connection when ctx ends and report the cancellation instead.
+	unhook := closeOnCancel(ctx, client)
+	err = fn(client)
+	if !unhook() {
+		m.dropWorker(client)
+		return fmt.Errorf("imapengine: worker task cancelled: %w", ctx.Err())
+	}
+	if err != nil {
 		if isConnBroken(err) {
 			m.dropWorker(client)
 		}
