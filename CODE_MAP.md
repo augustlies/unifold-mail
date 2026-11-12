@@ -27,7 +27,7 @@
 - `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名
 - `packages/shared/src/i18n/` Web 与 Expo 共用的中英双语词典（`zh-CN.json`、`en-US.json`）与语言解析（无 `i18next` 运行时依赖）
 - `packages/shared/src/types/` 由 `make gen-api` 从 `docs/openapi.yaml` 生成的 `openapi.d.ts`（已 gitignore，不提交）
-- `web/src/`（根文件）`App.tsx` 路由壳、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
+- `web/src/`（根文件）`App.tsx` 路由壳与应用外壳（左侧 288px `bg-sidebar` 栏：`BrandLogo withWordmark` + 主导航（lucide 20px + 文字、32px 行、选中 `bg-selected` + 2px `--accent` 竖条）+ 邮箱导航挂载点；右侧顶部栏（通知/安装/语言）+ 内容区；跟随系统深浅色给 `<html>` 加/去 `.dark`，带 `.light` 时不加）、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
 - `web/src/components/` 界面组件：侧栏、邮件列表、线程阅读器、沙箱 iframe、工具栏、收件人输入、添加账号弹窗、搜索栏
 - `web/src/hooks/` 实时事件订阅与 React Query 缓存的乐观更新/回滚
 - `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置、AI 令牌管理
@@ -128,8 +128,10 @@
 - `<untrusted_email_content>` 包裹（正文）→ backend/internal/sanitizer/prompt_guard.go : `WrapUntrustedEmail`、`CleanEmailBody`、`WrapCleanText`、`EscapeUntrustedTags`
 - `<untrusted_email_content>` 包裹（单个短字段：主题/发件人/摘要/附件名）→ backend/internal/sanitizer/prompt_guard.go : `WrapUntrustedField`（空串原样返回；否则 `singleLine` + `EscapeUntrustedTags` 后包成同一行的一对标签；幂等）
 - 前端 HTML 消毒（DOMPurify）→ web/src/components/EmailSandboxFrame.tsx : `sanitizeEmailHtml`、`EmailSandboxFrame`、`SANDBOX_ATTRS`
-- 左侧导航（聚合视图 + 每个邮箱的文件夹树；文案全部走 `t('mail.sidebar.*')`，`AGGREGATE_VIEWS` 只存 `labelKey`，渲染时取词）→ web/src/components/Sidebar.tsx : `Sidebar`、`SidebarProps`、`AGGREGATE_VIEWS`、`AggregateRole`、`MailSelection`
-- 邮件/会话列表（去重摘要、颜色胶囊、会话封数、附件图标、游标分页；文案走 `t('mail.list.*')`，`ROLE_LABEL_KEYS` 存 key）→ web/src/components/MessageList.tsx : `MessageList`、`MessageListProps`、`relativeTime`（随语言取词）、`toEpochMs`
+- 左侧导航（聚合视图 + 每个邮箱的文件夹树；文案全部走 `t('mail.sidebar.*')`，`AGGREGATE_VIEWS` 只存 `labelKey`，渲染时取词）→ web/src/components/Sidebar.tsx : `Sidebar`、`SidebarProps`、`AGGREGATE_VIEWS`、`AggregateRole`、`MailSelection`；外观（M6-U02）：整体放 shadcn `ScrollArea`，导航行 32px（lucide 16px 角色图标），选中 `bg-selected` + 左侧 2px `--accent` 竖条、悬停 `bg-muted`，未读计数 `Badge`（`tabular-nums`）；「我的邮箱」每个邮箱一行 44px，行首 `ProviderIcon email size={28}`，刷新为 ghost 图标按钮（`aria-label` 不变），每个邮箱的文件夹 `<ul>` 以邮箱名作 `aria-label`；`MAIL_SIDEBAR_SLOT_ID`（App.tsx 外壳侧栏里的空挂载点 id，InboxPage 找到它就经 portal 把 Sidebar 放进去，找不到就自带 288px 侧栏列）
+- 邮件/会话列表（去重摘要、颜色胶囊、会话封数、附件图标、游标分页；文案走 `t('mail.list.*')`，`ROLE_LABEL_KEYS` 存 key）→ web/src/components/MessageList.tsx : `MessageList`、`MessageListProps`、`relativeTime`（随语言取词）、`toEpochMs`；外观（M6-U02）：行高 ≥68px，未读加粗 + 墨蓝 `--accent` 圆点（`data-testid="unread-dot"`），选中 `bg-selected` + 左侧 2px 竖条、悬停 `bg-muted`，时间 `tabular-nums` 右对齐，主题无衬线，邮箱颜色点保留在位置胶囊里；加载用 `Skeleton`（`role=status`），空状态 lucide `Inbox` + 说明
+- 收件箱页（三栏：外壳侧栏 288 · 列表 400 · 阅读区自适应；列表列 `bg-card`、`font-serif` 20px/700 页面标题「收件箱」、阅读区 `shadow-pane`；邮箱列表加载用 `Skeleton`，未选邮件时空状态 lucide `MailOpen` + 说明；单独渲染时自带 288px `bg-sidebar` 侧栏列）→ web/src/pages/InboxPage.tsx : `InboxPage`、`InboxPageProps`
+- 邮件整理操作栏（全选、标已读/未读、星标、归档、移入废纸篓、移动到文件夹、废纸篓/垃圾箱下永久删除二次确认、快捷键 e/#/r/s；整理动作为 shadcn `Button variant="ghost" size="icon"` + `Tooltip`（说明含快捷键，同时保留 `title`）+ `aria-label`，永久删除与确认用 `destructive`，错误提示用 destructive `Alert`）→ web/src/components/ActionToolbar.tsx : `ActionToolbar`、`ActionToolbarProps`、`isEditableElement`
 - 顶部搜索栏（关键词、只看未读、远端穿透；文案走 `t('mail.search.*')`）→ web/src/components/SearchBar.tsx : `SearchBar`、`SearchBarProps`
 - 界面语言下拉框（主导航右侧；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；挂载后 `client.getPreferences()` 与本地偏好不同时以服务端为准调 `setLocalePreference`，用户切换先 `setLocalePreference` 立即生效再 `client.updatePreferences`，失败保留本地选择并就地提示 `language.saveFailed`）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
 

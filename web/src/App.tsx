@@ -1,18 +1,23 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { UnifoldApiError, type SystemStatusPayload } from '@unifold/shared'
-import { StrictMode, useState } from 'react'
+import { AtSign, Inbox, Shield, type LucideIcon } from 'lucide-react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
 import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
+import { BrandLogo } from './components/BrandLogo'
 import { InstallAppButton } from './components/InstallAppButton'
+import { Button } from './components/ui/button'
 import { useNewMailNotifications } from './hooks/useNewMailNotifications'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
+import { MAIL_SIDEBAR_SLOT_ID } from './components/Sidebar'
 import { AccountsPage } from './pages/AccountsPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage'
 import { registerServiceWorker } from './pwa/registerServiceWorker'
+import { cn } from './lib/utils'
 
 export type { AuthPhase } from './auth'
 
@@ -94,13 +99,13 @@ function MasterKeyWarningBanner() {
 }
 
 /** 登录后的主导航：收件箱为默认主视图，其后是邮箱账号与安全设置。 */
-const MAIN_VIEWS = [
-  { id: 'inbox', labelKey: 'nav.inbox' },
-  { id: 'accounts', labelKey: 'nav.accounts' },
-  { id: 'security', labelKey: 'nav.security' },
-] as const
+const MAIN_VIEWS: ReadonlyArray<{ id: MainView; labelKey: string; icon: LucideIcon }> = [
+  { id: 'inbox', labelKey: 'nav.inbox', icon: Inbox },
+  { id: 'accounts', labelKey: 'nav.accounts', icon: AtSign },
+  { id: 'security', labelKey: 'nav.security', icon: Shield },
+]
 
-type MainView = (typeof MAIN_VIEWS)[number]['id']
+type MainView = 'inbox' | 'accounts' | 'security'
 
 /** 初始主视图取自 URL 的 `?view=`（系统通知点击直达用），非法值回退收件箱。 */
 function initialView(): MainView {
@@ -108,36 +113,82 @@ function initialView(): MainView {
   return MAIN_VIEWS.find((item) => item.id === wanted)?.id ?? 'inbox'
 }
 
+/**
+ * 跟随系统深浅色：系统为深色时给 `<html>` 加 `.dark`（让 Tailwind `dark:` 变体生效），
+ * 切回浅色时去掉；`<html>` 带 `.light`（强制浅色）时不加。
+ */
+function useSystemColorScheme() {
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(prefers-color-scheme: dark)')
+    const root = document.documentElement
+    const apply = () => root.classList.toggle('dark', query.matches && !root.classList.contains('light'))
+    apply()
+    query.addEventListener?.('change', apply)
+    return () => query.removeEventListener?.('change', apply)
+  }, [])
+}
+
+/** 主导航行：lucide 20px + 文字、行高 32px；当前项 `--selected` 底 + 左侧 2px 墨蓝竖条。 */
+function navRowClass(active: boolean): string {
+  return cn(
+    'relative flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-foreground transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    active
+      ? 'bg-selected font-bold before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-r-sm before:bg-accent'
+      : 'hover:bg-muted',
+  )
+}
+
 function AppShell() {
   const { phase, username, totpTicket, beginTotp, authenticate, reset, signOut } = useAuthStore()
   const [view, setView] = useState<MainView>(initialView)
   const notifications = useNewMailNotifications(api, phase === 'authenticated')
+  useSystemColorScheme()
 
   if (phase !== 'authenticated') {
     return <LoginPage client={api} phase={phase} totpTicket={totpTicket} beginTotp={beginTotp} authenticate={authenticate} reset={reset} />
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10">
-      <MasterKeyWarningBanner />
-      <nav className="mb-6 flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm" aria-label={t('nav.mainNav')}>
-        {MAIN_VIEWS.map((item) => (
-          <button key={item.id} type="button" onClick={() => setView(item.id)} aria-pressed={view === item.id}
-            className={view === item.id ? 'rounded-lg bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700' : 'rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50'}>
-            {t(item.labelKey)}
-          </button>
-        ))}
-        <div className="ml-auto flex items-center gap-2 pr-1">
-          {notifications.permission === 'default' ? <button type="button" onClick={() => void notifications.requestPermission()} className="rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50">{t('pwa.enableNotifications')}</button> : null}
-          <InstallAppButton /><LanguageSwitcher client={api} /></div>
-      </nav>
-      {view === 'inbox' ? <InboxPage client={api} /> : null}
-      {view === 'accounts' ? <AccountsPage client={api} username={username} onSignOut={signOut} /> : null}
-      {view === 'security' ? <SecuritySettingsPage client={api} username={username} onSignOut={signOut} /> : null}
-    </main>
+    <div className="min-h-screen bg-background font-sans text-foreground lg:grid lg:h-screen lg:grid-cols-[288px_minmax(0,1fr)] lg:overflow-hidden">
+      <aside className="flex min-h-0 flex-col bg-sidebar py-4 pl-3 pr-2.5">
+        <div className="mb-3 flex h-9 items-center px-2"><BrandLogo size={28} withWordmark /></div>
+        <nav className="space-y-0.5" aria-label={t('nav.mainNav')}>
+          {MAIN_VIEWS.map(({ id, labelKey, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => setView(id)} aria-pressed={view === id}
+              className={navRowClass(view === id)}>
+              <Icon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
+              <span className="min-w-0 truncate">{t(labelKey)}</span>
+            </button>
+          ))}
+        </nav>
+        {/* 收件箱把邮箱导航（聚合视图 + 我的邮箱）经 portal 挂到这里，与设计稿同一列。 */}
+        <div id={MAIL_SIDEBAR_SLOT_ID} className="mt-3 flex min-h-0 flex-1 flex-col" />
+      </aside>
+
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <MasterKeyWarningBanner />
+        <header className="flex h-[52px] shrink-0 items-center justify-end gap-2 border-b border-border bg-card px-4">
+          {notifications.permission === 'default' ? (
+            <Button type="button" variant="ghost" size="sm" onClick={() => void notifications.requestPermission()}>
+              {t('pwa.enableNotifications')}
+            </Button>
+          ) : null}
+          <InstallAppButton /><LanguageSwitcher client={api} />
+        </header>
+        <main className="min-h-0 flex-1 overflow-auto">
+          {view === 'inbox' ? <InboxPage client={api} /> : null}
+          {view === 'accounts' ? (
+            <div className="mx-auto max-w-5xl px-6 py-8"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
+          ) : null}
+          {view === 'security' ? (
+            <div className="mx-auto max-w-5xl px-6 py-8"><SecuritySettingsPage client={api} username={username} onSignOut={signOut} /></div>
+          ) : null}
+        </main>
+      </div>
+    </div>
   )
 }
-
 export default function App() {
   // 以当前语言作 key：切换语言后整棵界面重新挂载并重新取词。
   const locale = useLocale()

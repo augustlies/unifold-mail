@@ -1,6 +1,10 @@
 import type { BatchActionType, Folder, MessageSummary } from '@unifold/shared'
 import { useEffect, useState } from 'react'
+import { Archive, MailCheck, MailOpen, Star, StarOff, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
+import { Alert } from './ui/alert'
+import { Button } from './ui/button'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 
 export interface ActionToolbarProps {
   /** 当前列表或上下文中可见的邮件摘要（用于全选与智能判断已读/星标切换方向）。 */
@@ -36,11 +40,26 @@ export function isEditableElement(target: EventTarget | null): boolean {
   return contentEditable === '' || contentEditable === 'true'
 }
 
-const btnClass =
-  'rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50'
-
-const dangerBtnClass =
-  'rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50'
+/** 工具栏图标按钮：ghost + icon 尺寸，`aria-label` 为动作名，Tooltip 与 `title` 显示带快捷键的说明。 */
+function IconAction({ label, hint, icon: Icon, disabled, onClick }: {
+  label: string
+  hint: string
+  icon: LucideIcon
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" aria-label={label} title={hint}
+          disabled={disabled} onClick={onClick}>
+          <Icon aria-hidden="true" strokeWidth={1.75} />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
+  )
+}
 
 /**
  * 邮件列表与阅读器顶部的批量整理操作栏：
@@ -122,164 +141,92 @@ export function ActionToolbar({
     onAction('move', folderId, effectiveIds)
   }
 
+  const blocked = !hasTargets || disabled
+  const actions: Array<[BatchActionType, string, LucideIcon]> = [
+    ['mark_read', 'markRead', MailCheck],
+    ['mark_unread', 'markUnread', MailOpen],
+    ['star', 'star', Star],
+    ['unstar', 'unstar', StarOff],
+    ['archive', 'archive', Archive],
+    ['trash', 'trash', Trash2],
+  ]
+
   return (
-    <div
-      role="toolbar"
-      aria-label={t('mail.toolbar.regionLabel')}
-      className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm"
-    >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onToggleSelectAll}
-          disabled={visibleIds.length === 0 || disabled}
-          aria-pressed={allSelected}
-          className={btnClass}
-        >
-          {allSelected ? t('mail.toolbar.deselectAll') : t('mail.toolbar.selectAll')}
-        </button>
+    <TooltipProvider delayDuration={300}>
+      <div role="toolbar" aria-label={t('mail.toolbar.regionLabel')}
+        className="flex flex-col gap-2 border-b border-border bg-card px-4 py-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <Button type="button" variant="ghost" size="sm" onClick={onToggleSelectAll}
+            disabled={visibleIds.length === 0 || disabled} aria-pressed={allSelected}>
+            {allSelected ? t('mail.toolbar.deselectAll') : t('mail.toolbar.selectAll')}
+          </Button>
 
-        {selectedIds.length > 0 ? (
-          <span data-testid="selected-count" className="px-1 text-xs font-medium text-indigo-700">
-            {t('mail.toolbar.selectedCount', { count: selectedIds.length })}
-          </span>
-        ) : null}
-
-        <button
-          type="button"
-          disabled={!hasTargets || disabled}
-          onClick={() => trigger('mark_read')}
-          title={t('mail.toolbar.markReadTitle')}
-          className={btnClass}
-        >
-          {t('mail.toolbar.markRead')}
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasTargets || disabled}
-          onClick={() => trigger('mark_unread')}
-          title={t('mail.toolbar.markUnreadTitle')}
-          className={btnClass}
-        >
-          {t('mail.toolbar.markUnread')}
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasTargets || disabled}
-          onClick={() => trigger('star')}
-          title={t('mail.toolbar.starTitle')}
-          className={btnClass}
-        >
-          {t('mail.toolbar.star')}
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasTargets || disabled}
-          onClick={() => trigger('unstar')}
-          title={t('mail.toolbar.unstarTitle')}
-          className={btnClass}
-        >
-          {t('mail.toolbar.unstar')}
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasTargets || disabled}
-          onClick={() => trigger('archive')}
-          title={t('mail.toolbar.archiveTitle')}
-          className={btnClass}
-        >
-          {t('mail.toolbar.archive')}
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasTargets || disabled}
-          onClick={() => trigger('trash')}
-          title={t('mail.toolbar.trashTitle')}
-          className={btnClass}
-        >
-          {t('mail.toolbar.trash')}
-        </button>
-
-        <label className="inline-flex items-center gap-1 text-xs text-slate-600">
-          <span className="sr-only">{t('mail.toolbar.moveToFolder')}</span>
-          <select
-            aria-label={t('mail.toolbar.moveToFolder')}
-            value={moveTargetId}
-            disabled={!hasTargets || disabled || folders.length === 0}
-            onChange={(event) => handleMoveSelect(event.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <option value="">{t('mail.toolbar.moveToFolderPlaceholder')}</option>
-            {folders.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.display_name || folder.remote_name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {canPermanentDelete ? (
-          !confirmPermanentDelete ? (
-            <button
-              type="button"
-              disabled={!hasTargets || disabled}
-              onClick={() => setConfirmPermanentDelete(true)}
-              className={dangerBtnClass}
-            >
-              {t('mail.toolbar.deletePermanently')}
-            </button>
-          ) : (
-            <span
-              role="group"
-              aria-label={t('mail.toolbar.deleteConfirmGroup')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-700"
-            >
-              <span>{t('mail.toolbar.deleteConfirmQuestion')}</span>
-              <button
-                type="button"
-                disabled={!hasTargets || disabled}
-                onClick={() => {
-                  setConfirmPermanentDelete(false)
-                  trigger('delete_permanently')
-                }}
-                className="rounded bg-red-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-red-500"
-              >
-                {t('mail.toolbar.deleteConfirm')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmPermanentDelete(false)}
-                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-50"
-              >
-                {t('mail.toolbar.cancel')}
-              </button>
+          {selectedIds.length > 0 ? (
+            <span data-testid="selected-count" className="px-1 text-xs font-medium tabular-nums text-muted-foreground">
+              {t('mail.toolbar.selectedCount', { count: selectedIds.length })}
             </span>
-          )
-        ) : null}
-      </div>
+          ) : null}
 
-      {errorMessage ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700"
-        >
-          <span>{errorMessage}</span>
-          {onDismissError ? (
-            <button
-              type="button"
-              onClick={onDismissError}
-              className="shrink-0 font-medium text-red-800 underline hover:no-underline"
+          {actions.map(([action, key, icon]) => (
+            <IconAction key={action} label={t(`mail.toolbar.${key}`)} hint={t(`mail.toolbar.${key}Title`)}
+              icon={icon} disabled={blocked} onClick={() => trigger(action)} />
+          ))}
+
+          <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="sr-only">{t('mail.toolbar.moveToFolder')}</span>
+            <select
+              aria-label={t('mail.toolbar.moveToFolder')}
+              value={moveTargetId}
+              disabled={blocked || folders.length === 0}
+              onChange={(event) => handleMoveSelect(event.target.value)}
+              className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {t('mail.toolbar.dismissError')}
-            </button>
+              <option value="">{t('mail.toolbar.moveToFolderPlaceholder')}</option>
+              {folders.map((folder) => (
+                <option key={folder.id} value={folder.id}>
+                  {folder.display_name || folder.remote_name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {canPermanentDelete ? (
+            !confirmPermanentDelete ? (
+              <Button type="button" variant="destructive" size="sm" disabled={blocked}
+                onClick={() => setConfirmPermanentDelete(true)}>
+                {t('mail.toolbar.deletePermanently')}
+              </Button>
+            ) : (
+              <span role="group" aria-label={t('mail.toolbar.deleteConfirmGroup')}
+                className="inline-flex items-center gap-1.5 text-xs text-destructive">
+                <span>{t('mail.toolbar.deleteConfirmQuestion')}</span>
+                <Button type="button" variant="destructive" size="sm" disabled={blocked}
+                  onClick={() => {
+                    setConfirmPermanentDelete(false)
+                    trigger('delete_permanently')
+                  }}>
+                  {t('mail.toolbar.deleteConfirm')}
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setConfirmPermanentDelete(false)}>
+                  {t('mail.toolbar.cancel')}
+                </Button>
+              </span>
+            )
           ) : null}
         </div>
-      ) : null}
-    </div>
+
+        {errorMessage ? (
+          <Alert variant="destructive" className="flex items-center justify-between gap-2 py-2 text-xs">
+            <span>{errorMessage}</span>
+            {onDismissError ? (
+              <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0 text-destructive"
+                onClick={onDismissError}>
+                {t('mail.toolbar.dismissError')}
+              </Button>
+            ) : null}
+          </Alert>
+        ) : null}
+      </div>
+    </TooltipProvider>
   )
 }

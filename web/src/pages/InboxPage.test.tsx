@@ -112,7 +112,8 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     expect(screen.getByText('废纸篓')).toBeTruthy()
     expect(await screen.findByText('me@gmail.com')).toBeTruthy()
     expect(await screen.findByText('me@school.edu.cn')).toBeTruthy()
-    expect(await screen.findByRole('button', { name: '已发送' })).toBeTruthy()
+    const gmailFolders = await screen.findByRole('list', { name: 'me@gmail.com' })
+    expect(await within(gmailFolders).findByRole('button', { name: '已发送' })).toBeTruthy()
 
     await waitFor(() => expect(client.listFolders).toHaveBeenCalledWith('acc-1'))
     expect(client.listFolders).toHaveBeenCalledWith('acc-2')
@@ -139,7 +140,8 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     const client = fakeClient()
     renderPage(client)
 
-    const sent = await screen.findByRole('button', { name: '已发送' })
+    const gmailFolders = await screen.findByRole('list', { name: 'me@gmail.com' })
+    const sent = await within(gmailFolders).findByRole('button', { name: '已发送' })
     fireEvent.click(sent)
 
     await waitFor(() => expect(lastParams(client)).toMatchObject({

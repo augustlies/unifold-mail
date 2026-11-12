@@ -8,13 +8,17 @@ import type {
 } from '@unifold/shared'
 import type { InfiniteData } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { MailOpen } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
 import { MessageList } from '../components/MessageList'
 import { SearchBar } from '../components/SearchBar'
-import { Sidebar, type MailSelection } from '../components/Sidebar'
+import { MAIL_SIDEBAR_SLOT_ID, Sidebar, type MailSelection } from '../components/Sidebar'
 import { ThreadReader } from '../components/ThreadReader'
+import { Skeleton } from '../components/ui/skeleton'
+import { cn } from '../lib/utils'
 import {
   applyBatchActionToCache,
   restoreBatchCache,
@@ -35,13 +39,38 @@ interface BatchVariables {
 
 const DEFAULT_SELECTION: MailSelection = { accountId: 'all', folderRole: 'inbox', folderId: '' }
 
-/** 右侧阅读面板：选中会话时接入 ThreadReader，否则提示选择邮件。 */
+/** 找应用外壳侧栏里的邮箱导航挂载点；找不到（如单独渲染本页）时本页自带 288px 侧栏列。 */
+function useSidebarSlot(): HTMLElement | null {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    setSlot(document.getElementById(MAIL_SIDEBAR_SLOT_ID))
+  }, [])
+  return slot
+}
+
+/** 右侧阅读面板：选中会话时接入 ThreadReader，否则按 DESIGN.md 空状态提示选择邮件。 */
 function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: string | null }) {
   if (threadId) return <ThreadReader client={client} threadId={threadId} />
   return (
-    <aside aria-label={t('mail.reader.regionLabel')} className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
-      <p>{t('mail.inbox.selectPrompt')}</p>
+    <aside aria-label={t('mail.reader.regionLabel')}
+      className="flex flex-col items-center justify-center gap-2 px-10 py-16 text-center">
+      <MailOpen aria-hidden="true" className="h-6 w-6 text-muted-foreground" strokeWidth={1.75} />
+      <p className="max-w-xs text-sm text-muted-foreground">{t('mail.inbox.selectPrompt')}</p>
     </aside>
+  )
+}
+
+/** 邮箱列表加载中：与侧栏邮箱行同高（44px）的 Skeleton。 */
+function SidebarSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-1 px-2 py-1">
+      {[0, 1].map((key) => (
+        <div key={key} className="flex h-11 items-center gap-2.5">
+          <Skeleton className="h-7 w-7 rounded-full" />
+          <Skeleton className="h-3.5 flex-1" />
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -85,6 +114,7 @@ export function InboxPage({ client }: InboxPageProps) {
   })
 
   const list = accounts.data?.accounts ?? []
+  const sidebarSlot = useSidebarSlot()
 
   const messagePages = queryClient.getQueryData<InfiniteData<MessageListPage>>([
     'messages',
@@ -181,29 +211,42 @@ export function InboxPage({ client }: InboxPageProps) {
     setActionError(null)
   }
 
-  return (
-    <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)_20rem]">
-      <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-        {accounts.isError ? (
-          <p role="alert" className="px-2 py-1 text-xs text-red-600">
-            {t('mail.inbox.accountsLoadFailed')}
-          </p>
-        ) : null}
-        <Sidebar client={client} accounts={list} selection={selection} onSelect={select} />
-      </div>
+  const sidebar = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {accounts.isError ? (
+        <p role="alert" className="px-2 py-1 text-xs text-destructive">
+          {t('mail.inbox.accountsLoadFailed')}
+        </p>
+      ) : null}
+      {accounts.isLoading ? <SidebarSkeleton /> : null}
+      <Sidebar client={client} accounts={list} selection={selection} onSelect={select} />
+    </div>
+  )
 
-      <div className="flex min-h-0 flex-col gap-3">
-        <SearchBar
-          query={searchQuery}
-          unreadOnly={unreadOnly}
-          remoteSearch={remoteSearch}
-          onQueryChange={(next) => {
-            setSearchQuery(next)
-            setRemoteSearch(false)
-          }}
-          onUnreadOnlyChange={setUnreadOnly}
-          onRemoteSearch={() => setRemoteSearch(true)}
-        />
+  return (
+    <div className={cn('grid min-h-0 bg-background lg:h-full',
+      sidebarSlot ? 'lg:grid-cols-[400px_minmax(0,1fr)]' : 'lg:grid-cols-[288px_400px_minmax(0,1fr)]')}>
+      {sidebarSlot ? createPortal(sidebar, sidebarSlot) : (
+        <div className="flex min-h-0 flex-col bg-sidebar px-3 py-4">{sidebar}</div>
+      )}
+
+      <div className="flex min-h-0 min-w-0 flex-col border-l border-border bg-card">
+        <div className="flex h-[52px] shrink-0 items-center px-4">
+          <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">{t('nav.inbox')}</h1>
+        </div>
+        <div className="shrink-0 px-4 pb-3">
+          <SearchBar
+            query={searchQuery}
+            unreadOnly={unreadOnly}
+            remoteSearch={remoteSearch}
+            onQueryChange={(next) => {
+              setSearchQuery(next)
+              setRemoteSearch(false)
+            }}
+            onUnreadOnlyChange={setUnreadOnly}
+            onRemoteSearch={() => setRemoteSearch(true)}
+          />
+        </div>
         <ActionToolbar
           messages={visibleMessages}
           selectedIds={selectedIds}
@@ -227,7 +270,9 @@ export function InboxPage({ client }: InboxPageProps) {
         />
       </div>
 
-      <ThreadPanel client={client} threadId={activeThreadId} />
+      <div className="relative z-[1] min-h-0 min-w-0 overflow-y-auto bg-card shadow-pane">
+        <ThreadPanel client={client} threadId={activeThreadId} />
+      </div>
     </div>
   )
 }

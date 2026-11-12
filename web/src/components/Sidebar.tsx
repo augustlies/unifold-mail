@@ -1,7 +1,13 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Archive, FileText, Folder as FolderIcon, Inbox, RefreshCw, Send, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
+import { cn } from '../lib/utils'
+import { ProviderIcon } from './ProviderIcon'
+import { Badge } from './ui/badge'
+import { Button } from './ui/button'
+import { ScrollArea } from './ui/scroll-area'
 
 /** 聚合视图（跨全部邮箱）的角色；`starred` 由后端按星标过滤。 */
 export const AGGREGATE_VIEWS = [
@@ -15,6 +21,12 @@ export const AGGREGATE_VIEWS = [
 ] as const
 
 export type AggregateRole = (typeof AGGREGATE_VIEWS)[number]['role']
+
+/**
+ * 应用外壳左侧栏里给邮箱导航预留的挂载点 id：App.tsx 渲染这个空容器，收件箱经 portal 把 Sidebar 放进去，
+ * 与设计稿同一列（侧栏 288 · 列表 400 · 阅读区）。
+ */
+export const MAIL_SIDEBAR_SLOT_ID = 'unifold-mail-sidebar-slot'
 
 /** 当前选中的视图：聚合视图只带角色，单邮箱视图可再指定具体文件夹。 */
 export interface MailSelection {
@@ -37,13 +49,25 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   network_error: 'mail.sidebar.statusNetworkError',
 }
 const STATUS_DOTS: Record<string, string> = {
-  active: 'bg-emerald-500', syncing: 'bg-sky-500 animate-pulse',
-  auth_error: 'bg-red-500', network_error: 'bg-amber-500',
+  active: 'bg-success-dot', syncing: 'bg-warning-dot animate-pulse',
+  auth_error: 'bg-destructive', network_error: 'bg-warning-dot',
 }
 
-const rowBase = 'flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition'
-const rowIdle = `${rowBase} text-slate-600 hover:bg-slate-100`
-const rowActive = `${rowBase} bg-indigo-50 font-medium text-indigo-700`
+/** 聚合视图与文件夹角色的 lucide 图标；未知角色回退通用文件夹图标。 */
+const ROLE_ICONS: Record<string, LucideIcon> = {
+  inbox: Inbox, starred: Star, sent: Send, drafts: FileText,
+  archive: Archive, junk: ShieldAlert, trash: Trash2,
+}
+
+/** 侧栏导航行 32px；选中为 `--selected` 底 + 左侧 2px 墨蓝竖条（上下各留 4px），悬停 `--muted` 底。 */
+function rowClass(active: boolean): string {
+  return cn(
+    'relative flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-foreground transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    active
+      ? 'bg-selected font-bold before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-r-sm before:bg-accent'
+      : 'hover:bg-muted',
+  )
+}
 
 function isSelected(selection: MailSelection, accountId: string, folderRole: string, folderId = ''): boolean {
   return selection.accountId === accountId
@@ -51,13 +75,22 @@ function isSelected(selection: MailSelection, accountId: string, folderRole: str
     && selection.folderId === folderId
 }
 
+function RoleIcon({ role }: { role: string }) {
+  const Icon = ROLE_ICONS[role] ?? FolderIcon
+  return <Icon aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+}
+
 function UnreadBadge({ count }: { count: number }) {
   if (count <= 0) return null
   return (
-    <span className="ml-auto rounded-full bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">
+    <Badge variant="secondary" className="ml-auto rounded-sm px-1.5 py-0 text-xs font-semibold tabular-nums">
       {count > 99 ? '99+' : count}
-    </span>
+    </Badge>
   )
+}
+
+function SectionHeading({ children }: { children: string }) {
+  return <h2 className="flex h-5 items-center px-2 pb-1 text-xs font-normal text-muted-foreground">{children}</h2>
 }
 
 interface AccountSectionProps {
@@ -95,49 +128,57 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
   const list: Folder[] = folders.data?.folders ?? []
 
   return (
-    <li className="rounded-lg border border-slate-200 bg-white/60 p-1.5">
-      <div className="flex items-center gap-2 px-1 py-1">
-        <span aria-hidden="true" data-testid={`account-dot-${account.id}`}
-          className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: account.color }} />
-        <button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-medium text-slate-800"
-          aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          {name}
+    <li>
+      <div className="flex h-11 items-center gap-2.5 rounded-md px-2">
+        <ProviderIcon email={account.email_address} size={28} />
+        <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}
+          className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="block truncate text-[13px] leading-[18px] text-foreground">{name}</span>
+          {name !== account.email_address ? (
+            <span className="block truncate font-mono text-[11px] leading-4 text-muted-foreground">
+              {account.email_address}
+            </span>
+          ) : null}
         </button>
-        <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status] ?? 'bg-slate-400'}`}
+        <span aria-hidden="true" data-testid={`account-dot-${account.id}`}
+          className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: account.color }} />
+        <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOTS[status] ?? 'bg-faint'}`}
           role="img" aria-label={t('mail.sidebar.syncStatus', { status: statusLabel })}
           title={statusLabel} />
-        <button type="button" aria-label={t('mail.sidebar.refreshAccount', { name })} disabled={sync.isPending}
-          className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-600 transition hover:bg-slate-50 disabled:opacity-60"
-          onClick={() => { setNotice(null); sync.mutate() }}>
-          {sync.isPending ? t('mail.sidebar.refreshing') : t('mail.sidebar.refresh')}
-        </button>
+        <Button type="button" variant="ghost" size="icon" className="h-7 w-7"
+          aria-label={t('mail.sidebar.refreshAccount', { name })} title={t('mail.sidebar.refresh')}
+          disabled={sync.isPending} onClick={() => { setNotice(null); sync.mutate() }}>
+          <RefreshCw aria-hidden="true" strokeWidth={1.75} className={sync.isPending ? 'animate-spin' : undefined} />
+        </Button>
       </div>
 
-      {notice ? <p role="status" className="px-1 pb-1 text-xs text-slate-500">{notice}</p> : null}
+      {notice ? <p role="status" className="px-2 pb-1 text-xs text-muted-foreground">{notice}</p> : null}
       {folders.isError ? (
-        <p role="alert" className="px-1 pb-1 text-xs text-red-600">{t('mail.sidebar.foldersLoadFailed')}</p>
+        <p role="alert" className="px-2 pb-1 text-xs text-destructive">{t('mail.sidebar.foldersLoadFailed')}</p>
       ) : null}
 
       {open ? (
-        <ul className="space-y-0.5">
-          {list.map((folder) => (
-            <li key={folder.id}>
-              <button type="button"
-                className={isSelected(selection, account.id, folder.role, folder.id) ? rowActive : rowIdle}
-                aria-pressed={isSelected(selection, account.id, folder.role, folder.id)}
-                onClick={() => onSelect({ accountId: account.id, folderRole: folder.role, folderId: folder.id })}>
-                <span className="truncate">{folder.display_name || folder.remote_name}</span>
-                {folder.sync_enabled ? null : (
-                  <span className="rounded bg-slate-100 px-1 text-[10px] text-slate-500">
-                    {t('mail.sidebar.notSynced')}
-                  </span>
-                )}
-                <UnreadBadge count={folder.unread_count} />
-              </button>
-            </li>
-          ))}
+        <ul aria-label={name} className="space-y-0.5 pb-1 pl-4">
+          {list.map((folder) => {
+            const active = isSelected(selection, account.id, folder.role, folder.id)
+            return (
+              <li key={folder.id}>
+                <button type="button" className={rowClass(active)} aria-pressed={active}
+                  onClick={() => onSelect({ accountId: account.id, folderRole: folder.role, folderId: folder.id })}>
+                  <RoleIcon role={folder.role} />
+                  <span className="min-w-0 truncate">{folder.display_name || folder.remote_name}</span>
+                  {folder.sync_enabled ? null : (
+                    <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground">
+                      {t('mail.sidebar.notSynced')}
+                    </Badge>
+                  )}
+                  <UnreadBadge count={folder.unread_count} />
+                </button>
+              </li>
+            )
+          })}
           {!folders.isLoading && list.length === 0 ? (
-            <li className="px-2.5 py-1 text-xs text-slate-400">{t('mail.sidebar.noFolders')}</li>
+            <li className="px-2 py-1 text-xs text-faint">{t('mail.sidebar.noFolders')}</li>
           ) : null}
         </ul>
       ) : null}
@@ -145,44 +186,45 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
   )
 }
 
-/** 左侧导航：聚合视图 + 每个邮箱的文件夹树。 */
+/** 左侧导航：聚合视图 + 每个邮箱一行（服务商图标）及其文件夹树，整体放在 ScrollArea 里。 */
 export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps) {
   return (
-    <nav aria-label={t('mail.sidebar.navLabel')} className="space-y-4">
-      <section>
-        <h2 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          {t('mail.sidebar.aggregateHeading')}
-        </h2>
-        <ul className="space-y-0.5">
-          {AGGREGATE_VIEWS.map((view) => (
-            <li key={view.role}>
-              <button type="button"
-                className={isSelected(selection, 'all', view.role) ? rowActive : rowIdle}
-                aria-pressed={isSelected(selection, 'all', view.role)}
-                onClick={() => onSelect({ accountId: 'all', folderRole: view.role, folderId: '' })}>
-                <span className="truncate">{t(view.labelKey)}</span>
-                <span className="ml-auto text-xs text-slate-400">{view.role}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+    <nav aria-label={t('mail.sidebar.navLabel')} className="min-h-0 flex-1">
+      <ScrollArea className="h-full">
+        <div className="space-y-3 pr-2">
+          <section>
+            <SectionHeading>{t('mail.sidebar.aggregateHeading')}</SectionHeading>
+            <ul className="space-y-0.5">
+              {AGGREGATE_VIEWS.map((view) => {
+                const active = isSelected(selection, 'all', view.role)
+                return (
+                  <li key={view.role}>
+                    <button type="button" className={rowClass(active)} aria-pressed={active}
+                      onClick={() => onSelect({ accountId: 'all', folderRole: view.role, folderId: '' })}>
+                      <RoleIcon role={view.role} />
+                      <span className="min-w-0 truncate">{t(view.labelKey)}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
 
-      <section>
-        <h2 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-          {t('mail.sidebar.accountsHeading')}
-        </h2>
-        {accounts.length === 0 ? (
-          <p className="px-2 py-1 text-xs text-slate-400">{t('mail.sidebar.noAccounts')}</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {accounts.map((account) => (
-              <AccountSection key={account.id} client={client} account={account}
-                selection={selection} onSelect={onSelect} />
-            ))}
-          </ul>
-        )}
-      </section>
+          <section>
+            <SectionHeading>{t('mail.sidebar.accountsHeading')}</SectionHeading>
+            {accounts.length === 0 ? (
+              <p className="px-2 py-1 text-xs text-faint">{t('mail.sidebar.noAccounts')}</p>
+            ) : (
+              <ul className="space-y-0.5">
+                {accounts.map((account) => (
+                  <AccountSection key={account.id} client={client} account={account}
+                    selection={selection} onSelect={onSelect} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </ScrollArea>
     </nav>
   )
 }
