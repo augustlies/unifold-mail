@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
@@ -53,16 +55,46 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) *apiError {
 	if limit > repository.MaxAuditLimit {
 		limit = repository.MaxAuditLimit
 	}
-	entries, err := h.Repo.ListAuditLogs(r.Context(), middleware.CurrentUserID(r), limit, offset)
+	userID := middleware.CurrentUserID(r)
+	action := strings.TrimSpace(query.Get("action"))
+	entries, err := h.Repo.ListAuditLogsByAction(r.Context(), userID, action, limit, offset)
 	if err != nil {
 		return auditError(err)
 	}
+	views := h.buildAuditViews(r.Context(), userID, entries)
+	middleware.WriteJSON(w, http.StatusOK, map[string]any{
+		"audit_logs": views, "limit": limit, "offset": offset})
+	return nil
+}
+
+func (h *AuditHandler) buildAuditViews(ctx context.Context, userID string, entries []repository.AuditEntry) []repository.AuditEntry {
+	userNames := make(map[string]string, 2)
+	var tokenNames map[string]string
 	for i := range entries {
 		entries[i].DetailJSON = redactStoredDetail(entries[i].DetailJSON)
+		switch entries[i].ActorType {
+		case repository.ActorUser:
+			if name, ok := userNames[entries[i].ActorID]; ok {
+				entries[i].ActorName = name
+			} else if u, err := h.Repo.GetUserByID(ctx, entries[i].ActorID); err == nil {
+				entries[i].ActorName = u.Username
+				userNames[entries[i].ActorID] = u.Username
+			} else {
+				userNames[entries[i].ActorID] = ""
+			}
+		case repository.ActorAgentToken:
+			if tokenNames == nil {
+				tokenNames = make(map[string]string)
+				if tokens, err := h.Repo.ListAgentTokens(ctx, userID); err == nil {
+					for _, tok := range tokens {
+						tokenNames[tok.ID] = tok.Name
+					}
+				}
+			}
+			entries[i].ActorName = tokenNames[entries[i].ActorID]
+		}
 	}
-	middleware.WriteJSON(w, http.StatusOK, map[string]any{
-		"audit_logs": entries, "limit": limit, "offset": offset})
-	return nil
+	return entries
 }
 
 // redactStoredDetail runs the stored detail through SanitizeAuditDetail again,
