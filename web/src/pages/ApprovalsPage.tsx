@@ -11,6 +11,7 @@ import { Card } from '../components/ui/card'
 import { Skeleton } from '../components/ui/skeleton'
 import { ApprovalCard, type ApprovalDecision } from './ApprovalCard'
 import { ApprovalStatusFilter, LoadMoreButton, type ApprovalFilter } from './ApprovalStatusFilter'
+import { useApprovalHighlight } from './useApprovalHighlight'
 
 export interface ApprovalsPageProps {
   client: UnifoldClient
@@ -108,6 +109,16 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
 
   const list = pending.data?.pages.flatMap((page) => page.approvals) ?? []
   const busyId = decide.isPending ? decide.variables?.id : undefined
+  const { highlightedId } = useApprovalHighlight({
+    filter,
+    setFilter,
+    list,
+    isLoading: pending.isLoading,
+    isFetchingNextPage: pending.isFetchingNextPage,
+    hasNextPage: pending.hasNextPage,
+    fetchNextPage: pending.fetchNextPage,
+    onMissing: setError,
+  })
 
   return (
     <section className="space-y-6">
@@ -184,6 +195,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
             busy={busyId === item.id ? (decide.variables?.decision ?? null) : null}
             locked={decide.isPending}
             mismatched={mismatchedIds.has(item.id)}
+            highlighted={highlightedId === item.id}
             onDecide={onDecide}
           />
         ))}

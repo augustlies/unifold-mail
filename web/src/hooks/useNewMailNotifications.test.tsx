@@ -83,7 +83,7 @@ describe('useNewMailNotifications', () => {
       title: '收到新邮件', body: 'me@gmail.com', url: '/?view=inbox&thread=t1', tag: 'mail:t1',
     })
     expect(notify).toHaveBeenNthCalledWith(2, {
-      title: 'AI 发信待确认', body: '周报', url: '/?view=security&tab=approvals', tag: 'approval:ap-1',
+      title: 'AI 发信待确认', body: '周报', url: '/?view=approvals&approval=ap-1', tag: 'approval:ap-1',
     })
   })
 
@@ -105,7 +105,7 @@ describe('useNewMailNotifications', () => {
     expect(notify).toHaveBeenCalledTimes(2)
     expect(notify).toHaveBeenNthCalledWith(1, expect.objectContaining({ body: 'bot@gmail.com', tag: 'approval:ap-2' }))
     expect(notify).toHaveBeenNthCalledWith(2, {
-      title: 'AI 发信待确认', body: '', url: '/?view=security&tab=approvals', tag: 'approval:ap-3',
+      title: 'AI 发信待确认', body: '', url: '/?view=approvals&approval=ap-3', tag: 'approval:ap-3',
     })
   })
 

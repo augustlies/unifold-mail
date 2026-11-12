@@ -45,12 +45,13 @@ function toNotification(queryClient: QueryClient, event: ParsedEvent): SystemNot
     }
   }
   if (type === 'approval.pending') {
-    const key = text(data.approval_id) || frame.at
+    const approvalId = text(data.approval_id)
+    const key = approvalId || frame.at
     return {
       title: t('pwa.approvalTitle'),
       // 只放主题或发件地址；两者都缺时正文留空，不用通用文案。
       body: text(data.subject) || text(data.from_address),
-      url: '/?view=security&tab=approvals',
+      url: approvalId ? `/?view=approvals&approval=${encodeURIComponent(approvalId)}` : '/?view=approvals',
       tag: `approval:${key}`,
     }
   }

@@ -79,6 +79,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+function confirmReject() {
+  fireEvent.click(screen.getByRole('button', { name: '驳回' }))
+  const dialog = screen.getByRole('alertdialog')
+  const buttons = dialog.querySelectorAll('button')
+  const confirm = Array.from(buttons).find((b) => b.textContent?.trim() === '驳回')
+  if (!confirm) throw new Error('confirm reject button not found')
+  fireEvent.click(confirm)
+}
+
 describe('ApprovalToastBanner', () => {
   it('复用 client.subscribeEvents，收到 approval.pending 后弹出含实际发件邮箱/收件人/主题的横幅', () => {
     const t = setup({})
@@ -102,28 +111,35 @@ describe('ApprovalToastBanner', () => {
     expect(screen.queryByTestId('approval-toast-preview')).toBeNull()
   })
 
-  it('横幅不提供直接批准：点击「查看并审批」经 openSecurityTab 切到 ?tab=approvals，不调用 approve 接口', () => {
+  it('横幅不提供直接批准：点击「查看并审批」调用 openApprovalsView 并立即移除横幅，不调用 approve 接口', () => {
     window.history.replaceState(null, '', '/')
     const approve = vi.spyOn(UnifoldClient.prototype, 'approveApproval')
     const t = setup({})
-    const onPop = vi.fn()
-    window.addEventListener('popstate', onPop)
+    const onView = vi.fn()
+    window.addEventListener('unifold:view', onView)
     t.emit(pendingEvent('apr-1'))
     expect(screen.queryByRole('button', { name: /批准发送/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '查看并审批' }))
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe('ai')
-    expect(onPop).toHaveBeenCalledTimes(1)
+    const params = new URLSearchParams(window.location.search)
+    expect(params.get('view')).toBe('approvals')
+    expect(params.get('approval')).toBe('apr-1')
+    expect(onView).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('approval-toast')).toBeNull()
     expect(approve).not.toHaveBeenCalled()
     expect(t.calls).toEqual([])
-    window.removeEventListener('popstate', onPop)
+    window.removeEventListener('unifold:view', onView)
     approve.mockRestore()
   })
 
-  it('点击「驳回」调用 reject 接口并移除横幅', async () => {
+  it('点击「驳回」需二次确认，确认后 200ms 淡出并移除横幅', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const t = setup({ 'POST /api/v1/approvals/apr-1/reject': [ok(listItem({ status: 'rejected' }))] })
     t.emit(pendingEvent('apr-1'))
-    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
-    await waitFor(() => expect(screen.queryByTestId('approval-toast')).toBeNull())
+    confirmReject()
+    await waitFor(() => expect(screen.getByTestId('approval-toast').className).toContain('opacity-0'))
+    expect(screen.getByTestId('approval-toast')).toBeTruthy()
+    await act(async () => { vi.advanceTimersByTime(200) })
+    expect(screen.queryByTestId('approval-toast')).toBeNull()
     expect(t.calls).toEqual(['POST /api/v1/approvals/apr-1/reject'])
     expect(screen.getByRole('status').textContent).toContain('已驳回')
   })
@@ -135,8 +151,9 @@ describe('ApprovalToastBanner', () => {
     })
     t.emit(pendingEvent('apr-1'))
     t.emit(pendingEvent('apr-2', '第二封'))
-    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
+    confirmReject()
     expect((screen.getByRole('button', { name: '正在驳回…' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: '查看并审批' }) as HTMLButtonElement).disabled).toBe(true)
     await waitFor(() => expect(screen.getByTestId('approval-toast-error').textContent).toContain('操作失败'))
     expect(screen.getByTestId('approval-toast').textContent).toContain('《周报》')
     // 第一封失败仍在队首；SSE 通知它已在审批页批准后移出，轮到第二封。
@@ -145,7 +162,7 @@ describe('ApprovalToastBanner', () => {
       data: { type: 'approval.approved', at: '2026-11-10T08:01:00Z', data: { approval_id: 'apr-1' } },
     })
     expect(screen.getByTestId('approval-toast').textContent).toContain('《第二封》')
-    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
+    confirmReject()
     await waitFor(() => expect(screen.queryByTestId('approval-toast')).toBeNull())
     expect(screen.getByRole('status').textContent).toContain('已在别处处理')
   })
@@ -159,7 +176,7 @@ describe('ApprovalToastBanner', () => {
     t.emit(pendingEvent('apr-2', '第二封'))
     t.emit(pendingEvent('apr-3', '第三封'))
     expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 3 条待处理')
-    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
+    confirmReject()
     await waitFor(() => expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待处理'))
     expect(screen.getByTestId('approval-toast').textContent).toContain('《第二封》')
     // 已处理的 apr-1 再次到达也不会复活。
@@ -194,7 +211,7 @@ describe('ApprovalToastBanner', () => {
     const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
     const t = setup({ 'POST /api/v1/approvals/apr-1/reject': [ok(listItem({ status: 'rejected' }))] })
     t.emit(pendingEvent('apr-1'))
-    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
+    confirmReject()
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
     clearSpy.mockClear()
     t.view.unmount()
@@ -207,7 +224,7 @@ describe('ApprovalToastBanner', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const t = setup({ 'POST /api/v1/approvals/apr-1/reject': [ok(listItem({ status: 'rejected' }))] })
     t.emit(pendingEvent('apr-1'))
-    fireEvent.click(screen.getByRole('button', { name: '驳回' }))
+    confirmReject()
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
     await act(async () => { vi.advanceTimersByTime(5000) })
     expect(t.view.container.innerHTML).toBe('')
