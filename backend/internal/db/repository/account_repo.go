@@ -234,6 +234,21 @@ func (r *Repository) UpdateAccountCredential(ctx context.Context, userID, accoun
 	return requireAffected(res, "update account credential")
 }
 
+// MarkAccountSynced records the latest successful sync timestamp on the account.
+func (r *Repository) MarkAccountSynced(ctx context.Context, userID, accountID string, at int64) error {
+	if userID == "" || accountID == "" {
+		return fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
+	}
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE email_accounts SET last_synced_at = ?, updated_at = ?
+		WHERE id = ? AND user_id = ?`,
+		at, nowMillis(), accountID, userID)
+	if err != nil {
+		return fmt.Errorf("repository: mark account synced: %w", err)
+	}
+	return requireAffected(res, "mark account synced")
+}
+
 // DeleteAccount removes one mailbox; child rows follow via ON DELETE CASCADE.
 func (r *Repository) DeleteAccount(ctx context.Context, userID, accountID string) error {
 	if userID == "" || accountID == "" {
