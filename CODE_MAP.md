@@ -148,7 +148,7 @@
 ### IMAP 引擎
 - 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`；重连补同步 + 15 分钟兜底：IDLE 断线重连后（非首次连上）`SELECT INBOX` 成功即调一次 `notifyNewMail`，periodic_resync.go : `PeriodicResyncInterval`（15 分钟）、`ConnManagerOptions.ResyncInterval`（0 取默认、负数关闭），私有 `runPeriodicResync` 定时走同一条 `OnNewMail` 链路，Close 或 auth_error 后退出
 - 同步 → sync_worker.go : `NewSyncWorker`、`SyncWorker.SyncAccount`、`SyncInitialFolder`；condstore.go : `SyncFolderIncremental`；body_backfill.go : `BackfillRecentBodies`
-- 文件夹分类 → folders.go : `ClassifyFolder`、`ClassifyListData`
+- 文件夹分类 → folders.go : `ClassifyFolder`、`ClassifyListData`（含同一账户系统角色去重，降级项设 `FolderInfo.DemotedFrom`）
 - 动作执行与 MOVE 回落 → action_executor.go : `NewActionExecutor`、`RunPendingActions`；move_fallback.go : `MoveMessagesWithFallback`（`MoveResult.DestUIDs` 为 COPYUID 解出的源→目标 UID 对，服务器无 UIDPLUS 时为空）；移动成功后若队列实现 action_executor.go : `MovedUIDRecorder`（`*repository.Repository` 满足）则逐封调 `RecordMovedUID`，失败不致命
 - 按需拉正文 → on_demand_body.go : `NewBodyService`、`EnsureMessageBody`、`EnsureThreadBodies`
 - 附件流式与缓存 → attachment_stream.go : `NewAttachmentStreamer`、`StreamAttachment`、`StreamInlineByCID`；attachment_cache.go : `NewAttachmentCache`、`NewDefaultAttachmentCache`、`AttachmentCache.Reserve`（LRU 淘汰 + 孤儿 `.bin` 清理）；attachment_cache_trim.go : `AttachmentCache.Trim`（定时清理入口，`Reserve(ctx, 1)` 把占用压回上限以内，满足 `db.CacheTrimmer`）

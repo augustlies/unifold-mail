@@ -166,6 +166,7 @@ type FolderInfo struct {
 	DisplayName string `json:"display_name"`
 	Role        string `json:"role"`
 	SyncEnabled bool   `json:"sync_enabled"`
+	DemotedFrom string `json:"demoted_from,omitempty"`
 }
 
 // ClassifyListData converts the result of an IMAP LIST into FolderInfo values.
@@ -173,6 +174,7 @@ type FolderInfo struct {
 // dropped, as are duplicates of the same remote name.
 func ClassifyListData(providerCode string, list []imap.ListData) []FolderInfo {
 	folders := make([]FolderInfo, 0, len(list))
+	hasSpecial := make([]bool, 0, len(list))
 	seen := make(map[string]bool, len(list))
 	for _, item := range list {
 		name := strings.TrimSpace(item.Mailbox)
@@ -192,8 +194,45 @@ func ClassifyListData(providerCode string, list []imap.ListData) []FolderInfo {
 			Role:        role,
 			SyncEnabled: syncEnabled,
 		})
+		hasSpecial = append(hasSpecial, roleFromAttrs(attrs) != "")
 	}
+	dedupeFolderRoles(folders, hasSpecial)
 	return folders
+}
+
+func dedupeFolderRoles(folders []FolderInfo, hasSpecial []bool) {
+	bestIdx := make(map[string]int, 8)
+	for i := range folders {
+		role := folders[i].Role
+		if role == "" || role == RoleCustom {
+			continue
+		}
+		prev, ok := bestIdx[role]
+		if !ok {
+			bestIdx[role] = i
+			continue
+		}
+		if folderBeats(folders[i], hasSpecial[i], folders[prev], hasSpecial[prev]) {
+			folders[prev].DemotedFrom = role
+			folders[prev].Role = RoleCustom
+			bestIdx[role] = i
+		} else {
+			folders[i].DemotedFrom = role
+			folders[i].Role = RoleCustom
+		}
+	}
+}
+
+func folderBeats(a FolderInfo, aSpecial bool, b FolderInfo, bSpecial bool) bool {
+	if aSpecial != bSpecial {
+		return aSpecial
+	}
+	aGmail := strings.HasPrefix(strings.ToLower(a.RemoteName), "[gmail]/")
+	bGmail := strings.HasPrefix(strings.ToLower(b.RemoteName), "[gmail]/")
+	if aGmail != bGmail {
+		return aGmail
+	}
+	return a.RemoteName < b.RemoteName
 }
 
 func hasAttr(attrs []imap.MailboxAttr, want imap.MailboxAttr) bool {
