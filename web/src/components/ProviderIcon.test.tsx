@@ -37,6 +37,23 @@ describe('providerForEmail', () => {
     expect(providerForEmail('lin.xiao@')).toBeNull()
     expect(providerForEmail('')).toBeNull()
   })
+
+  it('原型链属性名当域名时回 null，不读继承属性', () => {
+    for (const domain of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+      expect(providerForEmail(`a@${domain}`)).toBeNull()
+      expect(providerForEmail(`a@${domain.toUpperCase()}`)).toBeNull()
+    }
+  })
+})
+
+describe('ProviderIcon 原型链域名回退', () => {
+  it.each(['constructor', '__proto__', 'toString'])('a@%s 回退首字母头像，title 为域名', (domain) => {
+    const { container } = render(<ProviderIcon email={`a@${domain}`} />)
+    expect(container.querySelector('svg')).toBeNull()
+    const tile = container.querySelector('span')
+    expect(tile?.getAttribute('title')).toBe(domain)
+    expect(tile?.textContent).toBe('A')
+  })
 })
 
 describe('ProviderIcon', () => {
