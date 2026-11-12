@@ -5,6 +5,7 @@ import { Archive, FileText, Folder as FolderIcon, Inbox, RefreshCw, Send, Shield
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { ProviderIcon } from './ProviderIcon'
+import { LabelSection } from './LabelSection'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { ScrollArea } from './ui/scroll-area'
@@ -223,6 +224,8 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
               </ul>
             )}
           </section>
+
+          <LabelSection />
         </div>
       </ScrollArea>
     </nav>
