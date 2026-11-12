@@ -5,10 +5,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../appI18n'
-import { openSecurityTab } from './SecuritySettingsTabs'
+import { openApprovalsView } from './PendingApprovals'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from './ui/alert-dialog'
 import { Badge } from './ui/badge'
-import { Button } from './ui/button'
+import { Button, buttonVariants } from './ui/button'
 
 export interface ApprovalToastBannerProps {
   client: UnifoldClient
@@ -69,12 +73,14 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
   const [queue, setQueue] = useState<BannerItem[]>([])
   const [expanded, setExpanded] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** 见过的 approval_id，同一请求不重复弹卡（处理后也保留，防止补拉时复活）。 */
   const seen = useRef(new Set<string>())
   const alive = useRef(true)
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   const enqueue = useCallback((items: BannerItem[]) => {
     const fresh = items.filter((item) => !seen.current.has(item.id))
@@ -126,6 +132,7 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
       alive.current = false
       subscription.close()
       if (noticeTimer.current !== undefined) clearTimeout(noticeTimer.current)
+      if (leaveTimer.current !== undefined) clearTimeout(leaveTimer.current)
     }
   }, [client, enqueue, loadPending, queryClient, remove])
 
@@ -141,15 +148,32 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
 
   const head = queue[0]
 
+  const fadeOutAndRemove = (id: string, after?: () => void) => {
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      remove(id)
+      after?.()
+      return
+    }
+    setLeaving(true)
+    if (leaveTimer.current !== undefined) clearTimeout(leaveTimer.current)
+    leaveTimer.current = setTimeout(() => {
+      if (!alive.current) return
+      setLeaving(false)
+      remove(id)
+      after?.()
+    }, 200)
+  }
+
   async function reject() {
-    if (!head || busy) return
+    if (!head || busy || leaving) return
     setBusy(true)
     setError(null)
     try {
       await client.rejectApproval(head.id)
       if (!alive.current) return
-      remove(head.id)
-      flash(t('approvals.banner.rejected'))
+      fadeOutAndRemove(head.id, () => flash(t('approvals.banner.rejected')))
     } catch (cause) {
       if (!alive.current) return
       if (agentErrorKind(cause) === 'alreadyDecided') {
@@ -180,7 +204,12 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
   return (
     <div className="fixed right-4 top-4 z-50 w-[min(26rem,calc(100vw-2rem))] space-y-2">
       {head ? (
-        <Alert data-testid="approval-toast" className="border-warning/40 bg-card p-4 shadow-lg">
+        <Alert
+          data-testid="approval-toast"
+          className={`border-warning/40 bg-card p-4 shadow-lg transition-opacity duration-200 motion-reduce:transition-none ${
+            leaving ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
           <div className="flex items-start justify-between gap-2">
             <AlertTitle className="text-sm font-semibold text-foreground">{t('approvals.banner.title')}</AlertTitle>
             {queue.length > 1 ? (
@@ -207,13 +236,41 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
                   : head.preview || t('approvals.banner.noBody')}
               </p>
             ) : null}
-            <div className="mt-3 flex justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void reject()}>
-                {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
-                {busy ? t('approvals.banner.rejecting') : t('approvals.banner.reject')}
-              </Button>
-              {/* 横幅不提供批准：批准只能在审批标签读完全文后进行。 */}
-              <Button type="button" size="sm" onClick={() => openSecurityTab('approvals')}>
+            <div className="mt-3 flex justify-end gap-3">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button type="button" variant="outline" className="h-10" disabled={busy || leaving}>
+                    {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
+                    {busy ? t('approvals.banner.rejecting') : t('approvals.banner.reject')}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t('approvals.card.rejectConfirmTitle')}</AlertDialogTitle>
+                    <AlertDialogDescription>{t('approvals.card.rejectConfirmBody')}</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter className="gap-3 sm:space-x-0">
+                    <AlertDialogCancel className="mt-0 h-10 sm:h-9">{t('approvals.card.cancel')}</AlertDialogCancel>
+                    <AlertDialogAction
+                      className={buttonVariants({ variant: 'destructive', className: 'h-10 sm:h-9' })}
+                      onClick={() => void reject()}
+                    >
+                      {t('approvals.card.rejectConfirm')}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+              {/* 横幅不提供批准：批准只能在审批页读完全文后进行。 */}
+              <Button
+                type="button"
+                className="h-10"
+                disabled={busy || leaving}
+                onClick={() => {
+                  const id = head.id
+                  remove(id)
+                  openApprovalsView(id)
+                }}
+              >
                 {t('approvals.banner.review')}
               </Button>
             </div>
