@@ -127,7 +127,7 @@
 - 已发送副本 RFC822 解析（私有）→ backend/internal/smtpengine/sent_copy_parse.go : `parseSentRFC822`、`extractMIMEBodies`
 - HTML 转安全纯文本 → backend/internal/sanitizer/html_to_text.go : `SanitizeHTMLToText`
 - HTML 转收件人屏幕可见文本（同 `SanitizeHTMLToText` 但保留 `aria-hidden="true"` 内容，供发信审批正文一致性比对、审阅全文与摘要用；handlers 的 `approvalVisibleText`/`approvalPreview` 调用）→ backend/internal/sanitizer/html_to_text.go : `SanitizeHTMLToRenderedText`
-- 隐藏/欺骗性节点判定（单写 `color` 时按本节点、最近祖先的 background/`bgcolor`、否则白底比对，透明字一律隐藏；opacity < 10%、字号 < 1px/0.1em/10% 视为隐藏）→ backend/internal/sanitizer/style_filter.go : `IsHiddenOrDeceptiveNode`
+- 隐藏/欺骗性节点判定（单写 `color` 时按本节点、最近祖先的 background/`bgcolor`、否则白底比对，透明字一律隐藏；opacity < 10%、字号 < 1px/0.1em/10% 视为隐藏；每个属性只看浏览器最终生效的那条声明（最后一条 `!important`，否则最后一条），由私有 `parseDeclarations`（style_declarations.go）解析；颜色不可见的父节点若有子孙自己声明 color/background/bgcolor 或是 `<a href>`，不整棵删，改由渲染器按文本节点经私有 `textColorHidden`（style_color_inherit.go）逐段判定）→ backend/internal/sanitizer/style_filter.go : `IsHiddenOrDeceptiveNode`
 - `<untrusted_email_content>` 包裹（正文）→ backend/internal/sanitizer/prompt_guard.go : `WrapUntrustedEmail`、`CleanEmailBody`、`WrapCleanText`、`EscapeUntrustedTags`
 - `<untrusted_email_content>` 包裹（单个短字段：主题/发件人/摘要/附件名）→ backend/internal/sanitizer/prompt_guard.go : `WrapUntrustedField`（空串原样返回；否则 `singleLine` + `EscapeUntrustedTags` 后包成同一行的一对标签；幂等）
 - 前端 HTML 消毒（DOMPurify）→ web/src/components/EmailSandboxFrame.tsx : `sanitizeEmailHtml`、`EmailSandboxFrame`、`SANDBOX_ATTRS`
