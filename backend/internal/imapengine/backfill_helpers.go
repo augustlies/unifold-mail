@@ -11,6 +11,7 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/sanitizer"
 )
 
 func attachmentRecords(items []AttachmentMeta) []repository.AttachmentRecord {
@@ -102,6 +103,33 @@ func plainTextPart(bs imap.BodyStructure) (BodyPart, bool) {
 	return BodyPart{}, false
 }
 
+// snippetPart is the part the list preview is cut from: the text/plain part, or
+// the text/html part of a message that has no plain-text alternative.
+func snippetPart(bs imap.BodyStructure) (BodyPart, bool) {
+	if part, ok := plainTextPart(bs); ok {
+		return part, true
+	}
+	for _, part := range ParseBodyParts(bs) {
+		if part.ContentType == "text/html" {
+			return part, true
+		}
+	}
+	return BodyPart{}, false
+}
+
+// derivePlainText fills the plain-text body of a message that only carries HTML.
+// message_bodies, messages_fts and the 1-2 character scan all read the plain
+// text, so an HTML-only message would otherwise be invisible to search and have
+// no preview. The HTML is sanitized first, so scripts, styles and hidden nodes
+// never reach the index.
+func derivePlainText(plain, html string) string {
+	if strings.TrimSpace(plain) != "" || strings.TrimSpace(html) == "" {
+		return plain
+	}
+	text, _ := sanitizer.SanitizeHTMLToText(html)
+	return text
+}
+
 // messageHeader maps the FETCH envelope onto a fetchedHeader; ReceivedAt uses
 // INTERNALDATE while SentAt uses Envelope.Date.
 func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHeader {
@@ -153,7 +181,13 @@ func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHe
 		if section.Section == nil || len(section.Section.Part) == 0 {
 			continue
 		}
-		header.Snippet = ExtractSnippet(string(section.Bytes), "")
+		// The preview is cut from the plain-text part, or from the HTML part of
+		// an HTML-only message, which ExtractSnippet strips to text.
+		if part, ok := snippetPart(buf.BodyStructure); ok && part.ContentType == "text/html" {
+			header.Snippet = ExtractSnippet("", string(section.Bytes))
+		} else {
+			header.Snippet = ExtractSnippet(string(section.Bytes), "")
+		}
 		break
 	}
 	return header
