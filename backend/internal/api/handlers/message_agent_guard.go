@@ -21,8 +21,21 @@ func WrapAgentMessageBody(r *http.Request, detail MessageDetail) MessageDetail {
 		return detail
 	}
 	detail.BodyPlain, detail.BodyHTML = wrapAgentBody(detail.Message, detail.BodyHTML, detail.BodyPlain)
+	detail.Message = wrapAgentHeader(detail.Message)
 	detail.Attachments = wrapAgentAttachments(detail.Attachments)
 	return detail
+}
+
+// wrapAgentHeader frames the header text fields an Agent can read. The body
+// frame already carries the subject and sender, so it is built from the raw
+// header before this runs.
+func wrapAgentHeader(header repository.MessageHeader) repository.MessageHeader {
+	header.Subject = sanitizer.WrapUntrustedField(header.Subject)
+	header.FromName = sanitizer.WrapUntrustedField(header.FromName)
+	header.FromAddress = sanitizer.WrapUntrustedField(header.FromAddress)
+	header.Snippet = sanitizer.WrapUntrustedField(header.Snippet)
+	header.AttachmentNames = sanitizer.WrapUntrustedField(header.AttachmentNames)
+	return header
 }
 
 // wrapAgentAttachments returns a copy of the attachment metadata whose file
@@ -37,7 +50,8 @@ func wrapAgentAttachments(items []repository.AttachmentRecord) []repository.Atta
 }
 
 // WrapAgentThreadBody applies WrapAgentMessageBody to every message of a
-// thread. Human sessions get the slice back untouched; Agent calls get a copy.
+// thread, attachment names included. Human sessions get the slice back
+// untouched; Agent calls get a copy.
 func WrapAgentThreadBody(r *http.Request, msgs []imapengine.ThreadMessageDetail) []imapengine.ThreadMessageDetail {
 	if !middleware.IsAgentCall(r) {
 		return msgs
@@ -45,6 +59,8 @@ func WrapAgentThreadBody(r *http.Request, msgs []imapengine.ThreadMessageDetail)
 	out := make([]imapengine.ThreadMessageDetail, len(msgs))
 	for i, msg := range msgs {
 		msg.BodyPlain, msg.BodyHTML = wrapAgentBody(msg.Message, msg.BodyHTML, msg.BodyPlain)
+		msg.Message = wrapAgentHeader(msg.Message)
+		msg.Attachments = wrapAgentAttachments(msg.Attachments)
 		out[i] = msg
 	}
 	return out
