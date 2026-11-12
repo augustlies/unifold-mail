@@ -648,5 +648,9 @@
     "approvals": "Send approvals",
     "audit": "Security audit log",
     "backup": "Backup & restore"
+  },
+  "labels": {
+    "title": "Labels",
+    "empty": "Labels are not available yet. You will be able to organize emails with labels later."
   }
 }
