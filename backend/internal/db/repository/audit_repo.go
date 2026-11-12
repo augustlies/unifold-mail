@@ -32,6 +32,7 @@ type AuditEntry struct {
 	UserID     string `json:"user_id"`
 	ActorType  string `json:"actor_type"`
 	ActorID    string `json:"actor_id"`
+	ActorName  string `json:"actor_name"`
 	Action     string `json:"action"`
 	TargetType string `json:"target_type"`
 	TargetID   string `json:"target_id"`
@@ -102,6 +103,12 @@ func (r *Repository) InsertAuditLog(ctx context.Context, userID string, in NewAu
 // ListAuditLogs returns one page of userID's audit history, newest first.
 // limit is clamped to [1, MaxAuditLimit] and a negative offset is treated as 0.
 func (r *Repository) ListAuditLogs(ctx context.Context, userID string, limit, offset int) ([]AuditEntry, error) {
+	return r.ListAuditLogsByAction(ctx, userID, "", limit, offset)
+}
+
+// ListAuditLogsByAction returns one page of userID's audit history, optionally
+// filtered by a case-insensitive substring match on action.
+func (r *Repository) ListAuditLogsByAction(ctx context.Context, userID, action string, limit, offset int) ([]AuditEntry, error) {
 	if strings.TrimSpace(userID) == "" {
 		return nil, fmt.Errorf("%w: user id is required", ErrInvalidArgument)
 	}
@@ -115,11 +122,16 @@ func (r *Repository) ListAuditLogs(ctx context.Context, userID string, limit, of
 		offset = 0
 	}
 
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT `+auditColumns+` FROM audit_logs
-		WHERE user_id = ?
-		ORDER BY created_at DESC, id DESC
-		LIMIT ? OFFSET ?`, userID, limit, offset)
+	query := `SELECT ` + auditColumns + ` FROM audit_logs WHERE user_id = ?`
+	args := []any{userID}
+	if kw := strings.TrimSpace(action); kw != "" {
+		query += ` AND action LIKE ? ESCAPE '\'`
+		args = append(args, escapeLikePattern(kw))
+	}
+	query += ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
+	args = append(args, limit, offset)
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("repository: list audit logs: %w", err)
 	}
@@ -139,6 +151,11 @@ func (r *Repository) ListAuditLogs(ctx context.Context, userID string, limit, of
 		return nil, fmt.Errorf("repository: list audit logs: %w", err)
 	}
 	return entries, nil
+}
+
+func escapeLikePattern(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return "%" + r.Replace(s) + "%"
 }
 
 // Shared helpers for every file of this package.
