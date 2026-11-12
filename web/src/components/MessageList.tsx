@@ -1,6 +1,7 @@
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Inbox, Paperclip } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { Badge } from './ui/badge'
@@ -22,7 +23,8 @@ export interface MessageListProps {
 const ROLE_LABEL_KEYS: Record<string, string> = {
   inbox: 'mail.list.roleInbox', sent: 'mail.list.roleSent', drafts: 'mail.list.roleDrafts',
   trash: 'mail.list.roleTrash', junk: 'mail.list.roleJunk', archive: 'mail.list.roleArchive',
-  all: 'mail.list.roleAll', important: 'mail.list.roleImportant', custom: 'mail.list.roleCustom',
+  all: 'mail.list.roleAll', important: 'mail.list.roleImportant', starred: 'mail.list.roleStarred',
+  custom: 'mail.list.roleCustom',
 }
 
 const PAGE_SIZE = 50
@@ -48,6 +50,11 @@ export function relativeTime(epochMsOrSeconds: number, now: number = Date.now())
 function roleLabel(role: string): string {
   const key = ROLE_LABEL_KEYS[role]
   return key ? t(key) : role
+}
+
+function selectionTitle(selection: MailSelection): string {
+  if (!selection.accountId && selection.folderRole === 'inbox') return t('mail.sidebar.viewInbox')
+  return roleLabel(selection.folderRole)
 }
 
 function senderName(message: MessageSummary): string {
@@ -175,9 +182,24 @@ export function MessageList({
   const messages = query.data?.pages.flatMap((page) => page.messages) ?? []
   const total = query.data?.pages[0]?.total ?? 0
   const engine = query.data?.pages[0]?.engine
+  const prevSelectionRef = useRef(selection)
+
+  useEffect(() => {
+    const prev = prevSelectionRef.current
+    if (prev.accountId !== selection.accountId || prev.folderRole !== selection.folderRole || prev.folderId !== selection.folderId) {
+      prevSelectionRef.current = selection
+      if (searchQuery) window.dispatchEvent(new CustomEvent('unifold:clear-search'))
+    }
+  }, [selection, searchQuery])
+
+  useEffect(() => {
+    if (query.isLoading || query.isError) return
+    window.dispatchEvent(new CustomEvent('unifold:search-empty', { detail: { empty: Boolean(searchQuery) && messages.length === 0 } }))
+  }, [query.isLoading, query.isError, searchQuery, messages.length])
 
   return (
     <section aria-label={t('mail.list.regionLabel')} className="flex min-h-0 flex-1 flex-col bg-card">
+      <h2 className="px-4 pt-3 pb-1 text-base font-semibold text-foreground">{selectionTitle(selection)}</h2>
       <header className="flex items-center gap-2 px-4 py-1.5 text-xs text-muted-foreground">
         <span className="tabular-nums">{t('mail.list.total', { count: total })}</span>
         {searchQuery ? <span>{t('mail.list.searching', { query: searchQuery })}</span> : null}

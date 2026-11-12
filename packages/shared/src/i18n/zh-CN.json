@@ -163,7 +163,8 @@
     },
     "list": {
       "regionLabel": "邮件列表",
-      "total": "共 {{count}} 封",
+      "total_one": "共 {{count}} 封",
+      "total_other": "共 {{count}} 封",
       "searching": "· 搜索「{{query}}」",
       "engine": "· 引擎 {{engine}}",
       "remote": "· 已穿透远端",
@@ -187,11 +188,13 @@
       "roleArchive": "归档",
       "roleAll": "所有邮件",
       "roleImportant": "重要",
+      "roleStarred": "已加星标",
       "roleCustom": "自定义"
     },
     "search": {
       "inputLabel": "搜索邮件",
       "placeholder": "搜索主题、发件人或正文…",
+      "clear": "清除搜索",
       "submit": "搜索",
       "unreadOnly": "只看未读",
       "remoteSearch": "未找到？点击穿透搜索远端服务器历史邮件",
@@ -207,7 +210,8 @@
       "unknownSender": "（未知发件人）",
       "noSubject": "（无主题）",
       "noSnippet": "（无摘要）",
-      "messageCount": "{{count}} 封",
+      "messageCount_one": "{{count}} 封",
+      "messageCount_other": "{{count}} 封",
       "loading": "正在加载对话…",
       "loadFailed": "对话加载失败，请稍后重试。",
       "unnamedAttachment": "未命名附件",
