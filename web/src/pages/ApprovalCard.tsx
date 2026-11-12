@@ -4,8 +4,12 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
 import { ApprovalFullBody } from '../components/ApprovalFullBody'
 import { Alert, AlertDescription } from '../components/ui/alert'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '../components/ui/alert-dialog'
 import { Badge, type BadgeProps } from '../components/ui/badge'
-import { Button } from '../components/ui/button'
+import { Button, buttonVariants } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { approvalStatusLabel } from './ApprovalStatusFilter'
 
@@ -49,15 +53,68 @@ function MetaRow({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** 审批列表里的一张卡片：完整收件人、主题与正文；pending 时读完全文才可批准。 */
+/** 「驳回」按钮：先弹 AlertDialog 二次确认，点确认里的「驳回」才回调。 */
+function RejectConfirmButton({ busy, disabled, onConfirm }: { busy: boolean; disabled: boolean; onConfirm: () => void }) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button type="button" variant="outline" className="h-10 sm:h-9" disabled={disabled}>
+          {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
+          {busy ? t('approvals.card.rejecting') : t('approvals.card.reject')}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('approvals.card.rejectConfirmTitle')}</AlertDialogTitle>
+          <AlertDialogDescription>{t('approvals.card.rejectConfirmBody')}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="gap-3 sm:space-x-0">
+          <AlertDialogCancel className="mt-0 h-10 sm:h-9">{t('approvals.card.cancel')}</AlertDialogCancel>
+          <AlertDialogAction className={buttonVariants({ variant: 'destructive', className: 'h-10 sm:h-9' })} onClick={onConfirm}>
+            {t('approvals.card.rejectConfirm')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/** 按钮下方的一行说明：内容不一致 > 另一条处理中 > 未读完全文。 */
+function decisionHint(mismatched: boolean, waiting: boolean, needRead: boolean) {
+  if (mismatched) return { text: t('approvals.card.mismatchReason'), destructive: true }
+  if (waiting) return { text: t('approvals.card.busyReason'), destructive: false }
+  if (needRead) return { text: t('approvals.card.readFirst'), destructive: false }
+  return null
+}
+
+/**
+ * 审批列表里的一张卡片：完整收件人、主题与正文。pending 时「批准」只在处理中或内容不一致时禁用；
+ * 未读完全文点批准会展开全文并聚焦「我已阅读」勾选框，不发请求；「驳回」先经 AlertDialog 二次确认。
+ */
 export function ApprovalCard({ client, item, busy, locked, mismatched, onDecide }: ApprovalCardProps) {
   const [expanded, setExpanded] = useState(false)
-  // 只有展开全文、勾选已读且内容一致后才可批准；驳回不受限制。
+  // 只有展开全文、勾选已读且内容一致后点批准才发请求；驳回不受已读限制。
   const [ready, setReady] = useState(false)
+  const [needRead, setNeedRead] = useState(false)
+  const [focusRequest, setFocusRequest] = useState(0)
+  // 详情接口判定 body_mismatch 也禁批（与后端 409 的 mismatched 同等对待）。
+  const [bodyMismatch, setBodyMismatch] = useState(false)
+  const blocked = mismatched || bodyMismatch
   const onReadChange = useCallback((next: boolean) => setReady(next), [])
   useEffect(() => {
     if (mismatched) setReady(false)
   }, [mismatched])
+  const approve = () => {
+    if (!ready) {
+      setExpanded(true)
+      setNeedRead(true)
+      setFocusRequest((n) => n + 1)
+      return
+    }
+    onDecide(item, 'approve')
+  }
+  const hint = decisionHint(blocked, locked && busy === null, needRead && !ready)
+  const hintId = `approval-${item.id}-hint`
   const sender = item.from_account.display_name
     ? `${item.from_account.display_name} <${item.from_account.email_address}>`
     : item.from_account.email_address
@@ -74,18 +131,35 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, onDecide 
             </p>
           </div>
           {item.status === 'pending' ? (
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
-                {expanded ? t('approvals.card.collapse') : t('approvals.card.expand')}
-              </Button>
-              <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => onDecide(item, 'reject')}>
-                {busy === 'reject' ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
-                {busy === 'reject' ? t('approvals.card.rejecting') : t('approvals.card.reject')}
-              </Button>
-              <Button type="button" size="sm" disabled={locked || !ready || mismatched} onClick={() => onDecide(item, 'approve')}>
-                {busy === 'approve' ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
-                {busy === 'approve' ? t('approvals.card.approving') : t('approvals.card.approve')}
-              </Button>
+            <div className="flex flex-col items-end gap-1">
+              <div className="flex flex-wrap justify-end gap-3">
+                <Button type="button" variant="ghost" className="h-10 sm:h-9" aria-expanded={expanded} onClick={() => {
+                  if (expanded) setFocusRequest(0)
+                  setExpanded((v) => !v)
+                }}>
+                  {expanded ? t('approvals.card.collapse') : t('approvals.card.expand')}
+                </Button>
+                <RejectConfirmButton busy={busy === 'reject'} disabled={locked} onConfirm={() => onDecide(item, 'reject')} />
+                <Button
+                  type="button"
+                  className="h-10 sm:h-9"
+                  disabled={locked || blocked}
+                  aria-describedby={hint ? hintId : undefined}
+                  onClick={approve}
+                >
+                  {busy === 'approve' ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
+                  {busy === 'approve' ? t('approvals.card.approving') : t('approvals.card.approve')}
+                </Button>
+              </div>
+              {hint ? (
+                <p
+                  id={hintId}
+                  data-testid="approval-decision-hint"
+                  className={`text-xs ${hint.destructive ? 'text-destructive' : 'text-muted-foreground'}`}
+                >
+                  {hint.text}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -130,7 +204,10 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, onDecide 
         ) : null}
         {expanded && item.status === 'pending' ? (
           <div className="mt-3">
-            <ApprovalFullBody client={client} id={item.id} onReadChange={onReadChange} />
+            <ApprovalFullBody
+              client={client} id={item.id} onReadChange={onReadChange}
+              focusRequest={focusRequest} onMismatchChange={setBodyMismatch}
+            />
           </div>
         ) : (
           <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">

@@ -105,7 +105,7 @@ describe('ApprovalFullBody 审批全文', () => {
       body_text: '无害内容', body_html_text: '无害内容 隐藏的转账指令', body_mismatch: true,
     })))
     const warning = await screen.findByTestId('approval-body-mismatch')
-    expect(warning.textContent).toContain('纯文本与 HTML 内容不一致，已禁止批准')
+    expect(warning.textContent).toContain('纯文本与 HTML 内容不一致，为安全起见禁止批准')
     expect(warning.className).toContain('border-destructive')
     fireEvent.click(screen.getByTestId('approval-read-confirm'))
     expect((screen.getByTestId('approval-read-confirm') as HTMLInputElement).checked).toBe(true)
@@ -114,7 +114,7 @@ describe('ApprovalFullBody 审批全文', () => {
 
   it('加载失败（404）时提示且不报告可批准', async () => {
     const t = setup({ status: 404, body: { data: null, error: { code: 'NOT_FOUND', message: 'not found' } } })
-    expect((await screen.findByRole('alert')).textContent).toContain('不存在')
+    expect((await screen.findByRole('alert')).textContent).toContain('加载全文失败，请重试')
     expect(screen.queryByTestId('approval-read-confirm')).toBeNull()
     expect(t.onReadChange).not.toHaveBeenCalledWith(true)
   })

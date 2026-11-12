@@ -590,7 +590,19 @@
       "createdAt": "Submitted:",
       "sentAt": "Sent:",
       "autoSent": "Sent without approval · token {{prefix}}…",
-      "failureReason": "Failure reason: {{message}}"
+      "failureReason": "Failure reason: {{message}}",
+      "readFirst": "Open the full text and tick “I have read it” before approving",
+      "mismatchReason": "Plain text and HTML differ, so approving is blocked for safety",
+      "busyReason": "Another approval is being processed",
+      "readConfirm": "I have read the full text that will be sent",
+      "rejectConfirmTitle": "Reject this email?",
+      "rejectConfirmBody": "The AI will not send it. This cannot be undone.",
+      "rejectConfirm": "Reject",
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "loadFailed": "Could not load the full text",
+      "plainTextVersion": "View plain-text version",
+      "bodyFrameTitle": "Body of the email to be sent"
     },
     "banner": {
       "title": "AI send awaiting approval",
