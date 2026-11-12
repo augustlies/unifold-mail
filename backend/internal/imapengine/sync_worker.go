@@ -118,6 +118,7 @@ func (w *SyncWorker) discoverFolders(ctx context.Context, userID, accountID stri
 		folders = append(folders, repository.NewFolder{
 			RemoteName: info.RemoteName, DisplayName: info.DisplayName,
 			Role: info.Role, SyncEnabled: info.SyncEnabled,
+			DemotedFrom: info.DemotedFrom,
 		})
 	}
 	return w.repo.UpsertFolders(ctx, userID, accountID, folders)

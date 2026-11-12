@@ -34,6 +34,7 @@ type NewFolder struct {
 	DisplayName string
 	Role        string
 	SyncEnabled bool
+	DemotedFrom string
 }
 
 const folderColumns = `id, user_id, account_id, remote_name, display_name, role,
@@ -71,6 +72,7 @@ func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string
 		}
 		displayName := defaultString(strings.TrimSpace(folder.DisplayName), remoteName)
 		role := defaultString(strings.TrimSpace(folder.Role), "custom")
+		demotedFrom := strings.TrimSpace(folder.DemotedFrom)
 		// The sync flag is only written on insert: a rediscovery run must not
 		// overrule a user who enabled a folder the classifier disabled.
 		_, err := tx.ExecContext(ctx, `
@@ -80,12 +82,15 @@ func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string
 			VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)
 			ON CONFLICT(account_id, remote_name) DO UPDATE SET
 				display_name = excluded.display_name,
-				role = CASE WHEN folders.role = 'custom' AND excluded.role != 'custom'
-					THEN excluded.role ELSE folders.role END,
+				role = CASE
+					WHEN ? != '' AND folders.role = ? THEN 'custom'
+					WHEN folders.role = 'custom' AND excluded.role != 'custom' THEN excluded.role
+					ELSE folders.role
+				END,
 				updated_at = excluded.updated_at
 			WHERE folders.user_id = excluded.user_id`,
 			newID(), userID, accountID, remoteName, displayName, role,
-			boolToInt(folder.SyncEnabled), now, now)
+			boolToInt(folder.SyncEnabled), now, now, demotedFrom, demotedFrom)
 		if err != nil {
 			return nil, fmt.Errorf("repository: upsert folder %s: %w", remoteName, err)
 		}
