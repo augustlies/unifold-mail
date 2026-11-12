@@ -627,6 +627,13 @@
     }
   },
   "audit": {
+    "actorHuman": "Human",
+    "actorAgent": "AI token",
+    "actorSystem": "System",
+    "actorId": "Actor ID",
+    "details": "Show details",
+    "hideDetails": "Hide details",
+    "denied": "Blocked",
     "page": {
       "title": "Security audit log",
       "subtitle": "Sign-ins, master key backup confirmations and every AI token call are recorded here. Parameter summaries are redacted by the server and never include token secrets or mail bodies.",

@@ -627,6 +627,13 @@
     }
   },
   "audit": {
+    "actorHuman": "人类",
+    "actorAgent": "AI 令牌",
+    "actorSystem": "系统",
+    "actorId": "执行者 ID",
+    "details": "展开详情",
+    "hideDetails": "收起详情",
+    "denied": "已拦截",
     "page": {
       "title": "安全审计日志",
       "subtitle": "登录、主密钥备份确认与 AI 令牌的每一次调用都记录在这里；参数摘要已由服务端脱敏，不含令牌明文与邮件正文。",

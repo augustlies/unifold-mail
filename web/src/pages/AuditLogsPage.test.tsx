@@ -84,30 +84,29 @@ afterEach(() => {
 })
 
 describe('AuditLogsPage 审计日志列表', () => {
-  it('渲染时间、执行者类型、令牌标识、动作、目标、IP 与脱敏摘要', async () => {
-    renderPage(fakeClient([[agentEntry()]]))
+  it('渲染时间、执行者类型、令牌标识、动作与展开详情', async () => {
+    renderPage(fakeClient([[agentEntry({ actor_name: '收件箱助手' })]]))
 
-    const row = (await screen.findByTestId('audit-row')) as HTMLElement
-    expect(within(row).getByTestId('audit-actor').textContent).toBe('AI 令牌')
-    expect(within(row).getByText('搜索邮件')).toBeTruthy()
-    // 动作名同时出现在中文说明旁与目标 ID 里，故用 getAllByText 断言两处都在。
-    expect(within(row).getAllByText('search_emails')).toHaveLength(2)
-    expect(within(row).getByText('收件箱助手')).toBeTruthy()
-    expect(within(row).getByText('gy_pat_ab12c…')).toBeTruthy()
-    expect(within(row).getByText('mcp')).toBeTruthy()
-    expect(within(row).getByText('203.0.113.7')).toBeTruthy()
-    expect(within(row).getByText(new Date(T2).toLocaleString('zh-CN', { hour12: false }))).toBeTruthy()
+    const card = (await screen.findByTestId('audit-row')) as HTMLElement
+    expect(within(card).getByTestId('audit-actor').textContent).toBe('AI 令牌 · 收件箱助手')
+    expect(within(card).getByText('搜索邮件')).toBeTruthy()
+    expect(within(card).getByText('search_emails')).toBeTruthy()
+    expect(within(card).getByText(new Date(T2).toLocaleString('zh-CN', { hour12: false }))).toBeTruthy()
+
+    fireEvent.click(within(card).getByText('展开详情'))
+    expect(within(card).getByText('tok-1')).toBeTruthy()
+    expect(within(card).getByText('mcp · search_emails')).toBeTruthy()
+    expect(within(card).getByText('203.0.113.7')).toBeTruthy()
   })
 
-  it('人类执行者显示用户 id，且按后端返回顺序（倒序）渲染', async () => {
-    renderPage(fakeClient([[agentEntry(), makeEntry({ id: 3, created_at: T3 })]]))
+  it('人类执行者显示用户名称，且按后端返回顺序（倒序）渲染', async () => {
+    renderPage(fakeClient([[agentEntry({ actor_name: '收件箱助手' }), makeEntry({ id: 3, actor_name: 'alice', created_at: T3 })]]))
 
     await waitFor(() => expect(rows()).toHaveLength(2))
     const first = row(0)
     const second = row(1)
-    expect(within(first).getByTestId('audit-actor').textContent).toBe('AI 令牌')
-    expect(within(second).getByTestId('audit-actor').textContent).toBe('人类')
-    expect(within(second).getByText('u1')).toBeTruthy()
+    expect(within(first).getByTestId('audit-actor').textContent).toBe('AI 令牌 · 收件箱助手')
+    expect(within(second).getByTestId('audit-actor').textContent).toBe('人类 · alice')
     expect(within(second).getByText('登录')).toBeTruthy()
   })
 
@@ -115,16 +114,16 @@ describe('AuditLogsPage 审计日志列表', () => {
     const long = JSON.stringify({ note: 'x'.repeat(AUDIT_DETAIL_MAX_CHARS + 50) })
     renderPage(fakeClient([[makeEntry({ detail_json: long })]]))
 
-    const row = (await screen.findByTestId('audit-row')) as HTMLElement
-    expect(within(row).queryByTestId('audit-detail')).toBeNull()
-    fireEvent.click(within(row).getByText('展开参数摘要'))
+    const card = (await screen.findByTestId('audit-row')) as HTMLElement
+    expect(within(card).queryByTestId('audit-detail')).toBeNull()
+    fireEvent.click(within(card).getByText('展开详情'))
 
-    const detail = within(row).getByTestId('audit-detail')
+    const detail = within(card).getByTestId('audit-detail')
     expect(detail.textContent?.startsWith('{\n  "note": "xxx')).toBe(true)
     expect(detail.textContent?.endsWith('…')).toBe(true)
     expect(detail.textContent?.length).toBeLessThanOrEqual(AUDIT_DETAIL_MAX_CHARS + 1)
-    fireEvent.click(within(row).getByText('收起参数摘要'))
-    expect(within(row).queryByTestId('audit-detail')).toBeNull()
+    fireEvent.click(within(card).getByText('收起详情'))
+    expect(within(card).queryByTestId('audit-detail')).toBeNull()
   })
 
   it('「加载更多」按 offset 拼接下一页', async () => {
@@ -147,22 +146,34 @@ describe('AuditLogsPage 审计日志列表', () => {
     expect(screen.queryByText('加载更多')).toBeNull()
   })
 
-  it('按执行者类型与动作关键词在前端过滤', async () => {
-    renderPage(fakeClient([[agentEntry(), makeEntry({ id: 3, action: 'auth.logout', created_at: T3 })]]))
+  it('按执行者类型前端过滤，按动作关键词调用后端 action 参数分页', async () => {
+    const client = fakeClient([
+      [agentEntry(), makeEntry({ id: 3, action: 'auth.logout', created_at: T3 })],
+      [makeEntry({ id: 4, action: 'auth.logout', created_at: T3 })],
+      [],
+    ])
+    renderPage(client)
 
     await waitFor(() => expect(rows()).toHaveLength(2))
     fireEvent.click(screen.getByRole('tab', { name: 'AI 令牌' }))
     expect(rows()).toHaveLength(1)
-    expect(within(row()).getAllByText('search_emails')).toHaveLength(2)
+    expect(within(row()).getByText('search_emails')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('tab', { name: '全部' }))
     fireEvent.change(screen.getByLabelText('按动作关键词筛选'), { target: { value: 'logout' } })
-    expect(rows()).toHaveLength(1)
+    await waitFor(() =>
+      expect(client.listAuditLogs).toHaveBeenCalledWith({
+        limit: AUDIT_PAGE_SIZE,
+        offset: undefined,
+        action: 'logout',
+      }),
+    )
+    await waitFor(() => expect(rows()).toHaveLength(1))
     expect(within(row()).getByText('退出登录')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('按动作关键词筛选'), { target: { value: '不存在' } })
+    expect(await screen.findByText('没有符合当前筛选条件的记录。')).toBeTruthy()
     expect(rows()).toHaveLength(0)
-    expect(screen.getByText('没有符合当前筛选条件的记录。')).toBeTruthy()
   })
 
   it('空态提示', async () => {
@@ -201,8 +212,8 @@ describe('AuditLogsPage 审计日志列表', () => {
       ]),
     )
 
-    const row = (await screen.findByTestId('audit-row')) as HTMLElement
-    fireEvent.click(within(row).getByText('展开参数摘要'))
+    const card = (await screen.findByTestId('audit-row')) as HTMLElement
+    fireEvent.click(within(card).getByText('展开详情'))
     const text = document.body.textContent ?? ''
     expect(text).not.toContain(plaintext)
     expect(text).not.toContain(body)
