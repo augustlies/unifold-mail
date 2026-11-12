@@ -47,7 +47,8 @@ func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *re
 
 // attachSnippets fills the plain-text preview of every fetched message. The
 // fetch is best effort: a failure leaves the snippet empty instead of failing
-// the sync, because the preview is a convenience, not the message.
+// the sync, because the preview is a convenience, not the message. A message
+// without a text/plain part is previewed from its HTML part.
 func (w *SyncWorker) attachSnippets(client *imapclient.Client, buffers []*imapclient.FetchMessageBuffer) {
 	parts := make(map[imap.UID]BodyPart, len(buffers))
 	uids := make([]imap.UID, 0, len(buffers))
@@ -55,7 +56,7 @@ func (w *SyncWorker) attachSnippets(client *imapclient.Client, buffers []*imapcl
 		if buf == nil || buf.UID == 0 {
 			continue
 		}
-		part, ok := plainTextPart(buf.BodyStructure)
+		part, ok := snippetPart(buf.BodyStructure)
 		if !ok {
 			continue
 		}

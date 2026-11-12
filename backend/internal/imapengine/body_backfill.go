@@ -61,7 +61,7 @@ func (w *SyncWorker) fetchTextParts(client *imapclient.Client, uid imap.UID, bs 
 		}
 		plain = text
 	}
-	return plain, html, nil
+	return derivePlainText(plain, html), html, nil
 }
 
 // sleepContext waits for d and reports false when ctx was cancelled first.

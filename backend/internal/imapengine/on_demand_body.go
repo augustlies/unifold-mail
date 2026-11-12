@@ -215,7 +215,7 @@ func fetchMessageText(client *imapclient.Client, uid imap.UID, bs imap.BodyStruc
 		}
 		plain = text
 	}
-	return plain, html, nil
+	return derivePlainText(plain, html), html, nil
 }
 
 // folderByID finds one folder of an account by its local id.

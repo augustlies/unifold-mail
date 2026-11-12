@@ -26,6 +26,10 @@ func bodyStructureOf(msg Message) string {
 	if len(msg.Attachments) > 0 {
 		return attachmentBodyStructure(msg)
 	}
+	if html, ok := htmlOnlyBody(msg); ok {
+		return `("TEXT" "HTML" ("CHARSET" "UTF-8") NIL NIL "7BIT" ` +
+			strconv.Itoa(len(html)) + ` 1 NIL NIL NIL NIL)`
+	}
 	raw := strings.ToLower(string(msg.Raw))
 	if !strings.Contains(raw, "multipart/mixed") {
 		return `("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" ` +
@@ -167,7 +171,31 @@ func sectionBody(msg Message, section string) string {
 	if body, ok := attachmentSection(msg, section); ok {
 		return body
 	}
+	if html, ok := htmlOnlyBody(msg); ok && strings.TrimSpace(section) == "1" {
+		return html
+	}
 	return gbkText("增值税电子普通发票通知 价税合计 人民币壹佰元整")
+}
+
+// htmlOnlyBody returns the HTML body of a message whose Content-Type is
+// text/html and which carries no attachments: the bytes after the blank line of
+// Raw. Such a message has no text/plain part at all, which is what the
+// HTML-only body tests need.
+func htmlOnlyBody(msg Message) (string, bool) {
+	if len(msg.Attachments) > 0 || msg.BodyEncoding != "" {
+		return "", false
+	}
+	if !strings.Contains(strings.ToLower(rawHeader(msg, "Content-Type")), "text/html") {
+		return "", false
+	}
+	raw := string(msg.Raw)
+	if idx := strings.Index(raw, "\r\n\r\n"); idx >= 0 {
+		return raw[idx+4:], true
+	}
+	if idx := strings.Index(raw, "\n\n"); idx >= 0 {
+		return raw[idx+2:], true
+	}
+	return "", false
 }
 
 // headerFieldsSection answers BODY[HEADER.FIELDS (...)] with exactly the
