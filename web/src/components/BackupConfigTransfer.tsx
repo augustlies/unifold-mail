@@ -3,9 +3,12 @@ import {
   type BackupPackage, type UnifoldClient,
 } from '@unifold/shared'
 import { useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { t } from '../appI18n'
-import { input, label, primary, secondary } from './AddAccountModalServerFields'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 /** 备份密码最短长度，与后端 `ERR_BACKUP_PASSWORD_TOO_SHORT` 的判定一致。 */
 export const BACKUP_PASSWORD_MIN_LENGTH = 8
@@ -77,7 +80,7 @@ function parsePackage(text: string): BackupPackage | null {
 }
 
 function Notice({ tone, children }: { tone: 'ok' | 'error'; children: string }) {
-  const style = tone === 'ok' ? 'text-emerald-700' : 'text-red-600'
+  const style = tone === 'ok' ? 'text-success' : 'text-destructive'
   return (
     <p role={tone === 'ok' ? 'status' : 'alert'} className={`mt-2 text-xs ${style}`}>
       {children}
@@ -171,15 +174,14 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-sm font-semibold text-slate-800">{t('backup.transfer.exportTitle')}</h3>
-        <p className="mt-1 text-xs text-slate-500">{t('backup.transfer.exportHint')}</p>
+      <section className="rounded-md border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">{t('backup.transfer.exportTitle')}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t('backup.transfer.exportHint')}</p>
         <form className="mt-4 space-y-3" onSubmit={onExport}>
-          <div>
-            <label className={label} htmlFor="backup-current-password">{t('backup.transfer.currentPassword')}</label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="backup-current-password">{t('backup.transfer.currentPassword')}</Label>
+            <Input
               id="backup-current-password"
-              className={input}
               type="password"
               autoComplete="current-password"
               value={currentPassword}
@@ -187,11 +189,10 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
               onChange={(e) => setCurrentPassword(e.target.value)}
             />
           </div>
-          <div>
-            <label className={label} htmlFor="backup-password">{t('backup.transfer.backupPassword')}</label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="backup-password">{t('backup.transfer.backupPassword')}</Label>
+            <Input
               id="backup-password"
-              className={input}
               type="password"
               autoComplete="new-password"
               value={backupPassword}
@@ -204,11 +205,10 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
               </Notice>
             )}
           </div>
-          <div>
-            <label className={label} htmlFor="backup-password-confirm">{t('backup.transfer.confirmPassword')}</label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="backup-password-confirm">{t('backup.transfer.confirmPassword')}</Label>
+            <Input
               id="backup-password-confirm"
-              className={input}
               type="password"
               autoComplete="new-password"
               value={confirmPassword}
@@ -217,35 +217,35 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
             />
             {mismatch && <Notice tone="error">{t('backup.transfer.passwordMismatch')}</Notice>}
           </div>
-          <button type="submit" className={primary} disabled={exportBlocked}>
+          <Button type="submit" disabled={exportBlocked}>
+            {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {exporting ? t('backup.transfer.exporting') : t('backup.transfer.export')}
-          </button>
+          </Button>
           {exportError && <Notice tone="error">{exportError}</Notice>}
           {exportNotice && <Notice tone="ok">{exportNotice}</Notice>}
         </form>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-sm font-semibold text-slate-800">{t('backup.transfer.importTitle')}</h3>
-        <p className="mt-1 text-xs text-slate-500">{t('backup.transfer.importHint')}</p>
+      <section className="rounded-md border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold text-foreground">{t('backup.transfer.importTitle')}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{t('backup.transfer.importHint')}</p>
         <form className="mt-4 space-y-3" onSubmit={onImport}>
-          <div>
-            <label className={label} htmlFor="backup-file">{t('backup.transfer.file')}</label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="backup-file">{t('backup.transfer.file')}</Label>
+            <Input
               id="backup-file"
               ref={fileInput}
-              className={input}
               type="file"
               accept={BACKUP_FILE_ACCEPT}
               disabled={importing}
               onChange={onPickFile}
+              className="cursor-pointer file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground"
             />
           </div>
-          <div>
-            <label className={label} htmlFor="backup-import-password">{t('backup.transfer.importPassword')}</label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="backup-import-password">{t('backup.transfer.importPassword')}</Label>
+            <Input
               id="backup-import-password"
-              className={input}
               type="password"
               autoComplete="off"
               value={importPassword}
@@ -253,9 +253,10 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
               onChange={(e) => setImportPassword(e.target.value)}
             />
           </div>
-          <button type="submit" className={secondary} disabled={importBlocked}>
+          <Button type="submit" variant="outline" disabled={importBlocked}>
+            {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {importing ? t('backup.transfer.importing') : t('backup.transfer.import')}
-          </button>
+          </Button>
           {importError && <Notice tone="error">{importError}</Notice>}
           {importResult && (
             <Notice tone="ok">
