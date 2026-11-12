@@ -263,6 +263,42 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '502': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/oauth2/providers:
+    get:
+      tags: [accounts]
+      operationId: listOAuth2Providers
+      summary: 已启用的 OAuth2 一键授权服务商（未配置客户端 ID 或 UNIFOLD_PUBLIC_URL 的不列出）
+      responses:
+        '200': {description: 已启用的服务商, content: {application/json: {schema: {$ref: '#/components/schemas/OAuth2ProviderListEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/accounts/oauth2/authorize:
+    post:
+      tags: [accounts]
+      operationId: startOAuth2Authorize
+      summary: 发起 OAuth2 授权（PKCE S256 + 一次性 state，10 分钟有效），返回服务商授权页地址
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OAuth2AuthorizeRequest'}}}}
+      responses:
+        '200': {description: 授权页地址, content: {application/json: {schema: {$ref: '#/components/schemas/OAuth2AuthorizeEnvelope'}}}}
+        '400': {description: '服务商未启用（ERR_OAUTH2_PROVIDER_DISABLED）或邮箱无效（INVALID_EMAIL）', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '429': {description: '待完成授权已达 200 条上限（ERR_OAUTH2_TOO_MANY_PENDING）或限流', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/accounts/oauth2/callback:
+    get:
+      tags: [accounts]
+      operationId: oauth2Callback
+      summary: 服务商授权回跳（公开路由，身份只由 state 决定）；换取令牌后信封加密入库并 302 回账号页
+      security: []
+      parameters:
+        - {name: state, in: query, required: true, description: authorize 下发的一次性 state, schema: {type: string}}
+        - {name: code, in: query, required: false, description: 服务商下发的授权码（不写日志）, schema: {type: string}}
+      responses:
+        '302':
+          description: '成功跳 /?view=accounts&oauth2=success&account=<id>；state 不存在/过期/已用跳 /?view=accounts&oauth2=error&reason=state；换令牌失败 reason=exchange；入库失败 reason=store'
+          headers:
+            Location: {description: 回跳地址, schema: {type: string}}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/accounts/test:
     post:
       tags: [accounts]
@@ -694,6 +730,11 @@ components:
     HealthPayload: {type: object, required: [status], properties: {status: {type: string, const: ok, description: 匿名探针只回存活状态，不含内存、日志模式与主密钥备份状态}}}
     SystemStatusPayload: {type: object, required: [status, database, alloc_mb, sys_mb, master_key_unbacked_up], properties: {status: {type: string, const: ok}, database: {type: object, required: [status, journal_mode], properties: {status: {type: string, const: ok}, journal_mode: {type: string, description: 'SQLite journal_mode，正常为 wal'}}}, alloc_mb: {type: number, description: Go runtime Alloc（MB）}, sys_mb: {type: number, description: Go runtime Sys（MB）}, master_key_unbacked_up: {type: boolean, description: true 时前端必须展示红色备份横幅}}}
     AckBackupPayload: {type: object, required: [acknowledged, master_key_unbacked_up], properties: {acknowledged: {const: true}, master_key_unbacked_up: {type: boolean}}}
+    OAuth2ProviderListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/OAuth2ProviderList'}, error: {type: "null"}}}
+    OAuth2AuthorizeEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/OAuth2AuthorizeResponse'}, error: {type: "null"}}}
+    OAuth2ProviderList: {type: object, required: [providers], additionalProperties: false, properties: {providers: {type: array, items: {type: string, enum: [google, microsoft]}, description: 只列已启用的服务商，顺序 google、microsoft}}}
+    OAuth2AuthorizeRequest: {type: object, required: [provider, email_address], additionalProperties: false, properties: {provider: {type: string, enum: [google, microsoft]}, email_address: {type: string, format: email, description: 作为 login_hint 传给服务商，也是入库邮箱地址与 IMAP/SMTP 用户名}, display_name: {type: string}}}
+    OAuth2AuthorizeResponse: {type: object, required: [authorize_url], additionalProperties: false, properties: {authorize_url: {type: string, format: uri, description: 带 state、code_challenge(S256)、access_type=offline、login_hint 的服务商授权页地址}}}
     AutodiscoverRequest: {type: object, required: [email_address], additionalProperties: false, properties: {email_address: {type: string, format: email}}}
     ServerInput: {type: object, required: [host], properties: {host: {type: string}, port: {type: integer, minimum: 0, maximum: 65535}, security: {type: string, enum: [tls, starttls, none]}, username: {type: string}}}
     ServerPatch: {type: object, properties: {host: {type: string}, port: {type: integer, minimum: 0, maximum: 65535}, security: {type: string, enum: [tls, starttls, none]}, username: {type: string}}}

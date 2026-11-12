@@ -92,6 +92,10 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	}
 	backupHandler.RegisterProtected(mux)
 	handlers.NewPreferencesHandler(opts.Repo, authn).RegisterProtected(mux) // GET/PATCH /api/v1/preferences
+	oauth2Handler := handlers.NewOAuth2Handler(opts.Repo, opts.KEK, authn, opts.OAuth2)
+	oauth2Handler.OnAccountChanged = runtime.InvalidateAccount
+	oauth2Handler.RegisterPublic(mux) // GET /api/v1/accounts/oauth2/callback (identity from state)
+	oauth2Handler.RegisterProtected(mux)
 
 	app := &appRoutes{
 		Repo:           opts.Repo,
