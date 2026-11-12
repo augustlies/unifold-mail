@@ -37,11 +37,21 @@ func TestUpdateApprovalStatusPendingToApprovedSent(t *testing.T) {
 	if loaded.ReviewedAt == 0 {
 		t.Fatal("reviewed_at not stamped on a human approval")
 	}
-	if loaded.SentAt == 0 {
-		t.Fatal("sent_at not stamped on a sent approval")
+	if loaded.SentAt != 0 {
+		t.Fatalf("sent_at = %d before MarkApprovalSent, want 0", loaded.SentAt)
 	}
 	if loaded.ErrorMessage != "" {
 		t.Fatalf("error_message = %q, want empty", loaded.ErrorMessage)
+	}
+	if err := repo.MarkApprovalSent(ctx, alice.ID, approval.ID, loaded.ReviewedAt+10); err != nil {
+		t.Fatalf("MarkApprovalSent: %v", err)
+	}
+	loaded, err = repo.GetApproval(ctx, alice.ID, approval.ID)
+	if err != nil {
+		t.Fatalf("GetApproval after MarkApprovalSent: %v", err)
+	}
+	if loaded.SentAt != loaded.ReviewedAt+10 {
+		t.Fatalf("sent_at = %d, want %d", loaded.SentAt, loaded.ReviewedAt+10)
 	}
 }
 
@@ -72,7 +82,7 @@ func TestUpdateApprovalStatusSecondTransitionIsNoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetApproval: %v", err)
 	}
-	if loaded.Status != ApprovalStatusApprovedSent || loaded.SentAt == 0 {
+	if loaded.Status != ApprovalStatusApprovedSent || loaded.SentAt != 0 {
 		t.Fatalf("approval mutated by the losing racer: %+v", loaded)
 	}
 }

@@ -578,7 +578,7 @@
       "emptyPendingTitle": "No pending send requests",
       "emptyPendingHint": "When an AI assistant submits a message, it waits here for your approval.",
       "emptyFiltered": "No send records match this filter",
-      "approved": "Approved. The message is being sent.",
+      "approved": "Approved. Sending in the background; this updates automatically.",
       "rejected": "Rejected.",
       "errorBodyMismatch": "The plain text and HTML versions differ, so approval is blocked."
     },

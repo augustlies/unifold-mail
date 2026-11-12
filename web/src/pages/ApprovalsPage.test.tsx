@@ -143,7 +143,7 @@ describe('ApprovalsPage 待确认队列', () => {
     await readFullBody(card)
     fireEvent.click(within(card).getByRole('button', { name: '批准' }))
 
-    expect(await screen.findByText('已批准，邮件正在发送。')).toBeTruthy()
+    expect(await screen.findByText('已批准，正在后台发送，结果会自动更新。')).toBeTruthy()
     await waitFor(() => expect(cards()).toHaveLength(0))
     expect(server.calls).toEqual([LIST, DETAIL, APPROVE, LIST])
   })
@@ -281,7 +281,7 @@ describe('ApprovalsPage 待确认队列', () => {
     fireEvent.click(otherApprove)
 
     release?.()
-    expect(await screen.findByText('已批准，邮件正在发送。')).toBeTruthy()
+    expect(await screen.findByText('已批准，正在后台发送，结果会自动更新。')).toBeTruthy()
     await waitFor(() => expect(cards()).toHaveLength(1))
     expect(server.calls.filter((c) => c.startsWith('POST'))).toEqual([APPROVE])
   })

@@ -224,7 +224,7 @@ describe('ApprovalsPage 发信记录筛选与分页', () => {
     fireEvent.click(await within(target).findByTestId('approval-read-confirm'))
     await waitFor(() => expect((within(target).getByRole('button', { name: '批准' }) as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(within(target).getByRole('button', { name: '批准' }))
-    expect(await screen.findByText('已批准，邮件正在发送。')).toBeTruthy()
+    expect(await screen.findByText('已批准，正在后台发送，结果会自动更新。')).toBeTruthy()
     await waitFor(() =>
       expect(within(cards()[0] as HTMLElement).getByTestId('approval-status').textContent).toBe('已批准发出'),
     )

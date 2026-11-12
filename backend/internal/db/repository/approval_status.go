@@ -40,9 +40,10 @@ func CanTransitionApproval(from, to string) bool {
 // avoids a duplicate send. A false result is not an error — it only means the
 // approval was already decided (or never existed for this user).
 //
-// A human decision (approved_sent / rejected) stamps reviewed_at; a real send
-// (approved_sent / auto_sent) stamps sent_at; failed requires errMsg, which is
-// stored in error_message. Illegal transitions are ErrInvalidArgument.
+// A human decision (approved_sent / rejected) stamps reviewed_at; an auto_sent
+// stamps sent_at immediately, while approved_sent waits for MarkApprovalSent
+// after SMTP succeeds. failed requires errMsg, which is stored in error_message.
+// Illegal transitions are ErrInvalidArgument.
 func (r *Repository) UpdateApprovalStatus(ctx context.Context, userID, id, fromStatus, toStatus, errMsg string) (bool, error) {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(id) == "" {
 		return false, fmt.Errorf("%w: user id and approval id are required", ErrInvalidArgument)
@@ -66,7 +67,7 @@ func (r *Repository) UpdateApprovalStatus(ctx context.Context, userID, id, fromS
 		query += `, reviewed_at = ?`
 		args = append(args, now)
 	}
-	if to == ApprovalStatusApprovedSent || to == ApprovalStatusAutoSent {
+	if to == ApprovalStatusAutoSent {
 		query += `, sent_at = ?`
 		args = append(args, now)
 	}
@@ -85,4 +86,19 @@ func (r *Repository) UpdateApprovalStatus(ctx context.Context, userID, id, fromS
 		return false, fmt.Errorf("repository: update approval status: %w", err)
 	}
 	return affected > 0, nil
+}
+
+// MarkApprovalSent stamps sent_at on an approved_sent approval after SMTP
+// delivery actually succeeded.
+func (r *Repository) MarkApprovalSent(ctx context.Context, userID, id string, sentAt int64) error {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(id) == "" || sentAt <= 0 {
+		return fmt.Errorf("%w: user id, approval id, and positive sent_at are required", ErrInvalidArgument)
+	}
+	result, err := r.db.ExecContext(ctx,
+		`UPDATE outbound_approvals SET sent_at = ? WHERE id = ? AND user_id = ? AND status = ?`,
+		sentAt, id, userID, ApprovalStatusApprovedSent)
+	if err != nil {
+		return fmt.Errorf("repository: mark approval sent: %w", err)
+	}
+	return requireAffected(result, "approval")
 }

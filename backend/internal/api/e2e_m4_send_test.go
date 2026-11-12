@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
@@ -107,10 +108,17 @@ func TestMilestone4SendApproval(t *testing.T) {
 		t.Fatalf("SMTP accepted %d messages after the refused self-approval, want 0", got)
 	}
 
-	// 3. The human approves: the mail leaves through SMTP once.
-	approved := env.data(env.call(http.MethodPost, approvePath, nil, nil), http.StatusOK)
+	// 3. The human approves: 202 is returned immediately, then SMTP delivers in the background.
+	approved := env.data(env.call(http.MethodPost, approvePath, nil, nil), http.StatusAccepted)
 	if approved["status"] != repository.ApprovalStatusApprovedSent {
 		t.Fatalf("approve response = %v", approved)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if env.gmail.SentCount() >= 1 && m4AssertApproval(t, env, approvalID, repository.ApprovalStatusApprovedSent) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 	if !m4AssertApproval(t, env, approvalID, repository.ApprovalStatusApprovedSent) {
 		t.Fatalf("approved approval %s lacks reviewed_at or sent_at", approvalID)

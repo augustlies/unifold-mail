@@ -578,7 +578,7 @@
       "emptyPendingTitle": "没有待确认的发信请求",
       "emptyPendingHint": "AI 助手提交发信后，会在这里等你确认。",
       "emptyFiltered": "暂无符合条件的发信记录",
-      "approved": "已批准，邮件正在发送。",
+      "approved": "已批准，正在后台发送，结果会自动更新。",
       "rejected": "已驳回。",
       "errorBodyMismatch": "纯文本与 HTML 内容不一致，已禁止批准。"
     },
