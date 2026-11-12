@@ -101,7 +101,8 @@
     "ack": "我已妥善备份",
     "acking": "正在确认…",
     "ackNeedLogin": "请先登录管理员账号，再确认已备份。",
-    "ackFailed": "确认失败，请稍后重试。"
+    "ackFailed": "确认失败，请稍后重试。",
+    "queueCount": "共 {{count}} 条待确认"
   },
   "nav": {
     "inbox": "收件箱",
@@ -109,7 +110,10 @@
     "pendingCount": "{{count}} 条待审批",
     "accounts": "邮箱账号",
     "security": "设置",
-    "mainNav": "主导航"
+    "mainNav": "主导航",
+    "userMenu": "账户菜单",
+    "signOut": "退出登录",
+    "settings": "设置"
   },
   "language": {
     "label": "界面语言",

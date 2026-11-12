@@ -175,13 +175,13 @@ describe('ApprovalToastBanner', () => {
     expect(screen.queryByTestId('approval-toast-count')).toBeNull()
     t.emit(pendingEvent('apr-2', '第二封'))
     t.emit(pendingEvent('apr-3', '第三封'))
-    expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 3 条待处理')
+    expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 3 条待确认')
     confirmReject()
-    await waitFor(() => expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待处理'))
+    await waitFor(() => expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待确认'))
     expect(screen.getByTestId('approval-toast').textContent).toContain('《第二封》')
     // 已处理的 apr-1 再次到达也不会复活。
     t.emit(pendingEvent('apr-1'))
-    expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待处理')
+    expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待确认')
   })
 
   it('（重）连上后补拉 pending 列表补齐错过的横幅，且与已有横幅去重', async () => {
@@ -192,11 +192,11 @@ describe('ApprovalToastBanner', () => {
     })
     t.emit(pendingEvent('apr-1'))
     await t.open()
-    await waitFor(() => expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待处理'))
-    expect(screen.getByTestId('approval-toast').textContent).toContain('《周报》')
+    await waitFor(() => expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待确认'))
+    expect(screen.getByTestId('approval-toast').textContent).toContain('《断线期间的请求》')
     await t.open()
     await waitFor(() => expect(t.calls.filter((c) => c === PENDING)).toHaveLength(2))
-    expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待处理')
+    expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待确认')
   })
 
   it('补拉失败不打扰用户', async () => {
@@ -228,5 +228,28 @@ describe('ApprovalToastBanner', () => {
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
     await act(async () => { vi.advanceTimersByTime(5000) })
     expect(t.view.container.innerHTML).toBe('')
+  })
+
+  it('两条待审批时按 created_at 先显示较早那条，且 hidden 为 true 时不弹出', async () => {
+    const t = setup({
+      [PENDING]: [ok({
+        approvals: [
+          listItem({ id: 'apr-new', subject: '较晚的请求', created_at: 2000 }),
+          listItem({ id: 'apr-old', subject: '较早的请求', created_at: 1000 }),
+        ],
+      })],
+    })
+    await t.open()
+    const toast = await screen.findByTestId('approval-toast')
+    expect(toast.textContent).toContain('较早的请求')
+    expect(screen.getByTestId('approval-toast-count').textContent).toBe('共 2 条待确认')
+
+    t.view.unmount()
+    const hiddenView = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApprovalToastBanner client={new UnifoldClient({ baseUrl: '' })} hidden />
+      </QueryClientProvider>,
+    )
+    expect(hiddenView.container.innerHTML).toBe('')
   })
 })

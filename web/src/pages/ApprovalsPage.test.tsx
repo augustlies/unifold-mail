@@ -301,4 +301,18 @@ describe('ApprovalsPage 待确认队列', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
     expect(new URLSearchParams(window.location.search).has('approval')).toBe(false)
   })
+
+  it('切换筛选后大标题随筛选变化，且空状态无重复的「全部」按钮', async () => {
+    const server = fakeServer({
+      [LIST]: [ok({ approvals: [] }), ok({ approvals: [] })],
+    })
+    renderPage(server.client)
+
+    expect(screen.getByRole('heading', { name: '待确认' })).toBeTruthy()
+    const empty = await screen.findByTestId('approvals-empty')
+    expect(within(empty).queryByRole('button', { name: '全部' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: '已驳回' }))
+    expect(screen.getByRole('heading', { name: '已驳回' })).toBeTruthy()
+  })
 })
