@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"strings"
 )
 
@@ -19,16 +20,17 @@ type movedPlaceholder struct {
 // new arrival (UID >= minArrivalUID). It resolves the messages that were moved
 // into the folder locally but got no COPYUID (server without UIDPLUS):
 //
-//   - A placeholder whose move is still queued with its source UID stays: the
-//     server has not moved it yet.
+//   - A placeholder whose move is still queued with its source UID (pending,
+//     failed or dead) stays: the server may not have moved it.
 //   - Otherwise, when exactly one placeholder and exactly one arrival share a
 //     non-empty Message-ID, the placeholder takes the arrival's UID (keeping
 //     its local id and body) and the duplicate arrival row is removed. Queued
 //     actions addressing the placeholder are rewritten to the real UID.
 //   - Any other settled placeholder (no Message-ID, or an ambiguous one) is
-//     dropped together with its queued actions. The server copy is already
-//     stored under its real UID, so nothing is shown twice and no action ever
-//     guesses a UID that may belong to another message.
+//     dropped. The server copy is already stored under its real UID, so
+//     nothing is shown twice and no action ever guesses a UID that may belong
+//     to another message; actions queued on it are kept as 'dead' and logged
+//     (dropPlaceholder).
 func (r *Repository) SettleMovedPlaceholders(ctx context.Context, userID, folderID string, minArrivalUID int64) error {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(folderID) == "" {
 		return fmt.Errorf("%w: user id and folder id are required", ErrInvalidArgument)
@@ -78,20 +80,21 @@ func (r *Repository) SettleMovedPlaceholders(ctx context.Context, userID, folder
 }
 
 // loadMovedPlaceholders lists the placeholder rows of one folder. A row is
-// settled once no ARCHIVE/TRASH/MOVE of it is still queued with a real source
-// UID, i.e. the remote move has been delivered (MarkActionDone deletes the row).
-// A 'dead' action is never claimed again, so it does not keep the placeholder
-// waiting: the move either landed before the action died (the arrival is then
-// adopted or the placeholder dropped) or it never will.
+// settled only once its move was delivered: no ARCHIVE/TRASH/MOVE of it is left
+// in the queue with a real source UID (MarkActionDone deletes the row). A move
+// that turned 'dead' never counts as delivered: MarkActionFailed puts such a
+// message back into its source folder and clears the dead row's UID
+// (rollbackDeadMove); a dead move it could not undo keeps its UID and so keeps
+// the placeholder waiting.
 func loadMovedPlaceholders(ctx context.Context, tx *sql.Tx, userID, folderID string) ([]movedPlaceholder, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT m.id, m.rowid, m.remote_uid, m.message_id, NOT EXISTS (
 			SELECT 1 FROM sync_actions a
 			WHERE a.user_id = m.user_id AND a.message_id = m.id AND a.remote_uid > 0
-			  AND a.status != ? AND a.action_type IN (?, ?, ?))
+			  AND a.action_type IN (?, ?, ?))
 		FROM messages m
 		WHERE m.user_id = ? AND m.folder_id = ? AND m.remote_uid < 0`,
-		SyncActionDead, ActionArchive, ActionTrash, ActionMove, userID, folderID)
+		ActionArchive, ActionTrash, ActionMove, userID, folderID)
 	if err != nil {
 		return nil, fmt.Errorf("repository: list moved messages: %w", err)
 	}
@@ -151,25 +154,49 @@ func adoptUniqueArrival(ctx context.Context, tx *sql.Tx, userID, folderID string
 		a.uid, a.modseq, nowMillis(), userID, p.id, p.uid); err != nil {
 		return false, fmt.Errorf("repository: adopt moved arrival: %w", err)
 	}
+	// An action on a placeholder is claimed but never sent; release the
+	// 'processing' ones so the next Worker pass replays them.
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE sync_actions SET remote_uid = ?
+		UPDATE sync_actions SET remote_uid = ?,
+			status = CASE WHEN status = ? THEN ? ELSE status END
 		WHERE user_id = ? AND message_id = ? AND remote_uid = ?`,
-		a.uid, userID, p.id, p.uid); err != nil {
+		a.uid, SyncActionProcessing, SyncActionPending, userID, p.id, p.uid); err != nil {
 		return false, fmt.Errorf("repository: adopt moved arrival: %w", err)
 	}
 	return true, nil
 }
 
-// dropPlaceholder removes a settled placeholder and every action still queued
-// for it; none of them can be addressed to a known UID any more.
+// dropPlaceholder removes a delivered placeholder that no arrival matches; the
+// server copy is stored under its real UID as a row of its own. Moves queued on
+// the placeholder are deleted (the message already left it). Any other action
+// queued on it (flags, permanent delete) can no longer be addressed: it is
+// turned 'dead' with the reason and logged, never dropped as if delivered.
+// Actions addressing the source UID are left alone.
 func dropPlaceholder(ctx context.Context, tx *sql.Tx, userID string, p movedPlaceholder) error {
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM sync_actions WHERE user_id = ? AND message_id = ?`,
-		userID, p.id); err != nil {
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM sync_actions
+		WHERE user_id = ? AND message_id = ? AND remote_uid = ? AND action_type IN (?, ?, ?)`,
+		userID, p.id, p.uid, ActionArchive, ActionTrash, ActionMove); err != nil {
 		return fmt.Errorf("repository: drop moved message actions: %w", err)
+	}
+	res, err := tx.ExecContext(ctx, `
+		UPDATE sync_actions SET status = ?, last_error = ?, updated_at = ?
+		WHERE user_id = ? AND message_id = ? AND remote_uid = ? AND status != ?`,
+		SyncActionDead, errUnmatchedMove, nowMillis(), userID, p.id, p.uid, SyncActionDead)
+	if err != nil {
+		return fmt.Errorf("repository: abandon moved message actions: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("repository: abandon moved message actions: %w", err)
+	} else if n > 0 {
+		slog.Warn("repository: moved message not matched in target folder, queued actions abandoned",
+			"message_id", p.id, "actions", n)
 	}
 	return deleteMessageRow(ctx, tx, userID, p.id, p.rowid)
 }
+
+// errUnmatchedMove is the last_error of an action abandoned by dropPlaceholder.
+const errUnmatchedMove = "moved message could not be matched in the target folder; action not delivered"
 
 // deleteMessageRow deletes one message (body and attachments follow through
 // ON DELETE CASCADE) and its contentless FTS row, so a reused rowid can never

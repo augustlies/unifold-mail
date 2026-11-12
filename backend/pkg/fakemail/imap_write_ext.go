@@ -113,6 +113,10 @@ func (c *imapConn) handleMove(tag, rest string) {
 
 // copyUIDs copies the given UIDs and answers COPYUID when UIDPLUS is on.
 func (c *imapConn) copyUIDs(tag, command string, uids []uint32, mailbox string) {
+	if c.srv.takeCopyFailure() {
+		c.reply(tag + " NO [UNAVAILABLE] " + command + " failed, try again later")
+		return
+	}
 	c.srv.rec.recordCopy()
 	srcUIDs, dstUIDs, uidValidity, ok := c.srv.boxes.copyMessages(c.selectedMailbox(), mailbox, uids)
 	if !ok {
@@ -147,6 +151,10 @@ func (c *imapConn) handleUIDMove(tag, rest string) {
 
 // moveUIDs copies the UIDs into mailbox and expunges them from the source.
 func (c *imapConn) moveUIDs(tag string, uids []uint32, mailbox string) {
+	if c.srv.takeCopyFailure() {
+		c.reply(tag + " NO [UNAVAILABLE] MOVE failed, try again later")
+		return
+	}
 	srcUIDs, dstUIDs, uidValidity, ok := c.srv.boxes.copyMessages(c.selectedMailbox(), mailbox, uids)
 	if !ok {
 		c.reply(tag + " NO [TRYCREATE] MOVE failed: no such mailbox")

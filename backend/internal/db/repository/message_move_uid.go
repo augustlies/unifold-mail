@@ -54,10 +54,14 @@ func (r *Repository) RecordMovedUID(ctx context.Context, userID, messageID, targ
 	} else if n == 0 {
 		return nil
 	}
+	// Actions on a placeholder are claimed but never sent; release the
+	// 'processing' ones so the next Worker pass replays them.
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE sync_actions SET remote_uid = ?
+		UPDATE sync_actions SET remote_uid = ?,
+			status = CASE WHEN status = ? THEN ? ELSE status END
 		WHERE user_id = ? AND message_id = ? AND remote_uid = ? AND remote_folder = ?`,
-		destUID, userID, messageID, placeholder, targetRemoteFolder); err != nil {
+		destUID, SyncActionProcessing, SyncActionPending,
+		userID, messageID, placeholder, targetRemoteFolder); err != nil {
 		return fmt.Errorf("repository: record moved uid: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

@@ -82,7 +82,9 @@ func (f *moveFixture) addRaw(mailbox, subject, header string) {
 
 // TestReviewMoveWithoutCopyUIDOrMessageIDNoDuplicate moves a message without a
 // Message-ID on a server that sends no COPYUID: the next sync must not keep it
-// twice, and actions queued on the placeholder must not stay stuck forever.
+// twice. The star queued on the placeholder can no longer be addressed; it must
+// not stay stuck forever, nor vanish as if delivered: it is kept as 'dead' with
+// the reason.
 func TestReviewMoveWithoutCopyUIDOrMessageIDNoDuplicate(t *testing.T) {
 	ctx := context.Background()
 	f := newMoveFixture(t, noCopyUID)
@@ -106,8 +108,10 @@ func TestReviewMoveWithoutCopyUIDOrMessageIDNoDuplicate(t *testing.T) {
 	f.syncFolders(t)
 	f.assertMirrors(t, archive.ID, "Archive")
 	f.assertMirrors(t, inbox.ID, "INBOX")
-	if left := f.pendingActions(t); len(left) != 0 {
-		t.Fatalf("actions left in queue: %+v", left)
+	left := f.pendingActions(t)
+	if len(left) != 1 || left[0].ActionType != repository.ActionStar ||
+		left[0].Status != repository.SyncActionDead || left[0].LastError == "" {
+		t.Fatalf("queue = %+v, want the star kept as dead with a reason", left)
 	}
 }
 

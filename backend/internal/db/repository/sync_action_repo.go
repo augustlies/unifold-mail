@@ -160,7 +160,8 @@ func (r *Repository) MarkActionDone(ctx context.Context, userID string, id int64
 // MarkActionFailed records why one action could not be delivered and puts it
 // back in the queue as 'failed' with an incremented retry_count, so the next
 // Worker pass picks it up again; the SyncActionMaxRetries-th failure marks it
-// 'dead' instead. errMsg is stored for the user-facing sync
+// 'dead' instead. A move that turns dead is undone locally in the same
+// transaction (rollbackDeadMove). errMsg is stored for the user-facing sync
 // status; callers must not put credentials in it (AGENTS.md 铁律 6).
 func (r *Repository) MarkActionFailed(ctx context.Context, userID string, id int64, errMsg string) error {
 	if strings.TrimSpace(userID) == "" || id <= 0 {
@@ -176,7 +177,12 @@ func (r *Repository) MarkActionFailed(ctx context.Context, userID string, id int
 	if err != nil {
 		return fmt.Errorf("repository: mark sync action failed: %w", err)
 	}
-	return requireAffected(res, fmt.Sprintf("sync action %d", id))
+	if err := requireAffected(res, fmt.Sprintf("sync action %d", id)); err != nil {
+		return err
+	}
+	// A move that turned dead never landed for sure: put the message back
+	// where the server still has it (sync_action_dead_move.go).
+	return r.rollbackDeadMove(ctx, userID, id)
 }
 
 // ListSyncActions returns the queued actions of one account, newest first, for
