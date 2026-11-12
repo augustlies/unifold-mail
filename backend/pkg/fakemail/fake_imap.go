@@ -219,17 +219,21 @@ func (c *imapConn) reply(line string) {
 	_ = c.w.Flush()
 }
 
-// replyLiteral sends one response whose trailing value is an IMAP literal. A
-// body section carries CRLF, which a quoted string cannot hold, so the value is
-// announced as {n} and written verbatim after the line.
-func (c *imapConn) replyLiteral(prefix, body string) {
+// replyLiterals sends one FETCH response whose BODY[...] items are IMAP
+// literals. A body section carries CRLF, which a quoted string cannot hold, so
+// each value is announced as {n} and written verbatim; a FETCH of several
+// sections carries one name and literal per section.
+func (c *imapConn) replyLiterals(prefix string, sections []bodySection) {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	if c.closed {
 		return
 	}
-	_, _ = fmt.Fprintf(c.w, "%s {%d}\r\n", prefix, len(body))
-	_, _ = c.w.WriteString(body)
+	_, _ = c.w.WriteString(prefix)
+	for _, section := range sections {
+		_, _ = fmt.Fprintf(c.w, " %s {%d}\r\n", section.name, len(section.body))
+		_, _ = c.w.WriteString(section.body)
+	}
 	_, _ = c.w.WriteString(")\r\n")
 	_ = c.w.Flush()
 }

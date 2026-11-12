@@ -56,10 +56,10 @@ func (w *SyncWorker) fetchTextParts(client *imapclient.Client, uid imap.UID, bs 
 		}
 		text := string(decodeBodySection(part, section.Bytes, BackfillBodyLimit))
 		if part.ContentType == "text/html" {
-			html = text
+			html = appendBodyPart(html, text)
 			continue
 		}
-		plain = text
+		plain = appendBodyPart(plain, text)
 	}
 	return derivePlainText(plain, html), html, nil
 }
