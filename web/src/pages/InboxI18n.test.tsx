@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Account, Folder, MessageList, MessageSummary, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '../appI18n'
@@ -137,7 +137,7 @@ describe('收件箱与收件人输入双语化', () => {
     await waitFor(() => expect(client.getThread).toHaveBeenCalledWith('thr-1'))
 
     // 客户端没有 batchAction 时，整理操作以「接口不可用」失败并展示英文提示。
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+    fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: 'Archive' }))
 
     expect(await screen.findByText('Bulk actions are unavailable')).toBeTruthy()
     expect(CJK.test(container.textContent ?? '')).toBe(false)
