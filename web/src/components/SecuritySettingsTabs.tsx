@@ -1,10 +1,11 @@
 import type { UnifoldClient } from '@unifold/shared'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '../appI18n'
 import { AgentTokensPage } from '../pages/AgentTokensPage'
 import { ApprovalsPage } from '../pages/ApprovalsPage'
 import { AuditLogsPage } from '../pages/AuditLogsPage'
 import { BackupRestorePage } from '../pages/BackupRestorePage'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 
 /** 安全中心子导航的五个面板；`totp` 面板由宿主页面通过 `totpPanel` 注入。 */
 export type SecurityTabId = 'totp' | 'tokens' | 'approvals' | 'audit' | 'backup'
@@ -56,7 +57,8 @@ export interface SecuritySettingsTabsProps {
 
 /**
  * 安全中心子导航容器：五个面板惰性渲染（切到才挂载，避免一次性发起多组请求），
- * 标签切换支持键盘左右/Home/End，并同步到 URL query。
+ * 标签切换支持键盘方向键/Home/End，并同步到 URL query。外观照 settings-desktop：
+ * 左侧 200px 竖排标签（选中 `bg-selected` + 加粗），小屏折成横排。
  */
 export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabsProps) {
   const [active, setActive] = useState<SecurityTabId>(() =>
@@ -82,12 +84,13 @@ export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabs
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+  // 方向键自己处理并 preventDefault，跳过 Radix 的 roving focus（它异步移焦点），保持同步切换。
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const index = SECURITY_TABS.findIndex((tab) => tab.id === active)
     const last = SECURITY_TABS.length - 1
     let next = index
-    if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1
-    else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = index === last ? 0 : index + 1
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = index === 0 ? last : index - 1
     else if (event.key === 'Home') next = 0
     else if (event.key === 'End') next = last
     else return
@@ -98,53 +101,58 @@ export function SecuritySettingsTabs({ client, totpPanel }: SecuritySettingsTabs
     document.getElementById(`security-tab-${target.id}`)?.focus()
   }
 
+  // forceMount + 显式 hidden：已访问的面板切走后保留在 DOM 里只隐藏，不重新请求。
   const panel = (id: SecurityTabId, content: ReactNode) => (
-    <div
+    <TabsContent
       key={id}
-      role="tabpanel"
+      value={id}
+      forceMount
       id={`security-panel-${id}`}
       aria-labelledby={`security-tab-${id}`}
       data-testid={`security-panel-${id}`}
       hidden={active !== id}
+      className="mt-0 min-w-0"
     >
       {content}
-    </div>
+    </TabsContent>
   )
 
   return (
-    <div className="space-y-4">
-      <div
-        role="tablist"
+    <Tabs
+      value={active}
+      onValueChange={(value) => {
+        if (isSecurityTabId(value)) select(value)
+      }}
+      orientation="vertical"
+      className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8"
+    >
+      <TabsList
         aria-label={t('securityTabs.label')}
-        onKeyDown={onKeyDown}
-        className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
+        className="h-auto flex-row flex-wrap items-stretch justify-start gap-0.5 bg-transparent p-0 pt-1 md:flex-col md:self-start"
       >
         {SECURITY_TABS.map((tab) => (
-          <button
+          <TabsTrigger
             key={tab.id}
-            type="button"
-            role="tab"
+            value={tab.id}
             id={`security-tab-${tab.id}`}
-            aria-selected={active === tab.id}
             aria-controls={`security-panel-${tab.id}`}
             tabIndex={active === tab.id ? 0 : -1}
             onClick={() => select(tab.id)}
-            className={
-              active === tab.id
-                ? 'rounded-lg bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700'
-                : 'rounded-lg px-4 py-2 text-sm text-slate-600 transition hover:bg-slate-50'
-            }
+            onKeyDown={onKeyDown}
+            className="h-8 justify-start px-2 text-[13px] font-normal text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground data-[state=active]:bg-selected data-[state=active]:font-bold data-[state=active]:text-foreground"
           >
             {t(tab.labelKey)}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      {panel('totp', totpPanel)}
-      {visited.has('tokens') ? panel('tokens', <AgentTokensPage client={client} />) : null}
-      {visited.has('approvals') ? panel('approvals', <ApprovalsPage client={client} />) : null}
-      {visited.has('audit') ? panel('audit', <AuditLogsPage client={client} />) : null}
-      {visited.has('backup') ? panel('backup', <BackupRestorePage client={client} />) : null}
-    </div>
+      <div className="min-w-0">
+        {panel('totp', totpPanel)}
+        {visited.has('tokens') ? panel('tokens', <AgentTokensPage client={client} />) : null}
+        {visited.has('approvals') ? panel('approvals', <ApprovalsPage client={client} />) : null}
+        {visited.has('audit') ? panel('audit', <AuditLogsPage client={client} />) : null}
+        {visited.has('backup') ? panel('backup', <BackupRestorePage client={client} />) : null}
+      </div>
+    </Tabs>
   )
 }

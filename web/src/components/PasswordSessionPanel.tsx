@@ -1,9 +1,15 @@
 import { UnifoldApiError, type ChangePasswordRequest, type UnifoldClient } from '@unifold/shared'
 import { useMutation } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { t } from '../appI18n'
 import { useAuthStore } from '../auth'
-import { input, label, primary, secondary } from './AddAccountModalServerFields'
+import { Alert } from './ui/alert'
+import { Button } from './ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
+import { Separator } from './ui/separator'
 
 /** 与后端 `MinLoginPasswordLen` 一致：新登录密码至少 12 个字符（按 Unicode 字符计）。 */
 export const MIN_LOGIN_PASSWORD_LENGTH = 12
@@ -84,69 +90,47 @@ export function PasswordSessionPanel({ client }: PasswordSessionPanelProps) {
     revoke.mutate()
   }
 
-  return (
-    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-      <h2 className="text-base font-semibold text-slate-900">{t('security.password.title')}</h2>
-      <p className="mt-2 text-sm text-slate-600">{t('security.password.intro')}</p>
-
-      <form className="mt-5 space-y-4" onSubmit={submit} noValidate>
-        <div>
-          <label htmlFor="password-current" className={label}>{t('security.password.current')}</label>
-          <input
-            id="password-current"
-            type="password"
-            autoComplete="current-password"
-            className={input}
-            value={current}
-            onChange={(event) => setCurrent(event.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="password-new" className={label}>{t('security.password.new')}</label>
-          <input
-            id="password-new"
-            type="password"
-            autoComplete="new-password"
-            className={input}
-            value={next}
-            onChange={(event) => setNext(event.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="password-confirm" className={label}>{t('security.password.confirm')}</label>
-          <input
-            id="password-confirm"
-            type="password"
-            autoComplete="new-password"
-            className={input}
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-          />
-        </div>
-        <p className="text-xs text-slate-500">{t('security.password.hint')}</p>
-        <button type="submit" className={primary} disabled={busy || !current || !next || !confirm}>
-          {change.isPending ? t('security.password.submitting') : t('security.password.submit')}
-        </button>
-      </form>
-
-      <div className="mt-6 border-t border-slate-200 pt-5">
-        <h3 className="text-sm font-semibold text-slate-900">{t('security.password.revokeTitle')}</h3>
-        <p className="mt-1 text-sm text-slate-600">{t('security.password.revokeHint')}</p>
-        <button type="button" className={`${secondary} mt-3`} disabled={busy} onClick={revokeAll}>
-          {revoke.isPending ? t('security.password.revoking') : t('security.password.revoke')}
-        </button>
-      </div>
-
-      {notice ? (
-        <p role="status" className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
-          {notice}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
+  const field = (id: string, text: string, value: string, set: (v: string) => void, auto: string) => (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{text}</Label>
+      <Input id={id} type="password" autoComplete={auto} value={value} onChange={(event) => set(event.target.value)} />
     </div>
+  )
+
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle className="text-base"><h2>{t('security.password.title')}</h2></CardTitle>
+        <CardDescription>{t('security.password.intro')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <form className="space-y-4" onSubmit={submit} noValidate>
+          {field('password-current', t('security.password.current'), current, setCurrent, 'current-password')}
+          {field('password-new', t('security.password.new'), next, setNext, 'new-password')}
+          {field('password-confirm', t('security.password.confirm'), confirm, setConfirm, 'new-password')}
+          <p className="text-xs text-muted-foreground">{t('security.password.hint')}</p>
+          <Button type="submit" disabled={busy || !current || !next || !confirm}>
+            {change.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
+            {change.isPending ? t('security.password.submitting') : t('security.password.submit')}
+          </Button>
+        </form>
+
+        <Separator />
+
+        <div>
+          <h3 className="text-sm font-semibold">{t('security.password.revokeTitle')}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t('security.password.revokeHint')}</p>
+          <Button type="button" variant="outline" className="mt-3" disabled={busy} onClick={revokeAll}>
+            {revoke.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
+            {revoke.isPending ? t('security.password.revoking') : t('security.password.revoke')}
+          </Button>
+        </div>
+
+        {notice ? (
+          <Alert role="status" className="border-success/40 bg-success-soft text-success">{notice}</Alert>
+        ) : null}
+        {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+      </CardContent>
+    </Card>
   )
 }
