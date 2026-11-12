@@ -209,6 +209,15 @@ func buildDSN(path string, memory bool) (string, error) {
 	}
 	var b strings.Builder
 	b.WriteString(base)
+	// Every transaction of this process reads before it writes (claim a queued
+	// action, look up a message, then update it). A DEFERRED transaction takes
+	// its write lock only at the first write, and SQLite refuses that upgrade
+	// with SQLITE_BUSY without consulting busy_timeout, so two pooled
+	// connections would fail instead of waiting for each other. BEGIN IMMEDIATE
+	// takes the write lock up front, where busy_timeout does apply.
+	b.WriteString(sep)
+	sep = "&"
+	b.WriteString("_txlock=immediate")
 	for _, p := range sessionPragmas {
 		b.WriteString(sep)
 		sep = "&"
