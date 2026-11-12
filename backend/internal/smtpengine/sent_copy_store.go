@@ -3,7 +3,6 @@ package smtpengine
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -13,21 +12,23 @@ import (
 )
 
 type WorkerAppender struct {
-	Managers    map[string]imapengine.BodyFetcher
-	mu          sync.Mutex
-	appendedUID map[string]int64
+	Managers map[string]imapengine.BodyFetcher
 }
 
-func (w *WorkerAppender) AppendToMailbox(ctx context.Context, _, accountID, mailbox string, flags []string, raw []byte) error {
+// AppendToMailbox uploads the message over the account's worker connection and
+// returns the UID the server reported through APPENDUID (0 when it reported
+// none).
+func (w *WorkerAppender) AppendToMailbox(ctx context.Context, _, accountID, mailbox string, flags []string, raw []byte) (int64, error) {
 	fetcher := w.Managers[accountID]
 	if fetcher == nil {
-		return fmt.Errorf("smtpengine: no worker manager for account %s", accountID)
+		return 0, fmt.Errorf("smtpengine: no worker manager for account %s", accountID)
 	}
 	imapFlags := make([]imap.Flag, 0, len(flags))
 	for _, f := range flags {
 		imapFlags = append(imapFlags, imap.Flag(f))
 	}
-	return fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
+	var uid int64
+	err := fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
 		cmd := client.Append(mailbox, int64(len(raw)), &imap.AppendOptions{Flags: imapFlags})
 		if _, err := cmd.Write(raw); err != nil {
 			_ = cmd.Close()
@@ -38,15 +39,11 @@ func (w *WorkerAppender) AppendToMailbox(ctx context.Context, _, accountID, mail
 		}
 		data, err := cmd.Wait()
 		if err == nil && data != nil && data.UID > 0 {
-			w.mu.Lock()
-			if w.appendedUID == nil {
-				w.appendedUID = make(map[string]int64)
-			}
-			w.appendedUID[accountID] = int64(data.UID)
-			w.mu.Unlock()
+			uid = int64(data.UID)
 		}
 		return err
 	})
+	return uid, err
 }
 
 type RepoSentStore struct {
@@ -54,15 +51,13 @@ type RepoSentStore struct {
 	Appender SentAppender
 }
 
-func (s *RepoSentStore) StoreSentCopy(ctx context.Context, userID string, account *repository.Account, folder *repository.Folder, rawRFC822 []byte) error {
+// StoreSentCopy stores the local copy of a sent message. remoteUID is the UID
+// the IMAP APPEND returned; 0 means the server reported none, so the local
+// cursor is used as a best guess.
+func (s *RepoSentStore) StoreSentCopy(ctx context.Context, userID string, account *repository.Account, folder *repository.Folder, rawRFC822 []byte, remoteUID int64) error {
 	hdr, plain, html := parseSentRFC822(account, folder, rawRFC822)
-	if wa, ok := s.Appender.(*WorkerAppender); ok {
-		wa.mu.Lock()
-		if uid := wa.appendedUID[account.ID]; uid > 0 {
-			hdr.RemoteUID = uid
-			delete(wa.appendedUID, account.ID)
-		}
-		wa.mu.Unlock()
+	if remoteUID > 0 {
+		hdr.RemoteUID = remoteUID
 	}
 	if sr, ok := s.Repo.(sentSyncStateStore); ok {
 		hdr.ThreadID, _ = imapengine.ResolveThreadID(ctx, sentThreadAdapter{sr}, userID, account.ID, &imapengine.MessageHeader{

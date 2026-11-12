@@ -31,8 +31,10 @@ func (c *imapConn) handleAppend(tag, rest string) {
 	}
 	uid := c.srv.AddMessage(mailbox, Message{Raw: data, Flags: flags})
 	c.srv.recordAppend(AppendedMessage{Mailbox: mailbox, Flags: flags, Data: data})
+	// RFC 4315: APPENDUID rides on the tagged OK, where IMAP clients read it.
 	if !c.srv.cfg.NoUIDPlus {
-		c.reply("* OK [APPENDUID 1 " + strconv.FormatUint(uint64(uid), 10) + "] APPEND completed")
+		c.reply(tag + " OK [APPENDUID 1 " + strconv.FormatUint(uint64(uid), 10) + "] APPEND completed")
+		return
 	}
 	c.reply(tag + " OK APPEND completed")
 }
@@ -115,25 +117,27 @@ func (s *Server) AppendToMailbox(ctx context.Context, mailbox string, flags []st
 	if err := write(""); err != nil {
 		return 0, fmt.Errorf("fakemail: end literal: %w", err)
 	}
-	uid := uint32(0)
 	for {
 		line, err := r.ReadString('\n')
 		if err != nil {
 			return 0, fmt.Errorf("fakemail: read append reply: %w", err)
 		}
-		if strings.HasPrefix(line, "* OK [APPENDUID ") {
-			fields := strings.Fields(strings.TrimSuffix(strings.TrimPrefix(line, "* OK [APPENDUID "), "]\r\n"))
-			if len(fields) == 2 {
-				if parsed, convErr := strconv.ParseUint(fields[1], 10, 32); convErr == nil {
-					uid = uint32(parsed)
+		if !strings.HasPrefix(line, "a2 ") {
+			continue
+		}
+		if !strings.HasPrefix(line, "a2 OK") {
+			return 0, fmt.Errorf("fakemail: append rejected: %s", strings.TrimSpace(line))
+		}
+		uid := uint32(0)
+		if rest, ok := strings.CutPrefix(line, "a2 OK [APPENDUID "); ok {
+			if end := strings.IndexByte(rest, ']'); end > 0 {
+				if fields := strings.Fields(rest[:end]); len(fields) == 2 {
+					if parsed, convErr := strconv.ParseUint(fields[1], 10, 32); convErr == nil {
+						uid = uint32(parsed)
+					}
 				}
 			}
 		}
-		if strings.HasPrefix(line, "a2 ") {
-			if !strings.Contains(line, " OK") {
-				return 0, fmt.Errorf("fakemail: append rejected: %s", strings.TrimSpace(line))
-			}
-			return uid, nil
-		}
+		return uid, nil
 	}
 }
