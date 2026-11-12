@@ -82,6 +82,13 @@ func (s *BodyService) EnsureMessageBody(ctx context.Context, userID, messageID s
 			return "", "", err
 		}
 		if found {
+			// An HTML-only body stored before the plain text was derived on
+			// save has an empty preview and an empty full-text row. Saving it
+			// again derives both; a failure keeps the readable body.
+			if strings.TrimSpace(msg.Snippet) == "" && strings.TrimSpace(html) != "" &&
+				strings.TrimSpace(plain) != "" {
+				_ = s.repo.SaveMessageBody(ctx, userID, messageID, plain, html)
+			}
 			return plain, html, nil
 		}
 	}
