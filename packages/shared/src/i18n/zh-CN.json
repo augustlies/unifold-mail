@@ -76,6 +76,23 @@
       "errorWeak": "新密码至少 12 个字符且不能与旧密码相同",
       "errorRateLimited": "尝试太频繁，请稍后再试",
       "errorGeneric": "操作失败，请稍后再试"
+    },
+    "username": {
+      "title": "登录用户名",
+      "intro": "修改后下次登录请用新用户名，当前登录不受影响。",
+      "current": "当前用户名",
+      "new": "新用户名",
+      "password": "当前登录密码（确认身份）",
+      "hint": "3–64 个字符，前后空格会自动去掉。",
+      "submit": "修改用户名",
+      "submitting": "正在修改…",
+      "done": "用户名已改为 {{username}}",
+      "invalid": "用户名需要 3–64 个字符",
+      "unchanged": "新用户名和当前的一样",
+      "errorCurrent": "当前密码不正确",
+      "errorTaken": "这个用户名已被占用",
+      "errorRateLimited": "尝试太频繁，请稍后再试",
+      "errorGeneric": "修改失败，请稍后重试"
     }
   },
   "banner": {
