@@ -24,9 +24,10 @@ func dialAndSend(ctx context.Context, account *repository.Account, credential st
 	}
 	opts := []mail.Option{
 		mail.WithPort(port), mail.WithTimeout(DefaultSendTimeout),
-		mail.WithUsername(username), mail.WithPassword(credential), mail.WithSMTPAuth(mail.SMTPAuthPlain),
+		mail.WithUsername(username),
 		mail.WithTLSConfig(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}),
 	}
+	opts = append(opts, authOptions(account, credential)...)
 	switch strings.ToLower(strings.TrimSpace(account.SMTPSecurity)) {
 	case "none":
 		opts = append(opts, mail.WithTLSPolicy(mail.NoTLS))

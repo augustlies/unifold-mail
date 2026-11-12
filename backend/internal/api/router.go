@@ -70,6 +70,7 @@ func New(opts Options) (http.Handler, error) {
 	}
 	runtime := newRuntimeMailServices(opts.Repo, opts.KEK)
 	runtime.events = opts.Events
+	runtime.oauth = &mailoauth.Source{Store: opts.Repo, KEK: opts.KEK, Providers: opts.OAuth2}
 
 	mux := http.NewServeMux()
 	mountAppRoutes(mux, opts, authn, runtime)
