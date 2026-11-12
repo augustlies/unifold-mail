@@ -121,6 +121,26 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/username:
+    post:
+      tags: [auth]
+      operationId: changeUsername
+      summary: 复核当前密码后修改登录用户名
+      description: |
+        仅限人类会话（gy_pat_ Agent 令牌返回 401 UNAUTHORIZED）；Cookie 会话下必须带 X-CSRF-Token（否则 403 CSRF_INVALID）。
+        当前登录密码错误返回 403 INVALID_CREDENTIALS（不用 401，避免前端会话钩子直接踢回登录页），并计入防爆破限流失败次数；
+        连续失败超限或请求过快返回 429 RATE_LIMITED。新用户名去首尾空格后不在 3–64 个 Unicode 字符内或含控制字符返回 400 INVALID_USERNAME；
+        与当前用户名完全相同返回 400 USERNAME_UNCHANGED；请求体不是合法 JSON 返回 400 INVALID_REQUEST；
+        用户名已被其他用户占用返回 409 USERNAME_TAKEN。成功后会话保持有效。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ChangeUsernameRequest'}}}}
+      responses:
+        '200': {description: 用户名已修改且当前会话保持有效, content: {application/json: {schema: {$ref: '#/components/schemas/ChangeUsernameEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/auth/sessions/revoke-all:
     post:
       tags: [auth]
@@ -688,6 +708,7 @@ components:
     TotpStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpStatusPayload'}, error: {type: "null"}}}
     LogoutEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/LogoutPayload'}, error: {type: "null"}}}
     ChangePasswordEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ChangePasswordPayload'}, error: {type: "null"}}}
+    ChangeUsernameEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ChangeUsernamePayload'}, error: {type: "null"}}}
     RevokeSessionsEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/RevokeSessionsPayload'}, error: {type: "null"}}}
     HealthEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/HealthPayload'}, error: {type: "null"}}}
     SystemStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SystemStatusPayload'}, error: {type: "null"}}}
@@ -721,6 +742,19 @@ components:
       properties:
         password_changed: {type: boolean, description: 密码已更新时为 true}
         sessions_revoked: {type: integer, minimum: 0, description: 被吊销的登录会话条数}
+    ChangeUsernameRequest:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_username]
+      properties:
+        current_password: {type: string, description: 当前登录密码，绝不写入日志或审计}
+        new_username: {type: string, minLength: 3, maxLength: 64, description: 新登录用户名（去首尾空格后按 Unicode 字符计 3–64 个字符，不含控制字符）}
+    ChangeUsernamePayload:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username: {type: string, description: 修改后的登录用户名}
     RevokeSessionsPayload:
       type: object
       additionalProperties: false

@@ -48,6 +48,7 @@
 - 登录接口 → backend/internal/api/handlers/auth_handler.go : `AuthHandler.Login`、`AuthHandler.VerifyTOTP`；会话刷新/登出在 auth_handler_session.go : `Refresh`、`Logout`
 - 关闭两步验证接口（POST /api/v1/auth/totp/disable，`Auth.Middleware` + `TOTPLimiter.Middleware` 与 /auth/totp/verify 共用同一 IP 桶；密码或验证码错记 `TOTPLimiter.Failure` 回 401 `INVALID_CREDENTIALS`/`INVALID_TOTP`，成功记 `Success` 并写 `auth.totp.disabled` 审计）→ backend/internal/api/handlers/auth_handler_totp.go : `AuthHandler.DisableTOTP`
 - 改密码与登出所有设备接口（POST /api/v1/auth/password 与 /api/v1/auth/sessions/revoke-all，仅人类会话 `Auth.Middleware`、Agent 令牌 401；改密码外层套 `LoginLimiter.Middleware`，旧密码错记 `LoginLimiter.Failure` 并回 403 `INVALID_CREDENTIALS`，新密码按 rune 计 < 12 或与旧密码相同回 400 `PASSWORD_TOO_WEAK`，成功后更新 Argon2id 哈希、吊销该用户全部会话、清 Cookie 并写 `auth.password_changed` 审计；登出所有设备吊销全部会话、清 Cookie 并写 `auth.sessions_revoked_all` 审计）→ backend/internal/api/handlers/auth_handler_password.go : `AuthHandler.ChangePassword`、`AuthHandler.RevokeAllSessions`、`MinLoginPasswordLen`（12）
+- 改登录用户名接口（POST /api/v1/auth/username，仅人类会话 `Auth.Middleware`、外层套 `LoginLimiter.Middleware`；复核当前密码，新用户名去首尾空格后按 rune 计 3–64 且无控制字符，重名回 409 `USERNAME_TAKEN`，成功后更新用户名并写 `auth.username_changed` 审计，**不吊销会话、不清 Cookie**）→ backend/internal/api/handlers/auth_handler_username.go : `AuthHandler.ChangeUsername`、`MinUsernameLen`（3）、`MaxUsernameLen`（64）；仓库 → backend/internal/db/repository/user_repo.go : `Repository.UpdateUsername`
 
 ### 鉴权：Agent 令牌
 - Agent Bearer 令牌中间件 → backend/internal/api/middleware/agent_auth.go : `AgentAuthenticator.Middleware`（构造 `NewAgentAuthenticator`）

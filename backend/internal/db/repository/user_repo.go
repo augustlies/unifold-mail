@@ -183,6 +183,24 @@ func (r *Repository) UpdatePassword(ctx context.Context, userID, passwordHash st
 	return requireAffected(res, "update password")
 }
 
+// UpdateUsername replaces the login username of one user.
+func (r *Repository) UpdateUsername(ctx context.Context, userID, username string) error {
+	trimmed := strings.TrimSpace(username)
+	if userID == "" || trimmed == "" {
+		return fmt.Errorf("%w: user id and username are required", ErrInvalidArgument)
+	}
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE users SET username = ?, updated_at = ? WHERE id = ?`,
+		trimmed, nowMillis(), userID)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
+			return fmt.Errorf("%w: username already exists", ErrConflict)
+		}
+		return fmt.Errorf("repository: update username: %w", err)
+	}
+	return requireAffected(res, "update username")
+}
+
 // EnableTOTP stores the encrypted secret, the recovery hashes and turns 2FA on.
 func (r *Repository) EnableTOTP(ctx context.Context, userID, secretEnc, recoveryHashesJSON string) error {
 	if userID == "" || secretEnc == "" {
