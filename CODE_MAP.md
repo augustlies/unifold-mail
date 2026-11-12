@@ -27,7 +27,7 @@
 - `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名
 - `packages/shared/src/i18n/` Web 与 Expo 共用的中英双语词典（`zh-CN.json`、`en-US.json`）与语言解析（无 `i18next` 运行时依赖）
 - `packages/shared/src/types/` 由 `make gen-api` 从 `docs/openapi.yaml` 生成的 `openapi.d.ts`（已 gitignore，不提交）
-- `web/src/`（根文件）`App.tsx` 路由壳与应用外壳（左侧 288px `bg-sidebar` 栏：`BrandLogo withWordmark` + 主导航（lucide 20px + 文字、32px 行、选中 `bg-selected` + 2px `--accent` 竖条）+ 邮箱导航挂载点；右侧顶部栏（通知/安装/语言/用户菜单）+ 内容区；跟随系统深浅色给 `<html>` 加/去 `.dark`，带 `.light` 时不加）、`AppUserMenu.tsx`（`UserMenu`、`initialViewFromUrl`、`pushViewUrl`、`MainView`）、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
+- `web/src/`（根文件）`App.tsx` 路由壳与应用外壳（左侧 288px `bg-sidebar` 栏：`BrandLogo withWordmark` + 主导航（lucide 20px + 文字、32px 行、选中 `bg-selected` + 2px `--accent` 竖条）+ 邮箱导航挂载点；右侧顶部栏（通知/安装/语言/用户菜单 `UserMenu`）+ 内容区；`initialViewFromUrl`/`pushViewUrl`/`MainView`；跟随系统深浅色给 `<html>` 加/去 `.dark`，带 `.light` 时不加）、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
 - `web/src/components/` 界面组件：侧栏、邮件列表、线程阅读器、沙箱 iframe、工具栏、收件人输入、添加账号弹窗、搜索栏
 - `web/src/hooks/` 实时事件订阅与 React Query 缓存的乐观更新/回滚
 - `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置、AI 令牌管理
