@@ -14,11 +14,13 @@ var reImportant = regexp.MustCompile(`(?i)\s*!\s*important\s*$`)
 // any, else the last one. Property names are lower-cased and
 // "background-color" is folded into "background" (the shorthand resets the
 // colour too, so whichever comes last wins). Values are trimmed and carry no
-// "!important" suffix. Malformed declarations are skipped.
+// "!important" suffix. /* */ comments are stripped first; malformed
+// declarations and invalid values (see checkedValue) are skipped, so the
+// earlier valid declaration stays in effect.
 func parseDeclarations(style string) map[string]string {
 	decl := map[string]string{}
 	important := map[string]bool{}
-	for _, part := range strings.Split(style, ";") {
+	for _, part := range strings.Split(stripCSSComments(style), ";") {
 		prop, value, ok := strings.Cut(part, ":")
 		if !ok {
 			continue
@@ -31,8 +33,8 @@ func parseDeclarations(style string) map[string]string {
 			prop = "background"
 		}
 		imp := reImportant.MatchString(value)
-		value = strings.TrimSpace(reImportant.ReplaceAllString(value, ""))
-		if important[prop] && !imp {
+		value, ok = checkedValue(prop, strings.TrimSpace(reImportant.ReplaceAllString(value, "")))
+		if !ok || (important[prop] && !imp) {
 			continue
 		}
 		decl[prop] = value
