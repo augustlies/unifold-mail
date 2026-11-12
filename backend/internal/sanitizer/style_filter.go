@@ -27,7 +27,7 @@ var (
 	reAlphaValue = regexp.MustCompile(`^[0-9.]+$`)
 
 	// Numeric opacity / font-size values such as "0", "0%", "0.01" or "0.01px".
-	reCSSNumber = regexp.MustCompile(`(?i)^([0-9]*\.?[0-9]+)\s*(px|pt|em|rem|%)?$`)
+	reCSSNumber = regexp.MustCompile(`(?i)^([+-]?[0-9]*\.?[0-9]+)\s*(px|pt|em|rem|%)?$`)
 )
 
 // whiteColorNames are the CSS keywords that mean "white".
@@ -73,6 +73,9 @@ func isDeceptiveStyle(n *html.Node, style string) bool {
 		return false
 	}
 	decl := parseDeclarations(style)
+	if legacyHiddenElsewhere(style) {
+		return true
+	}
 	if strings.EqualFold(decl["display"], "none") || strings.EqualFold(decl["visibility"], "hidden") ||
 		reNegativeIndent.MatchString(decl["text-indent"]) ||
 		isTinyValue(decl, "opacity", tinyOpacity) || isTinyValue(decl, "font-size", tinyFontSize) {
