@@ -249,6 +249,11 @@
       "accountsLoadFailed": "邮箱列表加载失败",
       "batchUnavailable": "批量整理接口不可用",
       "actionFailed": "整理操作失败，已恢复原状态。"
+    },
+    "mobile": {
+      "back": "返回",
+      "mailboxes": "邮箱",
+      "folders": "文件夹"
     }
   },
   "accounts": {
