@@ -249,6 +249,9 @@
       "cancel": "Cancel",
       "dismissError": "Dismiss"
     },
+    "actions": {
+      "moveCrossAccount": "Selected emails are from different mailboxes"
+    },
     "sandbox": {
       "imagesBlocked": "External images were blocked to protect your privacy",
       "showImages": "Show images for this message"
@@ -407,6 +410,8 @@
     }
   },
   "backup": {
+    "chooseFile": "Choose file",
+    "noFile": "No file selected",
     "transfer": {
       "exportTitle": "Export a config transfer package",
       "exportHint": "Re-encrypt every mailbox's server settings and app password with a backup password and download them, then restore on another machine with the same backup password. The backup password is never stored on the server — if you forget it you can only export again.",
