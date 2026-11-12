@@ -1,6 +1,7 @@
 import { UnifoldApiError, type UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { t } from '../appI18n'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
 import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
@@ -12,6 +13,10 @@ export interface ApprovalFullBodyProps {
   id: string
   /** 「已读完全文且内容一致」时为 true；未勾选、加载中、出错或内容不一致时为 false。 */
   onReadChange: (ready: boolean) => void
+  /** 每次递增都把「我已阅读」勾选框滚动到视野内并聚焦（父组件未读完就点批准时用）；0 表示不请求。 */
+  focusRequest?: number
+  /** 详情接口回报 body_mismatch 变化时通知父组件（为 true 时父组件应禁用「批准」）。 */
+  onMismatchChange?: (mismatch: boolean) => void
 }
 
 /** 审批详情缓存键；与列表键共用 `['approvals']` 前缀。 */
@@ -21,19 +26,20 @@ function approvalDetailKey(id: string) {
 
 function describeLoadError(error: unknown): string {
   if (error instanceof UnifoldApiError) {
-    if (error.status === 404) return '该审批单不存在或已被删除。'
-    if (error.status === 401) return '登录状态已过期，请重新登录。'
-    return error.message
+    if (error.status === 401) return t('errors.invalidCredentials')
+    return t('approvals.card.loadFailed')
   }
-  return '网络异常，请稍后重试。'
+  return t('errors.network')
 }
 
 /**
  * 审批单的完整正文：HTML 信经与读信相同的 DOMPurify + 沙箱 iframe 渲染，纯文本信不截断展示。
- * 审阅者勾选「我已阅读将要发出的全文」后才通知父组件可批准；纯文本与 HTML 不一致时始终禁批。
+ * 「我已阅读将要发出的全文」勾选框放在正文上方（整行可点、高 ≥ 40px）；勾选后才通知父组件可批准，
+ * 纯文本与 HTML 不一致时始终禁批。
  */
-export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyProps) {
+export function ApprovalFullBody({ client, id, onReadChange, focusRequest = 0, onMismatchChange }: ApprovalFullBodyProps) {
   const [checked, setChecked] = useState(false)
+  const boxRef = useRef<HTMLInputElement>(null)
   const detail = useQuery({
     queryKey: approvalDetailKey(id),
     queryFn: () => client.getApproval(id),
@@ -43,6 +49,7 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
   const mismatch = data?.body_mismatch ?? false
   // 首次加载失败或后台刷新失败（data 仍在但 isError 为真）都不算可批准。
   const ready = checked && data !== undefined && !mismatch && !detail.isError
+  const showBody = data !== undefined && !detail.isError
 
   // 出错后撤销勾选：重试成功也要重新确认已读。
   useEffect(() => {
@@ -53,13 +60,26 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
     onReadChange(ready)
   }, [ready, onReadChange])
 
+  useEffect(() => {
+    onMismatchChange?.(mismatch)
+  }, [mismatch, onMismatchChange])
+
   // 卸载（收起全文）时撤销「已读」，再次批准必须重新展开阅读。
   useEffect(() => () => onReadChange(false), [onReadChange])
+
+  // 父组件请求聚焦：正文加载完、勾选框渲染出来后再滚动与聚焦。
+  useEffect(() => {
+    const box = boxRef.current
+    if (focusRequest <= 0 || !showBody || !box) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    box.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    box.focus({ preventScroll: true })
+  }, [focusRequest, showBody])
 
   if (detail.isLoading) {
     return (
       <div data-testid="approval-full-body-loading" aria-busy="true" className="space-y-2">
-        <span className="sr-only">正在加载完整正文…</span>
+        <span className="sr-only">{t('approvals.banner.loadingBody')}</span>
         <Skeleton className="h-4 w-3/4" />
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-40 w-full" />
@@ -72,7 +92,7 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
         <AlertDescription>
           <p>{describeLoadError(detail.error)}</p>
           <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void detail.refetch()}>
-            重试
+            {t('approvals.card.retry')}
           </Button>
         </AlertDescription>
       </Alert>
@@ -81,25 +101,36 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
 
   return (
     <div data-testid="approval-full-body" className="w-full space-y-3">
+      <label className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground">
+        <input
+          ref={boxRef}
+          type="checkbox"
+          data-testid="approval-read-confirm"
+          checked={checked}
+          onChange={(event) => setChecked(event.target.checked)}
+          className="h-5 w-5 shrink-0 cursor-pointer rounded-sm border-input accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        />
+        {t('approvals.card.readConfirm')}
+      </label>
       {mismatch ? (
         <Alert
           variant="destructive"
           data-testid="approval-body-mismatch"
           className="border-destructive bg-destructive-soft font-medium"
         >
-          <AlertDescription>纯文本与 HTML 内容不一致，已禁止批准</AlertDescription>
+          <AlertDescription>{t('approvals.card.mismatchReason')}</AlertDescription>
         </Alert>
       ) : null}
       {/* HTML 正文只经 EmailSandboxFrame（DOMPurify + 无脚本无同源沙箱 iframe）渲染，不另开渲染路径。 */}
       {data.display_body === 'html' ? (
         <>
           <div className="w-full">
-            <EmailSandboxFrame html={data.body_html} title="将要发出的邮件正文" />
+            <EmailSandboxFrame html={data.body_html} title={t('approvals.card.bodyFrameTitle')} />
           </div>
           <details className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
-            <summary className="cursor-pointer text-xs font-medium">查看纯文本版本</summary>
+            <summary className="cursor-pointer text-xs font-medium">{t('approvals.card.plainTextVersion')}</summary>
             <pre data-testid="approval-body-text" className="mt-2 whitespace-pre-wrap break-words font-mono text-[13px] text-foreground">
-              {data.body_text || '（无纯文本正文）'}
+              {data.body_text || t('approvals.card.noBody')}
             </pre>
           </details>
         </>
@@ -108,19 +139,9 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
           data-testid="approval-body-text"
           className="max-h-[32rem] w-full overflow-auto whitespace-pre-wrap break-words rounded-md border bg-card px-3 py-2 font-mono text-[13px] text-foreground"
         >
-          {data.body_text || '（无正文）'}
+          {data.body_text || t('approvals.card.noBody')}
         </pre>
       )}
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <input
-          type="checkbox"
-          data-testid="approval-read-confirm"
-          checked={checked}
-          onChange={(event) => setChecked(event.target.checked)}
-          className="h-4 w-4 rounded-sm border-input accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        />
-        我已阅读将要发出的全文
-      </label>
     </div>
   )
 }

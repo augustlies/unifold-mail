@@ -248,6 +248,7 @@ describe('ApprovalsPage 发信记录筛选与分页', () => {
 
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
     fireEvent.click(within(card).getByRole('button', { name: '驳回' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '驳回' }))
     expect(await screen.findByText('已驳回。')).toBeTruthy()
     await waitFor(() => expect(cards()).toHaveLength(0))
     expect(server.calls).toEqual([listKey('pending'), 'POST /api/v1/approvals/apr-1/reject', listKey('pending')])

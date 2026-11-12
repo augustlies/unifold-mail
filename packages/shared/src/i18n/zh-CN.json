@@ -590,7 +590,19 @@
       "createdAt": "提交时间：",
       "sentAt": "发出时间：",
       "autoSent": "免确认直发 · 令牌 {{prefix}}…",
-      "failureReason": "失败原因：{{message}}"
+      "failureReason": "失败原因：{{message}}",
+      "readFirst": "批准前请先展开全文并勾选「我已阅读」",
+      "mismatchReason": "纯文本与 HTML 内容不一致，为安全起见禁止批准",
+      "busyReason": "另一条正在处理，请稍候",
+      "readConfirm": "我已阅读将要发出的全文",
+      "rejectConfirmTitle": "确定驳回这封邮件？",
+      "rejectConfirmBody": "驳回后 AI 不会发出这封信，此操作不能撤销。",
+      "rejectConfirm": "驳回",
+      "cancel": "取消",
+      "retry": "重试",
+      "loadFailed": "加载全文失败，请重试",
+      "plainTextVersion": "查看纯文本版本",
+      "bodyFrameTitle": "将要发出的邮件正文"
     },
     "banner": {
       "title": "AI 发信待确认",
