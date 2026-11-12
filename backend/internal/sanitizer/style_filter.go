@@ -32,6 +32,11 @@ var (
 	reRGBFunc    = regexp.MustCompile(`(?i)rgba?\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)`)
 	reHexColor   = regexp.MustCompile(`(?i)#([0-9a-f]{3,8})\b`)
 	reAlphaValue = regexp.MustCompile(`^[0-9.]+$`)
+
+	// Numeric opacity / font-size values such as "0%", "0.01" or "0.01px".
+	reOpacityDecl  = regexp.MustCompile(`(?i)(?:^|;)\s*opacity\s*:\s*([^;!]+)`)
+	reFontSizeDecl = regexp.MustCompile(`(?i)(?:^|;)\s*font-size\s*:\s*([^;!]+)`)
+	reCSSNumber    = regexp.MustCompile(`(?i)^([0-9]*\.?[0-9]+)\s*(px|pt|em|rem|%)?$`)
 )
 
 // whiteColorNames are the CSS keywords that mean "white".
@@ -44,56 +49,128 @@ func IsHiddenOrDeceptiveNode(n *html.Node) bool {
 	if n == nil || n.Type != html.ElementNode {
 		return false
 	}
-	if _, ok := attrValue(n, "hidden"); ok {
+	if v, ok := attrValue(n, "aria-hidden"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
 		return true
 	}
-	if v, ok := attrValue(n, "aria-hidden"); ok && strings.EqualFold(strings.TrimSpace(v), "true") {
+	return isHiddenFromScreen(n)
+}
+
+// isHiddenFromScreen reports whether n is not painted for a sighted reader.
+// Unlike IsHiddenOrDeceptiveNode it ignores aria-hidden, which only hides a
+// node from screen readers while the text stays on screen.
+func isHiddenFromScreen(n *html.Node) bool {
+	if n == nil || n.Type != html.ElementNode {
+		return false
+	}
+	if _, ok := attrValue(n, "hidden"); ok {
 		return true
 	}
 	style, ok := attrValue(n, "style")
 	if !ok {
 		return false
 	}
-	return isDeceptiveStyle(style)
+	return isDeceptiveStyle(n, style)
 }
 
-// isDeceptiveStyle applies the style rules of M4-T02a to one inline style
-// declaration list. Parsing is deliberately tolerant: a malformed value simply
-// does not match, it never panics.
-func isDeceptiveStyle(style string) bool {
+// isDeceptiveStyle applies the style rules of M4-T02a to the inline style of
+// n. Parsing is deliberately tolerant: a malformed value simply does not
+// match, it never panics.
+func isDeceptiveStyle(n *html.Node, style string) bool {
 	if style == "" {
 		return false
 	}
 	if reDisplayNone.MatchString(style) || reVisibilityHide.MatchString(style) ||
 		reOpacityZero.MatchString(style) || reFontSizeZero.MatchString(style) ||
-		reNegativeIndent.MatchString(style) {
+		reNegativeIndent.MatchString(style) || hasTinyValue(reOpacityDecl, style, tinyOpacity) ||
+		hasTinyValue(reFontSizeDecl, style, tinyFontSize) {
 		return true
 	}
-	return isWhiteOnWhite(style)
+	return isColorInvisible(n, style)
 }
 
-// isWhiteOnWhite reports whether the text colour and the background colour of
-// the same declaration list are both white (or both the same colour), which is
-// the classic "invisible instruction" trick.
-func isWhiteOnWhite(style string) bool {
+// hasTinyValue reports whether any declaration matched by re has a numeric
+// value that tiny judges unreadable.
+func hasTinyValue(re *regexp.Regexp, style string, tiny func(float64, string) bool) bool {
+	for _, m := range re.FindAllStringSubmatch(style, -1) {
+		num := reCSSNumber.FindStringSubmatch(strings.TrimSpace(m[1]))
+		if num == nil {
+			continue
+		}
+		v, err := strconv.ParseFloat(num[1], 64)
+		if err == nil && tiny(v, strings.ToLower(num[2])) {
+			return true
+		}
+	}
+	return false
+}
+
+// tinyOpacity: below 10% opacity text is effectively invisible.
+func tinyOpacity(v float64, unit string) bool {
+	if unit == "%" {
+		v /= 100
+	}
+	return unit != "px" && unit != "pt" && unit != "em" && unit != "rem" && v < 0.1
+}
+
+// tinyFontSize: below 1px/1pt, 0.1em/rem or 10% text cannot be read.
+func tinyFontSize(v float64, unit string) bool {
+	switch unit {
+	case "em", "rem":
+		return v < 0.1
+	case "%":
+		return v < 10
+	default:
+		return v < 1
+	}
+}
+
+// isColorInvisible reports whether the text colour of n is transparent or
+// equals the background it is painted on: the node's own background, else the
+// nearest ancestor's (style background or bgcolor), else the default white
+// page. This is the classic "invisible instruction" trick.
+func isColorInvisible(n *html.Node, style string) bool {
 	fg, ok := lastDeclaration(reColorDecl, style)
 	if !ok {
 		return false
 	}
-	bg, ok := lastDeclaration(reBgDecl, style)
+	fgColor, ok := parseColor(fg)
 	if !ok {
 		return false
 	}
-	fgColor, fgOK := parseColor(fg)
-	bgColor, bgOK := parseColor(bg)
-	if !fgOK || !bgOK {
-		return false
+	if fgColor.transparent {
+		return true
 	}
-	if fgColor.transparent || bgColor.transparent {
-		// Transparent text on a transparent background is invisible too.
-		return fgColor.transparent && bgColor.transparent
+	bgColor, ok := effectiveBackground(n)
+	return ok && fgColor == bgColor
+}
+
+// effectiveBackground walks from n up to the root and returns the first
+// opaque background colour. Transparent backgrounds let the parent show
+// through; an unparseable one makes the result unknown (ok == false).
+func effectiveBackground(n *html.Node) (rgbColor, bool) {
+	for cur := n; cur != nil; cur = cur.Parent {
+		if cur.Type != html.ElementNode {
+			continue
+		}
+		value, found := "", false
+		if style, ok := attrValue(cur, "style"); ok {
+			value, found = lastDeclaration(reBgDecl, style)
+		}
+		if !found {
+			value, found = attrValue(cur, "bgcolor")
+		}
+		if !found {
+			continue
+		}
+		c, ok := parseColor(value)
+		if !ok {
+			return rgbColor{}, false
+		}
+		if !c.transparent {
+			return c, true
+		}
 	}
-	return fgColor == bgColor
+	return rgbColor{r: 255, g: 255, b: 255}, true
 }
 
 // lastDeclaration returns the value of the last matching declaration, so that
