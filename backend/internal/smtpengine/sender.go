@@ -65,6 +65,7 @@ type Sender struct {
 	RateLimit         int
 	RateWait, Timeout time.Duration
 	Now               func() time.Time
+	OAuth             TokenSource // nil: OAuth2 mailboxes cannot send
 	SendFunc          func(ctx context.Context, account *repository.Account, credential string, msg *mail.Msg) error
 	mu                sync.Mutex
 	buckets           map[string]*tokenBucket
@@ -104,7 +105,7 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	if err := s.waitForToken(ctx, account); err != nil {
 		return nil, err
 	}
-	credential, err := s.credential(account)
+	credential, err := s.credential(ctx, account)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +135,12 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	}, nil
 }
 
-func (s *Sender) credential(account *repository.Account) (string, error) {
+// credential returns what goes into the SMTP password slot: a freshly fetched
+// access token for OAuth2 mailboxes, the sealed app password otherwise.
+func (s *Sender) credential(ctx context.Context, account *repository.Account) (string, error) {
+	if account.AuthType == authTypeOAuth2 {
+		return s.oauthCredential(ctx, account)
+	}
 	if len(s.kek) != crypto.KeySize {
 		return "", fmt.Errorf("smtpengine: master key must be %d bytes", crypto.KeySize)
 	}
