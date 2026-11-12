@@ -9,6 +9,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -20,7 +21,24 @@ const (
 	argonThreads = 2
 	argonKeyLen  = 32
 	argonSaltLen = 16
+
+	// argonMaxConcurrent caps how many Argon2id derivations run at once. Each
+	// one allocates argonMemory (64MB), so an unbounded burst of login or
+	// password checks would exhaust the 1GB container budget.
+	argonMaxConcurrent = 2
 )
+
+// argonSlots is the process-wide Argon2id semaphore shared by hashing and
+// verification.
+var argonSlots = make(chan struct{}, argonMaxConcurrent)
+
+// acquireArgonSlot blocks until an Argon2id derivation slot is free and
+// returns the release function.
+func acquireArgonSlot() func() {
+	argonSlots <- struct{}{}
+	var once sync.Once
+	return func() { once.Do(func() { <-argonSlots }) }
+}
 
 // ErrInvalidPasswordHash means the stored PHC string cannot be parsed or its
 // parameters are outside the accepted bounds.
@@ -43,7 +61,9 @@ func HashPassword(plain string) (string, error) {
 	if _, err := io.ReadFull(rand.Reader, salt); err != nil {
 		return "", fmt.Errorf("crypto: generate salt: %w", err)
 	}
+	release := acquireArgonSlot()
 	hash := argon2.IDKey([]byte(plain), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	release()
 	enc := base64.RawStdEncoding
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads,
@@ -59,8 +79,10 @@ func VerifyPassword(plain, encodedHash string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	release := acquireArgonSlot()
 	computed := argon2.IDKey([]byte(plain), params.salt, params.time,
 		params.memory, params.threads, uint32(len(params.hash)))
+	release()
 	return subtle.ConstantTimeCompare(computed, params.hash) == 1, nil
 }
 

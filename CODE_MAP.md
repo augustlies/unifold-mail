@@ -46,6 +46,7 @@
 - 取当前身份 → backend/internal/api/middleware/identity.go : `UserID`、`Role`、`SessionID`、`IsAdmin`
 - 会话持久化 → backend/internal/db/repository/user_session_repo.go : `CreateSession`、`SessionByTokenHash`、`SessionByID`（`WHERE user_id = ? AND id = ?`，`Authenticator.Middleware` 的 Bearer 分支用它按 JWT 的 `sid` 确认会话未吊销、未过期，否则 401）、`RevokeSession`、`RevokeAllSessions`
 - 登录接口 → backend/internal/api/handlers/auth_handler.go : `AuthHandler.Login`、`AuthHandler.VerifyTOTP`；会话刷新/登出在 auth_handler_session.go : `Refresh`、`Logout`
+- 关闭两步验证接口（POST /api/v1/auth/totp/disable，`Auth.Middleware` + `TOTPLimiter.Middleware` 与 /auth/totp/verify 共用同一 IP 桶；密码或验证码错记 `TOTPLimiter.Failure` 回 401 `INVALID_CREDENTIALS`/`INVALID_TOTP`，成功记 `Success` 并写 `auth.totp.disabled` 审计）→ backend/internal/api/handlers/auth_handler_totp.go : `AuthHandler.DisableTOTP`
 - 改密码与登出所有设备接口（POST /api/v1/auth/password 与 /api/v1/auth/sessions/revoke-all，仅人类会话 `Auth.Middleware`、Agent 令牌 401；改密码外层套 `LoginLimiter.Middleware`，旧密码错记 `LoginLimiter.Failure` 并回 403 `INVALID_CREDENTIALS`，新密码按 rune 计 < 12 或与旧密码相同回 400 `PASSWORD_TOO_WEAK`，成功后更新 Argon2id 哈希、吊销该用户全部会话、清 Cookie 并写 `auth.password_changed` 审计；登出所有设备吊销全部会话、清 Cookie 并写 `auth.sessions_revoked_all` 审计）→ backend/internal/api/handlers/auth_handler_password.go : `AuthHandler.ChangePassword`、`AuthHandler.RevokeAllSessions`、`MinLoginPasswordLen`（12）
 
 ### 鉴权：Agent 令牌
@@ -168,7 +169,7 @@
 
 ### 加密
 - 信封加密 → backend/internal/crypto/envelope.go : `SealCredential`、`OpenCredential`、`RewrapDEK`、`GenerateDEK`、`SealWithKey`、`OpenWithKey`
-- 密码哈希 → backend/internal/crypto/password.go : `HashPassword`、`VerifyPassword`
+- 密码哈希 → backend/internal/crypto/password.go : `HashPassword`、`VerifyPassword`（两者共用进程级容量 2 的 Argon2id 信号量，单次 64MB，避免并发登录打爆 1GB 内存）
 - 备份包加解密（备份密码 Argon2id 派生 + AES-256-GCM，format 作附加数据）→ backend/internal/crypto/backup_cipher.go : `EncryptBackupPayload`、`DecryptBackupPayload`、`BackupPackage`、`BackupFormatV1`、`BackupKDFArgon2id`、`BackupPasswordMinLen`（8，按 rune 计）、错误 `ErrBackupPasswordTooShort`/`ErrBackupFormat`/`ErrBackupDecrypt`
 - 备份载荷组装与跨 KEK 恢复（handlers 包内私有，供备份接口用）→ backend/internal/api/handlers/backup_payload.go : `buildBackupPayload`（本机 KEK 解出明文凭据 + 文件夹 + 令牌元数据，不含 token_hash/encrypted_*，返回 JSON 与账号数）、`restoreBackupPayload`（新 KEK 逐账号 `SealCredential` 新 DEK → `CreateAccount` → `UpsertFolders`；同邮箱已存在跳过记入 Skipped，令牌只计数 `AgentTokensNotRestored`；载荷坏返回 `errBackupPayload`）、`backupPayload`、`backupRestoreResult`
 - 备份导出/导入接口（POST /api/v1/system/backup/export 与 /import，仅人类会话 `authn.Middleware` + 通用限流，非管理员 403 `FORBIDDEN`；export 校验当前密码后回 `{filename, package}`；import 限 1MB（超限 413 `PAYLOAD_TOO_LARGE`），三种解密错误映射 400 `ERR_BACKUP_PASSWORD_TOO_SHORT`/`ERR_BACKUP_DECRYPT_FAILED`/`ERR_BACKUP_FORMAT_INVALID`，用本机 KEK 恢复并回 `{imported, skipped, agent_tokens_not_restored}`；容量 1 的信号量串行化 Argon2id，忙时 429 `ERR_BACKUP_BUSY`；审计 backup.export/backup.import 只记计数）→ backend/internal/api/handlers/backup_handler.go : `NewBackupHandler`、`BackupHandler.RegisterProtected`、`BackupHandler.Export`、`BackupHandler.Import`（在 routes_app.go 注册）

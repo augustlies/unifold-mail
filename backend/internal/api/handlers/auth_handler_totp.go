@@ -104,12 +104,15 @@ func (h *AuthHandler) DisableTOTP(w http.ResponseWriter, r *http.Request) *apiEr
 	if !user.TOTPEnabled {
 		return fail(http.StatusConflict, "TOTP_NOT_ENABLED", "two-factor authentication is not enabled")
 	}
+	ip := middleware.ClientIP(r)
 	ok, err := crypto.VerifyPassword(req.Password, user.PasswordHash)
 	if err != nil || !ok {
+		h.TOTPLimiter.Failure(ip)
 		return fail(http.StatusUnauthorized, "INVALID_CREDENTIALS", "invalid password")
 	}
 	secret, err := h.totpSecret(user)
 	if err != nil {
+		h.TOTPLimiter.Failure(ip)
 		return fail(http.StatusUnauthorized, "INVALID_TOTP", "invalid two-factor code")
 	}
 	ok, err = h.consumeTOTPCode(r.Context(), user.ID, secret, req.Code)
@@ -117,11 +120,13 @@ func (h *AuthHandler) DisableTOTP(w http.ResponseWriter, r *http.Request) *apiEr
 		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not verify the two-factor code")
 	}
 	if !ok {
+		h.TOTPLimiter.Failure(ip)
 		return fail(http.StatusUnauthorized, "INVALID_TOTP", "invalid two-factor code")
 	}
 	if err := h.Repo.DisableTOTP(r.Context(), userID); err != nil {
 		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not disable two-factor authentication")
 	}
+	h.TOTPLimiter.Success(ip)
 	h.audit(r, userID, "auth.totp.disabled", nil)
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{"totp_enabled": false})
 	return nil
