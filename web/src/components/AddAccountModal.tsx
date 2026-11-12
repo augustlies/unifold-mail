@@ -8,6 +8,7 @@ import {
 } from './AddAccountModalForm'
 import { ServerFields, selectField } from './AddAccountModalServerFields'
 import { AddAccountModalStep3 } from './AddAccountModalStep3'
+import { AddAccountOAuthButtons } from './AddAccountOAuthButtons'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
@@ -149,7 +150,9 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
           {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
 
           {step === 1 ? (
-            <form onSubmit={discover} className="space-y-4">
+            <div className="space-y-4">
+              <AddAccountOAuthButtons client={client} email={email} onError={setError} />
+              <form onSubmit={discover} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="account-email">{t('accounts.wizard.emailLabel')}</Label>
                 <Input id="account-email" type="email" required autoFocus value={email} className="font-mono"
@@ -164,7 +167,8 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
                   {busy === 'discover' ? t('accounts.wizard.discovering') : t('accounts.wizard.next')}
                 </Button>
               </div>
-            </form>
+              </form>
+            </div>
           ) : null}
 
           {step === 2 && discovery ? (
