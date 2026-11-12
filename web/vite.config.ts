@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from 'tailwindcss'
 import { defineConfig, type Plugin } from 'vite'
@@ -7,11 +8,105 @@ import { defineConfig, type Plugin } from 'vite'
 // （M1.md 要求单个小任务改动文件数 ≤ 5，详见本次提交说明）。
 const CSS_ID = 'virtual:unifold.css'
 
+// 设计令牌（仓库根 DESIGN.md，来源 docs/design/web/TOKENS.md）：浅色 :root、深色 .dark；
+// 未手动加 .dark 时由 prefers-color-scheme 跟随系统（.light 可强制浅色）。
+const LIGHT_VARS = `
+    --background: 40 25% 95.3%;
+    --foreground: 30 8.3% 9.4%;
+    --card: 34.3 100% 98.6%;
+    --card-foreground: 30 8.3% 9.4%;
+    --popover: 34.3 100% 98.6%;
+    --popover-foreground: 30 8.3% 9.4%;
+    --sidebar: 40 25% 95.3%;
+    --sidebar-foreground: 30 8.3% 9.4%;
+    --muted: 37.5 25% 93.7%;
+    --muted-foreground: 30 4.5% 34.5%;
+    --secondary: 37.5 25% 93.7%;
+    --secondary-foreground: 30 8.3% 9.4%;
+    --faint: 30 4.1% 52.2%;
+    --selected: 35 23.1% 89.8%;
+    --primary: 30 8.3% 9.4%;
+    --primary-foreground: 34.3 100% 98.6%;
+    --accent: 245.2 41.4% 27.5%;
+    --accent-foreground: 34.3 100% 98.6%;
+    --accent-soft: 253.3 27.3% 93.5%;
+    --border: 36 17.9% 89%;
+    --input: 36.9 14.6% 82.5%;
+    --ring: 245.2 41.4% 27.5%;
+    --destructive: 11.9 60% 41.2%;
+    --destructive-foreground: 34.3 100% 98.6%;
+    --destructive-soft: 17.1 53.8% 92.4%;
+    --success: 114.2 16.9% 35.9%;
+    --success-soft: 100 22% 92%;
+    --success-dot: 107.6 16.7% 60%;
+    --warning: 36 76.9% 30.6%;
+    --warning-soft: 38 65.2% 91%;
+    --warning-dot: 35.7 63.3% 59.4%;
+    --brand-ink: 247.3 35.7% 22.5%;
+    --logo-tile: 34.3 100% 98.6%;
+    --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(26, 24, 22, 0.08);
+    color-scheme: light;`
+
+const DARK_VARS = `
+    --background: 30 5.9% 6.7%;
+    --foreground: 0 0% 92.9%;
+    --card: 30 4.3% 9%;
+    --card-foreground: 0 0% 92.9%;
+    --popover: 30 4.3% 9%;
+    --popover-foreground: 0 0% 92.9%;
+    --sidebar: 30 5.9% 6.7%;
+    --sidebar-foreground: 0 0% 92.9%;
+    --muted: 20 5.3% 11.2%;
+    --muted-foreground: 32.7 5.6% 61.8%;
+    --secondary: 20 5.3% 11.2%;
+    --secondary-foreground: 0 0% 92.9%;
+    --faint: 30 4.3% 45.9%;
+    --selected: 30 4.8% 16.5%;
+    --primary: 0 0% 92.9%;
+    --primary-foreground: 30 5.9% 6.7%;
+    --accent: 245.9 49.6% 75.9%;
+    --accent-foreground: 30 5.9% 6.7%;
+    --accent-soft: 247.2 27.5% 17.8%;
+    --border: 30 4.8% 16.5%;
+    --input: 30 5.3% 22.4%;
+    --ring: 245.9 49.6% 75.9%;
+    --destructive: 14.7 69.4% 66.7%;
+    --destructive-foreground: 30 5.9% 6.7%;
+    --destructive-soft: 14.4 32.5% 15.1%;
+    --success: 105 20.2% 65.1%;
+    --success-soft: 115 16.7% 14.1%;
+    --success-dot: 107.6 16.7% 60%;
+    --warning: 36.1 67% 65.5%;
+    --warning-soft: 36.9 39.4% 12.9%;
+    --warning-dot: 35.7 63.3% 59.4%;
+    --brand-ink: 245.5 36.7% 64.7%;
+    --logo-tile: 38.2 16.9% 87.3%;
+    --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(0, 0, 0, 0.4);
+    color-scheme: dark;`
+
 const CSS_CODE = `@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {${LIGHT_VARS}
+    --radius: 0.375rem;
+  }
+
+  .dark {${DARK_VARS}
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) {${DARK_VARS}
+    }
+  }
+
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--input)) transparent;
+  }
+
   html,
   body,
   #root {
@@ -19,18 +114,53 @@ const CSS_CODE = `@tailwind base;
   }
 
   body {
-    margin: 0;
-    background-color: #f8fafc;
-    color: #0f172a;
-    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-      "Noto Sans SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    @apply m-0 bg-background text-foreground font-sans;
+    font-size: 14px;
+    line-height: 1.5;
+    caret-color: hsl(var(--accent));
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
+  ::selection {
+    background-color: hsl(var(--accent-soft));
+    color: hsl(var(--foreground));
+  }
+
   :focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--input));
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--faint));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }`
 
@@ -116,8 +246,12 @@ export default defineConfig({
   plugins: [react(), appShell()],
   css: {
     postcss: {
-      plugins: [tailwindcss({ content: ['./src/**/*.{ts,tsx}'] })],
+      plugins: [tailwindcss({ config: fileURLToPath(new URL('./tailwind.config.ts', import.meta.url)) })],
     },
+  },
+  // shadcn/ui 的 @/ 别名（vitest 共用本配置）；与 tsconfig.json 的 paths 保持一致。
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
     port: 5173,
