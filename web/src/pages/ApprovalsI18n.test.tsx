@@ -156,7 +156,7 @@ describe('ApprovalsPage 双语化', () => {
     const server = fakeServer({ [LIST]: [ok({ approvals: [makeApproval()] })] })
     renderPage(server.client)
 
-    expect(screen.getByRole('heading', { name: '发信待确认' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '待确认' })).toBeTruthy()
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
     expect(within(card).getByTestId('approval-status').textContent).toBe('待确认')
     expect(within(card).getByRole('button', { name: '查看全文' })).toBeTruthy()
@@ -190,7 +190,7 @@ describe('ApprovalsPage 双语化', () => {
     })
     const page = renderPage(server.client)
 
-    expect(screen.getByRole('heading', { name: 'Pending sends' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Pending' })).toBeTruthy()
     const card = (await screen.findByTestId('approval-card')) as HTMLElement
     expect(within(card).getByTestId('approval-status').textContent).toBe('Pending')
     expect(within(card).getByRole('button', { name: 'View full text' })).toBeTruthy()

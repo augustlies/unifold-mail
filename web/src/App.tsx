@@ -15,6 +15,7 @@ import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { OAuth2ReturnNotice } from './components/OAuth2ReturnNotice'
 import { PendingCountBadge, usePendingApprovalCount } from './components/PendingApprovals'
 import { MAIL_SIDEBAR_SLOT_ID } from './components/Sidebar'
+import { initialViewFromUrl, pushViewUrl, UserMenu, type MainView } from './AppUserMenu'
 import { AccountsPage } from './pages/AccountsPage'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { InboxPage } from './pages/InboxPage'
@@ -110,14 +111,6 @@ const MAIN_VIEWS: ReadonlyArray<{ id: MainView; labelKey: string; icon: LucideIc
   { id: 'security', labelKey: 'nav.security', icon: Shield },
 ]
 
-type MainView = 'inbox' | 'approvals' | 'accounts' | 'security'
-
-/** 初始主视图取自 URL 的 `?view=`（系统通知点击直达用），非法值回退收件箱。 */
-function initialView(): MainView {
-  const wanted = new URLSearchParams(window.location.search).get('view')
-  return MAIN_VIEWS.find((item) => item.id === wanted)?.id ?? 'inbox'
-}
-
 /**
  * 跟随系统深浅色：系统为深色时给 `<html>` 加 `.dark`（让 Tailwind `dark:` 变体生效），
  * 切回浅色时去掉；`<html>` 带 `.light`（强制浅色）时不加。
@@ -144,15 +137,20 @@ function navRowClass(active: boolean): string {
   )
 }
 
-function AppShell() {
+export function AppShell() {
   const { phase, username, totpTicket, beginTotp, authenticate, reset, signOut } = useAuthStore()
-  const [view, setView] = useState<MainView>(initialView)
+  const [view, setView] = useState<MainView>(() => initialViewFromUrl())
   const notifications = useNewMailNotifications(api, phase === 'authenticated')
   const pendingCount = usePendingApprovalCount(api, phase === 'authenticated')
   useSystemColorScheme()
 
+  const navigateView = (next: MainView, options?: { tab?: string }) => {
+    setView(next)
+    pushViewUrl(next, options)
+  }
+
   useEffect(() => {
-    const syncFromUrl = () => setView(initialView())
+    const syncFromUrl = () => setView(initialViewFromUrl())
     const onCustomView = (event: Event) => {
       const detail = (event as CustomEvent<{ view?: MainView }>).detail
       if (detail?.view && MAIN_VIEWS.some((item) => item.id === detail.view)) {
@@ -177,7 +175,7 @@ function AppShell() {
         <div className="mb-3 flex h-9 items-center px-2"><BrandLogo size={28} withWordmark /></div>
         <nav className="space-y-0.5" aria-label={t('nav.mainNav')}>
           {MAIN_VIEWS.map(({ id, labelKey, icon: Icon }) => (
-            <button key={id} type="button" onClick={() => setView(id)} aria-pressed={view === id}
+            <button key={id} type="button" onClick={() => navigateView(id)} aria-pressed={view === id}
               className={navRowClass(view === id)}>
               <Icon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               <span className="min-w-0 truncate">{t(labelKey)}</span>
@@ -198,6 +196,11 @@ function AppShell() {
             </Button>
           ) : null}
           <InstallAppButton /><LanguageSwitcher client={api} />
+          <UserMenu
+            username={username}
+            onOpenSettings={() => navigateView('security', { tab: 'account' })}
+            onSignOut={signOut}
+          />
         </header>
         <main className="min-h-0 flex-1 overflow-auto">
           <OAuth2ReturnNotice />
@@ -213,7 +216,7 @@ function AppShell() {
           ) : null}
         </main>
       </div>
-      <ApprovalToastBanner client={api} />
+      <ApprovalToastBanner client={api} hidden={view === 'approvals'} />
     </div>
   )
 }

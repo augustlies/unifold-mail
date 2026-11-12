@@ -101,6 +101,9 @@ describe('@unifold/shared/i18n catalogs', () => {
       accounts: '邮箱账号',
       security: '设置',
       mainNav: '主导航',
+      userMenu: '账户菜单',
+      signOut: '退出登录',
+      settings: '设置',
     });
     expect(zhCN.language.zhCN).toBe('简体中文');
     expect(enUS.language.zhCN).toBe('简体中文');

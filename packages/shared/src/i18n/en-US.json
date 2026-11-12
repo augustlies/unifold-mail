@@ -101,7 +101,8 @@
     "ack": "I have backed it up",
     "acking": "Confirming…",
     "ackNeedLogin": "Sign in as the administrator before confirming the backup.",
-    "ackFailed": "Could not record the confirmation. Try again later."
+    "ackFailed": "Could not record the confirmation. Try again later.",
+    "queueCount": "{{count}} waiting"
   },
   "nav": {
     "inbox": "Inbox",
@@ -109,7 +110,10 @@
     "pendingCount": "{{count}} pending",
     "accounts": "Email accounts",
     "security": "Settings",
-    "mainNav": "Main navigation"
+    "mainNav": "Main navigation",
+    "userMenu": "Account menu",
+    "signOut": "Sign out",
+    "settings": "Settings"
   },
   "language": {
     "label": "Language",
