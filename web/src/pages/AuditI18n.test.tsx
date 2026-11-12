@@ -102,15 +102,15 @@ describe('AuditLogsPage 双语化', () => {
     await waitFor(() => expect(rows()).toHaveLength(2))
     expect(within(row(0)).getByTestId('audit-actor').textContent).toBe('AI token')
     expect(within(row(0)).getByText('Search mail')).toBeTruthy()
-    expect(within(row(0)).getByText('Actor:')).toBeTruthy()
-    expect(within(row(0)).getByText('Target:')).toBeTruthy()
-    expect(within(row(0)).getByText('IP address:')).toBeTruthy()
     expect(within(row(1)).getByTestId('audit-actor').textContent).toBe('Human')
     expect(within(row(1)).getByText('Sign out')).toBeTruthy()
 
-    fireEvent.click(within(row(0)).getByText('Show parameter summary'))
+    fireEvent.click(within(row(0)).getByText('Show details'))
+    expect(within(row(0)).getByText('Actor ID')).toBeTruthy()
+    expect(within(row(0)).getByText('Target:')).toBeTruthy()
+    expect(within(row(0)).getByText('IP address:')).toBeTruthy()
     expect(within(row(0)).getByTestId('audit-detail')).toBeTruthy()
-    fireEvent.click(within(row(0)).getByText('Hide parameter summary'))
+    fireEvent.click(within(row(0)).getByText('Hide details'))
     expect(within(row(0)).queryByTestId('audit-detail')).toBeNull()
 
     expect(document.body.textContent).not.toMatch(CJK)
@@ -129,7 +129,7 @@ describe('AuditLogsPage 双语化', () => {
     const first = Array.from({ length: AUDIT_PAGE_SIZE }, (_, i) =>
       makeEntry({ id: i + 1, created_at: T1 + i }),
     )
-    const client = fakeClient([first, [makeEntry({ id: 99, action: 'auth.logout', created_at: T2 })]])
+    const client = fakeClient([first, [makeEntry({ id: 99, action: 'auth.logout', created_at: T2 })], []])
     renderPage(client)
 
     await waitFor(() => expect(rows()).toHaveLength(AUDIT_PAGE_SIZE))
@@ -141,7 +141,7 @@ describe('AuditLogsPage 双语化', () => {
     fireEvent.change(screen.getByLabelText('Filter by action keyword'), {
       target: { value: 'no-such-action' },
     })
-    expect(screen.getByText('No records match the current filters.')).toBeTruthy()
+    expect(await screen.findByText('No records match the current filters.')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(CJK)
   })
 
