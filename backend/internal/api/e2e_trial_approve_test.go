@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
@@ -103,9 +104,16 @@ func trialSendAndApprove(t *testing.T, env *m2Env, mcp *m4MCP, accountID string,
 		t.Fatalf("%s: approval detail mismatch %v subject %v status %v",
 			m.subject, detail["body_mismatch"], detail["subject"], detail["status"])
 	}
-	approved := env.data(env.call(http.MethodPost, path+"/approve", nil, nil), http.StatusOK)
+	approved := env.data(env.call(http.MethodPost, path+"/approve", nil, nil), http.StatusAccepted)
 	if approved["status"] != repository.ApprovalStatusApprovedSent {
 		t.Fatalf("%s: approve status = %v", m.subject, approved["status"])
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if env.gmail.SentCount() >= before+1 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 
 	sent := env.gmail.SentMessages()

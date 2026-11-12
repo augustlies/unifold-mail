@@ -630,16 +630,16 @@ paths:
     post:
       tags: [approvals]
       operationId: approveApproval
-      summary: 批准并立即发出一封待确认邮件（pending → approved_sent，SMTP 失败转 failed）
+      summary: 批准并在后台发出一封待确认邮件（pending → approved_sent，SMTP 失败转 failed）
       description: |
         仅限人类管理员会话，Agent Token 调用返回 403 ERR_AGENT_FORBIDDEN_APPROVAL（严禁自批）。
         批准前先复核 body_text 与 body_html 可见文本，不一致返回 409 ERR_APPROVAL_BODY_MISMATCH 且不发信。
-        状态先原子地由 pending 改为 approved_sent 再发信；已被处理过的审批单返回 409 ERR_APPROVAL_ALREADY_DECIDED。
-        SMTP 发送失败时审批单转为 failed、写入 error_message 并清空 sent_at，返回 502 ERR_APPROVAL_SEND_FAILED。
-        成功同步返回 200（不使用 202）。不存在或属于其他用户的 id 返回 404 NOT_FOUND；发信未配置返回 503。
+        状态先原子地由 pending 改为 approved_sent（只写 reviewed_at，sent_at 留空/0 表示发送中），随后立即返回 202 并在后台 goroutine 中发信；已被处理过的审批单返回 409 ERR_APPROVAL_ALREADY_DECIDED。
+        结果经 SSE 推送：成功发出后写入 sent_at 并推送 approval.approved（带 message_id）；SMTP 发送失败时审批单转为 failed、写入脱敏 error_message 并推送 approval.failed。
+        不存在或属于其他用户的 id 返回 404 NOT_FOUND；发信未配置返回 503。
       parameters: [{$ref: '#/components/parameters/ApprovalID'}, {$ref: '#/components/parameters/CSRF'}]
       responses:
-        '200': {description: 已批准并发出（status=approved_sent，reviewed_at 与 sent_at 已写入）, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalEnvelope'}}}}
+        '202': {description: 已批准，正在后台发送（status=approved_sent，reviewed_at 已写入，sent_at 为空/0）, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalEnvelope'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_APPROVAL）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '404': {description: 审批单不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}

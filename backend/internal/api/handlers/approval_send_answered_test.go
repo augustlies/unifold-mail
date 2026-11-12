@@ -80,12 +80,17 @@ func TestApprovalSendAnsweredDeletedOriginalStillApprovedSent(t *testing.T) {
 	}
 
 	rec := f.approve(f.session(f.userID), id)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("approve = %d, want 200: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("approve = %d, want 202: %s", rec.Code, rec.Body.String())
 	}
 	data, apiErr := decodeBody(t, rec)
 	if apiErr != nil || data["id"] != id || data["status"] != repository.ApprovalStatusApprovedSent {
 		t.Fatalf("approve body = %v, error = %v", data, apiErr)
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if f.smtp.SentCount() >= 1 && f.load(id).SentAt != 0 && len(f.sentCopy.accounts) >= 1 {
+			break
+		}
 	}
 	stored := f.load(id)
 	if stored.Status != repository.ApprovalStatusApprovedSent || stored.SentAt == 0 || stored.ErrorMessage != "" {
@@ -124,8 +129,13 @@ func TestApprovalSendAnsweredExistingOriginalIsMarked(t *testing.T) {
 	id := queueReply(t, f, agent, orig.ID)
 
 	rec := f.approve(f.session(f.userID), id)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("approve = %d, want 200: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("approve = %d, want 202: %s", rec.Code, rec.Body.String())
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if f.smtp.SentCount() >= 1 && f.load(id).SentAt != 0 {
+			break
+		}
 	}
 	if stored := f.load(id); stored.Status != repository.ApprovalStatusApprovedSent {
 		t.Fatalf("stored status = %s, want approved_sent", stored.Status)

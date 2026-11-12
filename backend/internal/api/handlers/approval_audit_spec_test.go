@@ -112,7 +112,7 @@ func TestApprovalAuditSpecResponses(t *testing.T) {
 		{"/api/v1/approvals", "get", ErrCodeAgentForbiddenApproval,
 			[]string{"200", "400", "401", "403", "429"}, []string{"INVALID_REQUEST"}},
 		{"/api/v1/approvals/{id}/approve", "post", ErrCodeAgentForbiddenApproval,
-			[]string{"200", "401", "403", "404", "409", "429", "502", "503"},
+			[]string{"202", "401", "403", "404", "409", "429", "502", "503"},
 			[]string{"NOT_FOUND", "ERR_APPROVAL_ALREADY_DECIDED", ErrCodeApprovalSendFailed, "CSRF"}},
 		{"/api/v1/approvals/{id}/reject", "post", ErrCodeAgentForbiddenApproval,
 			[]string{"200", "401", "403", "404", "409", "429"},
