@@ -78,17 +78,20 @@ func (r *Repository) SettleMovedPlaceholders(ctx context.Context, userID, folder
 }
 
 // loadMovedPlaceholders lists the placeholder rows of one folder. A row is
-// settled once no ARCHIVE/TRASH/MOVE of it is queued with a real source UID,
-// i.e. the remote move has been delivered (MarkActionDone deletes the row).
+// settled once no ARCHIVE/TRASH/MOVE of it is still queued with a real source
+// UID, i.e. the remote move has been delivered (MarkActionDone deletes the row).
+// A 'dead' action is never claimed again, so it does not keep the placeholder
+// waiting: the move either landed before the action died (the arrival is then
+// adopted or the placeholder dropped) or it never will.
 func loadMovedPlaceholders(ctx context.Context, tx *sql.Tx, userID, folderID string) ([]movedPlaceholder, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT m.id, m.rowid, m.remote_uid, m.message_id, NOT EXISTS (
 			SELECT 1 FROM sync_actions a
 			WHERE a.user_id = m.user_id AND a.message_id = m.id AND a.remote_uid > 0
-			  AND a.action_type IN (?, ?, ?))
+			  AND a.status != ? AND a.action_type IN (?, ?, ?))
 		FROM messages m
 		WHERE m.user_id = ? AND m.folder_id = ? AND m.remote_uid < 0`,
-		ActionArchive, ActionTrash, ActionMove, userID, folderID)
+		SyncActionDead, ActionArchive, ActionTrash, ActionMove, userID, folderID)
 	if err != nil {
 		return nil, fmt.Errorf("repository: list moved messages: %w", err)
 	}
