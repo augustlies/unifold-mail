@@ -71,8 +71,9 @@ func decompressBody(blob []byte) (string, error) {
 }
 
 // SaveMessageBody compresses the plain-text and HTML bodies of one message into
-// message_bodies, flips messages.body_fetched to 1 and indexes the plain text
-// in messages_fts, all in one transaction. The message must belong to userID;
+// message_bodies, flips messages.body_fetched to 1, fills an empty snippet and
+// indexes the plain text in messages_fts, all in one transaction. An empty
+// plain body of an HTML-only message is derived from the HTML first. The message must belong to userID;
 // a message of another tenant is reported as ErrNotFound and nothing is
 // written.
 //
@@ -84,6 +85,7 @@ func (r *Repository) SaveMessageBody(ctx context.Context, userID, messageID, pla
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(messageID) == "" {
 		return fmt.Errorf("%w: user id and message id are required", ErrInvalidArgument)
 	}
+	plainUTF8 = plainOrDerived(plainUTF8, htmlUTF8)
 	plainBlob, err := compressBody(plainUTF8)
 	if err != nil {
 		return err
@@ -131,6 +133,17 @@ func (r *Repository) SaveMessageBody(ctx context.Context, userID, messageID, pla
 		 WHERE user_id = ? AND id = ?`, now, userID, messageID); err != nil {
 		return fmt.Errorf("repository: mark body fetched: %w", err)
 	}
+	// The sync-time preview fetch is best effort, so a message can reach this
+	// point with an empty snippet; fill it from the stored body. A non-empty
+	// snippet is never overwritten.
+	if preview := bodySnippet(plainUTF8); preview != "" {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE messages SET snippet = ?
+			 WHERE user_id = ? AND id = ? AND TRIM(snippet) = ''`,
+			preview, userID, messageID); err != nil {
+			return fmt.Errorf("repository: fill message snippet: %w", err)
+		}
+	}
 	// A contentless FTS5 table cannot be updated in place, so the previous
 	// index row is deleted before the new text is inserted.
 	if _, err := tx.ExecContext(ctx,
@@ -177,7 +190,7 @@ func (r *Repository) GetMessageBody(ctx context.Context, userID, messageID strin
 	if err != nil {
 		return "", "", false, err
 	}
-	return plainUTF8, htmlUTF8, true, nil
+	return plainOrDerived(plainUTF8, htmlUTF8), htmlUTF8, true, nil
 }
 
 // indexMessageEnvelopeFTS writes an envelope-level FTS5 row (using snippet as
