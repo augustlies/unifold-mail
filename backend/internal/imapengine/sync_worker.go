@@ -27,6 +27,7 @@ type SyncRepository interface {
 	UpsertFolders(ctx context.Context, userID, accountID string, folders []repository.NewFolder) ([]repository.Folder, error)
 	ListFoldersByAccount(ctx context.Context, userID, accountID string) ([]repository.Folder, error)
 	UpdateFolderSyncState(ctx context.Context, userID, folderID string, uidValidity, uidNext, highestModSeq int64) error
+	MarkAccountSynced(ctx context.Context, userID, accountID string, at int64) error
 	InsertMessage(ctx context.Context, userID string, msg repository.MessageHeader) (*repository.MessageHeader, error)
 	ReplaceMessageAttachments(ctx context.Context, userID, messageID string, items []repository.AttachmentRecord) error
 	SaveMessageBody(ctx context.Context, userID, messageID, plainUTF8, htmlUTF8 string) error
@@ -79,7 +80,7 @@ func (w *SyncWorker) SyncAccount(ctx context.Context, userID, accountID string) 
 			return err
 		}
 	}
-	return nil
+	return w.repo.MarkAccountSynced(ctx, userID, accountID, w.now().UnixMilli())
 }
 
 func (w *SyncWorker) validate(userID, accountID string) error {
