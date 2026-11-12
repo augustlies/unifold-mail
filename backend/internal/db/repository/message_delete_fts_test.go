@@ -99,3 +99,18 @@ func TestReviewDeleteAccountClearsFTSIndex(t *testing.T) {
 		t.Fatalf("messages_fts hits after deleting the account = %d, want 0", hits)
 	}
 }
+
+// TestReviewFTSDeclaresContentlessDelete guards the trigger's precondition:
+// DELETE by rowid on a contentless FTS5 table is only legal when the table is
+// declared with contentless_delete=1 (SQLite >= 3.43).
+func TestReviewFTSDeclaresContentlessDelete(t *testing.T) {
+	repo := newTestRepo(t)
+	var ddl string
+	if err := repo.db.QueryRowContext(context.Background(),
+		`SELECT sql FROM sqlite_master WHERE name = 'messages_fts'`).Scan(&ddl); err != nil {
+		t.Fatalf("read messages_fts DDL: %v", err)
+	}
+	if !bytes.Contains([]byte(ddl), []byte("contentless_delete=1")) {
+		t.Fatalf("messages_fts must be declared with contentless_delete=1: %s", ddl)
+	}
+}
