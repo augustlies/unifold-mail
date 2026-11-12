@@ -143,6 +143,8 @@
       "syncDone": "Sync complete",
       "syncFailed": "Sync failed. Try again later.",
       "notSynced": "Not synced",
+      "notSyncedDuplicate": "Not synced separately",
+      "notSyncedDuplicateHint": "Duplicates your inbox, so it is not synced separately",
       "statusActive": "Healthy",
       "statusSyncing": "Syncing",
       "statusAuthError": "Authorization failed",
