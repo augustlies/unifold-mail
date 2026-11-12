@@ -107,8 +107,8 @@ func TestSystemStatusRequiresHumanSession(t *testing.T) {
 		t.Fatalf("anonymous status code = %s, want UNAUTHORIZED", code)
 	}
 	if code := f.errorCode(f.agent(http.MethodGet, "/api/v1/system/status"),
-		http.StatusUnauthorized); code != "UNAUTHORIZED" {
-		t.Fatalf("agent status code = %s, want UNAUTHORIZED", code)
+		http.StatusUnauthorized); code != "AGENT_TOKEN_NOT_ALLOWED" {
+		t.Fatalf("agent status code = %s, want AGENT_TOKEN_NOT_ALLOWED", code)
 	}
 }
 
