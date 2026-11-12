@@ -2,6 +2,9 @@ import { UnifoldApiError, type UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
+import { Alert, AlertDescription } from './ui/alert'
+import { Button } from './ui/button'
+import { Skeleton } from './ui/skeleton'
 
 export interface ApprovalFullBodyProps {
   client: UnifoldClient
@@ -54,40 +57,48 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
   useEffect(() => () => onReadChange(false), [onReadChange])
 
   if (detail.isLoading) {
-    return <p className="text-sm text-slate-500">正在加载完整正文…</p>
+    return (
+      <div data-testid="approval-full-body-loading" aria-busy="true" className="space-y-2">
+        <span className="sr-only">正在加载完整正文…</span>
+        <Skeleton className="h-4 w-3/4" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    )
   }
   if (detail.isError || !data) {
     return (
-      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-        <p>{describeLoadError(detail.error)}</p>
-        <button
-          type="button"
-          className="mt-2 rounded-md border border-red-200 bg-white px-2 py-0.5 text-xs font-medium text-red-700 hover:bg-red-100"
-          onClick={() => void detail.refetch()}
-        >
-          重试
-        </button>
-      </div>
+      <Alert variant="destructive">
+        <AlertDescription>
+          <p>{describeLoadError(detail.error)}</p>
+          <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => void detail.refetch()}>
+            重试
+          </Button>
+        </AlertDescription>
+      </Alert>
     )
   }
 
   return (
-    <div data-testid="approval-full-body" className="space-y-3">
+    <div data-testid="approval-full-body" className="w-full space-y-3">
       {mismatch ? (
-        <p
-          role="alert"
+        <Alert
+          variant="destructive"
           data-testid="approval-body-mismatch"
-          className="rounded-lg border-2 border-red-500 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+          className="border-destructive bg-destructive-soft font-medium"
         >
-          纯文本与 HTML 内容不一致，已禁止批准
-        </p>
+          <AlertDescription>纯文本与 HTML 内容不一致，已禁止批准</AlertDescription>
+        </Alert>
       ) : null}
+      {/* HTML 正文只经 EmailSandboxFrame（DOMPurify + 无脚本无同源沙箱 iframe）渲染，不另开渲染路径。 */}
       {data.display_body === 'html' ? (
         <>
-          <EmailSandboxFrame html={data.body_html} title="将要发出的邮件正文" />
-          <details className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-            <summary className="cursor-pointer text-xs font-medium text-slate-500">查看纯文本版本</summary>
-            <pre data-testid="approval-body-text" className="mt-2 whitespace-pre-wrap break-words font-sans">
+          <div className="w-full">
+            <EmailSandboxFrame html={data.body_html} title="将要发出的邮件正文" />
+          </div>
+          <details className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+            <summary className="cursor-pointer text-xs font-medium">查看纯文本版本</summary>
+            <pre data-testid="approval-body-text" className="mt-2 whitespace-pre-wrap break-words font-mono text-[13px] text-foreground">
               {data.body_text || '（无纯文本正文）'}
             </pre>
           </details>
@@ -95,18 +106,18 @@ export function ApprovalFullBody({ client, id, onReadChange }: ApprovalFullBodyP
       ) : (
         <pre
           data-testid="approval-body-text"
-          className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2 font-sans text-sm text-slate-700"
+          className="max-h-[32rem] w-full overflow-auto whitespace-pre-wrap break-words rounded-md border bg-card px-3 py-2 font-mono text-[13px] text-foreground"
         >
           {data.body_text || '（无正文）'}
         </pre>
       )}
-      <label className="flex items-center gap-2 text-sm text-slate-700">
+      <label className="flex items-center gap-2 text-sm text-foreground">
         <input
           type="checkbox"
           data-testid="approval-read-confirm"
           checked={checked}
           onChange={(event) => setChecked(event.target.checked)}
-          className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+          className="h-4 w-4 rounded-sm border-input accent-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         />
         我已阅读将要发出的全文
       </label>

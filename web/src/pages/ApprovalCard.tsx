@@ -1,0 +1,143 @@
+import type { ApprovalListItem, UnifoldClient } from '@unifold/shared'
+import { Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { t } from '../appI18n'
+import { ApprovalFullBody } from '../components/ApprovalFullBody'
+import { Alert, AlertDescription } from '../components/ui/alert'
+import { Badge, type BadgeProps } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Card } from '../components/ui/card'
+import { approvalStatusLabel } from './ApprovalStatusFilter'
+
+export type ApprovalDecision = 'approve' | 'reject'
+
+/** 状态徽章配色：待确认赭黄、已发出鼠尾草、失败赭红、已驳回中性。 */
+const STATUS_BADGE: Record<ApprovalListItem['status'], NonNullable<BadgeProps['variant']>> = {
+  pending: 'warning',
+  approved_sent: 'success',
+  auto_sent: 'success',
+  rejected: 'secondary',
+  failed: 'destructive',
+}
+
+function formatApprovalTime(ms: number): string {
+  return new Date(ms).toLocaleString('zh-CN', { hour12: false })
+}
+
+function recipients(item: ApprovalListItem): string {
+  return [...item.to, ...item.cc, ...item.bcc].join('、') || t('approvals.card.noRecipients')
+}
+
+export interface ApprovalCardProps {
+  client: UnifoldClient
+  item: ApprovalListItem
+  /** 本卡正在进行的操作（显示进度文案）。 */
+  busy: ApprovalDecision | null
+  /** 任意审批单处理中时锁住全部按钮，防止重复提交。 */
+  locked: boolean
+  /** 后端已回 409 ERR_APPROVAL_BODY_MISMATCH：该项永久禁批。 */
+  mismatched: boolean
+  onDecide: (item: ApprovalListItem, decision: ApprovalDecision) => void
+}
+
+function MetaRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-1">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-all text-foreground">{children}</dd>
+    </div>
+  )
+}
+
+/** 审批列表里的一张卡片：完整收件人、主题与正文；pending 时读完全文才可批准。 */
+export function ApprovalCard({ client, item, busy, locked, mismatched, onDecide }: ApprovalCardProps) {
+  const [expanded, setExpanded] = useState(false)
+  // 只有展开全文、勾选已读且内容一致后才可批准；驳回不受限制。
+  const [ready, setReady] = useState(false)
+  const onReadChange = useCallback((next: boolean) => setReady(next), [])
+  useEffect(() => {
+    if (mismatched) setReady(false)
+  }, [mismatched])
+  const sender = item.from_account.display_name
+    ? `${item.from_account.display_name} <${item.from_account.email_address}>`
+    : item.from_account.email_address
+  return (
+    <li>
+      <Card data-testid="approval-card" className="p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Badge data-testid="approval-status" variant={STATUS_BADGE[item.status]} className="shrink-0">
+              {approvalStatusLabel(item.status)}
+            </Badge>
+            <p className="min-w-0 truncate text-sm font-semibold text-foreground">
+              {item.subject || t('approvals.card.noSubject')}
+            </p>
+          </div>
+          {item.status === 'pending' ? (
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+                {expanded ? t('approvals.card.collapse') : t('approvals.card.expand')}
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => onDecide(item, 'reject')}>
+                {busy === 'reject' ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
+                {busy === 'reject' ? t('approvals.card.rejecting') : t('approvals.card.reject')}
+              </Button>
+              <Button type="button" size="sm" disabled={locked || !ready || mismatched} onClick={() => onDecide(item, 'approve')}>
+                {busy === 'approve' ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
+                {busy === 'approve' ? t('approvals.card.approving') : t('approvals.card.approve')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        {mismatched ? (
+          <Alert
+            variant="destructive"
+            role="note"
+            data-testid="approval-card-mismatch"
+            className="mt-2 border-destructive bg-destructive-soft px-3 py-2 text-xs font-medium"
+          >
+            <AlertDescription className="text-xs">{t('approvals.card.mismatch')}</AlertDescription>
+          </Alert>
+        ) : null}
+        <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+          <MetaRow label={t('approvals.card.from')}>
+            <span className="font-mono">{sender}</span>
+          </MetaRow>
+          <MetaRow label={t('approvals.card.recipients')}>{recipients(item)}</MetaRow>
+          <MetaRow label={t('approvals.card.token')}>
+            {item.token_name} <span className="font-mono">{`${item.token_prefix}…`}</span>
+          </MetaRow>
+          <MetaRow label={t('approvals.card.createdAt')}>
+            <span className="tabular-nums">{formatApprovalTime(item.created_at)}</span>
+          </MetaRow>
+          {item.sent_at > 0 ? (
+            <MetaRow label={t('approvals.card.sentAt')}>
+              <span className="tabular-nums">{formatApprovalTime(item.sent_at)}</span>
+            </MetaRow>
+          ) : null}
+        </dl>
+        {/* auto_sent：令牌开启了免确认直发；列表接口不返回当日额度，故只标注方式与令牌前缀。 */}
+        {item.status === 'auto_sent' ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t('approvals.card.autoSent', { prefix: item.token_prefix })}
+          </p>
+        ) : null}
+        {/* failed：error_message 由后端脱敏（不含凭据与 SMTP 原始细节），前端原样展示。 */}
+        {item.status === 'failed' && item.error_message ? (
+          <p data-testid="approval-error" className="mt-2 break-all rounded-md bg-destructive-soft px-3 py-2 text-xs text-destructive">
+            {t('approvals.card.failureReason', { message: item.error_message })}
+          </p>
+        ) : null}
+        {expanded && item.status === 'pending' ? (
+          <div className="mt-3">
+            <ApprovalFullBody client={client} id={item.id} onReadChange={onReadChange} />
+          </div>
+        ) : (
+          <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+            {item.body_preview || t('approvals.card.noBody')}
+          </p>
+        )}
+      </Card>
+    </li>
+  )
+}
