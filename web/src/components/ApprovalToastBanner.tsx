@@ -2,9 +2,13 @@ import {
   agentErrorKind, type ApprovalListItem, type ParsedEvent, type UnifoldClient,
 } from '@unifold/shared'
 import { useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../appI18n'
 import { openSecurityTab } from './SecuritySettingsTabs'
+import { Alert, AlertDescription, AlertTitle } from './ui/alert'
+import { Badge } from './ui/badge'
+import { Button } from './ui/button'
 
 export interface ApprovalToastBannerProps {
   client: UnifoldClient
@@ -55,11 +59,6 @@ function describeError(error: unknown): string {
   if (agentErrorKind(error) === 'forbiddenApproval') return t('errors.agentForbiddenApproval')
   return t('errors.generic')
 }
-
-const primary =
-  'rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60'
-const danger =
-  'rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60'
 
 /**
  * 全局「AI 发信待确认」提醒横幅：自带 SSE 订阅（复用 client.subscribeEvents）与右上角定位，
@@ -181,56 +180,55 @@ export function ApprovalToastBanner({ client }: ApprovalToastBannerProps) {
   return (
     <div className="fixed right-4 top-4 z-50 w-[min(26rem,calc(100vw-2rem))] space-y-2">
       {head ? (
-        <div
-          role="alert"
-          data-testid="approval-toast"
-          className="rounded-xl border border-amber-300 bg-white p-4 shadow-lg ring-1 ring-amber-100"
-        >
+        <Alert data-testid="approval-toast" className="border-warning/40 bg-card p-4 shadow-lg">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-semibold text-slate-900">{t('approvals.banner.title')}</p>
+            <AlertTitle className="text-sm font-semibold text-foreground">{t('approvals.banner.title')}</AlertTitle>
             {queue.length > 1 ? (
-              <span data-testid="approval-toast-count" className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+              <Badge data-testid="approval-toast-count" variant="warning" className="shrink-0 tabular-nums">
                 {t('approvals.banner.count', { count: queue.length })}
-              </span>
+              </Badge>
             ) : null}
           </div>
-          <p className="mt-2 break-all text-sm text-slate-700">
-            {t('approvals.banner.request', {
-              from: head.from || t('approvals.banner.unknownMailbox'),
-              recipients,
-              subject: head.subject || t('approvals.banner.noSubject'),
-            })}
-          </p>
-          <button type="button" className="mt-2 text-xs font-medium text-indigo-600 hover:underline" onClick={toggleExpand}>
-            {expanded ? t('approvals.banner.collapsePreview') : t('approvals.banner.preview')}
-          </button>
-          {expanded ? (
-            <p data-testid="approval-toast-preview" className="mt-2 line-clamp-6 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-              {head.preview === undefined
-                ? t('approvals.banner.loadingBody')
-                : head.preview || t('approvals.banner.noBody')}
+          <AlertDescription>
+            <p className="mt-2 break-all text-sm text-foreground">
+              {t('approvals.banner.request', {
+                from: head.from || t('approvals.banner.unknownMailbox'),
+                recipients,
+                subject: head.subject || t('approvals.banner.noSubject'),
+              })}
             </p>
-          ) : null}
-          <div className="mt-3 flex justify-end gap-2">
-            <button type="button" className={danger} disabled={busy} onClick={() => void reject()}>
-              {busy ? t('approvals.banner.rejecting') : t('approvals.banner.reject')}
-            </button>
-            {/* 横幅不提供批准：批准只能在审批标签读完全文后进行。 */}
-            <button type="button" className={primary} onClick={() => openSecurityTab('approvals')}>
-              {t('approvals.banner.review')}
-            </button>
-          </div>
-        </div>
+            <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 text-xs text-accent" onClick={toggleExpand}>
+              {expanded ? t('approvals.banner.collapsePreview') : t('approvals.banner.preview')}
+            </Button>
+            {expanded ? (
+              <p data-testid="approval-toast-preview" className="mt-2 line-clamp-6 whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+                {head.preview === undefined
+                  ? t('approvals.banner.loadingBody')
+                  : head.preview || t('approvals.banner.noBody')}
+              </p>
+            ) : null}
+            <div className="mt-3 flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void reject()}>
+                {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
+                {busy ? t('approvals.banner.rejecting') : t('approvals.banner.reject')}
+              </Button>
+              {/* 横幅不提供批准：批准只能在审批标签读完全文后进行。 */}
+              <Button type="button" size="sm" onClick={() => openSecurityTab('approvals')}>
+                {t('approvals.banner.review')}
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
       ) : null}
       {notice ? (
-        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 shadow">
-          {notice}
-        </p>
+        <Alert role="status" className="border-success/40 bg-success-soft text-success shadow-lg">
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
       ) : null}
       {error ? (
-        <p role="alert" data-testid="approval-toast-error" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 shadow">
-          {error}
-        </p>
+        <Alert variant="destructive" data-testid="approval-toast-error" className="bg-card shadow-lg">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
     </div>
   )

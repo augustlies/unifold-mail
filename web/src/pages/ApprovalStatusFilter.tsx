@@ -1,5 +1,8 @@
 import type { ApprovalStatus } from '@unifold/shared'
+import { Loader2 } from 'lucide-react'
+import { useRef, type KeyboardEvent } from 'react'
 import { t } from '../appI18n'
+import { Button } from '../components/ui/button'
 
 /** 筛选取值：某个审批状态，或 `all`（不带 status 参数，拉全部记录）。 */
 export type ApprovalFilter = ApprovalStatus | 'all'
@@ -27,34 +30,63 @@ export const APPROVAL_FILTERS: ReadonlyArray<{ value: ApprovalFilter; labelKey: 
   { value: 'failed', labelKey: APPROVAL_STATUS_LABEL_KEYS.failed },
 ]
 
-const tabBase = 'rounded-full px-3 py-1 text-sm font-medium transition'
-const tabActive = `${tabBase} bg-indigo-600 text-white shadow-sm`
-const tabIdle = `${tabBase} border border-slate-300 bg-white text-slate-600 hover:bg-slate-50`
-
 export interface ApprovalStatusFilterProps {
   value: ApprovalFilter
   onChange: (value: ApprovalFilter) => void
 }
 
-/** 发信记录状态筛选栏（全部 / 待确认 / 已批准发出 / 免确认直发 / 已驳回 / 发送失败）。 */
+/** 左右方向键与 Home/End 在筛选项之间移动焦点并切换（roving tabindex）。 */
+function nextIndex(key: string, current: number, count: number): number | null {
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (current + 1) % count
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (current - 1 + count) % count
+  if (key === 'Home') return 0
+  if (key === 'End') return count - 1
+  return null
+}
+
+/**
+ * 发信记录状态筛选栏（全部 / 待确认 / 已批准发出 / 免确认直发 / 已驳回 / 发送失败）：
+ * shadcn `Button` 胶囊组，`role=tablist/tab`，Tab 键进入当前项，方向键切换。
+ */
 export function ApprovalStatusFilter({ value, onChange }: ApprovalStatusFilterProps) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([])
+  const selectedIndex = Math.max(0, APPROVAL_FILTERS.findIndex((option) => option.value === value))
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const target = nextIndex(event.key, selectedIndex, APPROVAL_FILTERS.length)
+    const option = target === null ? undefined : APPROVAL_FILTERS[target]
+    if (target === null || !option) return
+    event.preventDefault()
+    refs.current[target]?.focus()
+    if (target !== selectedIndex) onChange(option.value)
+  }
+
   return (
-    <div role="tablist" aria-label={t('approvals.filter.label')} className="flex flex-wrap gap-2">
-      {APPROVAL_FILTERS.map((option) => {
-        const selected = option.value === value
+    <div
+      role="tablist"
+      aria-label={t('approvals.filter.label')}
+      className="flex flex-wrap gap-2"
+      onKeyDown={onKeyDown}
+    >
+      {APPROVAL_FILTERS.map((option, index) => {
+        const selected = index === selectedIndex
         return (
-          <button
+          <Button
             key={option.value}
+            ref={(node) => { refs.current[index] = node }}
             type="button"
             role="tab"
+            size="sm"
+            variant={selected ? 'default' : 'outline'}
             aria-selected={selected}
-            className={selected ? tabActive : tabIdle}
+            tabIndex={selected ? 0 : -1}
+            className="rounded-full"
             onClick={() => {
               if (!selected) onChange(option.value)
             }}
           >
             {t(option.labelKey)}
-          </button>
+          </Button>
         )
       })}
     </div>
@@ -73,17 +105,13 @@ export interface LoadMoreButtonProps {
 export function LoadMoreButton({ loaded, hasMore, loading, onLoadMore }: LoadMoreButtonProps) {
   if (loaded === 0) return null
   return (
-    <div className="flex items-center justify-center gap-3 text-sm text-slate-500">
-      <span>{t('approvals.loadMore.loaded', { count: loaded })}</span>
+    <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground">
+      <span className="tabular-nums">{t('approvals.loadMore.loaded', { count: loaded })}</span>
       {hasMore ? (
-        <button
-          type="button"
-          disabled={loading}
-          onClick={onLoadMore}
-          className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <Button type="button" variant="outline" size="sm" disabled={loading} onClick={onLoadMore}>
+          {loading ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
           {loading ? t('approvals.loadMore.loading') : t('approvals.loadMore.more')}
-        </button>
+        </Button>
       ) : null}
     </div>
   )
