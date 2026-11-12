@@ -231,6 +231,14 @@
     }
   },
   "accounts": {
+    "oauth2": {
+      "google": "使用 Google 账号授权",
+      "microsoft": "使用 Microsoft 账号授权",
+      "or": "或使用应用专用密码",
+      "success": "邮箱已授权绑定",
+      "error": "授权没有完成，请重试",
+      "errorState": "授权链接已过期，请重新发起"
+    },
     "page": {
       "title": "邮箱账号",
       "subtitle": "聚合管理所有已绑定的邮箱，授权码以信封加密保存，可随时修改或移除。",
