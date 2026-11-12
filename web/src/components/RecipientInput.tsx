@@ -1,5 +1,10 @@
+import { X } from 'lucide-react'
 import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { t } from '../appI18n'
+import { cn } from '../lib/utils'
+import { Badge } from './ui/badge'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 export interface RecipientInputProps {
   /** 已确认的收件人邮箱列表（受控）。 */
@@ -40,8 +45,8 @@ function normalize(email: string): string {
   return email.trim().toLowerCase()
 }
 
-const chipClass =
-  'inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200'
+/** 收件人片：shadcn `Badge`（secondary 浅底），地址用等宽字体（DESIGN.md：邮箱地址用 font-mono）。 */
+const chipClass = 'max-w-full gap-1 px-2 py-0.5 font-mono text-xs font-normal hover:bg-secondary'
 
 /**
  * 收件人（To/Cc/Bcc）复用的多邮箱胶囊标签输入：
@@ -124,18 +129,20 @@ export function RecipientInput({
 
   return (
     <div className="text-xs">
-      <label htmlFor={inputId} className="block font-medium text-slate-600">
+      <Label htmlFor={inputId} className="block text-xs font-medium text-muted-foreground">
         {label}
-      </label>
+      </Label>
       <div
         data-testid={`recipient-field-${label}`}
         onClick={() => inputRef.current?.focus()}
-        className={`mt-1 flex flex-wrap items-center gap-1 rounded-lg border bg-white px-2 py-1.5 shadow-sm transition focus-within:ring-2 focus-within:ring-indigo-500/20 ${
-          fieldInvalid ? 'border-red-400' : 'border-slate-300 focus-within:border-indigo-500'
-        } ${disabled ? 'bg-slate-100' : ''}`}
+        className={cn(
+          'mt-1 flex min-h-9 flex-wrap items-center gap-1 rounded-md border bg-transparent px-2 py-1 transition-colors focus-within:ring-1 focus-within:ring-ring',
+          fieldInvalid ? 'border-destructive' : 'border-input',
+          disabled && 'cursor-not-allowed opacity-50',
+        )}
       >
         {value.map((email, index) => (
-          <span key={`${email}-${index}`} data-testid="recipient-chip" className={chipClass}>
+          <Badge key={`${email}-${index}`} data-testid="recipient-chip" variant="secondary" className={chipClass}>
             <span className="truncate">{email}</span>
             <button
               type="button"
@@ -145,13 +152,13 @@ export function RecipientInput({
                 event.stopPropagation()
                 removeAt(index)
               }}
-              className="shrink-0 rounded-full px-0.5 leading-none text-indigo-500 transition hover:text-indigo-800 disabled:opacity-50"
+              className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none"
             >
-              ×
+              <X aria-hidden="true" strokeWidth={1.75} className="h-3 w-3" />
             </button>
-          </span>
+          </Badge>
         ))}
-        <input
+        <Input
           id={inputId}
           ref={inputRef}
           type="text"
@@ -170,22 +177,22 @@ export function RecipientInput({
           onKeyDown={handleKeyDown}
           onBlur={() => commit(draft)}
           onPaste={handlePaste}
-          className="min-w-[8rem] flex-1 border-0 bg-transparent px-1 py-0.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
+          className="h-7 w-auto min-w-[8rem] flex-1 rounded-none border-0 bg-transparent px-1 py-0 text-sm text-foreground focus-visible:ring-0 disabled:opacity-100"
         />
       </div>
 
       {rejected.length > 0 ? (
-        <p id={`${inputId}-error`} role="alert" className="mt-1 text-red-600">
+        <p id={`${inputId}-error`} role="alert" className="mt-1 text-destructive">
           {t('mail.recipient.invalid', { emails: rejected.join('、') })}
         </p>
       ) : invalid && errorMessage ? (
-        <p id={`${inputId}-error`} role="alert" className="mt-1 text-red-600">
+        <p id={`${inputId}-error`} role="alert" className="mt-1 text-destructive">
           {errorMessage}
         </p>
       ) : null}
 
       {notice ? (
-        <p role="status" className="mt-1 text-amber-600">
+        <p role="status" className="mt-1 text-warning">
           {notice}
         </p>
       ) : null}

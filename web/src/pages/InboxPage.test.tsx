@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../testing/resizeObserverStub'
 import type {
   Account, Folder, MessageDetail, MessageList, MessageSummary, ThreadDetail, UnifoldClient,
 } from '@unifold/shared'
