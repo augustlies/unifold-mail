@@ -96,6 +96,8 @@ export type SystemStatusPayload = S['SystemStatusPayload'];
 export type ChangePasswordRequest = S['ChangePasswordRequest'];
 /** Result of a password change; every session (this one included) is revoked. */
 export type ChangePasswordPayload = S['ChangePasswordPayload'];
+export type ChangeUsernameRequest = S['ChangeUsernameRequest'];
+export type ChangeUsernamePayload = S['ChangeUsernamePayload'];
 /** Result of POST /api/v1/auth/sessions/revoke-all. */
 export type RevokeSessionsPayload = S['RevokeSessionsPayload'];
 
@@ -146,6 +148,10 @@ export class UnifoldClient extends UnifoldTransport {
   /** Re-checks the current password, sets the new one and signs out every device. */
   changePassword(body: ChangePasswordRequest): Promise<ChangePasswordPayload> {
     return this.request<ChangePasswordPayload>('/api/v1/auth/password', 'POST', body);
+  }
+
+  changeUsername(body: ChangeUsernameRequest): Promise<ChangeUsernamePayload> {
+    return this.request<ChangeUsernamePayload>('/api/v1/auth/username', 'POST', body);
   }
 
   /** Revokes every login session of this user, the current one included. */
