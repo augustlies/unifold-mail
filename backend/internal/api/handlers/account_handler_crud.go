@@ -73,6 +73,7 @@ func (h *AccountHandler) Update(w http.ResponseWriter, r *http.Request) *apiErro
 	if apiErr != nil {
 		return apiErr
 	}
+	original := *account
 
 	if req.DisplayName != nil {
 		account.DisplayName = *req.DisplayName
@@ -102,6 +103,14 @@ func (h *AccountHandler) Update(w http.ResponseWriter, r *http.Request) *apiErro
 	if req.SMTP != nil {
 		applyServer(req.SMTP, &account.SMTPHost, &account.SMTPPort,
 			&account.SMTPSecurity, &account.SMTPUsername)
+	}
+	// Moving a mailbox to another server must not hand the stored credential
+	// to that server: a host change needs a freshly supplied credential.
+	if (hostChanged(original.IMAPHost, account.IMAPHost) ||
+		hostChanged(original.SMTPHost, account.SMTPHost)) &&
+		(req.Credential == nil || *req.Credential == "") {
+		return fail(http.StatusBadRequest, "CREDENTIAL_REQUIRED",
+			"changing imap.host or smtp.host requires a new credential")
 	}
 
 	updated, err := h.Repo.UpdateAccount(r.Context(), userID, account)
@@ -181,6 +190,12 @@ func (h *AccountHandler) audit(r *http.Request, action string, account *reposito
 		ActorType: repository.ActorUser, Action: action,
 		TargetType: "email_account", TargetID: account.ID,
 		IPAddress: middleware.ClientIP(r), DetailJSON: string(detail)})
+}
+
+// hostChanged reports whether a patch points a mailbox at another server
+// name; DNS names are case-insensitive, so only a real move counts.
+func hostChanged(before, after string) bool {
+	return !strings.EqualFold(strings.TrimSpace(before), strings.TrimSpace(after))
 }
 
 func applyServer(in *serverInput, host *string, port *int, security, username *string) {
