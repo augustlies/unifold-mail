@@ -76,6 +76,23 @@
       "errorWeak": "The new password needs at least 12 characters and must differ from the current one",
       "errorRateLimited": "Too many attempts, please try again later",
       "errorGeneric": "Something went wrong, please try again later"
+    },
+    "username": {
+      "title": "Sign-in username",
+      "intro": "Use the new username next time you sign in; this session stays signed in.",
+      "current": "Current username",
+      "new": "New username",
+      "password": "Current password (to confirm)",
+      "hint": "3–64 characters; leading and trailing spaces are removed.",
+      "submit": "Change username",
+      "submitting": "Changing…",
+      "done": "Username changed to {{username}}",
+      "invalid": "Username must be 3–64 characters",
+      "unchanged": "That is already your username",
+      "errorCurrent": "Current password is incorrect",
+      "errorTaken": "That username is taken",
+      "errorRateLimited": "Too many attempts, try again later",
+      "errorGeneric": "Could not change the username, try again later"
     }
   },
   "banner": {
