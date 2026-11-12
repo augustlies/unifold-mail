@@ -71,11 +71,12 @@ func TestFolderUpsertSyncStateAndIsolation(t *testing.T) {
 	}
 
 	// A user who re-enables a folder keeps it enabled across rediscovery, and a
-	// folder first stored as disabled stays disabled.
-	if _, err := repo.UpsertFolders(ctx, alice.ID, account.ID, []NewFolder{
-		{RemoteName: "[Gmail]/All Mail", DisplayName: "All Mail", Role: "all", SyncEnabled: true},
-	}); err != nil {
-		t.Fatalf("re-enable UpsertFolders: %v", err)
+	// folder first stored as disabled stays disabled: the upsert never writes
+	// sync_enabled on an existing row.
+	enable := true
+	allMail := byName["[Gmail]/All Mail"]
+	if _, err := repo.UpdateFolderOptions(ctx, alice.ID, account.ID, allMail.ID, nil, &enable); err != nil {
+		t.Fatalf("UpdateFolderOptions(enable): %v", err)
 	}
 	reenabled, err := repo.UpsertFolders(ctx, alice.ID, account.ID, []NewFolder{
 		{RemoteName: "[Gmail]/All Mail", DisplayName: "All Mail", Role: "all", SyncEnabled: false},
