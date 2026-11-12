@@ -1,8 +1,15 @@
 import { UnifoldApiError, type UnifoldClient } from '@unifold/shared'
 import { useMutation } from '@tanstack/react-query'
 import i18n from 'i18next'
+import { Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { AuthPhase } from '../App'
+import { BrandLogo } from '../components/BrandLogo'
+import { Alert } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader } from '../components/ui/card'
+import { Input } from '../components/ui/input'
+import { Label } from '../components/ui/label'
 
 const t = (key: string) => i18n.t(key)
 
@@ -15,12 +22,10 @@ export interface LoginPageProps {
   reset: () => void
 }
 
-const inputClass =
-  'mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20'
-const primaryClass =
-  'inline-flex w-full items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60'
-const linkClass =
-  'text-sm font-medium text-indigo-600 underline-offset-4 transition hover:text-indigo-500 hover:underline'
+/** 链接式按钮：墨蓝 `--accent` 只用于链接（DESIGN.md）。 */
+const linkClass = 'h-auto p-0 text-accent'
+
+const spinner = <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" />
 
 function describeError(error: unknown, step: 'login' | 'totp'): string {
   if (error instanceof UnifoldApiError) {
@@ -103,120 +108,108 @@ export function LoginPage({
   }
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-xl font-semibold text-white shadow-lg shadow-indigo-600/20">
-            归
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            {phase === 'totp' ? t('login.totpTitle') : t('login.title')}
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {phase === 'totp' ? t('login.totpHint') : t('login.subtitle')}
-          </p>
-        </div>
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10">
+      <div className="w-full max-w-sm">
+        <Card>
+          <CardHeader className="items-center space-y-3 text-center">
+            <BrandLogo size={40} />
+            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em]">
+              {phase === 'totp' ? t('login.totpTitle') : t('login.title')}
+            </h1>
+            <CardDescription>
+              {phase === 'totp' ? t('login.totpHint') : t('login.subtitle')}
+            </CardDescription>
+          </CardHeader>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <form className="space-y-5" onSubmit={onSubmit} noValidate>
-            {phase === 'totp' ? (
-              <>
-                <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-                  <span className="truncate">{username.trim()}</span>
-                  <button type="button" className={linkClass} onClick={backToPassword}>
-                    {t('login.back')}
-                  </button>
-                </div>
+          <CardContent className="space-y-5">
+            <form className="space-y-5" onSubmit={onSubmit} noValidate>
+              {phase === 'totp' ? (
+                <>
+                  <div className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-sm">
+                    <span className="truncate font-mono text-muted-foreground">{username.trim()}</span>
+                    <Button type="button" variant="link" className={linkClass} onClick={backToPassword}>
+                      {t('login.back')}
+                    </Button>
+                  </div>
 
-                <div>
-                  <label htmlFor="totp-code" className="block text-sm font-medium text-slate-700">
-                    {useRecovery ? t('login.recoveryCode') : t('login.code')}
-                  </label>
-                  <input
-                    id="totp-code"
-                    name="code"
-                    autoFocus
-                    autoComplete="one-time-code"
-                    inputMode={useRecovery ? 'text' : 'numeric'}
-                    maxLength={useRecovery ? 9 : 6}
-                    placeholder={useRecovery ? 'A1B2-C3D4' : '000000'}
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                    className={`${inputClass} text-center font-mono text-lg tracking-[0.35em]`}
-                  />
-                  <p className="mt-2 text-xs text-slate-500">
-                    {useRecovery ? t('login.recoveryHint') : t('login.totpHint')}
-                  </p>
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="totp-code">
+                      {useRecovery ? t('login.recoveryCode') : t('login.code')}
+                    </Label>
+                    <Input
+                      id="totp-code"
+                      name="code"
+                      autoFocus
+                      autoComplete="one-time-code"
+                      inputMode={useRecovery ? 'text' : 'numeric'}
+                      maxLength={useRecovery ? 9 : 6}
+                      placeholder={useRecovery ? 'A1B2-C3D4' : '000000'}
+                      value={code}
+                      onChange={(event) => setCode(event.target.value)}
+                      className="h-11 text-center font-mono text-lg tabular-nums tracking-[0.35em] md:text-lg"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {useRecovery ? t('login.recoveryHint') : t('login.totpHint')}
+                    </p>
+                  </div>
 
-                <button type="submit" className={primaryClass} disabled={busy || !canSubmit}>
-                  {verify.isPending ? t('login.verifying') : t('login.verify')}
-                </button>
+                  <Button type="submit" className="w-full" disabled={busy || !canSubmit}>
+                    {verify.isPending ? spinner : null}
+                    {verify.isPending ? t('login.verifying') : t('login.verify')}
+                  </Button>
 
-                <button
-                  type="button"
-                  className={`${linkClass} block w-full text-center`}
-                  onClick={() => {
-                    setUseRecovery((current) => !current)
-                    setCode('')
-                    setError(null)
-                  }}
-                >
-                  {useRecovery ? t('login.useTotp') : t('login.useRecovery')}
-                </button>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label htmlFor="username" className="block text-sm font-medium text-slate-700">
-                    {t('login.username')}
-                  </label>
-                  <input
-                    id="username"
-                    name="username"
-                    autoFocus
-                    autoComplete="username"
-                    value={username}
-                    onChange={(event) => setUsername(event.target.value)}
-                    className={inputClass}
-                  />
-                </div>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className={`${linkClass} w-full`}
+                    onClick={() => {
+                      setUseRecovery((current) => !current)
+                      setCode('')
+                      setError(null)
+                    }}
+                  >
+                    {useRecovery ? t('login.useTotp') : t('login.useRecovery')}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="username">{t('login.username')}</Label>
+                    <Input
+                      id="username"
+                      name="username"
+                      autoFocus
+                      autoComplete="username"
+                      value={username}
+                      onChange={(event) => setUsername(event.target.value)}
+                    />
+                  </div>
 
-                <div>
-                  <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-                    {t('login.password')}
-                  </label>
-                  <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className={inputClass}
-                  />
-                </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="password">{t('login.password')}</Label>
+                    <Input
+                      id="password"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                    />
+                  </div>
 
-                <button type="submit" className={primaryClass} disabled={busy || !canSubmit}>
-                  {login.isPending ? t('login.submitting') : t('login.submit')}
-                </button>
-              </>
-            )}
-          </form>
+                  <Button type="submit" className="w-full" disabled={busy || !canSubmit}>
+                    {login.isPending ? spinner : null}
+                    {login.isPending ? t('login.submitting') : t('login.submit')}
+                  </Button>
+                </>
+              )}
+            </form>
 
-          {error ? (
-            <p
-              role="alert"
-              className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
-            >
-              {error}
-            </p>
-          ) : null}
-        </div>
+            {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+          </CardContent>
+        </Card>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
-          {t('app.tagline')}
-        </p>
+        <p className="mt-6 text-center text-xs text-faint">{t('app.tagline')}</p>
       </div>
     </div>
   )
