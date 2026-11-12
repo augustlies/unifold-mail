@@ -98,7 +98,7 @@ type fakeLocal struct {
 	count int
 }
 
-func (f *fakeLocal) StoreSentCopy(_ context.Context, _ string, _ *repository.Account, _ *repository.Folder, _ []byte) error {
+func (f *fakeLocal) StoreSentCopy(_ context.Context, _ string, _ *repository.Account, _ *repository.Folder, _ []byte, _ int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.count++

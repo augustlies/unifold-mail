@@ -20,9 +20,9 @@ type fakeServerAppender struct {
 	server *fakemail.Server
 }
 
-func (a *fakeServerAppender) AppendToMailbox(ctx context.Context, _, _, mailbox string, flags []string, raw []byte) error {
-	_, err := a.server.AppendToMailbox(ctx, mailbox, flags, raw)
-	return err
+func (a *fakeServerAppender) AppendToMailbox(ctx context.Context, _, _, mailbox string, flags []string, raw []byte) (int64, error) {
+	uid, err := a.server.AppendToMailbox(ctx, mailbox, flags, raw)
+	return int64(uid), err
 }
 
 func TestShouldSkipImapAppend(t *testing.T) {

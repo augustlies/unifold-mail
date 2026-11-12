@@ -40,10 +40,12 @@ func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMai
 	}
 }
 
-func (r *runtimeMailServices) AppendToMailbox(ctx context.Context, userID, accountID, mailbox string, flags []string, raw []byte) error {
+// AppendToMailbox uploads one message into a mailbox and returns the UID the
+// server assigned, so the stored sent copy keeps the real remote UID.
+func (r *runtimeMailServices) AppendToMailbox(ctx context.Context, userID, accountID, mailbox string, flags []string, raw []byte) (int64, error) {
 	mgrs, err := r.fetcherMap(ctx, userID, accountID)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	return (&smtpengine.WorkerAppender{Managers: map[string]imapengine.BodyFetcher{accountID: mgrs[accountID]}}).AppendToMailbox(ctx, userID, accountID, mailbox, flags, raw)
 }
