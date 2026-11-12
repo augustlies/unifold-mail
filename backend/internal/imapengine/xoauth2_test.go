@@ -156,11 +156,11 @@ func TestXOAuth2InitialResponseBytes(t *testing.T) {
 	}
 	want := []byte("user=alice@gmail.com\x01auth=Bearer ya29.secret\x01\x01")
 	if string(ir) != string(want) {
-		t.Fatalf("initial response = %q, want %q", ir, want)
+		t.Fatalf("initial response mismatch (len %d, want %d); bytes withheld because they carry the token", len(ir), len(want))
 	}
 	resp, err := c.Next([]byte(`{"status":"401"}`))
 	if err != nil || resp == nil || len(resp) != 0 {
-		t.Fatalf("Next(error challenge) = %q, %v; want empty response", resp, err)
+		t.Fatalf("Next(error challenge) len %d, nil %t, err %v; want empty response", len(resp), resp == nil, err)
 	}
 	if _, err := c.Next([]byte(`{}`)); !errors.Is(err, ErrAuthFailed) {
 		t.Fatalf("second Next() = %v, want ErrAuthFailed", err)
@@ -199,7 +199,8 @@ func TestXOAuth2HandshakeSucceeds(t *testing.T) {
 	_ = client.Close()
 	payloads, _ := srv.recorded()
 	if len(payloads) != 1 || payloads[0] != "XOAUTH2 "+want {
-		t.Fatalf("server saw %q, want one XOAUTH2 %q", payloads, want)
+		t.Fatalf("server saw %d AUTHENTICATE payloads, first matches = %t; want one exact XOAUTH2 payload",
+			len(payloads), len(payloads) > 0 && payloads[0] == "XOAUTH2 "+want)
 	}
 }
 
@@ -227,7 +228,8 @@ func TestXOAuth2HandshakeRejected(t *testing.T) {
 	_, replies := srv.recorded()
 	// go-imap encodes a zero-length SASL response as "=" (RFC 4959).
 	if len(replies) != 1 || (replies[0] != "" && replies[0] != "=") {
-		t.Fatalf("client replies to error challenge = %q, want one empty response", replies)
+		t.Fatalf("client sent %d replies to error challenge (first len %d), want one empty response",
+			len(replies), firstLen(replies))
 	}
 }
 
@@ -250,7 +252,7 @@ func TestXOAuth2NoMechanismAdvertised(t *testing.T) {
 		t.Fatalf("dialAccount = %v, want ErrNoOAuthMechanism", err)
 	}
 	if payloads, _ := srv.recorded(); len(payloads) != 0 {
-		t.Fatalf("client sent AUTHENTICATE without a supported mechanism: %q", payloads)
+		t.Fatalf("client sent %d AUTHENTICATE commands without a supported mechanism", len(payloads))
 	}
 }
 
@@ -304,6 +306,14 @@ func TestXOAuth2TokenFetchedPerDial(t *testing.T) {
 	}
 	payloads, _ := srv.recorded()
 	if len(payloads) != 2 || !strings.Contains(payloads[0], "tok-1") || !strings.Contains(payloads[1], "tok-2") {
-		t.Fatalf("payloads = %q, want a fresh token per dial", payloads)
+		t.Fatalf("saw %d payloads, want 2 each carrying a fresh token per dial", len(payloads))
 	}
+}
+
+// firstLen reports the length of the first recorded reply without printing it.
+func firstLen(replies []string) int {
+	if len(replies) == 0 {
+		return -1
+	}
+	return len(replies[0])
 }
