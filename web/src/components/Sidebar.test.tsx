@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import type { Account, Folder, UnifoldClient } from '@unifold/shared'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Sidebar } from './Sidebar'
+
+const ACCOUNT = {
+  id: 'acc-1',
+  user_id: 'user-1',
+  email_address: 'alice@gmail.com',
+  display_name: 'Alice',
+  color: '#3b82f6',
+  status: 'active',
+  auth_type: 'password',
+} as unknown as Account
+
+const FOLDERS = [
+  {
+    id: 'f-inbox',
+    account_id: 'acc-1',
+    remote_name: 'INBOX',
+    display_name: '收件箱',
+    role: 'inbox',
+    sync_enabled: true,
+    unread_count: 2,
+    total_count: 10,
+  },
+  {
+    id: 'f-all',
+    account_id: 'acc-1',
+    remote_name: '[Gmail]/All Mail',
+    display_name: '所有邮件',
+    role: 'all',
+    sync_enabled: false,
+    unread_count: 0,
+    total_count: 0,
+  },
+  {
+    id: 'f-important',
+    account_id: 'acc-1',
+    remote_name: '[Gmail]/Important',
+    display_name: '重要',
+    role: 'important',
+    sync_enabled: false,
+    unread_count: 0,
+    total_count: 0,
+  },
+  {
+    id: 'f-custom',
+    account_id: 'acc-1',
+    remote_name: 'ArchiveOld',
+    display_name: '旧归档',
+    role: 'custom',
+    sync_enabled: false,
+    unread_count: 0,
+    total_count: 0,
+  },
+] as unknown as Folder[]
+
+function renderSidebar(overrides: Partial<UnifoldClient> = {}) {
+  const client = {
+    listFolders: vi.fn().mockResolvedValue({ folders: FOLDERS }),
+    syncAccount: vi.fn().mockResolvedValue({ status: 'ok', message: 'the mailbox is up to date' }),
+    ...overrides,
+  } as unknown as UnifoldClient
+
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Sidebar
+        client={client}
+        accounts={[ACCOUNT]}
+        selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
+        onSelect={vi.fn()}
+      />
+    </QueryClientProvider>,
+  )
+
+  return { client }
+}
+
+afterEach(() => {
+  cleanup()
+})
+
+describe('Sidebar', () => {
+  it('手动同步成功后固定显示中文「同步完成」，不再显示后端英文 message', async () => {
+    renderSidebar()
+
+    const refreshBtn = await screen.findByRole('button', { name: /刷新.*Alice/i })
+    fireEvent.click(refreshBtn)
+
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toContain('同步完成')
+    })
+    expect(screen.queryByText(/the mailbox is up to date/i)).toBeNull()
+  })
+
+  it('Gmail 所有邮件/重要标为「不单独同步」并带提示，普通未同步文件夹仍显示「未同步」', async () => {
+    renderSidebar()
+
+    const duplicateBadges = await screen.findAllByText('不单独同步')
+    expect(duplicateBadges).toHaveLength(2)
+    for (const badge of duplicateBadges) {
+      expect(badge.getAttribute('title')).toBe('与收件箱重复，归一不单独同步')
+      expect(badge.getAttribute('aria-label')).toBe('与收件箱重复，归一不单独同步')
+    }
+
+    expect(screen.getByText('未同步')).toBeTruthy()
+  })
+
+  it('侧栏不再渲染独立「标签」板块', async () => {
+    renderSidebar()
+    await screen.findByText('收件箱')
+    expect(screen.queryByRole('heading', { name: '标签' })).toBeNull()
+  })
+})

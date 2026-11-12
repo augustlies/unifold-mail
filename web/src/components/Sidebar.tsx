@@ -5,7 +5,6 @@ import { Archive, FileText, Folder as FolderIcon, Inbox, RefreshCw, Send, Shield
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { ProviderIcon } from './ProviderIcon'
-import { LabelSection } from './LabelSection'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { ScrollArea } from './ui/scroll-area'
@@ -115,8 +114,8 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
 
   const sync = useMutation({
     mutationFn: () => client.syncAccount(account.id),
-    onSuccess: (payload) => {
-      setNotice(payload.message || t('mail.sidebar.syncDone'))
+    onSuccess: () => {
+      setNotice(t('mail.sidebar.syncDone'))
       void queryClient.invalidateQueries({ queryKey: ['folders', account.id] })
       void queryClient.invalidateQueries({ queryKey: ['messages'] })
     },
@@ -169,9 +168,20 @@ function AccountSection({ client, account, selection, onSelect }: AccountSection
                   <RoleIcon role={folder.role} />
                   <span className="min-w-0 truncate">{folder.display_name || folder.remote_name}</span>
                   {folder.sync_enabled ? null : (
-                    <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground">
-                      {t('mail.sidebar.notSynced')}
-                    </Badge>
+                    folder.role === 'all' || folder.role === 'important' ? (
+                      <Badge
+                        variant="outline"
+                        className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground"
+                        title={t('mail.sidebar.notSyncedDuplicateHint')}
+                        aria-label={t('mail.sidebar.notSyncedDuplicateHint')}
+                      >
+                        {t('mail.sidebar.notSyncedDuplicate')}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground">
+                        {t('mail.sidebar.notSynced')}
+                      </Badge>
+                    )
                   )}
                   <UnreadBadge count={folder.unread_count} />
                 </button>
@@ -224,8 +234,6 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
               </ul>
             )}
           </section>
-
-          <LabelSection />
         </div>
       </ScrollArea>
     </nav>
