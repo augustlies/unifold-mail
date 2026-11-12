@@ -88,6 +88,25 @@ func (r *Repository) SessionByTokenHash(ctx context.Context, tokenHash string) (
 	return session, nil
 }
 
+// SessionByID loads one live-or-expired session owned by the user; callers
+// check ExpiresAt. A revoked session is deleted, so it yields ErrNotFound.
+func (r *Repository) SessionByID(ctx context.Context, userID, sessionID string) (*Session, error) {
+	if userID == "" || sessionID == "" {
+		return nil, fmt.Errorf("%w: user id and session id are required", ErrInvalidArgument)
+	}
+	row := r.db.QueryRowContext(ctx,
+		`SELECT `+sessionColumns+` FROM user_sessions WHERE user_id = ? AND id = ?`,
+		userID, sessionID)
+	session, err := scanSession(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("session: %w", ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("repository: load session: %w", err)
+	}
+	return session, nil
+}
+
 // RevokeSession deletes one session owned by the user.
 func (r *Repository) RevokeSession(ctx context.Context, userID, sessionID string) error {
 	if userID == "" || sessionID == "" {

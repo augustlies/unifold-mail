@@ -11,6 +11,7 @@ import (
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
+	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
 )
 
@@ -223,8 +224,15 @@ func TestEventsStreamAcceptsBearerToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewTokenIssuer: %v", err)
 	}
+	// Access tokens are only honoured while their backing session exists.
+	session, err := f.repo.CreateSession(context.Background(), f.userID, repository.NewSession{
+		TokenHash: "events-bearer-session", ClientType: repository.ClientMobile,
+		ExpiresAt: time.Now().Add(time.Hour).UnixMilli()})
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
 	token, err := issuer.Issue(middleware.Claims{Subject: f.userID, Role: "member",
-		Type: middleware.TokenTypeAccess}, time.Minute)
+		Type: middleware.TokenTypeAccess, Extra: map[string]string{"sid": session.ID}}, time.Minute)
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}

@@ -16,7 +16,7 @@
 - `backend/internal/mailoauth/` Gmail / Microsoft OAuth2 配置（环境变量）与令牌 JSON 读写、过期判断、刷新（叶子包，api 与 IMAP/SMTP 引擎可引用，它不反向依赖）
 - `backend/internal/crypto/` AES-256-GCM 信封加密、Argon2id 密码哈希、TOTP 与恢复码
 - `backend/internal/db/` SQLite 打开、WAL、迁移执行器（`db.go`、`migrate.go`）
-- `backend/internal/db/migrations/` 只加不删的增量 SQL 迁移（`001_init.sql`、`002_...sql`）
+- `backend/internal/db/migrations/` 只加不删的增量 SQL 迁移（`001_init.sql`、`002_...sql`；`004_users_totp_last_step.sql` 给 users 加 `totp_last_step`）
 - `backend/internal/db/repository/` 全部业务表的数据访问层（方法首参为 `ctx, userID`）
 - `backend/internal/events/` SSE 用的进程内按用户分发事件中心
 - `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker）、同步、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测
@@ -44,7 +44,7 @@
 - 刷新令牌 / 清 Cookie → backend/internal/api/middleware/auth.go : `Authenticator.Refresh` / `Authenticator.ClearCookies`
 - JWT 签发与校验 → backend/internal/api/middleware/token.go : `NewTokenIssuer`、`TokenIssuer.Issue`、`TokenIssuer.Verify`、`Claims`
 - 取当前身份 → backend/internal/api/middleware/identity.go : `UserID`、`Role`、`SessionID`、`IsAdmin`
-- 会话持久化 → backend/internal/db/repository/user_session_repo.go : `CreateSession`、`SessionByTokenHash`、`RevokeSession`、`RevokeAllSessions`
+- 会话持久化 → backend/internal/db/repository/user_session_repo.go : `CreateSession`、`SessionByTokenHash`、`SessionByID`（`WHERE user_id = ? AND id = ?`，`Authenticator.Middleware` 的 Bearer 分支用它按 JWT 的 `sid` 确认会话未吊销、未过期，否则 401）、`RevokeSession`、`RevokeAllSessions`
 - 登录接口 → backend/internal/api/handlers/auth_handler.go : `AuthHandler.Login`、`AuthHandler.VerifyTOTP`；会话刷新/登出在 auth_handler_session.go : `Refresh`、`Logout`
 - 改密码与登出所有设备接口（POST /api/v1/auth/password 与 /api/v1/auth/sessions/revoke-all，仅人类会话 `Auth.Middleware`、Agent 令牌 401；改密码外层套 `LoginLimiter.Middleware`，旧密码错记 `LoginLimiter.Failure` 并回 403 `INVALID_CREDENTIALS`，新密码按 rune 计 < 12 或与旧密码相同回 400 `PASSWORD_TOO_WEAK`，成功后更新 Argon2id 哈希、吊销该用户全部会话、清 Cookie 并写 `auth.password_changed` 审计；登出所有设备吊销全部会话、清 Cookie 并写 `auth.sessions_revoked_all` 审计）→ backend/internal/api/handlers/auth_handler_password.go : `AuthHandler.ChangePassword`、`AuthHandler.RevokeAllSessions`、`MinLoginPasswordLen`（12）
 
@@ -99,7 +99,7 @@
 - 每小时维护清理器 → backend/internal/db/janitor.go : `Janitor`（字段 `Store`/`Cache`/`DB`/`Now`/`Interval` 默认 1h/`AuditRetention` 默认 90 天）、`Janitor.RunOnce`（逐用户删过期会话、超期审计、孤立正文，单用户出错 slog 警告后继续；调一次 `Cache.Trim`；本地周日 02:00–05:00 且距上次 ≥ 6 天跑 `PRAGMA wal_checkpoint(TRUNCATE)` + `PRAGMA optimize`；回 `JanitorReport` 只含计数）、`Janitor.Run`（先跑一次再按 Interval 定时，ctx 取消即返回）、窄接口 `MaintenanceStore`（`*repository.Repository` 满足）/`CacheTrimmer`、常量 `DefaultJanitorInterval`/`DefaultAuditRetention`
 - 清理器生产装配 → backend/internal/api/janitor_wiring.go : 私有 `startJanitor(opts, runtime)`（`opts.Database` 为 `*db.DB` 才启动 `Janitor.Run`，`Cache` 复用 `runtime.cache`，返回的 stop 取消并等协程退出、可重复调用）；router.go 的 `Options.Janitor`（默认 false，main.go 设 true）/`Options.JanitorInterval`，`Close()` 先停清理器再关运行时
 - repository 入口 → backend/internal/db/repository/user_repo.go : `New(sqlDB) *Repository`
-- 用户 → user_repo.go : `CreateUser`、`GetUserByID`、`GetUserByUsername`、`UpdatePassword`、`EnableTOTP`、`DisableTOTP`、`EnsureAdmin`
+- 用户 → user_repo.go : `CreateUser`、`GetUserByID`、`GetUserByUsername`、`UpdatePassword`、`EnableTOTP`、`DisableTOTP`、`EnsureAdmin`；`UpdateTOTPRecoveryHashes(ctx, userID, previousJSON, newJSON)`（旧值乐观锁，并发核销同一恢复码只成功一次，输家回 `ErrConflict`）、`ConsumeTOTPStep(ctx, userID, step)`（`totp_last_step < step` 才写入，同一 6 位码在漂移窗口内重放回 `ErrConflict`）、`ErrConflict`
 - 用户界面语言偏好 → user_locale_repo.go : `UpdateUserLocale`（`WHERE id = ?`，非法值 `ErrInvalidArgument`，未知用户 `ErrNotFound`）、`IsValidLocale`、常量 `LocaleSystem`/`LocaleZhCN`/`LocaleEnUS`
 - 邮箱账号 → account_repo.go : `CreateAccount`、`ListAccounts`、`GetAccount`、`UpdateAccount`、`UpdateAccountCredential`、`DeleteAccount`
 - 文件夹 → folder_repo.go : `UpsertFolders`、`ListFoldersByAccount`、`UpdateFolderSyncState`、`UpdateFolderOptions`
@@ -173,7 +173,7 @@
 - 备份载荷组装与跨 KEK 恢复（handlers 包内私有，供备份接口用）→ backend/internal/api/handlers/backup_payload.go : `buildBackupPayload`（本机 KEK 解出明文凭据 + 文件夹 + 令牌元数据，不含 token_hash/encrypted_*，返回 JSON 与账号数）、`restoreBackupPayload`（新 KEK 逐账号 `SealCredential` 新 DEK → `CreateAccount` → `UpsertFolders`；同邮箱已存在跳过记入 Skipped，令牌只计数 `AgentTokensNotRestored`；载荷坏返回 `errBackupPayload`）、`backupPayload`、`backupRestoreResult`
 - 备份导出/导入接口（POST /api/v1/system/backup/export 与 /import，仅人类会话 `authn.Middleware` + 通用限流，非管理员 403 `FORBIDDEN`；export 校验当前密码后回 `{filename, package}`；import 限 1MB（超限 413 `PAYLOAD_TOO_LARGE`），三种解密错误映射 400 `ERR_BACKUP_PASSWORD_TOO_SHORT`/`ERR_BACKUP_DECRYPT_FAILED`/`ERR_BACKUP_FORMAT_INVALID`，用本机 KEK 恢复并回 `{imported, skipped, agent_tokens_not_restored}`；容量 1 的信号量串行化 Argon2id，忙时 429 `ERR_BACKUP_BUSY`；审计 backup.export/backup.import 只记计数）→ backend/internal/api/handlers/backup_handler.go : `NewBackupHandler`、`BackupHandler.RegisterProtected`、`BackupHandler.Export`、`BackupHandler.Import`（在 routes_app.go 注册）
 - 整库快照流式下载（**POST** /api/v1/system/backup/snapshot，链同 export：`authn.Middleware` + 通用限流，非管理员 403 `FORBIDDEN`，Agent 令牌 401，GET 该路径 405；请求体 `{current_password}` 经 `middleware.DecodeJSON` 读入，用 `Repo.GetUserByID` + `crypto.VerifyPassword` 复核登录密码，错/缺 401 `INVALID_CREDENTIALS` 且不产生快照文件、不写审计；`BackupHandler.Snapshot` 为 nil 或内存库回 503 `ERR_SNAPSHOT_UNAVAILABLE`；与导出/导入共用信号量，忙时 429 `ERR_BACKUP_BUSY`；`VacuumInto` 写到库同目录 `.snapshot-<随机>.db.tmp` 后 `io.Copy` 流式回传并 defer 删除；审计 backup.snapshot 只记 bytes；routes_app.go 在 `opts.Database` 为 `*db.DB` 时注入）→ backend/internal/api/handlers/backup_snapshot.go : `BackupHandler.DownloadSnapshot`、`SnapshotDB`（窄接口 `VacuumInto`/`Path`/`InMemory`）、私有 `backupSnapshotRequest`
-- TOTP → backend/internal/crypto/totp.go : `GenerateTOTPSecret`、`TOTPURI`、`ValidateTOTP`、`GenerateRecoveryCodes`、`HashRecoveryCode`、`VerifyRecoveryCode`
+- TOTP → backend/internal/crypto/totp.go : `GenerateTOTPSecret`、`TOTPURI`、`ValidateTOTP`、`MatchTOTPStep`（同 ValidateTOTP 并回命中的时间步，供 `ConsumeTOTPStep` 防重放）、`GenerateRecoveryCodes`、`HashRecoveryCode`、`VerifyRecoveryCode`
 
 ### 配置
 - 加载配置与主密钥 → backend/internal/config/config.go : `Load`、`NewLoader`、`Loader.Load`、`Config`、`MasterKeySource`

@@ -20,6 +20,9 @@ var (
 	ErrNotFound = errors.New("repository: not found")
 	// ErrInvalidArgument means the caller passed an unusable value.
 	ErrInvalidArgument = errors.New("repository: invalid argument")
+	// ErrConflict means a compare-and-set update lost to a concurrent or
+	// earlier write (e.g. a recovery code or TOTP step already used).
+	ErrConflict = errors.New("repository: conflict")
 )
 
 // Roles and session client types accepted by this layer.
@@ -199,7 +202,11 @@ func (r *Repository) EnableTOTP(ctx context.Context, userID, secretEnc, recovery
 }
 
 // UpdateTOTPRecoveryHashes rewrites the list after a recovery code is used.
-func (r *Repository) UpdateTOTPRecoveryHashes(ctx context.Context, userID, recoveryHashesJSON string) error {
+// The write only lands while the stored list still equals previousJSON, so
+// two concurrent redemptions of one code cannot both succeed; a lost race
+// returns ErrConflict.
+func (r *Repository) UpdateTOTPRecoveryHashes(ctx context.Context, userID,
+	previousJSON, recoveryHashesJSON string) error {
 	if userID == "" {
 		return fmt.Errorf("%w: user id is required", ErrInvalidArgument)
 	}
@@ -207,12 +214,41 @@ func (r *Repository) UpdateTOTPRecoveryHashes(ctx context.Context, userID, recov
 		return err
 	}
 	res, err := r.db.ExecContext(ctx,
-		`UPDATE users SET totp_recovery_hashes = ?, updated_at = ? WHERE id = ?`,
-		recoveryHashesJSON, nowMillis(), userID)
+		`UPDATE users SET totp_recovery_hashes = ?, updated_at = ?
+			WHERE id = ? AND totp_recovery_hashes = ?`,
+		recoveryHashesJSON, nowMillis(), userID, previousJSON)
 	if err != nil {
 		return fmt.Errorf("repository: update recovery hashes: %w", err)
 	}
-	return requireAffected(res, "update recovery hashes")
+	return requireChanged(res, "update recovery hashes")
+}
+
+// ConsumeTOTPStep records step as the latest accepted TOTP time step. It
+// returns ErrConflict when step is not newer than the stored one, i.e. the
+// code (or an older one) was already used.
+func (r *Repository) ConsumeTOTPStep(ctx context.Context, userID string, step int64) error {
+	if userID == "" {
+		return fmt.Errorf("%w: user id is required", ErrInvalidArgument)
+	}
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE users SET totp_last_step = ?, updated_at = ?
+			WHERE id = ? AND totp_last_step < ?`,
+		step, nowMillis(), userID, step)
+	if err != nil {
+		return fmt.Errorf("repository: consume TOTP step: %w", err)
+	}
+	return requireChanged(res, "consume TOTP step")
+}
+
+func requireChanged(res sql.Result, what string) error {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("repository: %s: %w", what, err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%s: %w", what, ErrConflict)
+	}
+	return nil
 }
 
 // DisableTOTP clears the secret and every recovery code.
