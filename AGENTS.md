@@ -69,7 +69,7 @@ unifold/
 
 ---
 
-## 4. 九条铁律（违反任意一条即视为任务失败）
+## 4. 十条铁律（违反任意一条即视为任务失败）
 
 ### 铁律 1：洁净室与依赖许可白名单（License Whitelist）
 * 本项目从零编写，**严禁复制、参考或改写任何其他邮件客户端或任何 GPL/AGPL/LGPL 项目的代码**。
@@ -107,6 +107,11 @@ unifold/
 ### 铁律 9：发信一律走审批闸（Mandatory Outbound Approval Gate）
 * 任何会真正发出邮件的新代码路径（HTTP API、MCP、后台任务）都必须经过现有的发信审批判定（`require_send_approval` 为 `1` 时进 `outbound_approvals` 待人工批准；免确认 Token 也要受每日发信上限约束），**严禁新增绕过审批判定或直接调 SMTP 发送的入口**；测试里用内存假 SMTP。
 
+### 铁律 10：前端只用 DESIGN.md 与 shadcn/ui（Frontend Design System）
+* 前端卡（`web/`）必须遵守仓库根 `DESIGN.md`（它是 `docs/design/web/` 的落地版，数值与 `docs/design/web/TOKENS.md` 不一致时以 TOKENS.md 为准）。
+* 只用 `web/src/components/ui/` 的 shadcn/ui 组件，**不自写同类基础组件**（按钮、输入框、卡片、徽章、标签页、开关、提示等）；缺组件时用 `pnpm dlx shadcn@2.3.0 add <名>` 生成。
+* 组件库定为 shadcn/ui，**不再更换组件库**。
+
 ---
 
 ## 4A. 复用与类型规矩
@@ -122,7 +127,7 @@ unifold/
 
 一个里程碑小任务（如 `M1-T04`）只有在同时满足以下条件时才算「完成」：
 1. 任务卡指定新建/修改的文件已全部实现，并补齐覆盖正常路径与异常边界的自动化测试（纯文档/核对卡除外）；
-2. 逐项核对满足铁律 1～9（重点核查铁律 1、2、8、9）及第 4A 节复用与类型规矩；
+2. 逐项核对满足铁律 1～10（重点核查铁律 1、2、8、9）及第 4A 节复用与类型规矩；
 3. 检查 `git status` 与 `git diff`，确认未混入任何临时密钥文件、测试数据库文件（`*.db`, `*.db-wal`）或未授权的第三方依赖；
 4. 已按第 6 节规范格式完成一次独立的 Git Commit。
 

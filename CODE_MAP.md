@@ -33,6 +33,8 @@
 - `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置、AI 令牌管理
 - `docs/` 蓝图、决定、问题、OpenAPI 契约；`docs/milestones/` M1–M6 任务卡
 - `docs/design/web/` 网页版界面定稿（截图、HTML、`shared.css`、`logo.svg`、`TOKENS.md` 设计令牌）；网页前端卡以此为准
+- `DESIGN.md`（仓库根）设计令牌与前端视觉规矩：`docs/design/web/` 在 `web/` 的落地版（颜色 HSL/hex 浅深两套、字体、圆角、按钮/表单/空状态、禁用清单、页面 ↔ 设计稿对照）；与 `TOKENS.md` 不一致时以 TOKENS.md 为准；前端卡必须遵守（AGENTS.md 铁律 10）
+- `web/src/components/ui/` shadcn/ui 组件（`pnpm dlx shadcn@2.3.0 add` 生成，配置 `web/components.json`）；前端卡只用这里的基础组件，不自写同类组件
 
 ## 二、公共函数/工具在哪
 
@@ -225,6 +227,9 @@
 - 向导表单模型与选项表（`SECURITY_CHOICES` 存 `[值, 词典 key]`、`SOURCE_LABEL_KEYS` 存来源 key，渲染时取词；`describeError` 按 `INVALID_EMAIL`/`DISCOVERY_FAILED`/401/429 取 `accounts.error.*`，未知错误回退后端消息，非 API 错误取 `accounts.error.network`）→ web/src/components/AddAccountModalForm.ts : `Security`、`ServerWire`、`ServerForm`、`WizardForm`、`ACCOUNT_COLORS`、`SYNC_CHOICES`、`SECURITY_CHOICES`、`SOURCE_LABEL_KEYS`、`blankServer`、`fromServerInput`、`toServerInput`、`describeError`
 - 高级设置里一组 IMAP/SMTP 字段（标签走 `t('accounts.serverField.*', {name})`，加密方式选项取 `SECURITY_CHOICES` 的 key；同时导出 `input`/`label`/`primary`/`secondary` 样式常量供其它表单复用）→ web/src/components/AddAccountModalServerFields.tsx : `ServerFields`、`input`、`label`、`primary`、`secondary`
 - 向导第三步（授权码输入、连接测试结果与诊断文案；诊断按界面语言取 `diagnosis.message_en`，为空回退 `message_zh`）→ web/src/components/AddAccountModalStep3.tsx : `AddAccountModalStep3`、`Step3Props`
-- Web 类型检查配置（`tsc -p tsconfig.json --noEmit`，`include: ["src"]` 覆盖整个 src）→ web/tsconfig.json
+- Web 类型检查配置（`tsc -p tsconfig.json --noEmit`，`include: ["src"]` 覆盖整个 src；`paths` 里 `@/*` → `src/*`，与 vite.config.ts 的 `resolve.alias` 一致）→ web/tsconfig.json
+- shadcn/ui 基础组件 → web/src/components/ui/ : `button.tsx`（`Button`、`buttonVariants`：default 用 `--primary`、outline、secondary、destructive、ghost、link；size default/sm/lg/icon）、`badge.tsx`（`Badge`、`badgeVariants`，另加 `success`/`warning` 浅底同色字变体）、`card.tsx`、`input.tsx`、`textarea.tsx`、`label.tsx`、`separator.tsx`、`tabs.tsx`、`checkbox.tsx`、`switch.tsx`、`tooltip.tsx`、`avatar.tsx`、`scroll-area.tsx`、`skeleton.tsx`、`alert.tsx`、`table.tsx`、`sonner.tsx`（`Toaster`）、`dialog.tsx`、`sheet.tsx`、`alert-dialog.tsx`、`select.tsx`、`dropdown-menu.tsx`、`popover.tsx`、`command.tsx`；悬停/聚焦浅底统一 `bg-muted` + `text-foreground`（墨蓝 `accent` 不作悬停底）
+- class 合并 → web/src/lib/utils.ts : `cn`（clsx + tailwind-merge，后写的同类工具类覆盖前者）
+- 设计令牌接入 → web/tailwind.config.ts（`darkMode: 'class'`，颜色全部映射 `hsl(var(--x) / <alpha-value>)`，含 sidebar/faint/selected/accent-soft/success*/warning*/destructive-soft/brand-ink/logo-tile，`rounded-md`/`lg` = `--radius`，`shadow-pane`，字体栈 sans/serif/mono，插件 `tailwindcss-animate`）；CSS 变量数值在 web/vite.config.ts 的私有 `LIGHT_VARS`/`DARK_VARS`（`:root`、`.dark`，未加 `.dark` 时按 `prefers-color-scheme` 跟随系统，`.light` 强制浅色）
 
 DONE
