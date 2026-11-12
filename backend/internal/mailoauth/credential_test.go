@@ -160,7 +160,7 @@ func TestXOAuth2CredentialFreshTokenNotRefreshed(t *testing.T) {
 	e := newCredEnv(t, time.Hour, http.StatusOK, refreshedBody)
 	got, err := e.src.AccessToken(e.ctx, "u1", "a1")
 	if err != nil || got != "at-old" {
-		t.Fatalf("AccessToken = %q, %v; want the stored token", got, err)
+		t.Fatalf("AccessToken err = %v, stored token returned = %t; want the stored token", err, got == "at-old")
 	}
 	if n := e.hits.Load(); n != 0 {
 		t.Fatalf("token endpoint called %d times for a fresh token", n)
@@ -174,19 +174,20 @@ func TestXOAuth2CredentialRefreshesWithinLeeway(t *testing.T) {
 	e := newCredEnv(t, 4*time.Minute, http.StatusOK, refreshedBody)
 	got, err := e.src.AccessToken(e.ctx, "u1", "a1")
 	if err != nil || got != "at-new" {
-		t.Fatalf("AccessToken = %q, %v; want the refreshed token", got, err)
+		t.Fatalf("AccessToken err = %v, refreshed token returned = %t; want the refreshed token", err, got == "at-new")
 	}
 	acc, sets := e.store.snapshot(t)
 	if sets != 1 || acc.KeyVersion != 3 {
 		t.Fatalf("credential sets = %d, key version = %d; want 1 write under version 3", sets, acc.KeyVersion)
 	}
 	tok := e.stored(t)
-	if tok.AccessToken != "at-new" || tok.RefreshToken != "rt-1" || tok.Provider != ProviderGoogle || tok.Expiry.IsZero() {
-		t.Fatalf("stored token = %+v, want new access token with the old refresh token kept", tok)
+	if bad := storedTokenMismatches(*tok); len(bad) != 0 {
+		t.Fatalf("stored token fields wrong: %v; want new access token with the old refresh token kept", bad)
 	}
 	// The written-back token is now fresh: the next call does not refresh.
 	if got, err := e.src.AccessToken(e.ctx, "u1", "a1"); err != nil || got != "at-new" || e.hits.Load() != 1 {
-		t.Fatalf("second AccessToken = %q, %v, hits %d; want cached token", got, err, e.hits.Load())
+		t.Fatalf("second AccessToken err = %v, cached token returned = %t, hits %d; want cached token",
+			err, got == "at-new", e.hits.Load())
 	}
 }
 
@@ -205,7 +206,7 @@ func TestXOAuth2CredentialConcurrentRefreshOnce(t *testing.T) {
 	wg.Wait()
 	for i := range results {
 		if errs[i] != nil || results[i] != "at-new" {
-			t.Fatalf("caller %d got %q, %v", i, results[i], errs[i])
+			t.Fatalf("caller %d: err = %v, refreshed token returned = %t", i, errs[i], results[i] == "at-new")
 		}
 	}
 	if n := e.hits.Load(); n != 1 {
@@ -225,7 +226,7 @@ func TestXOAuth2CredentialInvalidGrantMarksAuthError(t *testing.T) {
 		t.Fatalf("AccessToken = %v, want ErrInvalidGrant", err)
 	}
 	if strings.Contains(err.Error(), "rt-1") || strings.Contains(err.Error(), "revoked") {
-		t.Fatalf("error leaks secrets or upstream text: %v", err)
+		t.Fatal("error leaks secrets or upstream text")
 	}
 	acc, sets := e.store.snapshot(t)
 	if acc.Status != "auth_error" || acc.LastError == "" {
@@ -254,5 +255,41 @@ func TestXOAuth2CredentialOtherFailures(t *testing.T) {
 	var nilSource *Source
 	if _, err := nilSource.AccessToken(e.ctx, "u1", "a1"); err == nil {
 		t.Fatal("nil Source must return an error")
+	}
+}
+
+// storedTokenMismatches names the fields of the written-back token that are
+// wrong, without ever including token values in the test output.
+func storedTokenMismatches(tok Token) []string {
+	var bad []string
+	if tok.AccessToken != "at-new" {
+		bad = append(bad, "access_token not replaced")
+	}
+	if tok.RefreshToken != "rt-1" {
+		bad = append(bad, "refresh_token not kept")
+	}
+	if tok.Provider != ProviderGoogle {
+		bad = append(bad, "provider = "+string(tok.Provider))
+	}
+	if tok.Expiry.IsZero() {
+		bad = append(bad, "expiry is zero")
+	}
+	return bad
+}
+
+func TestXOAuth2CredentialMismatchReportHidesSecrets(t *testing.T) {
+	leaky := Token{Provider: ProviderMicrosoft, AccessToken: "at-secret-x", RefreshToken: "rt-secret-y"}
+	bad := storedTokenMismatches(leaky)
+	if len(bad) != 4 {
+		t.Fatalf("mismatches = %d, want 4", len(bad))
+	}
+	for _, msg := range bad {
+		if strings.Contains(msg, "secret") {
+			t.Fatal("mismatch report contains a token value")
+		}
+	}
+	if len(storedTokenMismatches(Token{Provider: ProviderGoogle, AccessToken: "at-new",
+		RefreshToken: "rt-1", Expiry: time.Unix(1, 0)})) != 0 {
+		t.Fatal("expected token reported as mismatched")
 	}
 }
