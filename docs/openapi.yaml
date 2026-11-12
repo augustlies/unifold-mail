@@ -674,6 +674,7 @@ paths:
       parameters:
         - {name: limit, in: query, description: 页大小，省略或 0 取 50，超过 200 按 200, schema: {type: integer, minimum: 0, default: 50, maximum: 200}}
         - {name: offset, in: query, description: 跳过条数, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: action, in: query, description: 按 action 关键词筛选（大小写不敏感子串匹配）, schema: {type: string}}
       responses:
         '200': {description: 审计日志分页, content: {application/json: {schema: {$ref: '#/components/schemas/AuditLogListEnvelope'}}}}
         '400': {description: 请求不合法（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
@@ -1111,12 +1112,13 @@ components:
     AuditLogEntry:
       type: object
       additionalProperties: false
-      required: [id, user_id, actor_type, actor_id, action, target_type, target_id, ip_address, detail_json, created_at]
+      required: [id, user_id, actor_type, actor_id, actor_name, action, target_type, target_id, ip_address, detail_json, created_at]
       properties:
         id: {type: integer, format: int64}
         user_id: {type: string}
         actor_type: {type: string, enum: [user, agent_token, system]}
         actor_id: {type: string, description: 人类为用户 id，Agent 为令牌 id}
+        actor_name: {type: string, description: 人类为用户名、Agent 为令牌名，查不到为空串}
         action: {type: string, description: '如 approval.approve、approval.reject、list_messages、tools/call'}
         target_type: {type: string}
         target_id: {type: string}

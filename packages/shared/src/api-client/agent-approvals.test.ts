@@ -47,7 +47,7 @@ function approval(overrides: Partial<OutboundApproval> = {}): OutboundApproval {
 
 function auditEntry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
-    id: 7, user_id: 'u1', actor_type: 'agent_token', actor_id: 'tok-1', action: 'list_messages',
+    id: 7, user_id: 'u1', actor_type: 'agent_token', actor_id: 'tok-1', actor_name: '日程助手', action: 'list_messages',
     target_type: 'message', target_id: '', ip_address: '127.0.0.1', detail_json: '{"limit":20}',
     created_at: NOW, ...overrides,
   };
