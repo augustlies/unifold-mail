@@ -16,14 +16,14 @@ const ErrCodeBodyMismatch = "ERR_BODY_MISMATCH"
 // render different visible text.
 var ErrBodyMismatch = errors.New("handlers: body_text and body_html visible text do not match")
 
-// approvalVisibleText extracts the human-visible text of bodyHTML with the same
-// DOM sanitizer used before handing untrusted HTML to an Agent.
+// approvalVisibleText extracts the text of bodyHTML that a recipient sees on
+// screen. It keeps aria-hidden="true" content (still painted) so an Agent
+// cannot smuggle visible text past the body comparison and the reviewer.
 func approvalVisibleText(bodyHTML string) string {
 	if strings.TrimSpace(bodyHTML) == "" {
 		return ""
 	}
-	text, _ := sanitizer.SanitizeHTMLToText(bodyHTML)
-	return text
+	return sanitizer.SanitizeHTMLToRenderedText(bodyHTML)
 }
 
 // bodiesDiffer reports whether non-empty plain-text and HTML alternatives have

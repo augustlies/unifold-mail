@@ -45,6 +45,21 @@ var blockElements = map[atom.Atom]bool{
 // tables, links keep both text and URL). Malformed HTML never panics; the
 // parser is tolerant by design. The result is at most MaxSanitizedTextBytes.
 func SanitizeHTMLToText(rawHTML string) (cleanText string, strippedCount int) {
+	return sanitizeHTML(rawHTML, IsHiddenOrDeceptiveNode)
+}
+
+// SanitizeHTMLToRenderedText is SanitizeHTMLToText for the text a human
+// recipient sees on screen: it keeps aria-hidden="true" subtrees (hidden only
+// from screen readers, still painted) and drops everything else the same way.
+// Outbound approval uses it so text cannot be smuggled past the reviewer.
+func SanitizeHTMLToRenderedText(rawHTML string) string {
+	text, _ := sanitizeHTML(rawHTML, isHiddenFromScreen)
+	return text
+}
+
+// sanitizeHTML renders rawHTML as plain text, dropping subtrees for which
+// hidden reports true.
+func sanitizeHTML(rawHTML string, hidden func(*html.Node) bool) (cleanText string, strippedCount int) {
 	defer func() {
 		// html.Parse does not panic on any input we know of, but a broken
 		// body must never take the mail pipeline down.
@@ -60,24 +75,32 @@ func SanitizeHTMLToText(rawHTML string) (cleanText string, strippedCount int) {
 		return "", 0
 	}
 	var b strings.Builder
+	r := renderer{b: &b, hidden: hidden}
 	for _, n := range nodes {
-		strippedCount += renderNode(&b, n)
+		strippedCount += r.node(n)
 	}
 	text := strings.TrimSpace(collapseBlank(b.String()))
 	return truncateUTF8(text, MaxSanitizedTextBytes), strippedCount
 }
 
-// renderNode appends the readable form of n (and its subtree) to b and returns
-// how many dangerous or hidden subtrees were stripped below it.
-func renderNode(b *strings.Builder, n *html.Node) int {
+// renderer carries the output buffer and the hidden-node rule of one run.
+type renderer struct {
+	b      *strings.Builder
+	hidden func(*html.Node) bool
+}
+
+// node appends the readable form of n (and its subtree) to the buffer and
+// returns how many dangerous or hidden subtrees were stripped below it.
+func (r renderer) node(n *html.Node) int {
+	b := r.b
 	switch n.Type {
 	case html.CommentNode, html.DoctypeNode:
 		return 1
 	case html.ElementNode:
-		if isDroppedElement(n) || IsHiddenOrDeceptiveNode(n) {
+		if isDroppedElement(n) || r.hidden(n) {
 			return 1
 		}
-		return renderElement(b, n)
+		return r.element(n)
 	case html.TextNode:
 		b.WriteString(decodeEntities(n.Data))
 		return 0
@@ -100,58 +123,60 @@ func isDroppedElement(n *html.Node) bool {
 	return false
 }
 
-// renderElement renders an element that survived the drop checks.
-func renderElement(b *strings.Builder, n *html.Node) int {
+// element renders an element that survived the drop checks.
+func (r renderer) element(n *html.Node) int {
+	b := r.b
 	stripped := 0
 	switch {
 	case n.DataAtom == atom.Br:
 		b.WriteString("\n")
-		return renderChildren(b, n)
+		return r.children(n)
 	case n.DataAtom == atom.Li:
 		b.WriteString("\n- ")
-		return renderChildren(b, n)
+		return r.children(n)
 	case n.DataAtom == atom.A:
-		stripped += renderChildren(b, n)
+		stripped += r.children(n)
 		if href, ok := attrValue(n, "href"); ok && href != "" && !strings.EqualFold(href, "#") {
 			b.WriteString(" (" + href + ")")
 		}
 		return stripped
 	case n.DataAtom == atom.Tr:
 		b.WriteString("\n")
-		stripped += renderTableRow(b, n)
+		stripped += r.tableRow(n)
 		return stripped
 	case n.DataAtom == atom.Td || n.DataAtom == atom.Th:
-		stripped += renderChildren(b, n)
+		stripped += r.children(n)
 		b.WriteString(" | ")
 		return stripped
 	case blockElements[n.DataAtom]:
 		b.WriteString("\n")
-		stripped += renderChildren(b, n)
+		stripped += r.children(n)
 		b.WriteString("\n")
 		return stripped
 	default:
-		return renderChildren(b, n)
+		return r.children(n)
 	}
 }
 
-// renderChildren renders every child of n in order.
-func renderChildren(b *strings.Builder, n *html.Node) int {
+// children renders every child of n in order.
+func (r renderer) children(n *html.Node) int {
 	stripped := 0
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		stripped += renderNode(b, c)
+		stripped += r.node(c)
 	}
 	return stripped
 }
 
-// renderTableRow renders the cells of a table row separated by " | ".
-func renderTableRow(b *strings.Builder, tr *html.Node) int {
+// tableRow renders the cells of a table row separated by " | ".
+func (r renderer) tableRow(tr *html.Node) int {
+	b := r.b
 	stripped := 0
 	for c := tr.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type != html.ElementNode || (c.DataAtom != atom.Td && c.DataAtom != atom.Th) {
-			stripped += renderNode(b, c)
+			stripped += r.node(c)
 			continue
 		}
-		stripped += renderChildren(b, c)
+		stripped += r.children(c)
 		b.WriteString(" | ")
 	}
 	return stripped
