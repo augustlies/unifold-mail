@@ -50,6 +50,17 @@ const ROLE_ICONS: Record<string, LucideIcon> = {
   archive: Archive, junk: ShieldAlert, trash: Trash2,
 }
 
+const FOLDER_ROLE_KEYS: Record<string, string> = {
+  inbox: 'mail.list.roleInbox', sent: 'mail.list.roleSent', drafts: 'mail.list.roleDrafts',
+  trash: 'mail.list.roleTrash', junk: 'mail.list.roleJunk', archive: 'mail.list.roleArchive',
+  all: 'mail.list.roleAll', important: 'mail.list.roleImportant', starred: 'mail.list.roleStarred',
+}
+
+function folderLabel(folder: Folder): string {
+  const key = FOLDER_ROLE_KEYS[folder.role]
+  return key ? t(key) : (folder.display_name || folder.remote_name)
+}
+
 /** 侧栏导航行 32px；选中为 `--selected` 底 + 左侧 2px 墨蓝竖条（上下各留 4px），悬停 `--muted` 底。 */
 function rowClass(active: boolean): string {
   return cn(
@@ -95,7 +106,7 @@ export function FolderRow({ folder, active, onSelect, className, trailing }: Fol
   return (
     <button type="button" className={cn(rowClass(active), className)} aria-pressed={active} onClick={onSelect}>
       <RoleIcon role={folder.role} />
-      <span className="min-w-0 flex-1 truncate">{folder.display_name || folder.remote_name}</span>
+      <span className="min-w-0 flex-1 truncate">{folderLabel(folder)}</span>
       {folder.sync_enabled ? null : folder.role === 'all' || folder.role === 'important' ? (
         <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground"
           title={t('mail.sidebar.notSyncedDuplicateHint')} aria-label={t('mail.sidebar.notSyncedDuplicateHint')}>

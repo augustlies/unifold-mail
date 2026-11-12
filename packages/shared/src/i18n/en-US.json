@@ -163,7 +163,8 @@
     },
     "list": {
       "regionLabel": "Message list",
-      "total": "{{count}} messages",
+      "total_one": "{{count}} message",
+      "total_other": "{{count}} messages",
       "searching": "· Search “{{query}}”",
       "engine": "· Engine {{engine}}",
       "remote": "· Remote search",
@@ -187,11 +188,13 @@
       "roleArchive": "Archive",
       "roleAll": "All mail",
       "roleImportant": "Important",
+      "roleStarred": "Starred",
       "roleCustom": "Custom"
     },
     "search": {
       "inputLabel": "Search mail",
       "placeholder": "Search subject, sender or body…",
+      "clear": "Clear search",
       "submit": "Search",
       "unreadOnly": "Unread only",
       "remoteSearch": "Nothing found? Search the remote server history",
@@ -207,7 +210,8 @@
       "unknownSender": "(Unknown sender)",
       "noSubject": "(No subject)",
       "noSnippet": "(No preview)",
-      "messageCount": "{{count}} messages",
+      "messageCount_one": "{{count}} message",
+      "messageCount_other": "{{count}} messages",
       "loading": "Loading conversation…",
       "loadFailed": "Could not load the conversation. Try again later.",
       "unnamedAttachment": "Unnamed attachment",
