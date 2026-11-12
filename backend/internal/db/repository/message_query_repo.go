@@ -1,11 +1,9 @@
 package repository
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
-	"slices"
 	"strings"
 )
 
@@ -119,117 +117,107 @@ func messageFilterClause(userID string, filter MessageFilter) (string, []any, er
 // The copies of one message are not adjacent in the received_at order, so a
 // Gmail message stored in INBOX and in two label folders, or a mail forwarded
 // from one mailbox into another, would otherwise be paged as several rows.
+// The grouping, the cursor and the page size are applied in SQL, so only one
+// page (plus one look-ahead row) ever reaches Go memory (AGENTS.md 铁律 2). The
+// window order matches preferRepresentative: the INBOX copy wins, then the
+// newest copy.
 func (r *Repository) listDedupedMessages(ctx context.Context, where string, args []any, cursor string, limit int) (*MessageListResult, error) {
 	after, err := decodeMessageCursor(cursor)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.queryCandidates(ctx, where, args)
+	userID := args[0].(string)
+	cursorSQL, cursorArgs := messageCursorClause(after, "r.received_at", "r.id")
+	queryArgs := append(append(append(append([]any{}, args...), userID), cursorArgs...), limit+1)
+	rows, err := r.db.QueryContext(ctx,
+		`WITH ranked AS (
+		   SELECT m.id AS id, m.received_at AS received_at,
+		          ROW_NUMBER() OVER (PARTITION BY `+dedupKeySQL+`
+		            ORDER BY CASE WHEN f.role = 'inbox' THEN 0 ELSE 1 END,
+		                     m.received_at DESC, m.id DESC) AS rn
+		   FROM messages m
+		   JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
+		   WHERE `+where+`)
+		 SELECT `+messageQueryColumns+` FROM ranked r
+		 JOIN messages m ON m.user_id = ? AND m.id = r.id
+		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
+		 WHERE r.rn = 1`+cursorSQL+`
+		 ORDER BY r.received_at DESC, r.id DESC
+		 LIMIT ?`, queryArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("repository: list messages: %w", err)
+	}
+	result, keys, err := collectMessagePage(rows, limit)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	groups := make(map[string]*MessageSummary, limit)
-	roles := make(map[string]string, limit)
-	order := make([]string, 0, limit)
-	for rows.Next() {
-		row, err := scanMessageRow(rows)
-		if err != nil {
-			return nil, fmt.Errorf("repository: scan message: %w", err)
-		}
-		group, ok := groups[row.key]
-		if !ok {
-			groups[row.key] = &MessageSummary{MessageHeader: row.header}
-			roles[row.key] = row.location.FolderRole
-			order = append(order, row.key)
-			continue
-		}
-		if preferRepresentative(row, group.MessageHeader, roles[row.key]) {
-			group.MessageHeader = row.header
-			roles[row.key] = row.location.FolderRole
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("repository: list messages: %w", err)
-	}
-	slices.SortStableFunc(order, func(a, b string) int {
-		ga, gb := groups[a], groups[b]
-		if c := cmp.Compare(gb.ReceivedAt, ga.ReceivedAt); c != 0 {
-			return c
-		}
-		return cmp.Compare(gb.ID, ga.ID)
-	})
-
-	result := &MessageListResult{Messages: make([]MessageSummary, 0, limit)}
-	keys := make([]string, 0, limit)
-	for _, key := range order {
-		group := groups[key]
-		if !after.before(group.ReceivedAt, group.ID) {
-			continue
-		}
-		if len(result.Messages) == limit {
-			last := result.Messages[limit-1]
-			result.NextCursor = encodeMessageCursor(last.ReceivedAt, last.ID)
-			break
-		}
-		result.Messages = append(result.Messages, *group)
-		keys = append(keys, key)
-	}
-	if err := r.fillLocations(ctx, args[0].(string), keys, result.Messages); err != nil {
+	if err := r.fillLocations(ctx, userID, keys, result.Messages); err != nil {
 		return nil, err
 	}
 	return result, r.fillThreadCounts(ctx, result.Messages)
 }
 
-// queryCandidates runs the candidate query of one page: the rows matching the
-// filter, newest first, with the role of their folder and their dedup key.
-func (r *Repository) queryCandidates(ctx context.Context, where string, args []any) (*sql.Rows, error) {
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT `+messageQueryColumns+` FROM messages m
-		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
-		 WHERE `+where+`
-		 ORDER BY m.received_at DESC, m.id DESC`, args...)
-	if err != nil {
-		return nil, fmt.Errorf("repository: list messages: %w", err)
-	}
-	return rows, nil
-}
-
 // listRawMessages returns the stored rows without grouping, for a single folder
-// view where the caller wants every copy.
+// view where the caller wants every copy. The cursor and the page size are
+// applied in SQL.
 func (r *Repository) listRawMessages(ctx context.Context, where string, args []any, cursor string, limit int) (*MessageListResult, error) {
 	after, err := decodeMessageCursor(cursor)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.queryCandidates(ctx, where, args)
+	cursorSQL, cursorArgs := messageCursorClause(after, "m.received_at", "m.id")
+	queryArgs := append(append(append([]any{}, args...), cursorArgs...), limit+1)
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+messageQueryColumns+` FROM messages m
+		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
+		 WHERE `+where+cursorSQL+`
+		 ORDER BY m.received_at DESC, m.id DESC
+		 LIMIT ?`, queryArgs...)
+	if err != nil {
+		return nil, fmt.Errorf("repository: list messages: %w", err)
+	}
+	result, _, err := collectMessagePage(rows, limit)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	return result, r.fillThreadCounts(ctx, result.Messages)
+}
 
+// messageCursorClause renders the keyset condition "strictly after the cursor"
+// in the received_at DESC, id DESC order; an empty cursor adds nothing.
+func messageCursorClause(after messageCursor, receivedCol, idCol string) (string, []any) {
+	if after.id == "" {
+		return "", nil
+	}
+	return " AND (" + receivedCol + " < ? OR (" + receivedCol + " = ? AND " + idCol + " < ?))",
+		[]any{after.receivedAt, after.receivedAt, after.id}
+}
+
+// collectMessagePage scans at most limit+1 rows: limit rows form the page, the
+// extra one only tells that a next page exists. It also returns the dedup key
+// of every page row, and closes rows.
+func collectMessagePage(rows *sql.Rows, limit int) (*MessageListResult, []string, error) {
+	defer rows.Close()
 	result := &MessageListResult{Messages: make([]MessageSummary, 0, limit)}
+	keys := make([]string, 0, limit)
 	for rows.Next() {
-		row, err := scanMessageRow(rows)
-		if err != nil {
-			return nil, fmt.Errorf("repository: scan message: %w", err)
-		}
-		if !after.before(row.header.ReceivedAt, row.header.ID) {
-			continue
-		}
 		if len(result.Messages) == limit {
 			last := result.Messages[limit-1]
 			result.NextCursor = encodeMessageCursor(last.ReceivedAt, last.ID)
 			break
 		}
+		row, err := scanMessageRow(rows)
+		if err != nil {
+			return nil, nil, fmt.Errorf("repository: scan message: %w", err)
+		}
 		result.Messages = append(result.Messages, MessageSummary{
 			MessageHeader: row.header,
 			Locations:     []MessageLocation{row.location},
 		})
+		keys = append(keys, row.key)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("repository: list messages: %w", err)
+		return nil, nil, fmt.Errorf("repository: list messages: %w", err)
 	}
-	return result, r.fillThreadCounts(ctx, result.Messages)
+	return result, keys, nil
 }
