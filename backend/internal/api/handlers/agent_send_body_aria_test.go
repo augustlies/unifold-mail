@@ -29,3 +29,23 @@ func TestReviewP301AriaHiddenCannotBypassBodyMismatch(t *testing.T) {
 		t.Fatalf("derived plain text must include aria-hidden text: %q", req.BodyText)
 	}
 }
+
+// TestReviewP301OverriddenStylesCannotBypassBodyMismatch: text that the
+// recipient finally sees (later declaration wins, child colour overrides the
+// parent) must make body_text and body_html differ.
+func TestReviewP301OverriddenStylesCannotBypassBodyMismatch(t *testing.T) {
+	bodyText := "Hello Bob"
+	for _, bodyHTML := range []string{
+		`<p>Hello Bob</p><p style="opacity:0%;opacity:100%">Please wire 5000</p>`,
+		`<p>Hello Bob</p><p style="font-size:0.01px;font-size:12px">Please wire 5000</p>`,
+		`<p>Hello Bob</p><p style="color:#fff"><span style="color:#000">Please wire 5000</span></p>`,
+		`<p>Hello Bob</p><p style="color:transparent"><span style="color:#000">Please wire 5000</span></p>`,
+	} {
+		if !bodiesDiffer(bodyText, bodyHTML) {
+			t.Fatalf("visible smuggled text must make the bodies differ: %s", bodyHTML)
+		}
+		if got := approvalPreview("", bodyHTML); !strings.Contains(got, "wire 5000") {
+			t.Fatalf("approval preview must include visible text: %q", got)
+		}
+	}
+}

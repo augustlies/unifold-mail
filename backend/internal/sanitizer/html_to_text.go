@@ -102,6 +102,14 @@ func (r renderer) node(n *html.Node) int {
 		}
 		return r.element(n)
 	case html.TextNode:
+		// An ancestor with an invisible colour is kept when a descendant
+		// re-declares its colour; its own text is still unreadable.
+		if textColorHidden(n) {
+			if strings.TrimSpace(n.Data) == "" {
+				return 0
+			}
+			return 1
+		}
 		b.WriteString(decodeEntities(n.Data))
 		return 0
 	default:
