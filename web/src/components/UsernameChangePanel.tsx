@@ -20,11 +20,11 @@ export interface UsernameChangePanelProps {
 
 function describeError(error: unknown): string {
   if (error instanceof UnifoldApiError) {
-    if (error.code === 'INVALID_CREDENTIALS') return t('security.username.errorCurrent')
-    if (error.code === 'USERNAME_TAKEN') return t('security.username.errorTaken')
-    if (error.code === 'INVALID_USERNAME') return t('security.username.invalid')
-    if (error.code === 'USERNAME_UNCHANGED') return t('security.username.unchanged')
     if (error.status === 429) return t('security.username.errorRateLimited')
+    if (error.status === 403 && error.code === 'INVALID_CREDENTIALS') return t('security.username.errorCurrent')
+    if (error.status === 409 && error.code === 'USERNAME_TAKEN') return t('security.username.errorTaken')
+    if (error.status === 400 && error.code === 'INVALID_USERNAME') return t('security.username.invalid')
+    if (error.status === 400 && error.code === 'USERNAME_UNCHANGED') return t('security.username.unchanged')
   }
   return t('security.username.errorGeneric')
 }
