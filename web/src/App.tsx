@@ -11,6 +11,7 @@ import { InstallAppButton } from './components/InstallAppButton'
 import { Button } from './components/ui/button'
 import { useNewMailNotifications } from './hooks/useNewMailNotifications'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
+import { OAuth2ReturnNotice } from './components/OAuth2ReturnNotice'
 import { MAIL_SIDEBAR_SLOT_ID } from './components/Sidebar'
 import { AccountsPage } from './pages/AccountsPage'
 import { InboxPage } from './pages/InboxPage'
@@ -177,6 +178,7 @@ function AppShell() {
           <InstallAppButton /><LanguageSwitcher client={api} />
         </header>
         <main className="min-h-0 flex-1 overflow-auto">
+          <OAuth2ReturnNotice />
           {view === 'inbox' ? <InboxPage client={api} /> : null}
           {view === 'accounts' ? (
             <div className="mx-auto max-w-5xl px-6 py-8"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
