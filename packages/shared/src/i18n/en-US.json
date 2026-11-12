@@ -231,6 +231,14 @@
     }
   },
   "accounts": {
+    "oauth2": {
+      "google": "Sign in with Google",
+      "microsoft": "Sign in with Microsoft",
+      "or": "Or use an app password",
+      "success": "Mailbox authorized and linked",
+      "error": "Authorization did not complete. Please try again.",
+      "errorState": "Authorization link expired. Please start again."
+    },
     "page": {
       "title": "Email accounts",
       "subtitle": "Manage every linked mailbox in one place. Credentials are stored with envelope encryption and can be changed or removed at any time.",
