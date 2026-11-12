@@ -95,9 +95,9 @@ func (c *imapConn) handleUIDFetch(tag, rest string) {
 	name := c.selectedMailbox()
 	includeModSeq := strings.Contains(items, "MODSEQ") || (changedSince > 0 && !c.srv.cfg.NoCondStore)
 	for _, msg := range c.srv.boxes.messages(name, rest, uidSet, changedSince) {
-		prefix, body, ok := fetchResponse(msg, items, includeModSeq)
-		if ok {
-			c.replyLiteral(prefix, body)
+		prefix, sections := fetchResponse(msg, items, includeModSeq)
+		if len(sections) > 0 {
+			c.replyLiterals(prefix, sections)
 			continue
 		}
 		c.reply(prefix)
@@ -182,9 +182,9 @@ func parseUIDSet(raw string) ([]uint32, bool) {
 }
 
 // fetchResponse renders one untagged FETCH response for the requested items. It
-// returns the response prefix and, when a body section was requested, the bytes
-// of that section, which the caller sends as an IMAP literal.
-func fetchResponse(msg Message, items string, includeModSeq bool) (prefix, literal string, hasLiteral bool) {
+// returns the response prefix and, when body sections were requested, every
+// requested section, which the caller sends as IMAP literals after the prefix.
+func fetchResponse(msg Message, items string, includeModSeq bool) (prefix string, sections []bodySection) {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("* %d FETCH (UID %d", msg.UID, msg.UID))
 	if strings.Contains(items, "FLAGS") {
@@ -205,12 +205,11 @@ func fetchResponse(msg Message, items string, includeModSeq bool) (prefix, liter
 	if strings.Contains(items, "BODYSTRUCTURE") {
 		b.WriteString(" BODYSTRUCTURE " + bodyStructureOf(msg))
 	}
-	for _, section := range bodySections(msg, items) {
-		b.WriteString(" " + section.name)
-		return b.String(), section.body, true
+	if sections = bodySections(msg, items); len(sections) > 0 {
+		return b.String(), sections
 	}
 	b.WriteString(")")
-	return b.String(), "", false
+	return b.String(), nil
 }
 
 func envelopeOf(msg Message) string {

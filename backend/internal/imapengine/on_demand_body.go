@@ -217,10 +217,10 @@ func fetchMessageText(client *imapclient.Client, uid imap.UID, bs imap.BodyStruc
 		}
 		text := string(decodeBodySection(part, section.Bytes, OnDemandBodyLimit))
 		if part.ContentType == "text/html" {
-			html = text
+			html = appendBodyPart(html, text)
 			continue
 		}
-		plain = text
+		plain = appendBodyPart(plain, text)
 	}
 	return derivePlainText(plain, html), html, nil
 }
