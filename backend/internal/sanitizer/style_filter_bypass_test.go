@@ -78,8 +78,8 @@ func TestReviewP301RenderedTextKeepsAriaHidden(t *testing.T) {
 	if !strings.Contains(text, "wire 5000 to acct 42") {
 		t.Fatalf("on-screen aria-hidden text must be kept: %q", text)
 	}
-	if strings.Contains(text, "gone") {
-		t.Fatalf("display:none text must still be dropped: %q", text)
+	if !strings.Contains(text, "gone") {
+		t.Fatalf("approval text keeps display:none text for the reviewer: %q", text)
 	}
 	agentText, _ := SanitizeHTMLToText(`<p aria-hidden="true">wire</p>`)
 	if strings.Contains(agentText, "wire") {

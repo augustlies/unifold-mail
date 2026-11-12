@@ -54,9 +54,10 @@ func TestReviewP301ChildColorOverridesHiddenParent(t *testing.T) {
 				if tc.keep != "" && !strings.Contains(text, tc.keep) {
 					t.Fatalf("visible text %q lost: %q", tc.keep, text)
 				}
-				if tc.drop != "" && strings.Contains(text, tc.drop) {
-					t.Fatalf("invisible text %q kept: %q", tc.drop, text)
-				}
+			}
+			// Only the Agent path drops invisible text; approval keeps it all.
+			if text := agentText(tc.html); tc.drop != "" && strings.Contains(text, tc.drop) {
+				t.Fatalf("invisible text %q kept: %q", tc.drop, text)
 			}
 		})
 	}
