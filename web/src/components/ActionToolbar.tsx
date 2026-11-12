@@ -1,10 +1,21 @@
-import type { BatchActionType, Folder, MessageSummary } from '@unifold/shared'
+import type { Account, BatchActionType, Folder, MessageSummary } from '@unifold/shared'
 import { useEffect, useState } from 'react'
-import { Archive, MailCheck, MailOpen, Star, StarOff, Trash2, type LucideIcon } from 'lucide-react'
+import { Archive, ChevronDown, MailCheck, MailOpen, Star, StarOff, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
+
+const FOLDER_ROLE_KEYS: Record<string, string> = {
+  inbox: 'mail.list.roleInbox', starred: 'mail.list.roleStarred', sent: 'mail.list.roleSent',
+  drafts: 'mail.list.roleDrafts', archive: 'mail.list.roleArchive', trash: 'mail.list.roleTrash', junk: 'mail.list.roleJunk',
+}
+
+function localizedFolderName(folder: Folder): string {
+  const key = FOLDER_ROLE_KEYS[folder.role]
+  return key ? t(key) : (folder.display_name || folder.remote_name)
+}
 
 export interface ActionToolbarProps {
   /** 当前列表或上下文中可见的邮件摘要（用于全选与智能判断已读/星标切换方向）。 */
@@ -17,6 +28,8 @@ export interface ActionToolbarProps {
   folderRole: string
   /** 可供「移动到文件夹」下拉选择的文件夹列表。 */
   folders?: Folder[]
+  /** 邮箱账号列表（用于在移动菜单分组标题中显示邮箱地址）。 */
+  accounts?: Account[]
   /** 正在提交整理请求时禁用按钮重复触发（乐观更新仍立即呈现）。 */
   disabled?: boolean
   /** 最近一次整理失败时的错误横幅提示。 */
@@ -42,11 +55,7 @@ export function isEditableElement(target: EventTarget | null): boolean {
 
 /** 工具栏图标按钮：ghost + icon 尺寸，`aria-label` 为动作名，Tooltip 与 `title` 显示带快捷键的说明。 */
 function IconAction({ label, hint, icon: Icon, disabled, onClick }: {
-  label: string
-  hint: string
-  icon: LucideIcon
-  disabled: boolean
-  onClick: () => void
+  label: string; hint: string; icon: LucideIcon; disabled: boolean; onClick: () => void
 }) {
   return (
     <Tooltip>
@@ -72,6 +81,7 @@ export function ActionToolbar({
   activeMessageId = null,
   folderRole,
   folders = [],
+  accounts = [],
   disabled = false,
   errorMessage = null,
   onToggleSelectAll,
@@ -79,7 +89,6 @@ export function ActionToolbar({
   onDismissError,
 }: ActionToolbarProps) {
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false)
-  const [moveTargetId, setMoveTargetId] = useState('')
 
   const visibleIds = messages.map((m) => m.id)
   const selectedSet = new Set(selectedIds)
@@ -136,10 +145,23 @@ export function ActionToolbar({
   }
 
   function handleMoveSelect(folderId: string) {
-    setMoveTargetId('')
     if (!folderId || !hasTargets || disabled) return
     onAction('move', folderId, effectiveIds)
   }
+
+  const targetAccountIds = Array.from(new Set(targetMessages.map((m) => m.account_id)))
+  const isCrossAccount = targetAccountIds.length > 1
+  const moveAccountId = targetAccountIds.length === 1 ? targetAccountIds[0] : null
+  const moveAccountEmail = moveAccountId
+    ? (accounts.find((a) => a.id === moveAccountId)?.email_address ?? moveAccountId)
+    : ''
+  const dedupedMoveFolders = moveAccountId
+    ? folders.filter((f) => f.account_id === moveAccountId).reduce<Array<{ folder: Folder; label: string }>>((acc, f) => {
+        const label = localizedFolderName(f)
+        if (!acc.some((item) => item.label === label)) acc.push({ folder: f, label })
+        return acc
+      }, [])
+    : []
 
   const blocked = !hasTargets || disabled
   const actions: Array<[BatchActionType, string, LucideIcon]> = [
@@ -172,23 +194,29 @@ export function ActionToolbar({
               icon={icon} disabled={blocked} onClick={() => trigger(action)} />
           ))}
 
-          <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <span className="sr-only">{t('mail.toolbar.moveToFolder')}</span>
-            <select
-              aria-label={t('mail.toolbar.moveToFolder')}
-              value={moveTargetId}
-              disabled={blocked || folders.length === 0}
-              onChange={(event) => handleMoveSelect(event.target.value)}
-              className="h-8 rounded-md border border-input bg-card px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <option value="">{t('mail.toolbar.moveToFolderPlaceholder')}</option>
-              {folders.map((folder) => (
-                <option key={folder.id} value={folder.id}>
-                  {folder.display_name || folder.remote_name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" size="sm" aria-label={t('mail.toolbar.moveToFolder')}
+                disabled={blocked || folders.length === 0} className="h-8 gap-1 px-2 text-xs font-normal">
+                <span>{t('mail.toolbar.moveToFolderPlaceholder')}</span>
+                <ChevronDown className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {isCrossAccount ? (
+                <DropdownMenuItem disabled>{t('mail.actions.moveCrossAccount')}</DropdownMenuItem>
+              ) : (
+                <>
+                  {moveAccountEmail ? <DropdownMenuLabel>{moveAccountEmail}</DropdownMenuLabel> : null}
+                  {dedupedMoveFolders.map(({ folder, label }) => (
+                    <DropdownMenuItem key={folder.id} onSelect={() => handleMoveSelect(folder.id)}>
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {canPermanentDelete ? (
             !confirmPermanentDelete ? (

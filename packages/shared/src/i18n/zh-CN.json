@@ -249,6 +249,9 @@
       "cancel": "取消",
       "dismissError": "关闭"
     },
+    "actions": {
+      "moveCrossAccount": "选中的邮件来自不同邮箱，不能一起移动"
+    },
     "sandbox": {
       "imagesBlocked": "为保护隐私已拦截外部图片",
       "showImages": "点击显示本次图片"
@@ -407,6 +410,8 @@
     }
   },
   "backup": {
+    "chooseFile": "选择文件",
+    "noFile": "未选择文件",
     "transfer": {
       "exportTitle": "导出配置迁移包",
       "exportHint": "把全部邮箱的服务器设置与授权码用「备份密码」重新加密后下载，可在另一台机器上用同一个备份密码恢复。备份密码不会保存在服务器上，忘记后只能重新导出。",
