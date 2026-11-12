@@ -73,7 +73,11 @@ describe('UsernameChangePanel', () => {
   for (const [status, code, key] of [
     [409, 'USERNAME_TAKEN', 'security.username.errorTaken'],
     [403, 'INVALID_CREDENTIALS', 'security.username.errorCurrent'],
+    [400, 'INVALID_USERNAME', 'security.username.invalid'],
+    [400, 'USERNAME_UNCHANGED', 'security.username.unchanged'],
     [429, 'RATE_LIMITED', 'security.username.errorRateLimited'],
+    [429, 'USERNAME_TAKEN', 'security.username.errorRateLimited'],
+    [500, 'USERNAME_TAKEN', 'security.username.errorGeneric'],
   ] as const) {
     it(`shows error for ${status} (${code}) without resetting auth state`, async () => {
       const changeUsername = vi.fn().mockRejectedValue(new UnifoldApiError(code, 'err', status))
