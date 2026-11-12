@@ -117,6 +117,20 @@ func snippetPart(bs imap.BodyStructure) (BodyPart, bool) {
 	return BodyPart{}, false
 }
 
+// appendBodyPart joins one fetched body part onto the parts of the same type
+// that came before it. A mailing list or a corporate gateway appends its own
+// text/plain or text/html footer as a second part, so the last part must not
+// replace the main body.
+func appendBodyPart(body, text string) string {
+	if strings.TrimSpace(body) == "" {
+		return text
+	}
+	if strings.TrimSpace(text) == "" {
+		return body
+	}
+	return body + "\n\n" + text
+}
+
 // derivePlainText fills the plain-text body of a message that only carries HTML.
 // message_bodies, messages_fts and the 1-2 character scan all read the plain
 // text, so an HTML-only message would otherwise be invisible to search and have
