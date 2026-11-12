@@ -46,9 +46,11 @@ func probeSMTP(cfg Config) error {
 		return err
 	}
 	if security == "starttls" {
-		if err := ttlsUpgrade(tp, conn, tlsConfig); err != nil {
+		upgraded, err := ttlsUpgrade(tp, conn, tlsConfig)
+		if err != nil {
 			return err
 		}
+		conn = upgraded
 		tp = textproto.NewConn(conn)
 		_ = conn.SetDeadline(time.Now().Add(ProbeTimeout))
 		if err := smtpEhlo(tp); err != nil {
@@ -85,17 +87,18 @@ func smtpEhlo(tp *textproto.Conn) error {
 	return nil
 }
 
-// ttlsUpgrade runs the STARTTLS handshake on an already open connection.
-func ttlsUpgrade(tp *textproto.Conn, conn net.Conn, cfg *tls.Config) error {
+// ttlsUpgrade runs the STARTTLS handshake on an already open connection and
+// returns the TLS connection every later command must use.
+func ttlsUpgrade(tp *textproto.Conn, conn net.Conn, cfg *tls.Config) (net.Conn, error) {
 	if err := tp.PrintfLine("STARTTLS"); err != nil {
-		return err
+		return nil, err
 	}
 	if _, _, err := tp.ReadResponse(220); err != nil {
-		return fmt.Errorf("imapengine: smtp STARTTLS rejected: %w", err)
+		return nil, fmt.Errorf("imapengine: smtp STARTTLS rejected: %w", err)
 	}
 	tlsConn := tls.Client(conn, cfg)
 	if err := tlsConn.Handshake(); err != nil {
-		return fmt.Errorf("imapengine: smtp STARTTLS handshake: %w", err)
+		return nil, fmt.Errorf("imapengine: smtp STARTTLS handshake: %w", err)
 	}
-	return nil
+	return tlsConn, nil
 }
