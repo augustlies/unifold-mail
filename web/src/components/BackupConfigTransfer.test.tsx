@@ -201,4 +201,13 @@ describe('BackupConfigTransfer 导入区', () => {
     fireEvent.change(screen.getByLabelText('备份密码（导入用）'), { target: { value: 'short' } })
     expect(importButton().disabled).toBe(true)
   })
+
+  it('文件选择使用中文化按钮与状态文本，选择后显示文件名', () => {
+    setup({})
+    expect(screen.getByRole('button', { name: '选择文件' })).toBeTruthy()
+    expect(screen.getByText('未选择文件')).toBeTruthy()
+    expect(screen.queryByText(/No file chosen/i)).toBeNull()
+    pickFile(JSON.stringify(PACKAGE), 'my-backup.enc')
+    expect(screen.getByText('my-backup.enc')).toBeTruthy()
+  })
 })

@@ -1,15 +1,6 @@
 // @vitest-environment jsdom
 import '../testing/resizeObserverStub'
-import type {
-  Account,
-  BatchActionType,
-  Folder,
-  MessageList,
-  MessageSummary,
-  ParsedEvent,
-  ThreadDetail,
-  UnifoldClient,
-} from '@unifold/shared'
+import type { Account, BatchActionType, Folder, MessageList, MessageSummary, ParsedEvent, ThreadDetail, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -20,11 +11,9 @@ const NOW = Math.floor(Date.now() / 1000)
 
 function makeAccount(id: string, email: string): Account {
   return {
-    id, user_id: 'u1', email_address: email, display_name: email, color: '#EA4335',
-    provider_code: 'custom', auth_type: 'password', imap_host: 'imap.example.test',
-    imap_port: 993, imap_security: 'tls', imap_username: email, send_imap_id: false,
-    receive_only: false, smtp_host: '', smtp_port: 465, smtp_security: 'tls',
-    smtp_username: '', key_version: 1, sync_days: 30, sync_enabled: true,
+    id, user_id: 'u1', email_address: email, display_name: email, color: '#EA4335', provider_code: 'custom', auth_type: 'password',
+    imap_host: 'imap.example.test', imap_port: 993, imap_security: 'tls', imap_username: email, send_imap_id: false, receive_only: false,
+    smtp_host: '', smtp_port: 465, smtp_security: 'tls', smtp_username: '', key_version: 1, sync_days: 30, sync_enabled: true,
     status: 'active', last_error: '', last_synced_at: NOW, created_at: NOW, updated_at: NOW,
   }
 }
@@ -101,7 +90,8 @@ describe('ActionToolbar 组件操作按钮、二次确认与键盘快捷键', ()
     fireEvent.click(screen.getByRole('button', { name: '移入废纸篓' }))
     expect(onAction).toHaveBeenLastCalledWith('trash', undefined, ['m-1', 'm-2'])
 
-    fireEvent.change(screen.getByLabelText('移动到文件夹'), { target: { value: 'f-archive' } })
+    fireEvent.keyDown(screen.getByRole('button', { name: '移动到文件夹' }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem', { name: '归档' }))
     expect(onAction).toHaveBeenLastCalledWith('move', 'f-archive', ['m-1', 'm-2'])
 
     // 收件箱视图下不显示「永久删除」
@@ -338,5 +328,16 @@ describe('InboxPage 乐观更新（Optimistic UI）、失败回滚与 SSE 实时
     await waitFor(() => {
       expect(harness.client.listMessages.mock.calls.length).toBeGreaterThan(1)
     })
+  })
+
+  it('移动菜单按邮箱分组、去重并本地化系统文件夹，跨邮箱多选时禁用并提示原因', () => {
+    const accounts = [makeAccount('acc-1', 'a@example.test'), makeAccount('acc-2', 'b@example.test')]
+    const msgA = makeMessage('m-a', 'A'), msgB = { ...makeMessage('m-b', 'B'), account_id: 'acc-2' }
+    const folders = [makeFolder('f-1-arch', 'acc-1', 'archive', 'Archive', 0), makeFolder('f-1-dup', 'acc-1', 'custom', '归档', 0), makeFolder('f-2-arch', 'acc-2', 'archive', 'Archive', 0)]
+    const { rerender } = render(<ActionToolbar messages={[msgA, msgB]} selectedIds={['m-a']} folderRole="inbox" folders={folders} accounts={accounts} onToggleSelectAll={() => {}} onAction={vi.fn()} />)
+    fireEvent.keyDown(screen.getByRole('button', { name: '移动到文件夹' }), { key: 'Enter' })
+    expect(screen.getByText('a@example.test')).toBeTruthy(); expect(screen.queryByText('b@example.test')).toBeNull(); expect(screen.getAllByRole('menuitem', { name: '归档' })).toHaveLength(1)
+    rerender(<ActionToolbar messages={[msgA, msgB]} selectedIds={['m-a', 'm-b']} folderRole="inbox" folders={folders} accounts={accounts} onToggleSelectAll={() => {}} onAction={vi.fn()} />)
+    expect(screen.getByText('选中的邮件来自不同邮箱，不能一起移动')).toBeTruthy()
   })
 })

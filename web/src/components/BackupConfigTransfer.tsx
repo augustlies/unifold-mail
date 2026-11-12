@@ -232,15 +232,24 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
         <form className="mt-4 space-y-3" onSubmit={onImport}>
           <div className="space-y-1.5">
             <Label htmlFor="backup-file">{t('backup.transfer.file')}</Label>
-            <Input
+            <input
               id="backup-file"
               ref={fileInput}
               type="file"
               accept={BACKUP_FILE_ACCEPT}
               disabled={importing}
               onChange={onPickFile}
-              className="cursor-pointer file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground"
+              className="sr-only"
             />
+            <div className="flex items-center gap-3">
+              <Button type="button" variant="outline" size="sm" disabled={importing}
+                onClick={() => fileInput.current?.click()}>
+                {t('backup.chooseFile')}
+              </Button>
+              <span className="truncate text-xs text-muted-foreground">
+                {file ? file.name : t('backup.noFile')}
+              </span>
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="backup-import-password">{t('backup.transfer.importPassword')}</Label>
