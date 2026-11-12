@@ -11,30 +11,30 @@ const CSS_ID = 'virtual:unifold.css'
 // 设计令牌（仓库根 DESIGN.md，来源 docs/design/web/TOKENS.md）：浅色 :root、深色 .dark；
 // 未手动加 .dark 时由 prefers-color-scheme 跟随系统（.light 可强制浅色）。
 const LIGHT_VARS = `
-    --background: 40 25% 95.3%;
-    --foreground: 30 8.3% 9.4%;
-    --card: 34.3 100% 98.6%;
-    --card-foreground: 30 8.3% 9.4%;
-    --popover: 34.3 100% 98.6%;
-    --popover-foreground: 30 8.3% 9.4%;
-    --sidebar: 40 25% 95.3%;
-    --sidebar-foreground: 30 8.3% 9.4%;
-    --muted: 37.5 25% 93.7%;
-    --muted-foreground: 30 4.5% 34.5%;
-    --secondary: 37.5 25% 93.7%;
-    --secondary-foreground: 30 8.3% 9.4%;
-    --faint: 30 4.1% 52.2%;
-    --selected: 35 23.1% 89.8%;
-    --primary: 30 8.3% 9.4%;
-    --primary-foreground: 34.3 100% 98.6%;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 0 0% 9%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 40%;
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
+    --faint: 0 0% 55%;
+    --selected: 0 0% 92.2%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 100%;
     --accent: 245.2 41.4% 27.5%;
-    --accent-foreground: 34.3 100% 98.6%;
+    --accent-foreground: 0 0% 100%;
     --accent-soft: 253.3 27.3% 93.5%;
-    --border: 36 17.9% 89%;
-    --input: 36.9 14.6% 82.5%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 83.1%;
     --ring: 245.2 41.4% 27.5%;
     --destructive: 11.9 60% 41.2%;
-    --destructive-foreground: 34.3 100% 98.6%;
+    --destructive-foreground: 0 0% 100%;
     --destructive-soft: 17.1 53.8% 92.4%;
     --success: 114.2 16.9% 35.9%;
     --success-soft: 100 22% 92%;
@@ -43,7 +43,7 @@ const LIGHT_VARS = `
     --warning-soft: 38 65.2% 91%;
     --warning-dot: 35.7 63.3% 59.4%;
     --brand-ink: 247.3 35.7% 22.5%;
-    --logo-tile: 34.3 100% 98.6%;
+    --logo-tile: 0 0% 100%;
     --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(26, 24, 22, 0.08);
     color-scheme: light;`
 
