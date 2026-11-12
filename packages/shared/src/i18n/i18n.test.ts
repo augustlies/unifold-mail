@@ -99,7 +99,7 @@ describe('@unifold/shared/i18n catalogs', () => {
       approvals: '待审批',
       pendingCount: '{{count}} 条待审批',
       accounts: '邮箱账号',
-      security: '安全设置',
+      security: '设置',
       mainNav: '主导航',
     });
     expect(zhCN.language.zhCN).toBe('简体中文');
@@ -123,9 +123,23 @@ describe('@unifold/shared/i18n catalogs', () => {
       expect.arrayContaining(['read', 'organize', 'send']),
     );
     expect(Object.keys(zhCN.securityTabs).sort()).toEqual(
-      ['approvals', 'audit', 'backup', 'label', 'tokens', 'totp'],
+      [
+        'account',
+        'accountIntro',
+        'ai',
+        'aiIntro',
+        'approvals',
+        'audit',
+        'backup',
+        'backupIntro',
+        'label',
+        'security',
+        'securityIntro',
+        'tokens',
+        'totp',
+      ],
     );
-    expect(zhCN.securityTabs.backup).toBe('备份与恢复');
+    expect(zhCN.securityTabs.backup).toBe('备份');
     // Action keys must not contain i18n key separators.
     for (const key of Object.keys(zhCN.audit.action)) expect(key).toMatch(/^[a-zA-Z]+$/);
     // MCP config JSON keys and endpoint paths are not UI text.

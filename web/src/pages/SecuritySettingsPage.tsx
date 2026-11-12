@@ -7,7 +7,12 @@ import { useState } from 'react'
 import { PasswordSessionPanel } from '../components/PasswordSessionPanel'
 import { ThemePicker } from '../components/ThemePicker'
 import { UsernameChangePanel } from '../components/UsernameChangePanel'
-import { SecuritySettingsTabs } from '../components/SecuritySettingsTabs'
+import {
+  readSecurityTab,
+  SECURITY_TABS,
+  SecuritySettingsTabs,
+  type SecurityTabId,
+} from '../components/SecuritySettingsTabs'
 import { Alert } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -74,6 +79,9 @@ export function SecuritySettingsPage({
   const [modalOpen, setModalOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<SecurityTabId>(() =>
+    readSecurityTab(typeof window === 'undefined' ? '' : window.location.search),
+  )
 
   const start = useMutation({
     mutationFn: () => client.setupTOTP(),
@@ -191,32 +199,46 @@ export function SecuritySettingsPage({
           {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
         </CardContent>
       </Card>
-      <ThemePicker />
-      <UsernameChangePanel client={client} username={username} />
-      <PasswordSessionPanel client={client} />
+      <PasswordSessionPanel client={client} section="sessions" />
     </div>
   )
+
+  const accountPanel = (
+    <div className="max-w-[640px]">
+      <UsernameChangePanel client={client} username={username} />
+      <PasswordSessionPanel client={client} section="password" />
+      <ThemePicker />
+      <div className="mt-6">
+        <Button type="button" variant="outline" onClick={() => void onSignOut()}>
+          {t('app.logout')}
+        </Button>
+      </div>
+    </div>
+  )
+
+  const activeIntroKey =
+    SECURITY_TABS.find((item) => item.id === activeTab)?.introKey ?? 'securityTabs.accountIntro'
 
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div>
           <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em]">
-            {t('security.title')}
+            {t('securityTabs.label')}
           </h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">{t('security.subtitle')}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">{t(activeIntroKey)}</p>
         </div>
-        <div className="flex items-center gap-3">
-          {username ? (
-            <span className="hidden font-mono text-sm text-muted-foreground sm:inline">{username}</span>
-          ) : null}
-          <Button type="button" variant="outline" size="sm" onClick={() => void onSignOut()}>
-            {t('app.logout')}
-          </Button>
-        </div>
+        {username ? (
+          <span className="hidden font-mono text-sm text-muted-foreground sm:inline">{username}</span>
+        ) : null}
       </header>
 
-      <SecuritySettingsTabs client={client} totpPanel={totpPanel} />
+      <SecuritySettingsTabs
+        client={client}
+        accountPanel={accountPanel}
+        totpPanel={totpPanel}
+        onTabChange={setActiveTab}
+      />
 
       <Dialog open={modalOpen && codes !== null} onOpenChange={setModalOpen}>
         {codes ? (

@@ -179,11 +179,10 @@ describe('SecuritySettingsTabs 备份与恢复标签', () => {
 
     const labels = screen.getAllByRole('tab').map((item) => item.textContent)
     expect(labels).toEqual([
-      '两步验证 (TOTP)',
-      'AI 令牌管理',
-      '发信待确认审批',
-      '安全审计日志',
-      '备份与恢复',
+      '账户',
+      '安全',
+      'AI 与审批',
+      '备份',
     ])
     expect(screen.queryByTestId('security-panel-backup')).toBeNull()
   })
@@ -195,7 +194,7 @@ describe('SecuritySettingsTabs 备份与恢复标签', () => {
 
     expect(await screen.findByText('整库快照与主密钥分离备份说明')).toBeTruthy()
     expect(screen.getByTestId('security-panel-backup').hasAttribute('hidden')).toBe(false)
-    expect(screen.getByRole('tab', { name: '备份与恢复' }).getAttribute('aria-selected')).toBe(
+    expect(screen.getByRole('tab', { name: '备份' }).getAttribute('aria-selected')).toBe(
       'true',
     )
     expect(window.location.search).toBe('?tab=backup')
@@ -205,9 +204,9 @@ describe('SecuritySettingsTabs 备份与恢复标签', () => {
     const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
     renderTabs(server.client)
 
-    fireEvent.click(screen.getByRole('tab', { name: '备份与恢复' }))
+    fireEvent.click(screen.getByRole('tab', { name: '备份' }))
     await waitFor(() => expect(window.location.search).toBe('?tab=backup'))
     expect(screen.getByText('跨机器配置迁移包（推荐）')).toBeTruthy()
-    expect(screen.getByTestId('security-panel-totp').hasAttribute('hidden')).toBe(true)
+    expect(screen.getByTestId('security-panel-account').hasAttribute('hidden')).toBe(true)
   })
 })

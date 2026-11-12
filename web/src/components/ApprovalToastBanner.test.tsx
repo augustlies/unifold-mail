@@ -111,7 +111,7 @@ describe('ApprovalToastBanner', () => {
     t.emit(pendingEvent('apr-1'))
     expect(screen.queryByRole('button', { name: /批准发送/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '查看并审批' }))
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe('approvals')
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('ai')
     expect(onPop).toHaveBeenCalledTimes(1)
     expect(approve).not.toHaveBeenCalled()
     expect(t.calls).toEqual([])

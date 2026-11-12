@@ -51,7 +51,7 @@ afterEach(() => {
 
 describe('SecuritySettingsTabs 双语化', () => {
   it('SECURITY_TABS 只存词典 key，不再内联中文', () => {
-    expect(SECURITY_TABS.map((tab) => tab.id)).toEqual(['totp', 'tokens', 'approvals', 'audit', 'backup'])
+    expect(SECURITY_TABS.map((tab) => tab.id)).toEqual(['account', 'security', 'ai', 'backup'])
     for (const tab of SECURITY_TABS) {
       expect(tab.labelKey).toBe(`securityTabs.${tab.id}`)
       expect(tab.labelKey).not.toMatch(CJK)
@@ -61,9 +61,9 @@ describe('SecuritySettingsTabs 双语化', () => {
   it('zh-CN 下标签栏与无障碍名称显示中文', () => {
     const page = renderTabs()
 
-    expect(screen.getByRole('tablist', { name: '安全中心' })).toBeTruthy()
+    expect(screen.getByRole('tablist', { name: '设置' })).toBeTruthy()
     expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual([
-      '两步验证 (TOTP)', 'AI 令牌管理', '发信待确认审批', '安全审计日志', '备份与恢复',
+      '账户', '安全', 'AI 与审批', '备份',
     ])
     expect(page.container.textContent).toMatch(CJK)
   })
@@ -72,10 +72,9 @@ describe('SecuritySettingsTabs 双语化', () => {
     setLocalePreference('en-US')
     const page = renderTabs()
 
-    expect(screen.getByRole('tablist', { name: 'Security center' })).toBeTruthy()
+    expect(screen.getByRole('tablist', { name: 'Settings' })).toBeTruthy()
     expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual([
-      'Two-step verification (TOTP)', 'AI tokens', 'Send approvals', 'Security audit log',
-      'Backup & restore',
+      'Account', 'Security', 'AI & approvals', 'Backup',
     ])
     expect(page.container.textContent).not.toMatch(CJK)
   })
