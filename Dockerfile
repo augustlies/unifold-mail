@@ -18,7 +18,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY packages/shared/src packages/shared/src
 COPY web/src web/src
-COPY web/vite.config.ts web/
+COPY web/vite.config.ts web/tailwind.config.ts web/tsconfig.json web/components.json web/
 COPY web/public web/public
 RUN pnpm --filter @unifold/web build
 
