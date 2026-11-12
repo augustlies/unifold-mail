@@ -108,7 +108,7 @@
     "approvals": "Approvals",
     "pendingCount": "{{count}} pending",
     "accounts": "Email accounts",
-    "security": "Security",
+    "security": "Settings",
     "mainNav": "Main navigation"
   },
   "language": {
@@ -690,12 +690,19 @@
     }
   },
   "securityTabs": {
-    "label": "Security center",
+    "label": "Settings",
+    "account": "Account",
+    "security": "Security",
+    "ai": "AI & approvals",
+    "backup": "Backup",
+    "accountIntro": "Manage your login username, password, appearance, and current session.",
+    "securityIntro": "Manage two-step verification, active sessions, and security audit logs.",
+    "aiIntro": "Manage AI access tokens and review all outbound send approvals.",
+    "backupIntro": "Export or restore encrypted backups and database snapshots.",
     "totp": "Two-step verification (TOTP)",
     "tokens": "AI tokens",
     "approvals": "Send approvals",
-    "audit": "Security audit log",
-    "backup": "Backup & restore"
+    "audit": "Security audit log"
   },
   "labels": {
     "title": "Labels",

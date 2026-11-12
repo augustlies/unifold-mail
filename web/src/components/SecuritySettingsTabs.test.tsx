@@ -3,7 +3,7 @@ import { UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openSecurityTab, SecuritySettingsTabs } from './SecuritySettingsTabs'
+import { openSecurityTab, readSecurityTab, SecuritySettingsTabs } from './SecuritySettingsTabs'
 
 function setup() {
   const calls: string[] = []
@@ -18,7 +18,7 @@ function setup() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
-      <SecuritySettingsTabs client={client} totpPanel={<p>TOTP 面板</p>} />
+      <SecuritySettingsTabs client={client} accountPanel={<p>账户面板</p>} totpPanel={<p>TOTP 面板</p>} />
     </QueryClientProvider>,
   )
   return { calls }
@@ -33,30 +33,38 @@ afterEach(() => {
 })
 
 describe('openSecurityTab', () => {
-  it('把默认 totp 标签切到未打开过的审批标签，并挂载审批面板、写入 ?tab=approvals', async () => {
+  it('把默认账户标签切到 AI 与审批标签，并挂载面板、写入 ?tab=ai', async () => {
     const t = setup()
-    const approvalsTab = screen.getByRole('tab', { name: '发信待确认审批' })
-    expect(screen.getByRole('tab', { name: '两步验证 (TOTP)' }).getAttribute('aria-selected')).toBe('true')
-    expect(approvalsTab.getAttribute('aria-selected')).toBe('false')
-    expect(screen.queryByTestId('security-panel-approvals')).toBeNull()
+    const aiTab = screen.getByRole('tab', { name: 'AI 与审批' })
+    expect(screen.getByRole('tab', { name: '账户' }).getAttribute('aria-selected')).toBe('true')
+    expect(aiTab.getAttribute('aria-selected')).toBe('false')
+    expect(screen.queryByTestId('security-panel-ai')).toBeNull()
 
     act(() => openSecurityTab('approvals'))
 
-    expect(approvalsTab.getAttribute('aria-selected')).toBe('true')
-    const panel = screen.getByTestId('security-panel-approvals')
+    expect(aiTab.getAttribute('aria-selected')).toBe('true')
+    const panel = screen.getByTestId('security-panel-ai')
     expect(panel.hidden).toBe(false)
-    expect(screen.getByTestId('security-panel-totp').hidden).toBe(true)
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe('approvals')
+    expect(screen.getByTestId('security-panel-account').hidden).toBe(true)
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('ai')
     expect(window.location.pathname).toBe('/security')
     await waitFor(() => expect(t.calls).toContain('GET /api/v1/approvals'))
   })
 
   it('切走后保留已挂载的面板', () => {
     setup()
-    act(() => openSecurityTab('approvals'))
-    act(() => openSecurityTab('totp'))
-    expect(screen.getByRole('tab', { name: '两步验证 (TOTP)' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByTestId('security-panel-approvals').hidden).toBe(true)
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe('totp')
+    act(() => openSecurityTab('ai'))
+    act(() => openSecurityTab('account'))
+    expect(screen.getByRole('tab', { name: '账户' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('security-panel-ai').hidden).toBe(true)
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('account')
+  })
+
+  it('兼容旧 ?tab= 参数映射', () => {
+    expect(readSecurityTab('?tab=totp')).toBe('security')
+    expect(readSecurityTab('?tab=audit')).toBe('security')
+    expect(readSecurityTab('?tab=tokens')).toBe('ai')
+    expect(readSecurityTab('?tab=approvals')).toBe('ai')
+    expect(readSecurityTab('?tab=backup')).toBe('backup')
   })
 })

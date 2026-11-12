@@ -53,7 +53,7 @@ describe('appI18n 共享词典', () => {
   it('system 偏好按 navigator.languages 解析为英文', () => {
     mockLanguages(['en-GB', 'zh-CN'])
     expect(setLocalePreference('system')).toBe('en-US')
-    expect(t('nav.security')).toBe('Security')
+    expect(t('nav.security')).toBe('Settings')
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('system')
     expect(getLocalePreference()).toBe('system')
   })

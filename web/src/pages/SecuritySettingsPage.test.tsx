@@ -67,87 +67,92 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('SecuritySettingsPage 安全中心子导航', () => {
-  it('默认渲染五个标签并停在「两步验证」，其余面板惰性不挂载', async () => {
+describe('SecuritySettingsPage 设置页子导航', () => {
+  it('默认渲染四个标签并停在「账户」，其余面板惰性不挂载', async () => {
     const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
     renderPage(server.client)
 
     const tabs = screen.getAllByRole('tab')
     expect(tabs.map((item) => item.textContent)).toEqual([
-      '两步验证 (TOTP)',
-      'AI 令牌管理',
-      '发信待确认审批',
-      '安全审计日志',
-      '备份与恢复',
+      '账户',
+      '安全',
+      'AI 与审批',
+      '备份',
     ])
-    expect(tab('两步验证 (TOTP)').getAttribute('aria-selected')).toBe('true')
+    expect(tab('账户').getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('设置')
+    expect(screen.getByText('管理登录用户名、密码、界面外观与当前会话。')).toBeTruthy()
     expect(screen.getByRole('tabpanel')).toBeTruthy()
-    expect(screen.getByText('开始绑定')).toBeTruthy()
+
+    // 账户标签里同时看到改用户名、改密码、主题、退出登录
+    expect(screen.getByRole('button', { name: '修改用户名' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '修改登录密码' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '纯白' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '退出登录' })).toBeTruthy()
 
     // 未切换的面板不挂载，也就不会发起令牌/审批/审计请求。
-    expect(screen.queryByTestId('security-panel-tokens')).toBeNull()
-    expect(screen.queryByTestId('security-panel-approvals')).toBeNull()
-    expect(screen.queryByTestId('security-panel-audit')).toBeNull()
+    expect(screen.queryByTestId('security-panel-security')).toBeNull()
+    expect(screen.queryByTestId('security-panel-ai')).toBeNull()
     expect(screen.queryByTestId('security-panel-backup')).toBeNull()
     expect(server.calls).toEqual([])
   })
 
-  it('切到「AI 令牌管理」才挂载 AgentTokensPage 并写入 ?tab=tokens', async () => {
+  it('切到「AI 与审批」才挂载令牌与审批并写入 ?tab=ai，副标题随之更新', async () => {
     const server = fakeServer({
       [PENDING_BANNER]: [ok({ approvals: [] })],
       [TOKENS]: [ok({ tokens: [] })],
+      [APPROVALS]: [ok({ approvals: [] })],
     })
     renderPage(server.client)
 
-    fireEvent.click(tab('AI 令牌管理'))
+    fireEvent.click(tab('AI 与审批'))
 
     expect(await screen.findByText('还没有 AI 令牌')).toBeTruthy()
-    expect(server.calls).toContain(TOKENS)
-    expect(window.location.search).toBe('?tab=tokens')
-    expect(tab('AI 令牌管理').getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByTestId('security-panel-tokens').hasAttribute('hidden')).toBe(false)
-    expect(screen.getByTestId('security-panel-totp').hasAttribute('hidden')).toBe(true)
-  })
-
-  it('切到审批与审计面板分别挂载对应页面', async () => {
-    const server = fakeServer({
-      [PENDING_BANNER]: [ok({ approvals: [] })],
-      [APPROVALS]: [ok({ approvals: [] })],
-      [AUDIT]: [ok({ audit_logs: [], limit: 20, offset: 0 })],
-    })
-    renderPage(server.client)
-
-    fireEvent.click(tab('发信待确认审批'))
     expect(await screen.findByText('没有待确认的发信请求')).toBeTruthy()
+    expect(server.calls).toContain(TOKENS)
     expect(server.calls).toContain(APPROVALS)
-
-    fireEvent.click(tab('安全审计日志'))
-    expect(await screen.findByText('暂无审计记录')).toBeTruthy()
-    expect(server.calls).toContain(AUDIT)
-    expect(window.location.search).toBe('?tab=audit')
+    expect(window.location.search).toBe('?tab=ai')
+    expect(tab('AI 与审批').getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('管理 AI 访问令牌并查看所有发信审批记录。')).toBeTruthy()
+    expect(screen.getByTestId('security-panel-ai').hasAttribute('hidden')).toBe(false)
+    expect(screen.getByTestId('security-panel-account').hasAttribute('hidden')).toBe(true)
   })
 
-  it('?tab= 直达直接打开对应面板，刷新（重新挂载）后保持', async () => {
-    window.history.replaceState(null, '', '/?tab=audit')
+  it('切到「安全」挂载 TOTP、登出所有设备与审计日志', async () => {
     const server = fakeServer({
       [PENDING_BANNER]: [ok({ approvals: [] })],
       [AUDIT]: [ok({ audit_logs: [], limit: 20, offset: 0 })],
     })
     renderPage(server.client)
 
+    fireEvent.click(tab('安全'))
     expect(await screen.findByText('暂无审计记录')).toBeTruthy()
-    expect(tab('安全审计日志').getAttribute('aria-selected')).toBe('true')
-    expect(server.calls).not.toContain(TOKENS)
+    expect(screen.getByRole('button', { name: '登出所有设备' })).toBeTruthy()
+    expect(server.calls).toContain(AUDIT)
+    expect(window.location.search).toBe('?tab=security')
+    expect(screen.getByText('管理两步验证、全部设备会话与安全审计日志。')).toBeTruthy()
+  })
 
-    // 模拟刷新：卸载后按同一 URL 重新挂载。
-    cleanup()
-    const again = fakeServer({
+  it('旧 ?tab=totp 打开「安全」，?tab=approvals 打开「AI 与审批」', async () => {
+    window.history.replaceState(null, '', '/?tab=totp')
+    const server = fakeServer({
       [PENDING_BANNER]: [ok({ approvals: [] })],
       [AUDIT]: [ok({ audit_logs: [], limit: 20, offset: 0 })],
     })
-    renderPage(again.client)
+    renderPage(server.client)
     expect(await screen.findByText('暂无审计记录')).toBeTruthy()
-    expect(tab('安全审计日志').getAttribute('aria-selected')).toBe('true')
+    expect(tab('安全').getAttribute('aria-selected')).toBe('true')
+
+    cleanup()
+    window.history.replaceState(null, '', '/?tab=approvals')
+    const aiServer = fakeServer({
+      [PENDING_BANNER]: [ok({ approvals: [] })],
+      [TOKENS]: [ok({ tokens: [] })],
+      [APPROVALS]: [ok({ approvals: [] })],
+    })
+    renderPage(aiServer.client)
+    expect(await screen.findByText('没有待确认的发信请求')).toBeTruthy()
+    expect(tab('AI 与审批').getAttribute('aria-selected')).toBe('true')
   })
 
   it('非法 ?tab= 回退到默认标签', () => {
@@ -155,24 +160,24 @@ describe('SecuritySettingsPage 安全中心子导航', () => {
     const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
     renderPage(server.client)
 
-    expect(tab('两步验证 (TOTP)').getAttribute('aria-selected')).toBe('true')
-    expect(screen.queryByTestId('security-panel-audit')).toBeNull()
+    expect(tab('账户').getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByTestId('security-panel-security')).toBeNull()
   })
 
   it('标签支持键盘左右方向键切换', async () => {
     const server = fakeServer({
       [PENDING_BANNER]: [ok({ approvals: [] })],
-      [TOKENS]: [ok({ tokens: [] })],
+      [AUDIT]: [ok({ audit_logs: [], limit: 20, offset: 0 })],
     })
     renderPage(server.client)
 
-    fireEvent.keyDown(tab('两步验证 (TOTP)'), { key: 'ArrowRight' })
-    expect(await screen.findByText('还没有 AI 令牌')).toBeTruthy()
-    expect(window.location.search).toBe('?tab=tokens')
+    fireEvent.keyDown(tab('账户'), { key: 'ArrowRight' })
+    expect(await screen.findByText('暂无审计记录')).toBeTruthy()
+    expect(window.location.search).toBe('?tab=security')
 
-    fireEvent.keyDown(tab('AI 令牌管理'), { key: 'ArrowLeft' })
-    expect(tab('两步验证 (TOTP)').getAttribute('aria-selected')).toBe('true')
-    expect(window.location.search).toBe('?tab=totp')
+    fireEvent.keyDown(tab('安全'), { key: 'ArrowLeft' })
+    expect(tab('账户').getAttribute('aria-selected')).toBe('true')
+    expect(window.location.search).toBe('?tab=account')
   })
 
   it('不再在安全中心顶部挂载全局审批横幅（已移至 App 外壳）', () => {
@@ -183,9 +188,10 @@ describe('SecuritySettingsPage 安全中心子导航', () => {
     expect(screen.queryByTestId('approval-toast')).toBeNull()
   })
 
-  it('既有 TOTP 功能仍可交互（回归）', async () => {
+  it('既有 TOTP 功能与退出登录仍可交互（回归）', async () => {
     const server = fakeServer({
       [PENDING_BANNER]: [ok({ approvals: [] })],
+      [AUDIT]: [ok({ audit_logs: [], limit: 20, offset: 0 })],
       [TOTP_SETUP]: [
         ok({
           setup_ticket: 'ticket-1',
@@ -196,14 +202,15 @@ describe('SecuritySettingsPage 安全中心子导航', () => {
     })
     const { onSignOut } = renderPage(server.client)
 
-    fireEvent.click(screen.getByText('开始绑定'))
+    fireEvent.click(screen.getByText('退出登录'))
+    expect(onSignOut).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(tab('安全'))
+    fireEvent.click(await screen.findByText('开始绑定'))
     expect(await screen.findByText('JBSWY3DPEHPK3PXP')).toBeTruthy()
     expect(server.calls).toContain(TOTP_SETUP)
 
-    const panel = screen.getByTestId('security-panel-totp')
+    const panel = screen.getByTestId('security-panel-security')
     expect(within(panel).getByLabelText('输入验证器显示的 6 位动态码')).toBeTruthy()
-
-    fireEvent.click(screen.getByText('退出登录'))
-    expect(onSignOut).toHaveBeenCalledTimes(1)
   })
 })

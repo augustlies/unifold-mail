@@ -196,3 +196,25 @@ describe('PasswordSessionPanel: sign out of all devices', () => {
     expect(reset).not.toHaveBeenCalled()
   })
 })
+
+describe('PasswordSessionPanel: section prop', () => {
+  it('renders only password form when section="password" and only revoke button when section="sessions"', () => {
+    const client = new UnifoldClient({ fetch: vi.fn() as typeof globalThis.fetch })
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <PasswordSessionPanel client={client} section="password" />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByRole('button', { name: '修改登录密码' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '登出所有设备' })).toBeNull()
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <PasswordSessionPanel client={client} section="sessions" />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole('button', { name: '修改登录密码' })).toBeNull()
+    expect(screen.getByRole('button', { name: '登出所有设备' })).toBeTruthy()
+  })
+})
