@@ -285,4 +285,20 @@ describe('ApprovalsPage 待确认队列', () => {
     await waitFor(() => expect(cards()).toHaveLength(1))
     expect(server.calls.filter((c) => c.startsWith('POST'))).toEqual([APPROVE])
   })
+
+  it('带 ?approval=a2 渲染时高亮 a2 卡片、调用 scrollIntoView 并清理 URL 参数', async () => {
+    window.history.replaceState(null, '', '/?view=approvals&approval=a2')
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const server = fakeServer({
+      [LIST]: [ok({ approvals: [makeApproval({ id: 'a1' }), makeApproval({ id: 'a2', subject: '目标邮件' })] })],
+    })
+    renderPage(server.client)
+
+    const target = await screen.findByText('目标邮件')
+    const li = target.closest('li') as HTMLElement
+    await waitFor(() => expect(li.getAttribute('data-highlighted')).toBe('true'))
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
+    expect(new URLSearchParams(window.location.search).has('approval')).toBe(false)
+  })
 })

@@ -41,6 +41,7 @@ export interface ApprovalCardProps {
   locked: boolean
   /** 后端已回 409 ERR_APPROVAL_BODY_MISMATCH：该项永久禁批。 */
   mismatched: boolean
+  highlighted?: boolean
   onDecide: (item: ApprovalListItem, decision: ApprovalDecision) => void
 }
 
@@ -91,7 +92,7 @@ function decisionHint(mismatched: boolean, waiting: boolean, needRead: boolean) 
  * 审批列表里的一张卡片：完整收件人、主题与正文。pending 时「批准」只在处理中或内容不一致时禁用；
  * 未读完全文点批准会展开全文并聚焦「我已阅读」勾选框，不发请求；「驳回」先经 AlertDialog 二次确认。
  */
-export function ApprovalCard({ client, item, busy, locked, mismatched, onDecide }: ApprovalCardProps) {
+export function ApprovalCard({ client, item, busy, locked, mismatched, highlighted, onDecide }: ApprovalCardProps) {
   const [expanded, setExpanded] = useState(false)
   // 只有展开全文、勾选已读且内容一致后点批准才发请求；驳回不受已读限制。
   const [ready, setReady] = useState(false)
@@ -119,7 +120,11 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, onDecide 
     ? `${item.from_account.display_name} <${item.from_account.email_address}>`
     : item.from_account.email_address
   return (
-    <li>
+    <li
+      data-approval-id={item.id}
+      data-highlighted={highlighted ? 'true' : undefined}
+      className={`rounded-lg transition-shadow duration-500 ${highlighted ? 'ring-2 ring-accent' : ''}`}
+    >
       <Card data-testid="approval-card" className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
