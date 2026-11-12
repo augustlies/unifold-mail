@@ -9,6 +9,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/search"
+	"github.com/unifold-project/unifold/backend/internal/smtpengine"
 )
 
 // appRoutes keeps the wired handlers and shared services so later route
@@ -65,6 +66,9 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	sendHandler := handlers.NewSendHandlerWithDefaults(opts.Repo, opts.KEK, authn,
 		opts.Sender, opts.SentCopy, draftHandler.Store, runtime, runtime)
 	sendHandler.Events = opts.Events
+	if sender, ok := sendHandler.Sender.(*smtpengine.Sender); ok {
+		sender.OAuth = runtime.oauth // OAuth2 mailboxes send with XOAUTH2
+	}
 	either := middleware.NewEitherAuthenticator(authn, middleware.NewAgentAuthenticator(opts.Repo))
 	sendHandler.Either = either
 	messageHandler.Either = either // Agent tokens read mail through the guarded routes.

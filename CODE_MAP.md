@@ -149,6 +149,7 @@
 
 ### SMTP 引擎与搜索
 - 发信 → backend/internal/smtpengine/sender.go : `NewSender`、`Sender.SendEmail`、`SendRequest`、`SendResult`（投递成功后标已回复失败为非致命，见 `SendResult.AnsweredMarkFailed`）
+- OAuth2 邮箱发信认证 → backend/internal/smtpengine/xoauth2.go : `TokenSource`（`AccessToken(ctx, userID, accountID)`，生产实现为 `mailoauth.Source`）、`Sender.OAuth`（发信前取新令牌，`auth_type == "oauth2"` 走 XOAUTH2，其余仍 PLAIN + 授权码）、`ErrOAuth2NotConfigured`；装配在 backend/internal/api/router.go（`runtime.oauth`）与 routes_app.go（`sendHandler.Sender.(*smtpengine.Sender).OAuth`）
 - Agent 发信核心（人工确认入队 / 免确认每日上限，HTTP 与 MCP 共用）→ backend/internal/api/handlers/agent_send.go : `NewAgentSendService`、`AgentSendService.DispatchAgentSend`、`AgentSendService.InterceptSend`、`AgentSendParams`、`AgentSendResult`、`DailySendLimitError`、`ErrDailySendLimitExceeded`
 - Agent 发信正文一致性校验与纯文本派生（仅传 HTML 时用 `SanitizeHTMLToText` 派生 `BodyText`，双正文按 `strings.Fields` 比较可见文本不一致拒发并记 `rejected_body_mismatch` 审计）→ backend/internal/api/handlers/agent_send_body.go : `ErrBodyMismatch`、`ErrCodeBodyMismatch`（包内私有 `approvalVisibleText`、`bodiesDiffer`、`normalizeAgentBody`）
 - 发信请求转换与已发送副本（handlers 包内私有）→ backend/internal/api/handlers/send_handler.go : `toEngineRequest`、`storeSentCopy`、`writeDailyLimitError`
