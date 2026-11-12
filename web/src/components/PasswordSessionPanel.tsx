@@ -14,8 +14,11 @@ import { Separator } from './ui/separator'
 /** 与后端 `MinLoginPasswordLen` 一致：新登录密码至少 12 个字符（按 Unicode 字符计）。 */
 export const MIN_LOGIN_PASSWORD_LENGTH = 12
 
+export type PasswordSessionSection = 'password' | 'sessions' | 'all'
+
 export interface PasswordSessionPanelProps {
   client: UnifoldClient
+  section?: PasswordSessionSection
 }
 
 function describeError(error: unknown): string {
@@ -36,7 +39,7 @@ function charCount(value: string): number {
  * 「修改登录密码」表单与「登出所有设备」按钮。两者成功后服务端吊销全部会话
  * （含本机），这里提示后把本地登录状态清空，回到登录页。
  */
-export function PasswordSessionPanel({ client }: PasswordSessionPanelProps) {
+export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessionPanelProps) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -97,34 +100,55 @@ export function PasswordSessionPanel({ client }: PasswordSessionPanelProps) {
     </div>
   )
 
+  const showPassword = section === 'all' || section === 'password'
+  const showSessions = section === 'all' || section === 'sessions'
+
   return (
     <Card className="mt-6">
       <CardHeader>
-        <CardTitle className="text-base"><h2>{t('security.password.title')}</h2></CardTitle>
-        <CardDescription>{t('security.password.intro')}</CardDescription>
+        <CardTitle className="text-base">
+          <h2>{showPassword ? t('security.password.title') : t('security.password.revokeTitle')}</h2>
+        </CardTitle>
+        <CardDescription>
+          {showPassword ? t('security.password.intro') : t('security.password.revokeHint')}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <form className="space-y-4" onSubmit={submit} noValidate>
-          {field('password-current', t('security.password.current'), current, setCurrent, 'current-password')}
-          {field('password-new', t('security.password.new'), next, setNext, 'new-password')}
-          {field('password-confirm', t('security.password.confirm'), confirm, setConfirm, 'new-password')}
-          <p className="text-xs text-muted-foreground">{t('security.password.hint')}</p>
-          <Button type="submit" disabled={busy || !current || !next || !confirm}>
-            {change.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
-            {change.isPending ? t('security.password.submitting') : t('security.password.submit')}
-          </Button>
-        </form>
+        {showPassword ? (
+          <form className="space-y-4" onSubmit={submit} noValidate>
+            {field('password-current', t('security.password.current'), current, setCurrent, 'current-password')}
+            {field('password-new', t('security.password.new'), next, setNext, 'new-password')}
+            {field('password-confirm', t('security.password.confirm'), confirm, setConfirm, 'new-password')}
+            <p className="text-xs text-muted-foreground">{t('security.password.hint')}</p>
+            <Button type="submit" disabled={busy || !current || !next || !confirm}>
+              {change.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
+              {change.isPending ? t('security.password.submitting') : t('security.password.submit')}
+            </Button>
+          </form>
+        ) : null}
 
-        <Separator />
+        {showPassword && showSessions ? <Separator /> : null}
 
-        <div>
-          <h3 className="text-sm font-semibold">{t('security.password.revokeTitle')}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{t('security.password.revokeHint')}</p>
-          <Button type="button" variant="outline" className="mt-3" disabled={busy} onClick={revokeAll}>
-            {revoke.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
-            {revoke.isPending ? t('security.password.revoking') : t('security.password.revoke')}
-          </Button>
-        </div>
+        {showSessions ? (
+          <div>
+            {showPassword ? (
+              <>
+                <h3 className="text-sm font-semibold">{t('security.password.revokeTitle')}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{t('security.password.revokeHint')}</p>
+              </>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className={showPassword ? 'mt-3' : undefined}
+              disabled={busy}
+              onClick={revokeAll}
+            >
+              {revoke.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
+              {revoke.isPending ? t('security.password.revoking') : t('security.password.revoke')}
+            </Button>
+          </div>
+        ) : null}
 
         {notice ? (
           <Alert role="status" className="border-success/40 bg-success-soft text-success">{notice}</Alert>

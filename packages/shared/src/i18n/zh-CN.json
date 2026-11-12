@@ -108,7 +108,7 @@
     "approvals": "待审批",
     "pendingCount": "{{count}} 条待审批",
     "accounts": "邮箱账号",
-    "security": "安全设置",
+    "security": "设置",
     "mainNav": "主导航"
   },
   "language": {
@@ -690,12 +690,19 @@
     }
   },
   "securityTabs": {
-    "label": "安全中心",
+    "label": "设置",
+    "account": "账户",
+    "security": "安全",
+    "ai": "AI 与审批",
+    "backup": "备份",
+    "accountIntro": "管理登录用户名、密码、界面外观与当前会话。",
+    "securityIntro": "管理两步验证、全部设备会话与安全审计日志。",
+    "aiIntro": "管理 AI 访问令牌并查看所有发信审批记录。",
+    "backupIntro": "导出或恢复加密备份包与整库快照。",
     "totp": "两步验证 (TOTP)",
     "tokens": "AI 令牌管理",
     "approvals": "发信待确认审批",
-    "audit": "安全审计日志",
-    "backup": "备份与恢复"
+    "audit": "安全审计日志"
   },
   "labels": {
     "title": "标签",
