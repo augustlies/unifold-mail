@@ -31,6 +31,9 @@ type AccountConnConfig struct {
 	IMAPPort                             int
 	Credential                           string
 	SendIMAPID                           bool
+	// AccessToken, when set, marks an OAuth2 mailbox: each dial fetches a
+	// fresh token and logs in via XOAUTH2/OAUTHBEARER; Credential is ignored.
+	AccessToken func(ctx context.Context) (string, error)
 }
 
 // AccountStatusStore persists status transitions. The repository implements it

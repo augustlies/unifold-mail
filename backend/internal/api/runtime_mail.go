@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sync"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
+	"github.com/unifold-project/unifold/backend/internal/mailoauth"
 	"github.com/unifold-project/unifold/backend/internal/search"
 	"github.com/unifold-project/unifold/backend/internal/smtpengine"
 )
@@ -24,7 +26,8 @@ type runtimeMailServices struct {
 	mu        sync.Mutex
 	managers  map[string]*imapengine.AccountConnManager
 	syncLocks map[string]*sync.Mutex
-	events    *events.Hub // nil: IDLE-triggered syncs publish nothing
+	events    *events.Hub       // nil: IDLE-triggered syncs publish nothing
+	oauth     *mailoauth.Source // nil: OAuth2 mailboxes cannot connect
 }
 
 func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMailServices {
@@ -85,8 +88,15 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 		return mgr, acc, nil
 	}
 	r.mu.Unlock()
-	cred, err := crypto.OpenCredential(r.kek, acc.EncryptedCredential, acc.EncryptedDEK)
-	if err != nil {
+	var cred []byte
+	var accessToken func(context.Context) (string, error)
+	if acc.AuthType == "oauth2" {
+		if r.oauth == nil {
+			return nil, nil, errors.New("api: OAuth2 token source not configured")
+		}
+		src, aid := r.oauth, acc.ID
+		accessToken = func(ctx context.Context) (string, error) { return src.AccessToken(ctx, userID, aid) }
+	} else if cred, err = crypto.OpenCredential(r.kek, acc.EncryptedCredential, acc.EncryptedDEK); err != nil {
 		return nil, nil, err
 	}
 	r.mu.Lock()
@@ -99,7 +109,7 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 		UserID: uid, AccountID: acc.ID, EmailAddress: acc.EmailAddress,
 		IMAPHost: acc.IMAPHost, IMAPPort: acc.IMAPPort,
 		IMAPSecurity: acc.IMAPSecurity, IMAPUsername: acc.IMAPUsername,
-		Credential: string(cred), SendIMAPID: acc.SendIMAPID,
+		Credential: string(cred), SendIMAPID: acc.SendIMAPID, AccessToken: accessToken,
 	}, imapengine.ConnManagerOptions{
 		StatusStore: r.repo,
 		OnNewMail: func(aid string) {
