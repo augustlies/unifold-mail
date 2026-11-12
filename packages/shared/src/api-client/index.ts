@@ -31,8 +31,7 @@ import {
 } from './system';
 import {
   listOAuth2Providers as fetchOAuth2Providers, startOAuth2Authorize as postOAuth2Authorize,
-  type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse,
-  type OAuth2Provider, type OAuth2ProviderList,
+  type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2ProviderList,
 } from './oauth2';
 import type { components } from '../types/openapi';
 import {
@@ -86,12 +85,7 @@ export {
   type BackupImportRequest, type BackupPackage, type BackupSnapshotRequest, type Preferences,
   type SystemTransport, type UpdatePreferencesRequest,
 } from './system';
-
-export {
-  listOAuth2Providers, startOAuth2Authorize,
-  type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse,
-  type OAuth2Provider, type OAuth2ProviderList,
-} from './oauth2';
+export { listOAuth2Providers, startOAuth2Authorize, type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2Provider, type OAuth2ProviderList } from './oauth2';
 
 type S = components['schemas'];
 
@@ -233,11 +227,8 @@ export class UnifoldClient extends UnifoldTransport {
   async deleteAccount(id: string): Promise<DeletedPayload> {
     return this.request<DeletedPayload>(`/api/v1/accounts/${encodeURIComponent(id)}`, 'DELETE');
   }
-
   listOAuth2Providers(): Promise<OAuth2ProviderList> { return fetchOAuth2Providers(this); }
-  startOAuth2Authorize(input: OAuth2AuthorizeRequest): Promise<OAuth2AuthorizeResponse> {
-    return postOAuth2Authorize(this, input);
-  }
+  startOAuth2Authorize(input: OAuth2AuthorizeRequest): Promise<OAuth2AuthorizeResponse> { return postOAuth2Authorize(this, input); }
 
   // ---- mail (M2) ----
   listFolders(accountId: string): Promise<FolderList> { return fetchFolders(this, accountId); }
