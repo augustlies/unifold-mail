@@ -19,24 +19,15 @@ import (
 )
 
 var (
-	// display:none / visibility:hidden / opacity:0(.0+) / font-size:0(unit)?
-	reDisplayNone    = regexp.MustCompile(`(?i)display\s*:\s*none`)
-	reVisibilityHide = regexp.MustCompile(`(?i)visibility\s*:\s*hidden`)
-	reOpacityZero    = regexp.MustCompile(`(?i)opacity\s*:\s*0(?:\.0+)?(?:[;\s!]|$)`)
-	reFontSizeZero   = regexp.MustCompile(`(?i)font-size\s*:\s*0(?:px|pt|em|rem|%)?(?:[;\s!]|$)`)
 	// A negative text-indent of three or more digits pushes the text off screen.
-	reNegativeIndent = regexp.MustCompile(`(?i)text-indent\s*:\s*-\s*\d{3,}`)
+	reNegativeIndent = regexp.MustCompile(`^-\s*\d{3,}`)
 
-	reColorDecl  = regexp.MustCompile(`(?i)(?:^|;)\s*color\s*:\s*([^;]+)`)
-	reBgDecl     = regexp.MustCompile(`(?i)(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)`)
 	reRGBFunc    = regexp.MustCompile(`(?i)rgba?\(\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)`)
 	reHexColor   = regexp.MustCompile(`(?i)#([0-9a-f]{3,8})\b`)
 	reAlphaValue = regexp.MustCompile(`^[0-9.]+$`)
 
-	// Numeric opacity / font-size values such as "0%", "0.01" or "0.01px".
-	reOpacityDecl  = regexp.MustCompile(`(?i)(?:^|;)\s*opacity\s*:\s*([^;!]+)`)
-	reFontSizeDecl = regexp.MustCompile(`(?i)(?:^|;)\s*font-size\s*:\s*([^;!]+)`)
-	reCSSNumber    = regexp.MustCompile(`(?i)^([0-9]*\.?[0-9]+)\s*(px|pt|em|rem|%)?$`)
+	// Numeric opacity / font-size values such as "0", "0%", "0.01" or "0.01px".
+	reCSSNumber = regexp.MustCompile(`(?i)^([0-9]*\.?[0-9]+)\s*(px|pt|em|rem|%)?$`)
 )
 
 // whiteColorNames are the CSS keywords that mean "white".
@@ -73,35 +64,36 @@ func isHiddenFromScreen(n *html.Node) bool {
 }
 
 // isDeceptiveStyle applies the style rules of M4-T02a to the inline style of
-// n. Parsing is deliberately tolerant: a malformed value simply does not
-// match, it never panics.
+// n. Each property is judged by the declaration a browser finally applies
+// (see parseDeclarations), so "opacity:0;opacity:1" stays visible. Parsing is
+// deliberately tolerant: a malformed value simply does not match, it never
+// panics.
 func isDeceptiveStyle(n *html.Node, style string) bool {
 	if style == "" {
 		return false
 	}
-	if reDisplayNone.MatchString(style) || reVisibilityHide.MatchString(style) ||
-		reOpacityZero.MatchString(style) || reFontSizeZero.MatchString(style) ||
-		reNegativeIndent.MatchString(style) || hasTinyValue(reOpacityDecl, style, tinyOpacity) ||
-		hasTinyValue(reFontSizeDecl, style, tinyFontSize) {
+	decl := parseDeclarations(style)
+	if strings.EqualFold(decl["display"], "none") || strings.EqualFold(decl["visibility"], "hidden") ||
+		reNegativeIndent.MatchString(decl["text-indent"]) ||
+		isTinyValue(decl, "opacity", tinyOpacity) || isTinyValue(decl, "font-size", tinyFontSize) {
 		return true
 	}
-	return isColorInvisible(n, style)
+	return isColorInvisible(n, decl)
 }
 
-// hasTinyValue reports whether any declaration matched by re has a numeric
-// value that tiny judges unreadable.
-func hasTinyValue(re *regexp.Regexp, style string, tiny func(float64, string) bool) bool {
-	for _, m := range re.FindAllStringSubmatch(style, -1) {
-		num := reCSSNumber.FindStringSubmatch(strings.TrimSpace(m[1]))
-		if num == nil {
-			continue
-		}
-		v, err := strconv.ParseFloat(num[1], 64)
-		if err == nil && tiny(v, strings.ToLower(num[2])) {
-			return true
-		}
+// isTinyValue reports whether the effective value of prop is a number that
+// tiny judges unreadable.
+func isTinyValue(decl map[string]string, prop string, tiny func(float64, string) bool) bool {
+	value, ok := decl[prop]
+	if !ok {
+		return false
 	}
-	return false
+	num := reCSSNumber.FindStringSubmatch(value)
+	if num == nil {
+		return false
+	}
+	v, err := strconv.ParseFloat(num[1], 64)
+	return err == nil && tiny(v, strings.ToLower(num[2]))
 }
 
 // tinyOpacity: below 10% opacity text is effectively invisible.
@@ -122,65 +114,6 @@ func tinyFontSize(v float64, unit string) bool {
 	default:
 		return v < 1
 	}
-}
-
-// isColorInvisible reports whether the text colour of n is transparent or
-// equals the background it is painted on: the node's own background, else the
-// nearest ancestor's (style background or bgcolor), else the default white
-// page. This is the classic "invisible instruction" trick.
-func isColorInvisible(n *html.Node, style string) bool {
-	fg, ok := lastDeclaration(reColorDecl, style)
-	if !ok {
-		return false
-	}
-	fgColor, ok := parseColor(fg)
-	if !ok {
-		return false
-	}
-	if fgColor.transparent {
-		return true
-	}
-	bgColor, ok := effectiveBackground(n)
-	return ok && fgColor == bgColor
-}
-
-// effectiveBackground walks from n up to the root and returns the first
-// opaque background colour. Transparent backgrounds let the parent show
-// through; an unparseable one makes the result unknown (ok == false).
-func effectiveBackground(n *html.Node) (rgbColor, bool) {
-	for cur := n; cur != nil; cur = cur.Parent {
-		if cur.Type != html.ElementNode {
-			continue
-		}
-		value, found := "", false
-		if style, ok := attrValue(cur, "style"); ok {
-			value, found = lastDeclaration(reBgDecl, style)
-		}
-		if !found {
-			value, found = attrValue(cur, "bgcolor")
-		}
-		if !found {
-			continue
-		}
-		c, ok := parseColor(value)
-		if !ok {
-			return rgbColor{}, false
-		}
-		if !c.transparent {
-			return c, true
-		}
-	}
-	return rgbColor{r: 255, g: 255, b: 255}, true
-}
-
-// lastDeclaration returns the value of the last matching declaration, so that
-// "color:red;color:#fff" is read the way a browser reads it.
-func lastDeclaration(re *regexp.Regexp, style string) (string, bool) {
-	matches := re.FindAllStringSubmatch(style, -1)
-	if len(matches) == 0 {
-		return "", false
-	}
-	return strings.TrimSpace(matches[len(matches)-1][1]), true
 }
 
 // rgbColor is a comparable colour value; alpha is folded into transparent.
