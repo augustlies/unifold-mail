@@ -15,6 +15,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
+	"github.com/unifold-project/unifold/backend/internal/mailoauth"
 )
 
 // Options holds the wired dependencies of the router.
@@ -41,6 +42,8 @@ type Options struct {
 	BatchActionStore       handlers.BatchActionStore
 	Janitor                bool          // starts the periodic maintenance pass (needs a *db.DB)
 	JanitorInterval        time.Duration // <= 0 uses db.DefaultJanitorInterval
+	// OAuth2 lists the Gmail / Microsoft clients; nil enables none.
+	OAuth2 *mailoauth.Providers
 }
 
 // New builds the router, failing fast on unusable security material.
