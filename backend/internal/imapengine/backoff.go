@@ -198,7 +198,7 @@ func dialAccount(ctx context.Context, cfg AccountConnConfig, onMail func()) (*im
 			return nil, err
 		}
 	}
-	if err := client.Login(usernameOfConn(cfg), cfg.Credential).Wait(); err != nil {
+	if err := loginAccount(ctx, client, cfg); err != nil {
 		_ = client.Close()
 		return nil, err
 	}
