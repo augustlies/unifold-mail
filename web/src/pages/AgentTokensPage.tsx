@@ -3,10 +3,18 @@ import {
   type CreateAgentTokenInput, type CreateAgentTokenResult, type UnifoldClient,
 } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { KeyRound, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../appI18n'
 import { CreateTokenModal } from '../components/CreateTokenModal'
 import { McpConfigSnippetModal } from '../components/McpConfigSnippetModal'
+import { Alert, AlertDescription } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Skeleton } from '../components/ui/skeleton'
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from '../components/ui/table'
 
 export interface AgentTokensPageProps {
   client: UnifoldClient
@@ -25,18 +33,11 @@ const PERMISSION_HINT_KEYS: Record<AgentPermissionLevel, string> = {
   organize: 'tokens.permission.organizeHint',
   send: 'tokens.permission.sendHint',
 }
-const PERMISSION_STYLES: Record<AgentPermissionLevel, string> = {
-  read: 'bg-slate-100 text-slate-700 ring-slate-200',
-  organize: 'bg-sky-50 text-sky-700 ring-sky-200',
-  send: 'bg-amber-50 text-amber-700 ring-amber-200',
+const PERMISSION_VARIANTS: Record<AgentPermissionLevel, 'secondary' | 'outline' | 'default'> = {
+  read: 'secondary',
+  organize: 'outline',
+  send: 'default',
 }
-
-const primary =
-  'inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60'
-const secondary =
-  'inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60'
-const danger =
-  'inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-600 shadow-sm transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60'
 
 function describeError(error: unknown): string {
   if (error instanceof UnifoldApiError) {
@@ -77,37 +78,39 @@ interface RowProps {
 function TokenRow({ token, revoking, onRevoke }: RowProps) {
   const revoked = token.revoked_at > 0
   return (
-    <li
-      data-testid="agent-token-row"
-      className={`rounded-xl border p-4 shadow-sm ${
-        revoked ? 'border-slate-200 bg-slate-50' : 'border-slate-200 bg-white'
-      }`}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="truncate text-sm font-semibold text-slate-900">{token.name}</p>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                PERMISSION_STYLES[token.permission_level]
-              }`}
-              title={t(PERMISSION_HINT_KEYS[token.permission_level])}
-            >
-              {t(PERMISSION_LABEL_KEYS[token.permission_level])}
-            </span>
-            {revoked ? (
-              <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
-                {t('tokens.row.revokedBadge')}
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-1 font-mono text-sm text-slate-500" title={t('tokens.row.prefixTitle')}>
-            {maskPrefix(token.token_prefix)}
-          </p>
+    <TableRow data-testid="agent-token-row" className={revoked ? 'bg-muted/40 opacity-75' : undefined}>
+      <TableCell className="align-top">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-foreground">{token.name}</span>
+          {revoked ? (
+            <Badge variant="destructive">{t('tokens.row.revokedBadge')}</Badge>
+          ) : null}
         </div>
-        <button
+        <p className="mt-1 font-mono text-xs text-muted-foreground" title={t('tokens.row.prefixTitle')}>
+          {maskPrefix(token.token_prefix)}
+        </p>
+      </TableCell>
+      <TableCell className="align-top">
+        <Badge
+          variant={PERMISSION_VARIANTS[token.permission_level]}
+          title={t(PERMISSION_HINT_KEYS[token.permission_level])}
+        >
+          {t(PERMISSION_LABEL_KEYS[token.permission_level])}
+        </Badge>
+      </TableCell>
+      <TableCell className="max-w-[200px] align-top text-xs text-muted-foreground">
+        <div className="break-all text-foreground">{accountScope(token)}</div>
+        <div className="mt-0.5">{approvalLabel(token)}</div>
+      </TableCell>
+      <TableCell className="align-top text-xs tabular-nums text-muted-foreground">
+        <div>{formatTime(token.last_used_at, 'tokens.row.neverUsed')}</div>
+        <div className="mt-0.5">{formatTime(token.expires_at, 'tokens.row.neverExpires')}</div>
+      </TableCell>
+      <TableCell className="text-right align-top">
+        <Button
           type="button"
-          className={danger}
+          variant="destructive"
+          size="sm"
           disabled={revoked || revoking}
           onClick={() => onRevoke(token)}
         >
@@ -116,27 +119,9 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
             : revoked
               ? t('tokens.row.inactive')
               : t('tokens.row.revoke')}
-        </button>
-      </div>
-      <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs text-slate-500 sm:grid-cols-2">
-        <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">{t('tokens.row.scope')}</dt>
-          <dd className="min-w-0 break-all text-slate-600">{accountScope(token)}</dd>
-        </div>
-        <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">{t('tokens.row.approval')}</dt>
-          <dd className="text-slate-600">{approvalLabel(token)}</dd>
-        </div>
-        <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">{t('tokens.row.lastUsed')}</dt>
-          <dd className="text-slate-600">{formatTime(token.last_used_at, 'tokens.row.neverUsed')}</dd>
-        </div>
-        <div className="flex gap-1">
-          <dt className="shrink-0 text-slate-400">{t('tokens.row.expires')}</dt>
-          <dd className="text-slate-600">{formatTime(token.expires_at, 'tokens.row.neverExpires')}</dd>
-        </div>
-      </dl>
-    </li>
+        </Button>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -197,61 +182,87 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t('tokens.page.title')}</h1>
-          <p className="mt-2 text-sm text-slate-500">{t('tokens.page.subtitle')}</p>
+          <h1 className="font-serif text-xl font-bold tracking-tight text-foreground">
+            {t('tokens.page.title')}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('tokens.page.subtitle')}</p>
         </div>
-        <button
+        <Button
           type="button"
-          className={primary}
           onClick={() => {
             setNotice(null)
             setError(null)
             setCreating(true)
           }}
         >
+          <Plus className="h-4 w-4" />
           {t('tokens.page.create')}
-        </button>
+        </Button>
       </header>
 
       {notice ? (
-        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-          {notice}
-        </p>
+        <Alert role="status">
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
       ) : null}
       {error ? (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
+        <Alert variant="destructive" role="alert">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
 
-      {tokens.isLoading ? <p className="text-sm text-slate-500">{t('tokens.page.loading')}</p> : null}
+      {tokens.isLoading ? (
+        <div role="status" aria-label={t('tokens.page.loading')} className="space-y-3">
+          <p className="sr-only">{t('tokens.page.loading')}</p>
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      ) : null}
 
       {tokens.isError ? (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          <p>{describeError(tokens.error)}</p>
-          <button type="button" className={`${secondary} mt-2`} onClick={() => void tokens.refetch()}>
-            {t('tokens.page.retry')}
-          </button>
-        </div>
+        <Alert variant="destructive" role="alert">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{describeError(tokens.error)}</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => void tokens.refetch()}>
+              {t('tokens.page.retry')}
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {!tokens.isLoading && !tokens.isError && list.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <p className="text-sm font-medium text-slate-700">{t('tokens.page.emptyTitle')}</p>
-          <p className="mt-1 text-sm text-slate-500">{t('tokens.page.emptyHint')}</p>
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+          <KeyRound className="h-8 w-8 text-muted-foreground/60" />
+          <p className="mt-3 text-sm font-medium text-foreground">{t('tokens.page.emptyTitle')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t('tokens.page.emptyHint')}</p>
         </div>
       ) : null}
 
-      <ul className="space-y-3">
-        {list.map((token) => (
-          <TokenRow
-            key={token.id}
-            token={token}
-            revoking={revoke.isPending && revoke.variables === token.id}
-            onRevoke={confirmRevoke}
-          />
-        ))}
-      </ul>
+      {list.length > 0 ? (
+        <div className="rounded-lg border border-border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('tokens.create.name')}</TableHead>
+                <TableHead>{t('tokens.create.permission')}</TableHead>
+                <TableHead>{t('tokens.row.scope')}</TableHead>
+                <TableHead>{t('tokens.row.lastUsed')}</TableHead>
+                <TableHead className="text-right">{t('tokens.row.revoke')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.map((token) => (
+                <TokenRow
+                  key={token.id}
+                  token={token}
+                  revoking={revoke.isPending && revoke.variables === token.id}
+                  onRevoke={confirmRevoke}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
 
       <CreateTokenModal
         open={creating}

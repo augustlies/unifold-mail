@@ -1,10 +1,14 @@
 import type { Account, AgentPermissionLevel, CreateAgentTokenInput } from '@unifold/shared'
+import { X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { t } from '../appI18n'
-import { input, label, primary, secondary } from './AddAccountModalServerFields'
 import {
   DEFAULT_DAILY_SEND_LIMIT, SendApprovalFields, parseDailySendLimit, type SendApprovalValue,
 } from './SendApprovalFields'
+import { Alert, AlertDescription } from './ui/alert'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 /** 三档权限的标题与说明 key：让用户在签发前就知道这把钥匙能做什么。 */
 export const PERMISSION_CHOICES: Array<[AgentPermissionLevel, string, string]> = [
@@ -32,7 +36,7 @@ const SCOPE_CHOICES: Array<[boolean, string, string]> = [
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
   return (
-    <p role="alert" className="mt-1 text-xs text-red-600">
+    <p role="alert" className="mt-1 text-xs text-destructive">
       {message}
     </p>
   )
@@ -40,13 +44,13 @@ function FieldError({ message }: { message?: string }) {
 
 /** 带标题与说明的单选卡片，权限档位与邮箱范围共用。 */
 function ChoiceCard(props: { name: string; title: string; hint: string; checked: boolean; onPick: () => void }) {
-  const tone = props.checked ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200'
+  const tone = props.checked ? 'border-primary bg-primary/5' : 'border-border'
   return (
     <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 ${tone}`}>
-      <input type="radio" name={props.name} checked={props.checked} className="mt-0.5 h-4 w-4" onChange={props.onPick} />
+      <input type="radio" name={props.name} checked={props.checked} className="mt-0.5 h-4 w-4 accent-primary" onChange={props.onPick} />
       <span>
-        <span className="block text-sm font-medium text-slate-800">{props.title}</span>
-        <span className="mt-0.5 block text-xs text-slate-500">{props.hint}</span>
+        <span className="block text-sm font-medium text-foreground">{props.title}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{props.hint}</span>
       </span>
     </label>
   )
@@ -134,37 +138,37 @@ export function CreateTokenModal({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-token-title"
-        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-xl"
+        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg border border-border bg-card shadow-lg"
       >
-        <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4">
+        <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-border bg-card px-5 py-4">
           <div>
-            <h2 id="create-token-title" className="text-lg font-semibold text-slate-900">
+            <h2 id="create-token-title" className="text-lg font-semibold text-foreground">
               {t('tokens.create.title')}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">{t('tokens.create.subtitle')}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('tokens.create.subtitle')}</p>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label={t('tokens.create.close')}
             onClick={onClose}
-            className="rounded-lg px-2 py-1 text-lg leading-none text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
           >
-            ×
-          </button>
+            <X className="h-4 w-4" />
+          </Button>
         </header>
 
         <form className="space-y-5 px-5 py-5" onSubmit={submit} noValidate>
-          <div>
-            <label className={label} htmlFor="token-name">{t('tokens.create.name')}</label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor="token-name">{t('tokens.create.name')}</Label>
+            <Input
               id="token-name"
               value={name}
-              className={input}
               placeholder={t('tokens.create.namePlaceholder')}
               onChange={(event) => setName(event.target.value)}
             />
@@ -172,7 +176,7 @@ export function CreateTokenModal({
           </div>
 
           <fieldset>
-            <legend className={label}>{t('tokens.create.permission')}</legend>
+            <legend className="text-sm font-medium text-foreground">{t('tokens.create.permission')}</legend>
             <div className="mt-1.5 space-y-2">
               {PERMISSION_CHOICES.map(([value, titleKey, hintKey]) => (
                 <ChoiceCard key={value} name="permission_level" title={t(titleKey)} hint={t(hintKey)}
@@ -183,7 +187,7 @@ export function CreateTokenModal({
           </fieldset>
 
           <fieldset>
-            <legend className={label}>{t('tokens.create.scope')}</legend>
+            <legend className="text-sm font-medium text-foreground">{t('tokens.create.scope')}</legend>
             <div className="mt-1.5 space-y-2">
               {SCOPE_CHOICES.map(([value, titleKey, hintKey]) => (
                 <ChoiceCard key={titleKey} name="account_scope" title={t(titleKey)} hint={t(hintKey)}
@@ -192,15 +196,15 @@ export function CreateTokenModal({
             </div>
             {!allAccounts ? (
               accounts.length > 0 ? (
-                <ul className="mt-2 space-y-1 rounded-lg border border-slate-200 px-3 py-2">
+                <ul className="mt-2 space-y-1 rounded-lg border border-border px-3 py-2">
                   {accounts.map((account) => (
                     <li key={account.id}>
-                      <label className="flex items-center gap-2 text-sm text-slate-700">
+                      <label className="flex items-center gap-2 text-sm text-foreground">
                         <input
                           type="checkbox"
                           value={account.id}
                           checked={selected.includes(account.id)}
-                          className="h-4 w-4"
+                          className="h-4 w-4 accent-primary"
                           onChange={() => toggleAccount(account.id)}
                         />
                         <span className="truncate">{account.email_address}</span>
@@ -209,18 +213,18 @@ export function CreateTokenModal({
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-xs text-slate-500">{t('tokens.create.noAccounts')}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{t('tokens.create.noAccounts')}</p>
               )
             ) : null}
             <FieldError message={errors.accounts} />
           </fieldset>
 
-          <div>
-            <label className={label} htmlFor="token-expiry">{t('tokens.create.expiry')}</label>
+          <div className="space-y-1.5">
+            <Label htmlFor="token-expiry">{t('tokens.create.expiry')}</Label>
             <select
               id="token-expiry"
               value={expiryDays}
-              className={input}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               onChange={(event) => setExpiryDays(event.target.value)}
             >
               {EXPIRY_CHOICES.map(([days, labelKey]) => (
@@ -238,18 +242,18 @@ export function CreateTokenModal({
           />
 
           {submitError ? (
-            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {submitError}
-            </p>
+            <Alert variant="destructive" role="alert">
+              <AlertDescription>{submitError}</AlertDescription>
+            </Alert>
           ) : null}
 
           <div className="flex justify-end gap-2">
-            <button type="button" className={secondary} onClick={onClose} disabled={submitting}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               {t('tokens.create.cancel')}
-            </button>
-            <button type="submit" className={primary} disabled={submitting}>
+            </Button>
+            <Button type="submit" disabled={submitting}>
               {submitting ? t('tokens.create.submitting') : t('tokens.create.submit')}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
