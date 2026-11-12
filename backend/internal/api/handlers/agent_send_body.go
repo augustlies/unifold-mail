@@ -27,12 +27,21 @@ func approvalVisibleText(bodyHTML string) string {
 }
 
 // bodiesDiffer reports whether non-empty plain-text and HTML alternatives have
-// different visible words once runs of whitespace are collapsed.
+// different words once runs of whitespace are collapsed. body_text must match
+// both readings of body_html: every rendered word (approvalVisibleText) and
+// the words the recipient actually sees (SanitizeHTMLToText, which drops
+// styled-hidden subtrees). Text hidden by CSS or ARIA therefore makes the
+// bodies differ instead of slipping past the comparison.
 func bodiesDiffer(bodyText, bodyHTML string) bool {
 	if strings.TrimSpace(bodyText) == "" || strings.TrimSpace(bodyHTML) == "" {
 		return false
 	}
-	return !slices.Equal(strings.Fields(bodyText), strings.Fields(approvalVisibleText(bodyHTML)))
+	want := strings.Fields(bodyText)
+	if !slices.Equal(want, strings.Fields(approvalVisibleText(bodyHTML))) {
+		return true
+	}
+	visible, _ := sanitizer.SanitizeHTMLToText(bodyHTML)
+	return !slices.Equal(want, strings.Fields(visible))
 }
 
 // normalizeAgentBody enforces "what you review is what gets sent" on Agent
