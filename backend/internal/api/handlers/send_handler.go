@@ -31,6 +31,12 @@ type DraftCleaner interface {
 	DeleteDraft(ctx context.Context, userID, id string) error
 }
 
+// DraftLookup reads one draft, so the Agent send path can check the mailbox it
+// belongs to before deleting it.
+type DraftLookup interface {
+	GetDraft(ctx context.Context, userID, id string) (*repository.Draft, error)
+}
+
 // AccountLookup resolves the sending mailbox, so the sent copy can be stored
 // against it.
 type AccountLookup interface {
@@ -67,6 +73,7 @@ type SendHandler struct {
 	Sender   EmailSender
 	SentCopy SentCopyHandler
 	Drafts   DraftCleaner
+	DraftGet DraftLookup
 	Accounts AccountLookup
 	Approval ApprovalInterceptor
 	Events   *events.Hub                     // optional: nil skips the message.new / message.updated frames
@@ -83,7 +90,7 @@ func NewSendHandler(repo *repository.Repository, auth *middleware.Authenticator,
 		accounts = repo
 	}
 	return &SendHandler{Repo: repo, Auth: auth, Limiter: middleware.NewGeneralLimiter(),
-		Sender: sender, SentCopy: sentCopy, Drafts: drafts, Accounts: accounts}
+		Sender: sender, SentCopy: sentCopy, Drafts: drafts, DraftGet: repo, Accounts: accounts}
 }
 
 // NewSendHandlerWithDefaults wires the handler and constructs default SMTP
@@ -197,13 +204,29 @@ func writeDailyLimitError(w http.ResponseWriter, limitErr *DailySendLimitError) 
 
 // deleteDraft removes the draft a sent mail was composed from. The mail is
 // already sent; a draft that cannot be removed only costs a stale compose
-// buffer, so the failure is not reported.
+// buffer, so the failure is not reported. An Agent caller only removes a draft
+// of a mailbox its token may send from, so a foreign draft_id cannot be used to
+// delete another mailbox's compose buffer.
 func (h *SendHandler) deleteDraft(ctx context.Context, userID, draftID string) {
 	if draftID = strings.TrimSpace(draftID); draftID != "" && h.Drafts != nil &&
-		h.Drafts.DeleteDraft(ctx, userID, draftID) == nil {
+		h.draftInScope(ctx, userID, draftID) && h.Drafts.DeleteDraft(ctx, userID, draftID) == nil {
 		h.publish(events.Event{Type: events.TypeMessageUpdated, UserID: userID,
 			Data: map[string]any{"draft_id": draftID, "action": "draft_deleted"}})
 	}
+}
+
+// draftInScope reports whether the caller may delete this draft. Human sessions
+// are bound by the ownership check of DeleteDraft alone; an Agent token must
+// also hold the draft's mailbox in its whitelist.
+func (h *SendHandler) draftInScope(ctx context.Context, userID, draftID string) bool {
+	if _, ok := middleware.AgentFromCtx(ctx); !ok || h.DraftGet == nil {
+		return true
+	}
+	draft, err := h.DraftGet.GetDraft(ctx, userID, draftID)
+	if err != nil {
+		return false
+	}
+	return middleware.CheckAccountAllowedCtx(ctx, draft.AccountID) == nil
 }
 
 // publish fans one frame out to the user's open streams; no hub, no frame.
@@ -250,6 +273,9 @@ func sendError(err error, message string) *apiError {
 	case errors.Is(err, middleware.ErrAgentForbiddenAccount):
 		return fail(http.StatusForbidden, middleware.ErrCodeAgentForbiddenAccount,
 			"this mailbox is outside the agent token whitelist")
+	case errors.Is(err, middleware.ErrAgentForbiddenFolder):
+		return fail(http.StatusForbidden, middleware.ErrCodeAgentForbiddenFolder,
+			"agent tokens may not use mail in trash or junk")
 	case errors.Is(err, smtpengine.ErrAccountReceiveOnly):
 		return fail(http.StatusBadRequest, "ERR_ACCOUNT_RECEIVE_ONLY", "this mailbox is receive only")
 	case errors.Is(err, smtpengine.ErrAccountNotFound), errors.Is(err, repository.ErrNotFound):
