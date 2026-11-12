@@ -1,6 +1,10 @@
 import type { ProbeResult } from '@unifold/shared'
+import { Loader2 } from 'lucide-react'
 import { t, useLocale } from '../appI18n'
-import { input, primary, secondary } from './AddAccountModalServerFields'
+import { Alert } from './ui/alert'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Label } from './ui/label'
 
 interface Step3Props {
   credential: string
@@ -24,20 +28,18 @@ export function AddAccountModalStep3({ credential, onCredentialChange, probe, bu
 
   return (
     <div className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium text-slate-700" htmlFor="account-credential">
-          {t('accounts.credential.label')}
-        </label>
-        <input id="account-credential" type="password" autoComplete="new-password"
-          value={credential} className={input} placeholder={t('accounts.credential.placeholder')}
+      <div className="space-y-1.5">
+        <Label htmlFor="account-credential">{t('accounts.credential.label')}</Label>
+        <Input id="account-credential" type="password" autoComplete="new-password"
+          value={credential} className="font-mono" placeholder={t('accounts.credential.placeholder')}
           onChange={(event) => onCredentialChange(event.target.value)} />
-        <p className="mt-2 text-xs text-slate-500">{t('accounts.credential.hint')}</p>
+        <p className="text-xs text-muted-foreground">{t('accounts.credential.hint')}</p>
       </div>
 
       {probe ? (
-        <div role="status" className={probe.ok
-          ? 'rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800'
-          : 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700'}>
+        <Alert role="status" className={probe.ok
+          ? 'border-success/40 bg-success-soft text-success'
+          : 'border-destructive/40 bg-destructive-soft text-destructive'}>
           <p className="font-medium">{probe.ok ? t('accounts.probe.ok') : t('accounts.probe.failed')}</p>
           <p className="mt-1 text-xs">
             {t('accounts.probe.summary', {
@@ -48,16 +50,20 @@ export function AddAccountModalStep3({ credential, onCredentialChange, probe, bu
           </p>
           {diagnosis ? <p className="mt-1 text-xs">{diagnosis}</p>
             : probe.detail ? <p className="mt-1 text-xs">{probe.detail}</p> : null}
-        </div>
+        </Alert>
       ) : null}
 
       <div className="flex flex-wrap justify-between gap-2">
-        <button type="button" className={secondary} onClick={goBack}>{t('accounts.wizard.back')}</button>
+        <Button type="button" variant="outline" onClick={goBack}>{t('accounts.wizard.back')}</Button>
         <div className="flex gap-2">
-          <button type="button" className={secondary} disabled={busy !== null || !credential}
-            onClick={onTest}>{busy === 'test' ? t('accounts.probe.testing') : t('accounts.probe.test')}</button>
-          <button type="button" className={primary} disabled={busy !== null || !probe?.ok}
-            onClick={onSave}>{busy === 'save' ? t('accounts.probe.saving') : t('accounts.probe.save')}</button>
+          <Button type="button" variant="outline" disabled={busy !== null || !credential} onClick={onTest}>
+            {busy === 'test' ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
+            {busy === 'test' ? t('accounts.probe.testing') : t('accounts.probe.test')}
+          </Button>
+          <Button type="button" disabled={busy !== null || !probe?.ok} onClick={onSave}>
+            {busy === 'save' ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
+            {busy === 'save' ? t('accounts.probe.saving') : t('accounts.probe.save')}
+          </Button>
         </div>
       </div>
     </div>
