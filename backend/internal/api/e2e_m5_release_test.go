@@ -95,8 +95,8 @@ func TestMilestone5Release(t *testing.T) {
 	}
 	for _, tc := range agentCases {
 		rec := m5ReleaseRequest(t, env.handler, tc.method, tc.path, tc.body, nil, agentToken)
-		if code := m4ErrorCode(t, rec, http.StatusUnauthorized); code != "UNAUTHORIZED" {
-			t.Fatalf("gy_pat_ %s %s code = %q, want UNAUTHORIZED", tc.method, tc.path, code)
+		if code := m4ErrorCode(t, rec, http.StatusUnauthorized); code != "AGENT_TOKEN_NOT_ALLOWED" {
+			t.Fatalf("gy_pat_ %s %s code = %q, want AGENT_TOKEN_NOT_ALLOWED", tc.method, tc.path, code)
 		}
 		anon := m5ReleaseRequest(t, env.handler, tc.method, tc.path, tc.body, nil, "")
 		if code := m4ErrorCode(t, anon, http.StatusUnauthorized); code != "UNAUTHORIZED" {

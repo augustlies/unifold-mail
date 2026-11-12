@@ -12,11 +12,20 @@ type MXResolver interface {
 	LookupMX(ctx context.Context, name string) ([]*net.MX, error)
 }
 
+// HostResolver is an optional DNS interface for verifying guessed hostnames.
+type HostResolver interface {
+	LookupHost(ctx context.Context, host string) ([]string, error)
+}
+
 // netResolver delegates to the process-wide DNS resolver.
 type netResolver struct{}
 
 func (netResolver) LookupMX(ctx context.Context, name string) ([]*net.MX, error) {
 	return net.DefaultResolver.LookupMX(ctx, name)
+}
+
+func (netResolver) LookupHost(ctx context.Context, host string) ([]string, error) {
+	return net.DefaultResolver.LookupHost(ctx, host)
 }
 
 // InferFromMX identifies the mail backend of a domain from its MX records and
@@ -57,8 +66,43 @@ func InferFromMX(ctx context.Context, r MXResolver, domain string) Provider {
 			IMAP: Server{Host: "outlook.office365.com", Port: 993, Security: SecurityTLS},
 			SMTP: Server{Host: "smtp.office365.com", Port: 587, Security: SecurityStartTLS},
 		}
+	case isCloudflareRouting(hosts):
+		return Provider{
+			Code: ProviderCustom,
+			Guide: Guide{
+				StepsZh: []string{"该域名只做邮件转发，没有收件服务器"},
+				StepsEn: []string{"This domain only forwards email and has no incoming mail server."},
+			},
+		}
 	}
-	return fallbackProvider(domain)
+	if hostResolvable(ctx, r, "imap."+domain) && hostResolvable(ctx, r, "smtp."+domain) {
+		return fallbackProvider(domain)
+	}
+	return Provider{
+		Code: ProviderCustom,
+		Guide: Guide{
+			StepsZh: []string{"没找到，请手动填写"},
+			StepsEn: []string{"Not found, please enter manually."},
+		},
+	}
+}
+
+func isCloudflareRouting(hosts []string) bool {
+	for _, h := range hosts {
+		if strings.HasPrefix(h, "route") && strings.HasSuffix(h, ".mx.cloudflare.net") {
+			return true
+		}
+	}
+	return false
+}
+
+func hostResolvable(ctx context.Context, r MXResolver, host string) bool {
+	hr, ok := r.(HostResolver)
+	if !ok {
+		return false
+	}
+	addrs, err := hr.LookupHost(ctx, host)
+	return err == nil && len(addrs) > 0
 }
 
 // fallbackProvider is the last-resort guess for self-hosted mail servers.

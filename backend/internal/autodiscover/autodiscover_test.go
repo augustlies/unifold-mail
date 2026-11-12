@@ -280,8 +280,8 @@ func TestInferFromMX(t *testing.T) {
 		{"aliyun alimail", "company2.cn", []string{"mx.alimail.com"}, ProviderAliyun, "imap.qiye.aliyun.com", "smtp.qiye.aliyun.com", 465, false},
 		{"google workspace", "startup.io", []string{"aspmx.l.google.com."}, ProviderGmail, "imap.gmail.com", "smtp.gmail.com", 465, false},
 		{"microsoft 365", "enterprise.com", []string{"enterprise-com.mail.protection.outlook.com."}, ProviderOutlook, "outlook.office365.com", "smtp.office365.com", 587, false},
-		{"self hosted", "selfhosted.example", []string{"mail.selfhosted.example."}, ProviderCustom, "imap.selfhosted.example", "smtp.selfhosted.example", 465, false},
-		{"no records", "empty.example", nil, ProviderCustom, "imap.empty.example", "smtp.empty.example", 465, false},
+		{"self hosted", "selfhosted.example", []string{"mail.selfhosted.example."}, ProviderCustom, "", "", 0, false},
+		{"no records", "empty.example", nil, ProviderCustom, "", "", 0, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -293,7 +293,7 @@ func TestInferFromMX(t *testing.T) {
 			if p.IMAP.Host != tc.wantIMAP || p.SMTP.Host != tc.wantSMTP {
 				t.Errorf("hosts = %q/%q, want %q/%q", p.IMAP.Host, p.SMTP.Host, tc.wantIMAP, tc.wantSMTP)
 			}
-			if p.IMAP.Port != 993 || p.SMTP.Port != tc.wantPort {
+			if tc.wantIMAP != "" && (p.IMAP.Port != 993 || p.SMTP.Port != tc.wantPort) {
 				t.Errorf("ports = %d/%d, want 993/%d", p.IMAP.Port, p.SMTP.Port, tc.wantPort)
 			}
 			if p.SendIMAPID != tc.wantID {
@@ -308,7 +308,7 @@ func TestInferFromMX(t *testing.T) {
 
 func TestInferFromMXLookupErrorFallsBack(t *testing.T) {
 	p := InferFromMX(context.Background(), mockResolver{err: errors.New("dns down")}, "broken.example")
-	if p.Code != ProviderCustom || p.IMAP.Host != "imap.broken.example" {
+	if p.Code != ProviderCustom || p.IMAP.Host != "" || len(p.Guide.StepsZh) == 0 || p.Guide.StepsZh[0] != "没找到，请手动填写" {
 		t.Fatalf("unexpected provider: %+v", p)
 	}
 }
