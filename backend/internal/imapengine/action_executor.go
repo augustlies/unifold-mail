@@ -19,6 +19,12 @@ type ActionQueue interface {
 	MarkActionFailed(ctx context.Context, userID string, id int64, errMsg string) error
 }
 
+// MovedUIDRecorder is the optional ActionQueue extension that stores the UID a
+// moved message received in its target folder (repository.RecordMovedUID).
+type MovedUIDRecorder interface {
+	RecordMovedUID(ctx context.Context, userID, messageID, targetRemoteFolder string, destUID int64) error
+}
+
 // ActionExecutor replays the queued remote writes of one mailbox account on the
 // Worker connection (slot 2), so the IDLE watcher is never interrupted
 // (docs/DECISIONS.md D-10).
@@ -98,6 +104,8 @@ type actionGroup struct {
 	target     string
 	uids       imap.UIDSet
 	actions    []repository.SyncAction
+	// moved holds the source → destination UID pairs a delivered move reported.
+	moved map[imap.UID]imap.UID
 }
 
 // groupActions merges the claimed actions by (remote folder, action type,
@@ -130,6 +138,9 @@ func groupActions(actions []repository.SyncAction) []*actionGroup {
 // applyGroup runs one merged remote write and settles every action it carries.
 func (e *ActionExecutor) applyGroup(ctx context.Context, client *imapclient.Client, userID string, group *actionGroup, done *int) error {
 	err := e.apply(ctx, client, group)
+	if err == nil && group.moved != nil {
+		e.recordMovedUIDs(ctx, userID, group)
+	}
 	for _, action := range group.actions {
 		if err != nil {
 			_ = e.queue.MarkActionFailed(ctx, userID, action.ID, err.Error())
@@ -205,10 +216,29 @@ func (e *ActionExecutor) move(ctx context.Context, client *imapclient.Client, gr
 	if strings.TrimSpace(group.target) == "" {
 		return fmt.Errorf("imapengine: %s needs a target folder", group.actionType)
 	}
-	if _, err := MoveMessagesWithFallback(ctx, client, group.uids, group.source, group.target); err != nil {
+	result, err := MoveMessagesWithFallback(ctx, client, group.uids, group.source, group.target)
+	if err != nil {
 		return err
 	}
+	group.moved = result.DestUIDs
 	return nil
+}
+
+// recordMovedUIDs stores the destination UID of every moved message. A failure
+// is not fatal: the remote move already landed, and the next sync of the target
+// folder adopts the real UID by Message-ID.
+func (e *ActionExecutor) recordMovedUIDs(ctx context.Context, userID string, group *actionGroup) {
+	recorder, ok := e.queue.(MovedUIDRecorder)
+	if !ok {
+		return
+	}
+	for _, action := range group.actions {
+		dest, ok := group.moved[imap.UID(action.RemoteUID)]
+		if !ok {
+			continue
+		}
+		_ = recorder.RecordMovedUID(ctx, userID, action.MessageID, group.target, int64(dest))
+	}
 }
 
 // selectFolder selects the folder of a group, skipping the round trip when it

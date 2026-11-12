@@ -105,6 +105,7 @@
 - 邮箱账号 → account_repo.go : `CreateAccount`、`ListAccounts`、`GetAccount`、`UpdateAccount`、`UpdateAccountCredential`、`DeleteAccount`
 - 文件夹 → folder_repo.go : `UpsertFolders`、`ListFoldersByAccount`、`UpdateFolderSyncState`、`UpdateFolderOptions`
 - 消息 → message_repo.go : `InsertMessage`、`GetMessage`；message_query_repo.go : `ListMessages`；message_sync_repo.go : `UpdateMessageFlagsBatch`、`DeleteMessagesByFolder`
+- 跨文件夹移动后的 UID 回填（UID 只在文件夹内有效：`ApplyBatchAction` 的 ARCHIVE/TRASH/MOVE 把被移动行的 `remote_uid` 置为负数占位 `-rowid`）→ message_move_uid.go : `RecordMovedUID`（按 COPYUID 写入目标文件夹真实 UID，仅当该信仍在目标文件夹且为占位值；同时改写该信仍指向占位值的 sync_actions）、私有 `adoptMovedPlaceholder`（`InsertMessage` 内调用：无 COPYUID 时下次同步按同文件夹 Message-ID 认领占位行，不重复入库）
 - 正文（zstd）→ body_repo.go : `SaveMessageBody`、`GetMessageBody`
 - 线程 → message_thread_repo.go : `ListThreadCandidates`、`ListThreadCandidatesByMessageIDs`；thread_query_repo.go : `GetThreadMessages`
 - 附件 → attachment_repo.go : `ReplaceMessageAttachments`、`ListAttachmentsByMessage`、`GetAttachment`、`GetInlineAttachmentByCID`、`UpdateAttachmentCache`、`TouchAttachmentAccess`、`ListCachedAttachmentsByLRU`、`ClearAttachmentCachePath`
@@ -140,7 +141,7 @@
 - 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`；重连补同步 + 15 分钟兜底：IDLE 断线重连后（非首次连上）`SELECT INBOX` 成功即调一次 `notifyNewMail`，periodic_resync.go : `PeriodicResyncInterval`（15 分钟）、`ConnManagerOptions.ResyncInterval`（0 取默认、负数关闭），私有 `runPeriodicResync` 定时走同一条 `OnNewMail` 链路，Close 或 auth_error 后退出
 - 同步 → sync_worker.go : `NewSyncWorker`、`SyncWorker.SyncAccount`、`SyncInitialFolder`；condstore.go : `SyncFolderIncremental`；body_backfill.go : `BackfillRecentBodies`
 - 文件夹分类 → folders.go : `ClassifyFolder`、`ClassifyListData`
-- 动作执行与 MOVE 回落 → action_executor.go : `NewActionExecutor`、`RunPendingActions`；move_fallback.go : `MoveMessagesWithFallback`
+- 动作执行与 MOVE 回落 → action_executor.go : `NewActionExecutor`、`RunPendingActions`；move_fallback.go : `MoveMessagesWithFallback`（`MoveResult.DestUIDs` 为 COPYUID 解出的源→目标 UID 对，服务器无 UIDPLUS 时为空）；移动成功后若队列实现 action_executor.go : `MovedUIDRecorder`（`*repository.Repository` 满足）则逐封调 `RecordMovedUID`，失败不致命
 - 按需拉正文 → on_demand_body.go : `NewBodyService`、`EnsureMessageBody`、`EnsureThreadBodies`
 - 附件流式与缓存 → attachment_stream.go : `NewAttachmentStreamer`、`StreamAttachment`、`StreamInlineByCID`；attachment_cache.go : `NewAttachmentCache`、`NewDefaultAttachmentCache`、`AttachmentCache.Reserve`（LRU 淘汰 + 孤儿 `.bin` 清理）；attachment_cache_trim.go : `AttachmentCache.Trim`（定时清理入口，`Reserve(ctx, 1)` 把占用压回上限以内，满足 `db.CacheTrimmer`）
 - 附件下载断线重连重试（私有）→ attachment_fetch_retry.go : `fetchWithRetry`（连接坏掉且客户端尚未收到任何字节时，换新连接重试一次，并清空暂存缓存文件）
