@@ -10,7 +10,7 @@ import type {
   UnifoldClient,
 } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActionToolbar } from './ActionToolbar'
 import { InboxPage } from '../pages/InboxPage'
@@ -260,7 +260,8 @@ describe('InboxPage 乐观更新（Optimistic UI）、失败回滚与 SSE 实时
     fireEvent.click(screen.getByRole('button', { name: '全选' }))
     expect(screen.getByTestId('selected-count').textContent).toContain('已选 2 封')
 
-    fireEvent.click(screen.getByRole('button', { name: '归档' }))
+    // 侧栏聚合视图也有「归档」，限定在整理操作栏里点击
+    fireEvent.click(within(screen.getByRole('toolbar')).getByRole('button', { name: '归档' }))
 
     // 后端 Promise 尚未 resolve，UI 已乐观移除邮件并更新总数
     await waitFor(() => {
