@@ -1,8 +1,14 @@
 import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
+import { Paperclip } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { t } from '../appI18n'
+import { cn } from '../lib/utils'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
+import { Alert, AlertDescription } from './ui/alert'
+import { Avatar, AvatarFallback } from './ui/avatar'
+import { Button } from './ui/button'
+import { Skeleton } from './ui/skeleton'
 
 export interface ThreadReaderProps {
   client: UnifoldClient
@@ -66,23 +72,34 @@ function senderLabel(message: MessageDetail['message']): string {
   return message.from_name || message.from_address || t('mail.reader.unknownSender')
 }
 
+/** 发件人头像首字母：取显示名或地址的第一个字符（大写），都没有时用「?」。 */
+function senderInitial(message: MessageDetail['message']): string {
+  const source = (message.from_name || message.from_address || '').trim()
+  const first = Array.from(source)[0]
+  return first ? first.toUpperCase() : '?'
+}
+
 function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; url: (attachment: AttachmentMeta) => string }) {
   if (attachments.length === 0) return null
   return (
     <ul aria-label={t('mail.reader.attachmentList')} className="mt-3 flex flex-wrap gap-2">
       {attachments.map((attachment) => (
-        <li key={attachment.id}>
-          <a href={url(attachment)} download={attachment.filename || undefined}
-            data-testid="attachment-card"
-            className="flex max-w-xs items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50">
-            <span aria-hidden="true" className="text-base">📎</span>
-            <span className="min-w-0">
-              <span className="block truncate font-medium text-slate-800">{attachment.filename || t('mail.reader.unnamedAttachment')}</span>
-              <span className="block text-[11px] text-slate-500">
-                {formatSize(attachment.size_bytes)} · {attachment.content_type || 'application/octet-stream'}
+        <li key={attachment.id} className="min-w-0 max-w-xs">
+          <Button asChild variant="outline"
+            className="h-auto w-full justify-start gap-2 bg-card px-3 py-2 text-left font-normal">
+            <a href={url(attachment)} download={attachment.filename || undefined} data-testid="attachment-card">
+              <Paperclip aria-hidden="true" strokeWidth={1.75} className="text-muted-foreground" />
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-medium text-foreground">
+                  {attachment.filename || t('mail.reader.unnamedAttachment')}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  <span className="tabular-nums">{formatSize(attachment.size_bytes)}</span>
+                  {' · '}{attachment.content_type || 'application/octet-stream'}
+                </span>
               </span>
-            </span>
-          </a>
+            </a>
+          </Button>
         </li>
       ))}
     </ul>
@@ -106,26 +123,37 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
     (attachment: AttachmentMeta) => client.attachmentDownloadUrl(attachment.id, { inline: true }),
     [client],
   )
+  const showAddress = Boolean(message.from_name && message.from_address)
 
   return (
-    <li data-testid="thread-entry" className="rounded-xl border border-slate-200 bg-white shadow-sm">
+    <li data-testid="thread-entry" className="border-b border-border py-3 last:border-b-0">
       <button type="button" onClick={onToggle} aria-expanded={expanded}
-        className="flex w-full items-baseline gap-2 px-3 py-2.5 text-left transition hover:bg-slate-50">
-        <span className="truncate text-sm font-medium text-slate-800">{senderLabel(message)}</span>
-        <span className="ml-auto shrink-0 text-xs text-slate-400">
+        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Avatar aria-hidden="true" className="h-8 w-8">
+          <AvatarFallback className="bg-selected text-[13px] font-bold text-foreground">
+            {senderInitial(message)}
+          </AvatarFallback>
+        </Avatar>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold leading-5 text-foreground">{senderLabel(message)}</span>
+          {showAddress ? (
+            <span className="block truncate font-mono text-[13px] leading-5 text-muted-foreground">{message.from_address}</span>
+          ) : null}
+        </span>
+        <span className="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground">
           {formatMoment(message.received_at || message.sent_at)}
         </span>
       </button>
 
       {expanded ? (
-        <div className="border-t border-slate-100 px-3 py-3">
-          <p className="text-xs text-slate-500">
+        <div className="pt-3">
+          <p className="text-xs leading-4 text-muted-foreground">
             {t('mail.reader.to', { recipients: formatRecipients(message.to_json) })}
             {message.cc_json && message.cc_json !== '[]'
               ? ` · ${t('mail.reader.cc', { recipients: formatRecipients(message.cc_json) })}`
               : ''}
           </p>
-          <div className="mt-2">
+          <div className="mt-4">
             <EmailSandboxFrame
               title={t('mail.reader.bodyTitleWithId', { id: message.id })}
               html={detail.body_html}
@@ -137,13 +165,35 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
           <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
         </div>
       ) : (
-        <p className="truncate px-3 pb-2.5 text-xs text-slate-500">{message.snippet || t('mail.reader.noSnippet')}</p>
+        <p className="truncate pb-1 pl-11 text-[13px] text-muted-foreground">{message.snippet || t('mail.reader.noSnippet')}</p>
       )}
     </li>
   )
 }
 
-/** 对话串阅读器：历史邮件折叠为一行，最新一封默认展开，底部附件卡片可流式下载。 */
+/** 加载对话时的占位：标题与两行发件人头的 Skeleton。 */
+function ThreadSkeleton() {
+  return (
+    <div role="status" aria-label={t('mail.reader.loading')} className="space-y-4 py-2">
+      <span className="sr-only">{t('mail.reader.loading')}</span>
+      {[0, 1].map((key) => (
+        <div key={key} className="flex items-center gap-3">
+          <Skeleton className="h-8 w-8 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-1/3" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * 对话串阅读器：历史邮件折叠为一行，最新一封默认展开，底部附件卡片可流式下载。
+ * 外观照 reading-desktop 设计稿：衬线 22px 标题、正文列最大宽 640px、内边距 28px 40px；
+ * 阅读区左侧阴影由外层（InboxPage）提供，HTML 正文只经 EmailSandboxFrame 渲染。
+ */
 export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
@@ -158,31 +208,35 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const latestId = messages.length > 0 ? messages[messages.length - 1]?.message.id : undefined
 
   return (
-    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
-      <header className="flex items-baseline gap-2 px-1 py-1">
-        <h2 className="truncate text-sm font-semibold text-slate-800">
-          {messages[0]?.message.subject || t('mail.reader.noSubject')}
-        </h2>
-        <span className="ml-auto shrink-0 text-xs text-slate-500">
-          {t('mail.reader.messageCount', { count: messages.length })}
-        </span>
-      </header>
+    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-col px-10 pb-10 pt-7">
+      <div className="flex w-full max-w-[640px] min-h-0 flex-1 flex-col">
+        <header className="mb-4 flex items-baseline gap-3">
+          <h2 className="min-w-0 flex-1 break-words font-serif text-[22px] font-bold leading-8 tracking-[.01em] text-foreground">
+            {messages[0]?.message.subject || t('mail.reader.noSubject')}
+          </h2>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {t('mail.reader.messageCount', { count: messages.length })}
+          </span>
+        </header>
 
-      {query.isLoading ? <p className="px-2 py-6 text-sm text-slate-500">{t('mail.reader.loading')}</p> : null}
-      {query.isError ? (
-        <p role="alert" className="px-2 py-6 text-sm text-red-600">{t('mail.reader.loadFailed')}</p>
-      ) : null}
+        {query.isLoading ? <ThreadSkeleton /> : null}
+        {query.isError ? (
+          <Alert variant="destructive" className="mb-4">
+            <AlertDescription>{t('mail.reader.loadFailed')}</AlertDescription>
+          </Alert>
+        ) : null}
 
-      <ol className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-        {messages.map((detail) => {
-          const id = detail.message.id
-          const expanded = collapsed[id] ?? id === latestId
-          return (
-            <ThreadEntry key={id} client={client} detail={detail} expanded={expanded}
-              onToggle={() => setCollapsed((current) => ({ ...current, [id]: !expanded }))} />
-          )
-        })}
-      </ol>
+        <ol className={cn('flex min-h-0 flex-1 flex-col', messages.length > 0 && 'border-t border-border')}>
+          {messages.map((detail) => {
+            const id = detail.message.id
+            const expanded = collapsed[id] ?? id === latestId
+            return (
+              <ThreadEntry key={id} client={client} detail={detail} expanded={expanded}
+                onToggle={() => setCollapsed((current) => ({ ...current, [id]: !expanded }))} />
+            )
+          })}
+        </ol>
+      </div>
     </aside>
   )
 }

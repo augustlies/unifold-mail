@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../testing/resizeObserverStub'
 import {
   UnifoldApiError, type Account, type AgentToken, type CreateAgentTokenInput,
   type CreateAgentTokenResult, type UnifoldClient,
@@ -84,8 +85,13 @@ function choosePermission(title: string) {
   fireEvent.click(screen.getByRole('radio', { name: new RegExp(title) }))
 }
 
-function approvalCheckbox(): HTMLInputElement {
-  return screen.getByRole('checkbox', { name: /AI 发信需人工确认/ }) as HTMLInputElement
+function approvalCheckbox(): HTMLButtonElement {
+  return screen.getByRole('checkbox', { name: /AI 发信需人工确认/ }) as HTMLButtonElement
+}
+
+/** 发信确认改用 shadcn Checkbox（role=checkbox 的按钮），勾选状态读 aria-checked。 */
+function approvalChecked(): boolean {
+  return approvalCheckbox().getAttribute('aria-checked') === 'true'
 }
 
 function submit() {
@@ -100,7 +106,7 @@ afterEach(() => {
 describe('SendApprovalFields 发信确认区块', () => {
   it('默认开启人工确认，且不展示每日上限输入', () => {
     renderModal()
-    expect(approvalCheckbox().checked).toBe(true)
+    expect(approvalChecked()).toBe(true)
     expect(screen.getByText('AI 每次发信都会等你点批准。')).toBeTruthy()
     expect(screen.queryByLabelText('每日上限封数')).toBeNull()
   })
@@ -113,7 +119,7 @@ describe('SendApprovalFields 发信确认区块', () => {
 
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(confirm.mock.calls[0]?.[0]).toContain('直接发信')
-    expect(approvalCheckbox().checked).toBe(false)
+    expect(approvalChecked()).toBe(false)
     const limit = screen.getByLabelText('每日上限封数') as HTMLInputElement
     expect(limit.value).toBe('20')
     expect(screen.getByText(/超额自动拦截/)).toBeTruthy()
@@ -125,7 +131,7 @@ describe('SendApprovalFields 发信确认区块', () => {
     choosePermission('允许发信')
     fireEvent.click(approvalCheckbox())
 
-    expect(approvalCheckbox().checked).toBe(true)
+    expect(approvalChecked()).toBe(true)
     expect(screen.queryByLabelText('每日上限封数')).toBeNull()
   })
 
