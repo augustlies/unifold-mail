@@ -6,17 +6,18 @@ export type MailProvider = 'gmail' | 'qq' | '163' | '126' | 'yeah' | 'edu'
 /** 图标外框尺寸（px）；图形分别是 16 / 18 / 20（TOKENS.md「邮箱服务商小图标」）。 */
 export type ProviderIconSize = 24 | 28 | 32
 
-const PROVIDER_BY_DOMAIN: Record<string, MailProvider> = {
-  'gmail.com': 'gmail',
-  'googlemail.com': 'gmail',
-  'qq.com': 'qq',
-  'vip.qq.com': 'qq',
-  'foxmail.com': 'qq',
-  '163.com': '163',
-  'vip.163.com': '163',
-  '126.com': '126',
-  'yeah.net': 'yeah',
-}
+// 用 Map 而非普通对象：`constructor`、`__proto__` 等域名不会读到原型链上的继承属性。
+const PROVIDER_BY_DOMAIN: ReadonlyMap<string, MailProvider> = new Map([
+  ['gmail.com', 'gmail'],
+  ['googlemail.com', 'gmail'],
+  ['qq.com', 'qq'],
+  ['vip.qq.com', 'qq'],
+  ['foxmail.com', 'qq'],
+  ['163.com', '163'],
+  ['vip.163.com', '163'],
+  ['126.com', '126'],
+  ['yeah.net', 'yeah'],
+])
 
 const PROVIDER_NAMES: Record<MailProvider, string> = {
   gmail: 'Gmail',
@@ -35,7 +36,7 @@ export function providerForEmail(email: string): MailProvider | null {
   if (at < 0) return null
   const domain = email.slice(at + 1).trim().toLowerCase()
   if (!domain) return null
-  const known = PROVIDER_BY_DOMAIN[domain]
+  const known = PROVIDER_BY_DOMAIN.get(domain)
   if (known) return known
   if (domain.endsWith('.edu.cn') || domain.endsWith('.edu')) return 'edu'
   return null
