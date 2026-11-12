@@ -105,6 +105,8 @@
   },
   "nav": {
     "inbox": "Inbox",
+    "approvals": "Approvals",
+    "pendingCount": "{{count}} pending",
     "accounts": "Email accounts",
     "security": "Security",
     "mainNav": "Main navigation"

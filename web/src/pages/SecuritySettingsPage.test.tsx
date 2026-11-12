@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // 先初始化 i18n 资源（App.tsx 在真实运行时负责），否则页面文案取不到中文。
 import '../appI18n'
@@ -89,7 +89,7 @@ describe('SecuritySettingsPage 安全中心子导航', () => {
     expect(screen.queryByTestId('security-panel-approvals')).toBeNull()
     expect(screen.queryByTestId('security-panel-audit')).toBeNull()
     expect(screen.queryByTestId('security-panel-backup')).toBeNull()
-    expect(server.calls).toEqual([PENDING_BANNER])
+    expect(server.calls).toEqual([])
   })
 
   it('切到「AI 令牌管理」才挂载 AgentTokensPage 并写入 ?tab=tokens', async () => {
@@ -175,13 +175,11 @@ describe('SecuritySettingsPage 安全中心子导航', () => {
     expect(window.location.search).toBe('?tab=totp')
   })
 
-  it('顶部挂载全局审批横幅（自带 SSE 订阅）', async () => {
+  it('不再在安全中心顶部挂载全局审批横幅（已移至 App 外壳）', () => {
     const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
     renderPage(server.client)
 
-    await waitFor(() => expect(server.subscribe).toHaveBeenCalledTimes(1))
-    // 无待批请求时横幅不渲染任何内容，但订阅与补拉已发生。
-    expect(server.calls).toContain(PENDING_BANNER)
+    expect(server.subscribe).not.toHaveBeenCalled()
     expect(screen.queryByTestId('approval-toast')).toBeNull()
   })
 
