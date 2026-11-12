@@ -27,7 +27,8 @@ func isColorInvisible(n *html.Node, decl map[string]string) bool {
 // textColorHidden reports whether text node t is painted in an invisible
 // colour: the nearest ancestor colour declaration is transparent or equals
 // the background behind t. A link keeps the browser's link colour unless it
-// declares its own.
+// declares its own; color:inherit/unset/currentcolor on a link takes the
+// parent's colour instead.
 func textColorHidden(t *html.Node) bool {
 	if t == nil || t.Type != html.TextNode || t.Parent == nil {
 		return false
@@ -36,14 +37,20 @@ func textColorHidden(t *html.Node) bool {
 		if cur.Type != html.ElementNode {
 			continue
 		}
-		if fg, ok := nodeDeclarations(cur)["color"]; ok && !inheritColorValues[strings.ToLower(fg)] {
+		fg, ok := nodeDeclarations(cur)["color"]
+		if ok && !inheritsColor(fg) {
 			return paintsInvisible(fg, t.Parent)
 		}
-		if isLink(cur) {
+		if !ok && isLink(cur) {
 			return false
 		}
 	}
 	return false
+}
+
+// inheritsColor reports whether colour value fg means "use the parent's colour".
+func inheritsColor(fg string) bool {
+	return inheritColorValues[strings.ToLower(strings.TrimSpace(fg))]
 }
 
 // paintsInvisible reports whether text in colour fg cannot be seen on the
@@ -61,20 +68,22 @@ func paintsInvisible(fg string, at *html.Node) bool {
 }
 
 // hasColorOverride reports whether any element below n declares its own
-// colour or background, or is a link (which has its own default colour).
+// colour or background, or is a link (which has its own default colour) that
+// does not inherit its parent's colour.
 func hasColorOverride(n *html.Node) bool {
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type != html.ElementNode {
 			continue
 		}
 		decl := nodeDeclarations(c)
-		if fg, ok := decl["color"]; ok && !inheritColorValues[strings.ToLower(fg)] {
+		fg, hasColor := decl["color"]
+		if hasColor && !inheritsColor(fg) {
 			return true
 		}
 		if _, ok := decl["background"]; ok {
 			return true
 		}
-		if _, ok := attrValue(c, "bgcolor"); ok || isLink(c) || hasColorOverride(c) {
+		if _, ok := attrValue(c, "bgcolor"); ok || (isLink(c) && !hasColor) || hasColorOverride(c) {
 			return true
 		}
 	}

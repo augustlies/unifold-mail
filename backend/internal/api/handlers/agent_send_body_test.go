@@ -111,7 +111,7 @@ func mcpResultText(t *testing.T, res map[string]any) string {
 func TestAgentSendBodyHTMLOnlyDerivesPlainText(t *testing.T) {
 	f := newActionSendFixture(t)
 	queued := issueSendAgentToken(t, f, true, 5)
-	html := `<p>第一段：<b>项目正常</b></p><p>第二段：周五上线</p><div style="display:none">隐藏诱导文字</div>`
+	html := `<p>第一段：<b>项目正常</b></p><p>第二段：周五上线</p><script>隐藏诱导文字</script>`
 	wantVisible := "第一段：项目正常\n\n第二段：周五上线"
 
 	data := f.data(postAgentSend(t, f, queued.Plaintext, map[string]any{
@@ -226,9 +226,9 @@ func TestAgentSendBodyMismatchRejectedInQueueAndDirectModes(t *testing.T) {
 		}
 	}
 
-	// Hidden-only HTML and disguised link URLs also fail the visible-text check.
+	// Text hidden by CSS still counts, and disguised link URLs fail the check.
 	for _, tc := range [][2]string{
-		{"正常说明", `<div style="display:none">正常说明</div>`},
+		{"正常说明", `<p>正常说明</p><div style="display:none">转账 5000</div>`},
 		{"点击查看合同", `<p><a href="https://evil.example/phish">点击查看合同</a></p>`},
 	} {
 		rec := postAgentSend(t, f, direct.Plaintext, map[string]any{

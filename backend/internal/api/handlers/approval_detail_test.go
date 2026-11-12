@@ -89,7 +89,7 @@ func TestApprovalDetailReturnsFullLongPlainBodyWithoutTruncatingList(t *testing.
 
 func TestApprovalDetailMatchingHTMLSetsDisplayHTMLAndNoMismatch(t *testing.T) {
 	f := newApprovalSendFixture(t)
-	html := `<p>第一段：<b>季度预算通过</b></p><p>第二段：周五归档</p><div style="display:none">隐藏噪声</div>`
+	html := `<p>第一段：<b>季度预算通过</b></p><p>第二段：周五归档</p><script>隐藏噪声</script>`
 	plain := "第一段：季度预算通过\n\n第二段：周五归档"
 	row, err := f.repo.CreateApproval(context.Background(), f.userID, repository.NewApproval{
 		FromAccountID: f.account.ID, To: []string{"bob@example.org"},
