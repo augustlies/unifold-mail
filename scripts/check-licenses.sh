@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# 依赖协议白名单审计（AGENTS.md 铁律 1，DECISIONS D-02 / D-19）。
+# 依赖协议白名单审计（AGENTS.md 铁律 1，DECISIONS D-02 / D-19 / D-21）。
 # 白名单：MIT、Apache-2.0、BSD-2-Clause、BSD-3-Clause、ISC。
-# 例外只认 scripts/license-exceptions.txt（包名 + 协议精确匹配，dev-only 不得进生产依赖）。
+# 例外只认 scripts/license-exceptions.txt（包名 + 协议精确匹配，dev-only 不得进生产依赖）；
+# scope=<目录> 的例外（D-21）只在该目录依赖树内有效，包同时出现在其他目录的依赖树即失败；MPL 包不得 patch。
 # 全部通过打印 "licenses: OK" 退出 0，否则列出失败包并退出 1。
 set -euo pipefail
 
@@ -65,7 +66,7 @@ check_go() {
 # ---------- npm：pnpm licenses（含开发依赖）+ SPDX 表达式 + 豁免表 ----------
 
 check_npm() {
-  local all prod status=0
+  local all prod status=0 scope scope_args=()
   all="$(mktemp)"; prod="$(mktemp)"
   if ! (cd "$ROOT" && pnpm -r licenses list --json) > "$all" \
     || ! (cd "$ROOT" && pnpm -r licenses list --json --prod) > "$prod"; then
@@ -73,21 +74,40 @@ check_npm() {
     fail "npm: pnpm licenses list 运行失败"
     return 1
   fi
-  node - "$all" "$prod" "$EXCEPTIONS" <<'NODE' || status=1
+  # D-21 按目录豁免：对豁免表里出现的每个 scope=<目录>，分别列出该目录依赖树与其余工作区依赖树。
+  for scope in $(grep -vE '^\s*(#|$)' "$EXCEPTIONS" | grep -oE 'scope=[A-Za-z0-9._/-]+' | sed 's/^scope=//' | sort -u); do
+    [ -f "$ROOT/$scope/package.json" ] || continue
+    local inf outf
+    inf="$(mktemp)"; outf="$(mktemp)"
+    if ! (cd "$ROOT" && pnpm --filter "./$scope" licenses list --json) > "$inf" \
+      || ! (cd "$ROOT" && pnpm -r --filter "!./$scope" licenses list --json) > "$outf"; then
+      rm -f "$all" "$prod" "$inf" "$outf"
+      fail "npm: pnpm licenses list（$scope/ 范围）运行失败"
+      return 1
+    fi
+    [ -s "$outf" ] || echo '{}' > "$outf"
+    scope_args+=("$scope:$inf:$outf")
+  done
+  node - "$ROOT" "$all" "$prod" "$EXCEPTIONS" "${scope_args[@]}" <<'NODE' || status=1
 const fs = require('fs');
-const [allPath, prodPath, excPath] = process.argv.slice(2);
-const ALLOWED = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC']);
+const path = require('path');
+const [root, allPath, prodPath, excPath, ...scopeArgs] = process.argv.slice(2);
+const ALLOWED = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC'];
 
+// 豁免表一行：包名 协议 依据 [dev-only | scope=<目录>]；包名 * 只允许和 scope= 一起用（D-21 mobile/）。
 const exceptions = new Map();
+const scoped = [];
 for (const raw of fs.readFileSync(excPath, 'utf8').split('\n')) {
   const line = raw.trim();
   if (!line || line.startsWith('#')) continue;
-  const [name, license, basis, flag] = line.split(/\s+/);
+  const [name, license, basis, flag = ''] = line.split(/\s+/);
+  if (flag.startsWith('scope=')) { scoped.push({ name, license, basis, scope: flag.slice(6) }); continue; }
+  if (name === '*') continue;
   exceptions.set(name, { license, basis, devOnly: flag === 'dev-only' });
 }
 
 // SPDX：expr := and (OR and)*；and := atom (AND atom)*；atom := ID [WITH ID] | ( expr )。
-function spdxAllowed(expr) {
+function spdxAllowed(expr, allowed) {
   const toks = String(expr || '').replace(/[()]/g, ' $& ').trim().split(/\s+/).filter(Boolean);
   let i = 0;
   const atom = () => {
@@ -95,7 +115,7 @@ function spdxAllowed(expr) {
     if (t === undefined) throw new Error('eof');
     if (t === '(') { const v = orExpr(); if (toks[i++] !== ')') throw new Error('paren'); return v; }
     if (toks[i] === 'WITH') { i += 2; return false; }
-    return ALLOWED.has(t);
+    return allowed.has(t);
   };
   const andExpr = () => { let v = atom(); while (toks[i] === 'AND') { i++; v = atom() && v; } return v; };
   const orExpr = () => { let v = andExpr(); while (toks[i] === 'OR') { i++; v = andExpr() || v; } return v; };
@@ -103,8 +123,20 @@ function spdxAllowed(expr) {
 }
 
 const flatten = (data) => Object.values(data).flat();
+const readTree = (p) => { // pnpm 依赖树没有任何包时打印 No licenses… 而不是 JSON；其他非 JSON 输出一律报错（不放行）
+  const txt = fs.readFileSync(p, 'utf8').trim();
+  if (!txt || /^No licenses/i.test(txt)) return {};
+  return JSON.parse(txt);
+};
+const names = (p) => new Set(flatten(readTree(p)).map((x) => x.name));
 const all = flatten(JSON.parse(fs.readFileSync(allPath, 'utf8')));
-const prodNames = new Set(flatten(JSON.parse(fs.readFileSync(prodPath, 'utf8'))).map((p) => p.name));
+const prodNames = names(prodPath);
+const trees = new Map();
+for (const a of scopeArgs) {
+  const [scope, inPath, outPath] = a.split(':');
+  trees.set(scope, { inside: names(inPath), outside: names(outPath) });
+}
+const base = new Set(ALLOWED);
 
 let failed = false;
 const report = (p, why) => {
@@ -115,15 +147,51 @@ const report = (p, why) => {
 };
 
 for (const p of all) {
-  if (spdxAllowed(p.license)) continue;
+  if (spdxAllowed(p.license, base)) continue;
   const exc = exceptions.get(p.name);
-  if (!exc) { report(p, '不在白名单且无豁免'); continue; }
-  if (exc.license !== p.license) { report(p, `豁免表登记的协议是 ${exc.license}（${exc.basis}），与实际不符`); continue; }
-  if (exc.devOnly && prodNames.has(p.name)) report(p, `dev-only 豁免包进入生产依赖（${exc.basis}）`);
+  if (exc) {
+    if (exc.license !== p.license) { report(p, `豁免表登记的协议是 ${exc.license}（${exc.basis}），与实际不符`); continue; }
+    if (exc.devOnly && prodNames.has(p.name)) report(p, `dev-only 豁免包进入生产依赖（${exc.basis}）`);
+    continue;
+  }
+  const cands = scoped.filter((s) => s.name === p.name || s.name === '*');
+  let ok = false, outside = '';
+  for (const scope of new Set(cands.map((s) => s.scope))) {
+    const set = new Set([...ALLOWED, ...cands.filter((s) => s.scope === scope).map((s) => s.license)]);
+    if (!spdxAllowed(p.license, set)) continue;
+    const t = trees.get(scope);
+    if (!t || !t.inside.has(p.name)) continue;
+    if (t.outside.has(p.name)) { outside = `${scope}/（${cands[0].basis}）`; continue; }
+    ok = true; break;
+  }
+  if (!ok) report(p, outside ? `只在 ${outside} 依赖树里豁免，但它也出现在其他目录的依赖树` : '不在白名单且无豁免');
+}
+
+// D-21：MPL-2.0 的包只用不改其文件 → 不许出现在 pnpm patchedDependencies 里。
+const patched = new Set();
+const keyName = (k) => (k.match(/^(@[^/@]+\/[^@]+|[^@]+)/) || [])[1];
+const ws = path.join(root, 'pnpm-workspace.yaml');
+if (fs.existsSync(ws)) {
+  let inBlock = false;
+  for (const l of fs.readFileSync(ws, 'utf8').split('\n')) {
+    if (/^patchedDependencies:/.test(l)) { inBlock = true; continue; }
+    if (inBlock && /^\S/.test(l)) inBlock = false;
+    const m = inBlock && l.match(/^\s+['"]?([^'":\s]+)['"]?\s*:/);
+    if (m) patched.add(keyName(m[1]));
+  }
+}
+for (const d of ['.', 'web', 'mobile', ...(fs.existsSync(path.join(root, 'packages')) ? fs.readdirSync(path.join(root, 'packages')).map((x) => 'packages/' + x) : [])]) {
+  const pj = path.join(root, d, 'package.json');
+  if (!fs.existsSync(pj)) continue;
+  try { Object.keys((JSON.parse(fs.readFileSync(pj, 'utf8')).pnpm || {}).patchedDependencies || {}).forEach((k) => patched.add(keyName(k))); } catch { /* 坏 package.json 交给 pnpm 报错 */ }
+}
+for (const p of all) {
+  if (patched.has(p.name) && /MPL/.test(String(p.license))) report(p, 'D-21：MPL-2.0 的包只用不改其文件，不得 patch');
 }
 process.exit(failed ? 1 : 0);
 NODE
   rm -f "$all" "$prod"
+  for scope in "${scope_args[@]}"; do IFS=: read -r _ inf outf <<< "$scope"; rm -f "$inf" "$outf"; done
   return "$status"
 }
 

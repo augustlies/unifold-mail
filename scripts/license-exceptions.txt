@@ -2,3 +2,9 @@ dompurify Apache-2.0 D-02
 argparse Python-2.0 D-19 dev-only
 caniuse-lite CC-BY-4.0 D-19 dev-only
 @csstools/color-helpers MIT-0 D-19 dev-only
+# D-21（主人 2026-11-12 批）：按目录例外，运行期可用；协议本身不进白名单，出了该目录依赖树仍拒绝
+tslib 0BSD D-21 scope=web
+* MPL-2.0 D-21 scope=mobile
+* BlueOak-1.0.0 D-21 scope=mobile
+* Unlicense D-21 scope=mobile
+* 0BSD D-21 scope=mobile

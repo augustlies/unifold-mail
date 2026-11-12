@@ -73,7 +73,7 @@ unifold/
 
 ### 铁律 1：洁净室与依赖许可白名单（License Whitelist）
 * 本项目从零编写，**严禁复制、参考或改写任何其他邮件客户端或任何 GPL/AGPL/LGPL 项目的代码**。
-* 第三方依赖许可**只允许 `MIT`、`Apache-2.0`、`BSD-2-Clause`、`BSD-3-Clause`、`ISC`**；`dompurify` 按 `Apache-2.0` 选用；唯一例外是 `docs/DECISIONS.md` D-19 点名的 `argparse`、`caniuse-lite`、`@csstools/color-helpers` 三个包名，仅限开发期传递依赖，协议不进白名单。
+* 第三方依赖许可**只允许 `MIT`、`Apache-2.0`、`BSD-2-Clause`、`BSD-3-Clause`、`ISC`**；`dompurify` 按 `Apache-2.0` 选用；点名例外是 `docs/DECISIONS.md` D-19 点名的 `argparse`、`caniuse-lite`、`@csstools/color-helpers` 三个包名，仅限开发期传递依赖，协议不进白名单。另有 D-21 按目录例外：`web/` 依赖树里的 `tslib`（0BSD）；`mobile/` 的 Expo/React Native 依赖树里 `MPL-2.0`、`BlueOak-1.0.0`、`Unlicense`、`0BSD` 协议的包（MPL-2.0 包只用不改其文件）；这些协议不进白名单，出了各自目录仍拒绝，其他新许可须先问主人。
 * 新增依赖必须在提交说明里写出包名和协议。
 
 ### 铁律 2：1核 1G 资源红线与文件拆分约束（Resource & File Size Limits）
