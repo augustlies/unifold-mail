@@ -70,8 +70,9 @@ func TestReviewTOTPDisableIsRateLimited(t *testing.T) {
 	loginWithTOTPForTest(t, web, secret)
 
 	// The first attempt succeeds and turns 2FA off; the rest are refused by
-	// the limiter before the handler runs.
-	code, err := crypto.GenerateTOTPCode(secret, time.Now())
+	// the limiter before the handler runs. The login above already spent the
+	// current time step (codes are single-use since P2-05), so use the next one.
+	code, err := crypto.GenerateTOTPCode(secret, time.Now().Add(30*time.Second))
 	if err != nil {
 		t.Fatalf("GenerateTOTPCode: %v", err)
 	}
