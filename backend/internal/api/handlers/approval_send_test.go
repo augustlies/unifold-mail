@@ -154,12 +154,15 @@ func TestApprovalSendQueueThenHumanApproveSends(t *testing.T) {
 	}
 
 	rec := f.approve(f.session(f.userID), id)
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusAccepted {
 		t.Fatalf("approve = %d: %s", rec.Code, rec.Body.String())
 	}
 	data, _ := decodeBody(t, rec)
 	if data["id"] != id || data["status"] != repository.ApprovalStatusApprovedSent {
 		t.Fatalf("approve body = %v", data)
+	}
+	if approved := waitEvent(t, sub.Frames, TypeApprovalApproved); !strings.Contains(approved, id) {
+		t.Fatalf("approval.approved frame lacks the id: %s", approved)
 	}
 	if f.smtp.SentCount() != 1 || f.smtp.SentMessages()[0].To[0] != "bob@example.org" {
 		t.Fatalf("SMTP sent %d mails, want 1 to bob", f.smtp.SentCount())
@@ -171,9 +174,6 @@ func TestApprovalSendQueueThenHumanApproveSends(t *testing.T) {
 	if stored.Status != repository.ApprovalStatusApprovedSent || stored.SentAt == 0 ||
 		stored.ReviewedAt == 0 || stored.ErrorMessage != "" {
 		t.Fatalf("stored approval = %+v", stored)
-	}
-	if approved := waitEvent(t, sub.Frames, TypeApprovalApproved); !strings.Contains(approved, id) {
-		t.Fatalf("approval.approved frame lacks the id: %s", approved)
 	}
 
 	var found bool
@@ -227,10 +227,11 @@ func TestApprovalApproveSendFailureMarksFailed(t *testing.T) {
 	f.approval.Sender = &AgentSendService{Sender: broken, SentCopy: f.sentCopy, Accounts: f.repo}
 
 	rec := f.approve(f.session(f.userID), id)
-	_, apiErr := decodeBody(t, rec)
-	if rec.Code != http.StatusBadGateway || apiErr["code"] != ErrCodeApprovalSendFailed ||
-		!strings.Contains(apiErr["message"].(string), "550 mailbox unavailable") {
-		t.Fatalf("failed approve = %d %v", rec.Code, apiErr)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("approve = %d %s", rec.Code, rec.Body.String())
+	}
+	if frame := waitEvent(t, sub.Frames, TypeApprovalFailed); !strings.Contains(frame, id) {
+		t.Fatalf("approval.failed frame lacks the id: %s", frame)
 	}
 	stored := f.load(id)
 	if stored.Status != repository.ApprovalStatusFailed || stored.SentAt != 0 ||
@@ -239,9 +240,6 @@ func TestApprovalApproveSendFailureMarksFailed(t *testing.T) {
 	}
 	if broken.calls != 1 || len(f.sentCopy.raws) != 0 {
 		t.Fatalf("sender calls = %d, sent copies = %d", broken.calls, len(f.sentCopy.raws))
-	}
-	if frame := waitEvent(t, sub.Frames, TypeApprovalFailed); !strings.Contains(frame, id) {
-		t.Fatalf("approval.failed frame lacks the id: %s", frame)
 	}
 	var audited bool
 	for _, entry := range f.auditActions() {
@@ -272,14 +270,19 @@ func TestApprovalApproveConcurrentSendsOnce(t *testing.T) {
 	ok, conflict := 0, 0
 	for _, code := range codes {
 		switch code {
-		case http.StatusOK:
+		case http.StatusAccepted:
 			ok++
 		case http.StatusConflict:
 			conflict++
 		}
 	}
 	if ok != 1 || conflict != 1 {
-		t.Fatalf("concurrent approve codes = %v, want one 200 and one 409", codes)
+		t.Fatalf("concurrent approve codes = %v, want one 202 and one 409", codes)
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if f.smtp.SentCount() >= 1 && f.load(id).SentAt != 0 {
+			break
+		}
 	}
 	if f.smtp.SentCount() != 1 {
 		t.Fatalf("SentCount = %d, want exactly one send", f.smtp.SentCount())
