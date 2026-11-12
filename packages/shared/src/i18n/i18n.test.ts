@@ -96,6 +96,8 @@ describe('@unifold/shared/i18n catalogs', () => {
     expect(enUS.app.brand).toBe('Unifold');
     expect(zhCN.nav).toEqual({
       inbox: '收件箱',
+      approvals: '待审批',
+      pendingCount: '{{count}} 条待审批',
       accounts: '邮箱账号',
       security: '安全设置',
       mainNav: '主导航',

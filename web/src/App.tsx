@@ -1,19 +1,22 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { UnifoldApiError, type SystemStatusPayload } from '@unifold/shared'
-import { AtSign, Inbox, Shield, type LucideIcon } from 'lucide-react'
+import { AtSign, Inbox, MailCheck, Shield, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
 import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
+import { ApprovalToastBanner } from './components/ApprovalToastBanner'
 import { BrandLogo } from './components/BrandLogo'
 import { InstallAppButton } from './components/InstallAppButton'
 import { Button } from './components/ui/button'
 import { useNewMailNotifications } from './hooks/useNewMailNotifications'
 import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { OAuth2ReturnNotice } from './components/OAuth2ReturnNotice'
+import { PendingCountBadge, usePendingApprovalCount } from './components/PendingApprovals'
 import { MAIL_SIDEBAR_SLOT_ID } from './components/Sidebar'
 import { AccountsPage } from './pages/AccountsPage'
+import { ApprovalsPage } from './pages/ApprovalsPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage'
@@ -102,11 +105,12 @@ function MasterKeyWarningBanner() {
 /** 登录后的主导航：收件箱为默认主视图，其后是邮箱账号与安全设置。 */
 const MAIN_VIEWS: ReadonlyArray<{ id: MainView; labelKey: string; icon: LucideIcon }> = [
   { id: 'inbox', labelKey: 'nav.inbox', icon: Inbox },
+  { id: 'approvals', labelKey: 'nav.approvals', icon: MailCheck },
   { id: 'accounts', labelKey: 'nav.accounts', icon: AtSign },
   { id: 'security', labelKey: 'nav.security', icon: Shield },
 ]
 
-type MainView = 'inbox' | 'accounts' | 'security'
+type MainView = 'inbox' | 'approvals' | 'accounts' | 'security'
 
 /** 初始主视图取自 URL 的 `?view=`（系统通知点击直达用），非法值回退收件箱。 */
 function initialView(): MainView {
@@ -144,7 +148,24 @@ function AppShell() {
   const { phase, username, totpTicket, beginTotp, authenticate, reset, signOut } = useAuthStore()
   const [view, setView] = useState<MainView>(initialView)
   const notifications = useNewMailNotifications(api, phase === 'authenticated')
+  const pendingCount = usePendingApprovalCount(api, phase === 'authenticated')
   useSystemColorScheme()
+
+  useEffect(() => {
+    const syncFromUrl = () => setView(initialView())
+    const onCustomView = (event: Event) => {
+      const detail = (event as CustomEvent<{ view?: MainView }>).detail
+      if (detail?.view && MAIN_VIEWS.some((item) => item.id === detail.view)) {
+        setView(detail.view)
+      }
+    }
+    window.addEventListener('popstate', syncFromUrl)
+    window.addEventListener('unifold:view', onCustomView)
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl)
+      window.removeEventListener('unifold:view', onCustomView)
+    }
+  }, [])
 
   if (phase !== 'authenticated') {
     return <LoginPage client={api} phase={phase} totpTicket={totpTicket} beginTotp={beginTotp} authenticate={authenticate} reset={reset} />
@@ -160,6 +181,7 @@ function AppShell() {
               className={navRowClass(view === id)}>
               <Icon aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={1.75} />
               <span className="min-w-0 truncate">{t(labelKey)}</span>
+              {id === 'approvals' ? <PendingCountBadge count={pendingCount} /> : null}
             </button>
           ))}
         </nav>
@@ -180,6 +202,9 @@ function AppShell() {
         <main className="min-h-0 flex-1 overflow-auto">
           <OAuth2ReturnNotice />
           {view === 'inbox' ? <InboxPage client={api} /> : null}
+          {view === 'approvals' ? (
+            <div className="mx-auto max-w-5xl px-6 py-8"><ApprovalsPage client={api} /></div>
+          ) : null}
           {view === 'accounts' ? (
             <div className="mx-auto max-w-5xl px-6 py-8"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
           ) : null}
@@ -188,6 +213,7 @@ function AppShell() {
           ) : null}
         </main>
       </div>
+      <ApprovalToastBanner client={api} />
     </div>
   )
 }
