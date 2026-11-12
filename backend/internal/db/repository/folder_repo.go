@@ -46,7 +46,9 @@ const folderColumns = `id, user_id, account_id, remote_name, display_name, role,
 // sync_enabled flag and a non-custom role (or one the user picked in the
 // settings screen), so a rediscovery run never overrules UpdateFolderOptions;
 // only the display name is refreshed, and the role only when the existing row
-// is still 'custom' and the incoming classification is specific. The account
+// is still 'custom' and the incoming classification is specific. The sync flag
+// is written on insert only: the classifier reports true for ordinary folders,
+// so re-applying it would re-enable a folder the user turned off. The account
 // must belong to userID.
 func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string, folders []NewFolder) ([]Folder, error) {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
@@ -86,16 +88,6 @@ func (r *Repository) UpsertFolders(ctx context.Context, userID, accountID string
 			boolToInt(folder.SyncEnabled), now, now)
 		if err != nil {
 			return nil, fmt.Errorf("repository: upsert folder %s: %w", remoteName, err)
-		}
-		// A row that already existed keeps its flag, so re-apply the requested
-		// value only when the caller explicitly enables a folder.
-		if folder.SyncEnabled {
-			if _, err := tx.ExecContext(ctx, `
-				UPDATE folders SET sync_enabled = 1
-				WHERE user_id = ? AND account_id = ? AND remote_name = ?`,
-				userID, accountID, remoteName); err != nil {
-				return nil, fmt.Errorf("repository: enable folder %s: %w", remoteName, err)
-			}
 		}
 	}
 	if err := tx.Commit(); err != nil {

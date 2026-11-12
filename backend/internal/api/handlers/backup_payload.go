@@ -205,6 +205,8 @@ func restoreBackupAccount(ctx context.Context, repo *repository.Repository, kek 
 
 // restoreBackupAccountState applies the sync flag (CreateAccount always
 // enables sync) and upserts the folders with their saved role and flag.
+// UpsertFolders only writes sync_enabled on insert, so a folder the backup
+// stored as disabled is switched off explicitly afterwards.
 func restoreBackupAccountState(ctx context.Context, repo *repository.Repository, userID string, account *repository.Account, entry *backupAccount) error {
 	if !entry.SyncEnabled {
 		account.SyncEnabled = false
@@ -222,8 +224,24 @@ func restoreBackupAccountState(ctx context.Context, repo *repository.Repository,
 			Role: f.Role, SyncEnabled: f.SyncEnabled,
 		})
 	}
-	if _, err := repo.UpsertFolders(ctx, userID, account.ID, folders); err != nil {
+	stored, err := repo.UpsertFolders(ctx, userID, account.ID, folders)
+	if err != nil {
 		return fmt.Errorf("backup: restore folders of %s: %w", entry.EmailAddress, err)
+	}
+	disabled := make(map[string]bool, len(entry.Folders))
+	for _, f := range entry.Folders {
+		if !f.SyncEnabled {
+			disabled[f.RemoteName] = true
+		}
+	}
+	for _, folder := range stored {
+		if !disabled[folder.RemoteName] || !folder.SyncEnabled {
+			continue
+		}
+		off := false
+		if _, err := repo.UpdateFolderOptions(ctx, userID, account.ID, folder.ID, nil, &off); err != nil {
+			return fmt.Errorf("backup: disable folder %s of %s: %w", folder.RemoteName, entry.EmailAddress, err)
+		}
 	}
 	return nil
 }
