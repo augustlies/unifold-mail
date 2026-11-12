@@ -46,8 +46,20 @@ func (a *Authenticator) Middleware(next http.Handler) http.Handler {
 				WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired access token")
 				return
 			}
+			// The JWT alone outlives logout, revoke-all and password changes;
+			// its backing session must still exist and be unexpired.
+			sid := claims.Extra["sid"]
+			if sid == "" {
+				WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "session expired or revoked")
+				return
+			}
+			session, err := a.Repo.SessionByID(r.Context(), claims.Subject, sid)
+			if err != nil || session.ExpiresAt <= a.Now().UnixMilli() {
+				WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "session expired or revoked")
+				return
+			}
 			next.ServeHTTP(w, withIdentity(r, identity{userID: claims.Subject,
-				role: claims.Role, sessionID: claims.Extra["sid"]}))
+				role: claims.Role, sessionID: sid}))
 			return
 		}
 

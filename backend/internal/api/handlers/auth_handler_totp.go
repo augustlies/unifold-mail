@@ -109,7 +109,14 @@ func (h *AuthHandler) DisableTOTP(w http.ResponseWriter, r *http.Request) *apiEr
 		return fail(http.StatusUnauthorized, "INVALID_CREDENTIALS", "invalid password")
 	}
 	secret, err := h.totpSecret(user)
-	if err != nil || !crypto.ValidateTOTP(secret, req.Code, time.Now()) {
+	if err != nil {
+		return fail(http.StatusUnauthorized, "INVALID_TOTP", "invalid two-factor code")
+	}
+	ok, err = h.consumeTOTPCode(r.Context(), user.ID, secret, req.Code)
+	if err != nil {
+		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not verify the two-factor code")
+	}
+	if !ok {
 		return fail(http.StatusUnauthorized, "INVALID_TOTP", "invalid two-factor code")
 	}
 	if err := h.Repo.DisableTOTP(r.Context(), userID); err != nil {
@@ -120,13 +127,16 @@ func (h *AuthHandler) DisableTOTP(w http.ResponseWriter, r *http.Request) *apiEr
 	return nil
 }
 
-// checkTOTPCode accepts a 6-digit code or a recovery code; a used recovery
-// hash is deleted before the session is issued so it cannot be replayed.
+// checkTOTPCode accepts a 6-digit code or a recovery code. A 6-digit code's
+// time step is recorded so it cannot be replayed inside the drift window; a
+// used recovery hash is removed with a compare-and-set before the session is
+// issued, so concurrent requests cannot redeem it twice.
 func (h *AuthHandler) checkTOTPCode(ctx context.Context, user *repository.User,
 	secret, code string) (ok bool, recovery bool, err error) {
 	code = strings.TrimSpace(code)
-	if crypto.ValidateTOTP(secret, code, time.Now()) {
-		return true, false, nil
+	if _, isCode := crypto.MatchTOTPStep(secret, code, time.Now()); isCode {
+		ok, err := h.consumeTOTPCode(ctx, user.ID, secret, code)
+		return ok, false, err
 	}
 	if len(code) < 8 {
 		return false, false, nil
@@ -143,12 +153,33 @@ func (h *AuthHandler) checkTOTPCode(ctx context.Context, user *repository.User,
 		if err != nil {
 			return false, false, err
 		}
-		if err := h.Repo.UpdateTOTPRecoveryHashes(ctx, user.ID, string(remaining)); err != nil {
+		err = h.Repo.UpdateTOTPRecoveryHashes(ctx, user.ID, user.TOTPRecoveryHashes, string(remaining))
+		if errors.Is(err, repository.ErrConflict) {
+			return false, false, nil
+		}
+		if err != nil {
 			return false, false, err
 		}
 		return true, true, nil
 	}
 	return false, false, nil
+}
+
+// consumeTOTPCode validates a 6-digit code and atomically marks its time step
+// used; a step at or before the last accepted one is refused.
+func (h *AuthHandler) consumeTOTPCode(ctx context.Context, userID, secret, code string) (bool, error) {
+	step, ok := crypto.MatchTOTPStep(secret, code, time.Now())
+	if !ok {
+		return false, nil
+	}
+	err := h.Repo.ConsumeTOTPStep(ctx, userID, step)
+	if errors.Is(err, repository.ErrConflict) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (h *AuthHandler) totpSecret(user *repository.User) (string, error) {
