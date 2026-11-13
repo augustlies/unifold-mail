@@ -161,7 +161,13 @@
       "viewDrafts": "Drafts",
       "viewArchive": "Archive",
       "viewJunk": "Spam",
-      "viewTrash": "Trash"
+      "viewTrash": "Trash",
+      "dragHandle": "Reorder {{name}}",
+      "dragStart": "Picked up {{name}}. Use up and down arrow keys to move.",
+      "dragOver": "{{name}} moved to position {{position}}",
+      "dragEnd": "{{name}} dropped at position {{position}}",
+      "dragCancel": "Cancelled reordering {{name}}",
+      "orderSaveFailed": "Could not save order, try again later"
     },
     "folderTabs": {
       "more": "More",
