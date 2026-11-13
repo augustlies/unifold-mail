@@ -868,5 +868,55 @@
       "statusFailed": "Failed: {{reason}}",
       "errorGeneric": "Action failed, please try again"
     }
+  },
+  "compose": {
+    "title": {
+      "new": "New message",
+      "reply": "Reply",
+      "reply_all": "Reply all",
+      "forward": "Forward"
+    },
+    "from": "From",
+    "to": "To",
+    "cc": "Cc",
+    "bcc": "Bcc",
+    "showCcBcc": "Cc/Bcc",
+    "subject": "Subject",
+    "body": "Message",
+    "toPlaceholder": "Type an address and press Enter",
+    "addAttachment": "Add attachment",
+    "send": "Send",
+    "sending": "Sending",
+    "sent": "Sent",
+    "sendFailed": "Failed to send",
+    "draftSavedAt": "Draft saved at {{time}}",
+    "saving": "Saving",
+    "minimize": "Minimize",
+    "expand": "Expand",
+    "restore": "Restore",
+    "close": "Close",
+    "closeConfirm": "Draft saved. You can continue it from Drafts.",
+    "attachmentTooLarge": "Each attachment must be 20 MB or less: {{name}}",
+    "attachmentTotalTooLarge": "Attachments must total 25 MB or less",
+    "attachmentTooMany": "You can add up to 10 attachments",
+    "noSendable": "No mailbox can send mail: every mailbox is receive-only or not set up. Turn on sending in mailbox settings first.",
+    "fromFallback": "The receiving mailbox can't send mail, so a mailbox that can send was selected instead.",
+    "recipientRequired": "Add at least one recipient",
+    "suggestions": "Contact suggestions",
+    "toolbar": {
+      "label": "Formatting",
+      "bold": "Bold",
+      "italic": "Italic",
+      "underline": "Underline",
+      "bulletList": "Bulleted list",
+      "orderedList": "Numbered list",
+      "quote": "Quote",
+      "link": "Link",
+      "clearFormat": "Clear formatting",
+      "linkPrompt": "Link address",
+      "linkApply": "Insert link",
+      "linkCancel": "Cancel",
+      "linkInvalid": "Only links starting with http, https or mailto are allowed"
+    }
   }
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RecipientInput, isValidEmail, splitRecipientText } from './RecipientInput'
@@ -156,5 +156,113 @@ describe('RecipientInput 受控同步与外部校验', () => {
     render(<RecipientInput label="收件人" value={['a@x.com']} onChange={() => {}} disabled />)
     expect((screen.getByLabelText('收件人') as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByLabelText('移除 a@x.com') as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('RecipientInput 联系人建议下拉', () => {
+  const contacts = [
+    { name: 'Alice', address: 'alice@example.org' },
+    { name: '', address: 'alan@example.com' },
+    { name: 'Already', address: 'already@example.com' },
+  ]
+
+  function SuggestControlled({ suggest, onChange }: { suggest: (q: string) => Promise<typeof contacts>; onChange?: (n: string[]) => void }) {
+    const [value, setValue] = useState<string[]>(['already@example.com'])
+    return (
+      <RecipientInput
+        label="收件人"
+        value={value}
+        suggest={suggest}
+        onChange={(next) => {
+          setValue(next)
+          onChange?.(next)
+        }}
+      />
+    )
+  }
+
+  async function typeAndWait(text: string) {
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: text } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+    })
+  }
+
+  afterEach(() => vi.useRealTimers())
+
+  it('输入后防抖 200ms 才请求，列出「名字 <地址>」并排除已选地址', async () => {
+    vi.useFakeTimers()
+    const suggest = vi.fn().mockResolvedValue(contacts)
+    render(<SuggestControlled suggest={suggest} />)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'al' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(199)
+    })
+    expect(suggest).not.toHaveBeenCalled()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(suggest).toHaveBeenCalledTimes(1)
+    expect(suggest).toHaveBeenCalledWith('al')
+    const options = screen.getAllByRole('option').map((o) => o.textContent)
+    expect(options).toEqual(['Alice <alice@example.org>', 'alan@example.com'])
+    expect(screen.getByRole('combobox').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('方向键上下选，回车选中成为标签', async () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    render(<SuggestControlled suggest={vi.fn().mockResolvedValue(contacts)} onChange={onChange} />)
+    await typeAndWait('al')
+    const input = screen.getByRole('combobox')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(screen.getAllByRole('option')[1]!.getAttribute('aria-selected')).toBe('true')
+    expect(input.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[1]!.id)
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onChange).toHaveBeenLastCalledWith(['already@example.com', 'alice@example.org'])
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect((input as HTMLInputElement).value).toBe('')
+  })
+
+  it('Tab 也能选中当前建议；Escape 关闭下拉', async () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    render(<SuggestControlled suggest={vi.fn().mockResolvedValue(contacts)} onChange={onChange} />)
+    await typeAndWait('al')
+    const input = screen.getByRole('combobox')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    await typeAndWait('ala')
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    fireEvent.keyDown(input, { key: 'Tab' })
+    expect(onChange).toHaveBeenLastCalledWith(['already@example.com', 'alan@example.com'])
+  })
+
+  it('没有高亮项时回车按原样提交输入文字', async () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    render(<SuggestControlled suggest={vi.fn().mockResolvedValue(contacts)} onChange={onChange} />)
+    await typeAndWait('new@example.org')
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter' })
+    expect(onChange).toHaveBeenLastCalledWith(['already@example.com', 'new@example.org'])
+  })
+
+  it('鼠标点建议同样选中', async () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    render(<SuggestControlled suggest={vi.fn().mockResolvedValue(contacts)} onChange={onChange} />)
+    await typeAndWait('al')
+    fireEvent.mouseDown(screen.getByText('alan@example.com'))
+    expect(onChange).toHaveBeenLastCalledWith(['already@example.com', 'alan@example.com'])
+  })
+
+  it('不传 suggest 时仍是普通文本框，不出现下拉', () => {
+    render(<Controlled />)
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(input().getAttribute('aria-expanded')).toBeNull()
   })
 })
