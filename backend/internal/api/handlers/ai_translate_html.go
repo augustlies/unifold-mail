@@ -37,7 +37,6 @@ func translateBody(
 	ctx context.Context,
 	tr aiprovider.SegmentTranslator,
 	subject, rawHTML, rawPlain, locale string,
-	onBatch func() error,
 ) (outSubject, outHTML, outText string, calls int, err error) {
 	if strings.TrimSpace(rawHTML) != "" {
 		doc, segs := sanitizer.ExtractSegments(rawHTML, translateMaxSegments, translateMaxRunes)
@@ -49,11 +48,6 @@ func translateBody(
 					return "", "", "", calls, err
 				}
 				calls++
-				if onBatch != nil {
-					if err := onBatch(); err != nil {
-						return "", "", "", calls, err
-					}
-				}
 			} else {
 				outSubject = subject
 			}
@@ -74,11 +68,6 @@ func translateBody(
 				return "", "", "", calls, err
 			}
 			calls++
-			if onBatch != nil {
-				if err := onBatch(); err != nil {
-					return "", "", "", calls, err
-				}
-			}
 			if bi == 0 {
 				outSubject = translatedSubj
 			}
@@ -98,11 +87,6 @@ func translateBody(
 				return "", "", "", calls, err
 			}
 			calls++
-			if onBatch != nil {
-				if err := onBatch(); err != nil {
-					return "", "", "", calls, err
-				}
-			}
 		} else {
 			outSubject = subject
 		}
@@ -125,11 +109,6 @@ func translateBody(
 			return "", "", "", calls, err
 		}
 		calls++
-		if onBatch != nil {
-			if err := onBatch(); err != nil {
-				return "", "", "", calls, err
-			}
-		}
 		if bi == 0 {
 			outSubject = translatedSubj
 		}
