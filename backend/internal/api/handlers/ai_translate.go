@@ -169,17 +169,16 @@ func (h *AIHandler) TranslateMessage(w http.ResponseWriter, r *http.Request) *ap
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), aiTranslateTimeout)
 	defer cancel()
-	var errUsage = errors.New("increment usage")
-	subject, outHTML, outText, _, err := translateBody(ctx, segTr, msg.Subject, html, plain, language, func() error {
+	subject, outHTML, outText, calls, err := translateBody(ctx, segTr, msg.Subject, html, plain, language)
+	for i := 0; i < calls; i++ {
 		if _, incErr := h.Repo.IncrementAIUsage(r.Context(), userID, day); incErr != nil {
-			return errUsage
+			if err == nil {
+				return aiInternal()
+			}
+			break
 		}
-		return nil
-	})
+	}
 	if err != nil {
-		if errors.Is(err, errUsage) {
-			return aiInternal()
-		}
 		return aiUpstream(err)
 	}
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
