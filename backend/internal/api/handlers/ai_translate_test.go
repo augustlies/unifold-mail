@@ -96,7 +96,7 @@ func TestAITranslateUsesTranslateGroupOnly(t *testing.T) {
 	}
 	data := f.data(aiCall(f, http.MethodPost, path, `{"target_locale":"en-US"}`, "", false), http.StatusOK)
 	if data["message_id"] != f.message.ID || data["target_locale"] != "en-US" ||
-		data["subject"] != "Translated subject" || data["text"] != "Translated body" {
+		data["subject"] != "Translated subject" || data["html"] != "<p>Translated body</p>" {
 		t.Fatalf("translation = %v", data)
 	}
 	if auth := srv.authHeaders(); len(auth) != 1 || auth[0] != "Bearer "+aiTranslateKey {

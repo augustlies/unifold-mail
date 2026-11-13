@@ -49,7 +49,9 @@ func newFakeAIServer(t *testing.T) *fakeAIServer {
 			_, _ = io.WriteString(w, `{"answers":{"cat":{"choice":"验证码","confidence":0.97}}}`)
 		case strings.HasSuffix(r.URL.Path, "/chat/completions"):
 			reply := "验证码"
-			if strings.Contains(string(raw), "翻译") {
+			if strings.Contains(string(raw), "segments") && strings.Contains(string(raw), "翻译") {
+				reply = `{"subject":"Translated subject","segments":["Translated body"]}`
+			} else if strings.Contains(string(raw), "翻译") {
 				reply = "Translated subject\n\nTranslated body"
 			}
 			out, _ := json.Marshal(map[string]any{"choices": []map[string]any{

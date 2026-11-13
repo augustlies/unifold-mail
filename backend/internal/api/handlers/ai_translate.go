@@ -14,7 +14,6 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
-	"github.com/unifold-project/unifold/backend/internal/sanitizer"
 )
 
 const (
@@ -160,17 +159,36 @@ func (h *AIHandler) TranslateMessage(w http.ResponseWriter, r *http.Request) *ap
 	if err != nil {
 		return fail(http.StatusConflict, ErrCodeAINotConfigured, "翻译组的供应商不可用，请重新配置")
 	}
+	segTr, ok := translator.(aiprovider.SegmentTranslator)
+	if !ok {
+		return fail(http.StatusConflict, ErrCodeAINotConfigured, "翻译组的供应商不可用，请重新配置")
+	}
+	planned := estimateTranslateBatches(html, plain, msg.Subject)
+	if used+planned > s.DailyLimit {
+		return fail(http.StatusTooManyRequests, ErrCodeAIDailyLimit, "今天的 AI 调用次数用完了")
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), aiTranslateTimeout)
 	defer cancel()
-	subject, text, err := translator.Translate(ctx, msg.Subject, sanitizer.CleanEmailBody(html, plain), language)
+	var errUsage = errors.New("increment usage")
+	subject, outHTML, outText, _, err := translateBody(ctx, segTr, msg.Subject, html, plain, language, func() error {
+		if _, incErr := h.Repo.IncrementAIUsage(r.Context(), userID, day); incErr != nil {
+			return errUsage
+		}
+		return nil
+	})
 	if err != nil {
+		if errors.Is(err, errUsage) {
+			return aiInternal()
+		}
 		return aiUpstream(err)
 	}
-	if _, err := h.Repo.IncrementAIUsage(r.Context(), userID, day); err != nil {
-		return aiInternal()
-	}
-	middleware.WriteJSON(w, http.StatusOK, map[string]any{"message_id": msg.ID,
-		"target_locale": req.TargetLocale, "subject": subject, "text": text})
+	middleware.WriteJSON(w, http.StatusOK, map[string]any{
+		"message_id":    msg.ID,
+		"target_locale": req.TargetLocale,
+		"subject":       subject,
+		"html":          outHTML,
+		"text":          outText,
+	})
 	return nil
 }
 
