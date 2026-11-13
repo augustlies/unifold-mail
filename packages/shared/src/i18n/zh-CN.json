@@ -289,13 +289,14 @@
     "codes": {
       "title": "验证码",
       "intro": "所有邮箱近 24 小时的验证码，新的会自动出现在最上面",
-      "copy": "复制",
+      "copyCode": "复制验证码 {{code}}",
       "copied": "已复制",
+      "copyFailed": "复制失败，请手动选中",
       "from": "来自 {{name}}",
       "empty": "最近 24 小时没有收到验证码",
       "loadFailed": "验证码加载失败",
       "retry": "重试",
-      "openMail": "查看原信",
+      "openSource": "打开原信",
       "viaAi": "AI 识别"
     },
     "translate": {
