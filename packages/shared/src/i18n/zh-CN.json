@@ -831,7 +831,9 @@
       "removed": "已删除",
       "notConfigured": "还没有配置",
       "errorInvalid": "{{message}}",
-      "errorGeneric": "保存失败，请稍后重试"
+      "errorGeneric": "保存失败，请稍后重试",
+      "cancel": "取消",
+      "loading": "正在加载 AI 设置…"
     }
   }
 }
