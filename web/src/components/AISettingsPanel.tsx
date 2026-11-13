@@ -81,7 +81,7 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
       </CardHeader>
       <CardContent className="space-y-6">
         {isLoading ? (
-          <div className="space-y-3" role="status" aria-label={t('common.loading')}>
+          <div className="space-y-3" role="status" aria-label={t('ai.settings.loading')}>
             <Skeleton className="h-6 w-40" />
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-24 w-full" />
