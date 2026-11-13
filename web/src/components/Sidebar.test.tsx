@@ -3,6 +3,7 @@ import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_MAIL_SELECTION, setMailSelection, useMailSelection } from '../hooks/useMailSelection'
 import { Sidebar } from './Sidebar'
 
 const ACCOUNT = {
@@ -195,5 +196,48 @@ describe('Sidebar', () => {
       expect(btn).toBeTruthy()
       expect(btn.getAttribute('aria-expanded')).toBe('true')
     }
+  })
+
+  it('配合真实 useMailSelection 依次点击三个智能分类，aria-pressed 跟随切换', () => {
+    window.history.replaceState({}, '', '/')
+    setMailSelection(DEFAULT_MAIL_SELECTION)
+
+    const client = {
+      listFolders: vi.fn().mockResolvedValue({ folders: FOLDERS }),
+      syncAccount: vi.fn().mockResolvedValue({ status: 'ok' }),
+    } as unknown as UnifoldClient
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    function Harness() {
+      const [selection, setSelection] = useMailSelection()
+      return (
+        <QueryClientProvider client={queryClient}>
+          <Sidebar client={client} accounts={[ACCOUNT]} selection={selection} onSelect={setSelection} />
+        </QueryClientProvider>
+      )
+    }
+
+    render(<Harness />)
+
+    const importantBtn = screen.getByRole('button', { name: '重要' })
+    const promoBtn = screen.getByRole('button', { name: '订阅推广' })
+    const billingBtn = screen.getByRole('button', { name: '账单订单' })
+
+    fireEvent.click(importantBtn)
+    expect(importantBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(promoBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(billingBtn.getAttribute('aria-pressed')).toBe('false')
+
+    fireEvent.click(promoBtn)
+    expect(importantBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(promoBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(billingBtn.getAttribute('aria-pressed')).toBe('false')
+
+    fireEvent.click(billingBtn)
+    expect(importantBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(promoBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(billingBtn.getAttribute('aria-pressed')).toBe('true')
   })
 })

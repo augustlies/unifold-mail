@@ -56,4 +56,70 @@ describe('useMailSelection', () => {
       folderId: 'f-drafts',
     })
   })
+
+  it('智能分类之间连续切换每次都通知并更新 URL cat 参数', () => {
+    const { result } = renderHook(() => useMailSelection())
+
+    act(() => {
+      result.current[1]({ accountId: 'all', folderRole: '', folderId: '', category: 'important' })
+    })
+    expect(result.current[0]).toEqual({
+      accountId: 'all',
+      folderRole: '',
+      folderId: '',
+      category: 'important',
+    })
+    expect(window.location.search).toBe('?box=all&role=&cat=important')
+
+    act(() => {
+      result.current[1]({ accountId: 'all', folderRole: '', folderId: '', category: 'promo' })
+    })
+    expect(result.current[0]).toEqual({
+      accountId: 'all',
+      folderRole: '',
+      folderId: '',
+      category: 'promo',
+    })
+    expect(window.location.search).toBe('?box=all&role=&cat=promo')
+
+    act(() => {
+      result.current[1]({ accountId: 'all', folderRole: '', folderId: '', category: 'billing' })
+    })
+    expect(result.current[0]).toEqual({
+      accountId: 'all',
+      folderRole: '',
+      folderId: '',
+      category: 'billing',
+    })
+    expect(window.location.search).toBe('?box=all&role=&cat=billing')
+
+    act(() => {
+      result.current[1]({ accountId: 'all', folderRole: 'sent', folderId: '' })
+    })
+    expect(result.current[0]).toEqual({
+      accountId: 'all',
+      folderRole: 'sent',
+      folderId: '',
+    })
+    expect(window.location.search).toBe('?box=all&role=sent')
+
+    act(() => {
+      result.current[1](DEFAULT_MAIL_SELECTION)
+    })
+    expect(window.location.search).toBe('')
+  })
+
+  it('readMailSelectionFromUrl 保留合法 cat 并忽略非法 cat', () => {
+    expect(readMailSelectionFromUrl('?box=all&role=&cat=promo')).toEqual({
+      accountId: 'all',
+      folderRole: '',
+      folderId: '',
+      category: 'promo',
+    })
+    expect(readMailSelectionFromUrl('?cat=invalid')).toEqual({
+      accountId: 'all',
+      folderRole: 'inbox',
+      folderId: '',
+    })
+  })
 })
