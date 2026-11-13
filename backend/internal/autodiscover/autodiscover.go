@@ -23,6 +23,7 @@ const (
 	SourceBuiltin = "builtin"
 	SourceISPDB   = "ispdb"
 	SourceMX      = "mx"
+	SourceGuess   = "guess"
 )
 
 // DiscoveryTimeout bounds each network level independently.
@@ -86,7 +87,8 @@ func New(httpClient *http.Client, resolver MXResolver) *Service {
 
 // Discover resolves the configuration for email. Only a malformed address is
 // reported as an error: an ISPDB failure or an empty MX answer degrades to the
-// next level, and MX itself always ends with the imap./smtp. guess.
+// next level, and unrecognised MX records fall back to imap./smtp. guesses
+// (reported as SourceGuess).
 func (s *Service) Discover(ctx context.Context, email string) (*Config, error) {
 	email = strings.TrimSpace(email)
 	local, domain, err := SplitEmail(email)
@@ -110,7 +112,12 @@ func (s *Service) Discover(ctx context.Context, email string) (*Config, error) {
 
 	mxCtx, cancel := context.WithTimeout(ctx, DiscoveryTimeout)
 	defer cancel()
-	return InferFromMX(mxCtx, s.resolver, domain).config(email, domain, SourceMX), nil
+	p = InferFromMX(mxCtx, s.resolver, domain)
+	source := SourceGuess
+	if p.Code != ProviderCustom {
+		source = SourceMX
+	}
+	return p.config(email, domain, source), nil
 }
 
 // config binds a provider preset to a concrete address.

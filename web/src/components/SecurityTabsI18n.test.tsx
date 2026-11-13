@@ -132,6 +132,7 @@ describe('AddAccountModalForm 双语化', () => {
       builtin: 'accounts.source.builtin',
       ispdb: 'accounts.source.ispdb',
       mx: 'accounts.source.mx',
+      guess: 'accounts.source.guess',
     })
   })
 
