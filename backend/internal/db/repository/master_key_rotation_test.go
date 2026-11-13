@@ -134,3 +134,47 @@ func assertNotRotated(t *testing.T, repo *Repository, userID string, account *Ac
 		t.Fatalf("failed rotation must keep the old TOTP ciphertext: %v", err)
 	}
 }
+
+func TestRotateMasterKeyAIKeys(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	oldKEK := bytes.Repeat([]byte{13}, crypto.KeySize)
+	newKEK := bytes.Repeat([]byte{14}, crypto.KeySize)
+	alice := mustUser(t, repo, "alice")
+
+	cKey, cDEK, _, err := crypto.SealCredential(oldKEK, 1, []byte("classify-secret"))
+	if err != nil {
+		t.Fatalf("SealCredential classify: %v", err)
+	}
+	tKey, tDEK, _, err := crypto.SealCredential(oldKEK, 1, []byte("translate-secret"))
+	if err != nil {
+		t.Fatalf("SealCredential translate: %v", err)
+	}
+	if err := repo.UpsertAISettings(ctx, alice.ID, &AISettings{
+		Classify:  AIGroupSettings{Provider: "openai", EncryptedKey: cKey, EncryptedDEK: cDEK, Configured: true},
+		Translate: AIGroupSettings{Provider: "openai", EncryptedKey: tKey, EncryptedDEK: tDEK, Configured: true},
+	}); err != nil {
+		t.Fatalf("UpsertAISettings: %v", err)
+	}
+
+	got, err := repo.RotateMasterKey(ctx, oldKEK, newKEK)
+	if err != nil || got.AIKeys != 2 {
+		t.Fatalf("RotateMasterKey = %+v, %v; want AIKeys=2", got, err)
+	}
+	after, err := repo.GetAISettings(ctx, alice.ID)
+	if err != nil {
+		t.Fatalf("GetAISettings: %v", err)
+	}
+	if plain, err := crypto.OpenCredential(newKEK, after.Classify.EncryptedKey, after.Classify.EncryptedDEK); err != nil || string(plain) != "classify-secret" {
+		t.Fatalf("new KEK cannot open classify key: %q %v", plain, err)
+	}
+	if plain, err := crypto.OpenCredential(newKEK, after.Translate.EncryptedKey, after.Translate.EncryptedDEK); err != nil || string(plain) != "translate-secret" {
+		t.Fatalf("new KEK cannot open translate key: %q %v", plain, err)
+	}
+	if _, err := crypto.OpenCredential(oldKEK, after.Classify.EncryptedKey, after.Classify.EncryptedDEK); err == nil {
+		t.Fatal("old KEK must no longer open classify key")
+	}
+	if _, err := crypto.OpenCredential(oldKEK, after.Translate.EncryptedKey, after.Translate.EncryptedDEK); err == nil {
+		t.Fatal("old KEK must no longer open translate key")
+	}
+}

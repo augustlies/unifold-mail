@@ -114,7 +114,8 @@
 - 草稿 → draft_repo.go : `CreateOrUpdateDraft`、`GetDraft`、`ListDrafts`、`DeleteDraft`
 - 发信审批 → approval_repo.go : `CreateApproval`、`GetApproval`、`ListApprovals`；approval_status.go : `UpdateApprovalStatus`（流转：pending→其余四态，approved_sent→failed 供批准后发信失败回写；pending→approved_sent 只写 `reviewed_at`）、`MarkApprovalSent`（`WHERE id = ? AND user_id = ? AND status = 'approved_sent'`，真发出后写 `sent_at`）
 - 审计日志 → audit_repo.go : `InsertAuditLog`、`ListAuditLogs`、`ListAuditLogsByAction`（支持 `action` 大小写不敏感子串过滤，`LIKE ? ESCAPE '\'`）
-- 主密钥轮换（同一事务重包全部 DEK + 重封全部 TOTP 密钥，乐观锁、试解校验，任一失败整体回滚）→ master_key_rotation.go : `RotateMasterKey`、`MasterKeyRotation`（Accounts/TOTPSecrets 计数）；事务内 DEK 重包（私有）→ account_key_rotation.go : `rotateAccountDEKsTx`
+- 主密钥轮换（同一事务重包全部 DEK + 重封全部 TOTP 密钥 + AI 分类/翻译两把 DEK，乐观锁、试解校验，任一失败整体回滚）→ master_key_rotation.go : `RotateMasterKey`、`MasterKeyRotation`（Accounts/TOTPSecrets/AIKeys 计数）；事务内 DEK 重包（私有）→ account_key_rotation.go : `rotateAccountDEKsTx`
+- AI 设置与用量/分类队列 → backend/internal/db/repository/ai_settings_repo.go : `GetAISettings`、`UpsertAISettings`、`DeleteAISettings`、`AIUsageToday`、`IncrementAIUsage`、`ListAIClassifyUsers`（系统级扫描，仅返回 id）、`ListUnclassifiedMessages`、`SetMessageAICategory`、`AISettings`、`AIGroupSettings`、`AIClassifyCandidate`、`ValidAICategories`
 - 定期维护清理（供清理协程用）→ maintenance_repo.go : `ListUserIDs`（系统级枚举用户 id，不带 userID，同 `HasUsers`）、`DeleteExpiredSessions`（expires_at < nowMs）、`DeleteAuditLogsBefore`（created_at < cutoffMs）、`DeleteOrphanMessageBodies`（message_id 不在同用户 messages 里的正文兜底删除）；均回删除行数，空 userID 回 `ErrInvalidArgument`
 - 事务：无通用 helper，各方法内直接 `r.db.BeginTx`，示例见 `UpsertFolders`、`SaveMessageBody`、`ApplyBatchAction`、`ClaimPendingActions`、`ReplaceMessageAttachments`
 
