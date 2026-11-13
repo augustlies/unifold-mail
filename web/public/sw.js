@@ -4,17 +4,20 @@
  */
 'use strict'
 
-const CACHE_VERSION = 'v1'
+const CACHE_VERSION = 'v2'
 const CACHE_PREFIX = 'unifold-shell-'
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION
 
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
-  '/icons/icon.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
+  '/brand/favicon.svg',
+  '/brand/icon-192.png',
+  '/brand/icon-512.png',
+  '/brand/apple-touch-icon-180.png',
+  '/brand/mark-color.svg',
+  '/brand/lockup-horizontal.svg',
+  '/brand/lockup-horizontal-ondark.svg',
 ]
 
 // 逐个预缓存：某个图标缺失（404）不应让整个 Service Worker 安装失败。

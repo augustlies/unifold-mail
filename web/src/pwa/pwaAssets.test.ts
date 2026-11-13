@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import manifestRaw from '../../public/manifest.webmanifest?raw'
 import swRaw from '../../public/sw.js?raw'
 import viteConfigRaw from '../../vite.config.ts?raw'
-import icon192 from '../../public/icons/icon-192.png?inline'
-import icon512 from '../../public/icons/icon-512.png?inline'
-import appleTouch from '../../public/icons/apple-touch-icon.png?inline'
+import icon192 from '../../public/brand/icon-192.png?inline'
+import icon512 from '../../public/brand/icon-512.png?inline'
+import icon512Maskable from '../../public/brand/icon-512-maskable.png?inline'
+import appleTouch from '../../public/brand/apple-touch-icon-180.png?inline'
 
 // 只用 Vite 的 ?raw / ?inline / import.meta.glob 读 public/ 下的文件（web 无 @types/node）。
-const iconFiles = Object.keys(import.meta.glob('../../public/icons/*'))
+const brandFiles = Object.keys(import.meta.glob('../../public/brand/*'))
 const publicPath = (file: string) => file.replace('../../public', '')
 
 interface ManifestIcon {
@@ -30,7 +31,7 @@ function decodeDataUrl(dataUrl: string): Uint8Array {
 
 function readUint32(bytes: Uint8Array, offset: number): number {
   return (
-    ((bytes[offset] ?? 0) * 0x1000000) +
+    (bytes[offset] ?? 0) * 0x1000000 +
     (((bytes[offset + 1] ?? 0) << 16) | ((bytes[offset + 2] ?? 0) << 8) | (bytes[offset + 3] ?? 0))
   )
 }
@@ -50,20 +51,23 @@ function precacheUrls(source: string): string[] {
 }
 
 const PNG_BY_PATH: Record<string, string> = {
-  '/icons/icon-192.png': icon192,
-  '/icons/icon-512.png': icon512,
-  '/icons/apple-touch-icon.png': appleTouch,
+  '/brand/icon-192.png': icon192,
+  '/brand/icon-512.png': icon512,
+  '/brand/icon-512-maskable.png': icon512Maskable,
+  '/brand/apple-touch-icon-180.png': appleTouch,
 }
 
 describe('PWA 图标与外壳链接', () => {
-  const available = new Set(iconFiles.map(publicPath))
+  const available = new Set(brandFiles.map(publicPath))
 
-  it('icons 目录包含本卡的四个图标', () => {
+  it('brand 目录包含 PWA 与壳所需图标', () => {
     for (const p of [
-      '/icons/icon.svg',
-      '/icons/icon-192.png',
-      '/icons/icon-512.png',
-      '/icons/apple-touch-icon.png',
+      '/brand/favicon.svg',
+      '/brand/favicon.ico',
+      '/brand/icon-192.png',
+      '/brand/icon-512.png',
+      '/brand/icon-512-maskable.png',
+      '/brand/apple-touch-icon-180.png',
     ]) {
       expect(available.has(p), p).toBe(true)
     }
@@ -76,8 +80,8 @@ describe('PWA 图标与外壳链接', () => {
     }
   })
 
-  it('sw.js 预缓存的每个 /icons/ 资源都存在', () => {
-    const icons = precacheUrls(swRaw).filter((url) => url.startsWith('/icons/'))
+  it('sw.js 预缓存的每个 /brand/ 资源都存在', () => {
+    const icons = precacheUrls(swRaw).filter((url) => url.startsWith('/brand/'))
     expect(icons.length).toBeGreaterThan(0)
     for (const url of icons) {
       expect(available.has(url), url).toBe(true)
@@ -87,6 +91,7 @@ describe('PWA 图标与外壳链接', () => {
   it('PNG 文件头与 IHDR 宽高正确', () => {
     expect(pngSize(icon192)).toEqual({ width: 192, height: 192 })
     expect(pngSize(icon512)).toEqual({ width: 512, height: 512 })
+    expect(pngSize(icon512Maskable)).toEqual({ width: 512, height: 512 })
     expect(pngSize(appleTouch)).toEqual({ width: 180, height: 180 })
   })
 
@@ -101,9 +106,10 @@ describe('PWA 图标与外壳链接', () => {
     }
   })
 
-  it('外壳 HTML 链接 manifest 与 apple-touch-icon', () => {
-    expect(viteConfigRaw).toContain('rel="manifest"')
-    expect(viteConfigRaw).toContain('apple-touch-icon')
-    expect(viteConfigRaw).toContain('apple-mobile-web-app-capable')
+  it('HTML 外壳声明了 manifest、icon 与 apple-touch-icon', () => {
+    expect(viteConfigRaw).toContain('<link rel="manifest" href="/manifest.webmanifest" />')
+    expect(viteConfigRaw).toContain('<link rel="icon" href="/brand/favicon.ico" sizes="any" />')
+    expect(viteConfigRaw).toContain('<link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />')
+    expect(viteConfigRaw).toContain('<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />')
   })
 })
