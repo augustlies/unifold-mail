@@ -223,6 +223,7 @@ func parseMessageFilter(query map[string][]string) (repository.MessageFilter, *a
 		AccountID:  values("account_id"),
 		FolderID:   values("folder_id"),
 		FolderRole: values("folder_role"),
+		Category:   values("category"),
 		UnreadOnly: queryBool(query, "unread_only", false),
 		Cursor:     values("cursor"),
 	}

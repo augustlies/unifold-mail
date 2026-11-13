@@ -18,6 +18,7 @@ type MessageFilter struct {
 	AccountID  string
 	FolderID   string
 	FolderRole string
+	Category   string
 	UnreadOnly bool
 	Dedup      *bool
 	Cursor     string
@@ -67,7 +68,7 @@ func (r *Repository) ListMessages(ctx context.Context, userID string, filter Mes
 	if limit > MessageListMaxLimit {
 		limit = MessageListMaxLimit
 	}
-	where, args, err := messageFilterClause(userID, filter)
+	where, args, err := r.messageFilterClause(ctx, userID, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +80,7 @@ func (r *Repository) ListMessages(ctx context.Context, userID string, filter Mes
 
 // messageFilterClause builds the WHERE clause and its arguments; the user id is
 // always the first argument, so no query can escape the tenant.
-func messageFilterClause(userID string, filter MessageFilter) (string, []any, error) {
+func (r *Repository) messageFilterClause(ctx context.Context, userID string, filter MessageFilter) (string, []any, error) {
 	clauses := []string{"m.user_id = ?"}
 	args := []any{userID}
 	accountID := strings.TrimSpace(filter.AccountID)
@@ -88,8 +89,25 @@ func messageFilterClause(userID string, filter MessageFilter) (string, []any, er
 		args = append(args, accountID)
 	}
 	if folderID := strings.TrimSpace(filter.FolderID); folderID != "" {
-		clauses = append(clauses, "m.folder_id = ?")
-		args = append(args, folderID)
+		var virtAccountID, virtRole string
+		var syncEnabled bool
+		err := r.db.QueryRowContext(ctx,
+			`SELECT account_id, role, sync_enabled FROM folders WHERE id = ? AND user_id = ?`,
+			folderID, userID,
+		).Scan(&virtAccountID, &virtRole, &syncEnabled)
+		if err != nil && err != sql.ErrNoRows {
+			return "", nil, fmt.Errorf("lookup folder %q: %w", folderID, err)
+		}
+		if err == nil && !syncEnabled && (virtRole == "all" || virtRole == "important") {
+			clauses = append(clauses, "m.account_id = ?", "f.role NOT IN ('trash', 'junk')")
+			args = append(args, virtAccountID)
+			if virtRole == "important" {
+				clauses = append(clauses, "(m.is_starred = 1 OR m.ai_category = 'important')")
+			}
+		} else {
+			clauses = append(clauses, "m.folder_id = ?")
+			args = append(args, folderID)
+		}
 	}
 	role := strings.ToLower(strings.TrimSpace(filter.FolderRole))
 	switch role {
@@ -106,6 +124,13 @@ func messageFilterClause(userID string, filter MessageFilter) (string, []any, er
 		args = append(args, role)
 	default:
 		return "", nil, fmt.Errorf("%w: unknown folder role %q", ErrInvalidArgument, filter.FolderRole)
+	}
+	if cat := strings.ToLower(strings.TrimSpace(filter.Category)); cat != "" {
+		if !isValidAICategory(cat) || cat == AICategoryOther {
+			return "", nil, fmt.Errorf("%w: invalid category %q", ErrInvalidArgument, filter.Category)
+		}
+		clauses = append(clauses, "m.ai_category = ?")
+		args = append(args, cat)
 	}
 	if filter.UnreadOnly {
 		clauses = append(clauses, "m.is_read = 0")
