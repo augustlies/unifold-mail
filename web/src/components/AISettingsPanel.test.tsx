@@ -192,4 +192,20 @@ describe('AISettingsPanel', () => {
       expect(client.updateAISettings).toHaveBeenCalledWith({ daily_limit: 500 })
     })
   })
+
+  it('defaults unconfigured classify group to TypeSafe Jev and translate group to Mistral', async () => {
+    const client = makeClient({
+      classify: { configured: false, provider: 'jev', preset: '', base_url: undefined as unknown as string, model: '', key_hint: '' },
+      translate: { configured: false, provider: 'openai', preset: '', base_url: undefined as unknown as string, model: '', key_hint: '' },
+      classify_enabled: false,
+      daily_limit: 200,
+      used_today: 0,
+    })
+    renderPanel(client)
+    const triggers = await screen.findAllByRole('combobox', { name: '快速填写' })
+    expect(triggers[0]!.textContent).toContain('TypeSafe Jev')
+    expect(triggers[1]!.textContent).toContain('Mistral')
+    const urlInputs = screen.getAllByLabelText('接口地址') as HTMLInputElement[]
+    expect(urlInputs[urlInputs.length - 1]!.value).toBe('https://api.mistral.ai/v1')
+  })
 })

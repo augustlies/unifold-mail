@@ -25,7 +25,7 @@ function initialPreset(group: AIGroupName, settings: AIGroupSettings): string {
   if (settings.configured && settings.provider) {
     return AI_PRESETS.find((p) => p.provider === settings.provider)?.id ?? 'custom'
   }
-  return group === 'classify' ? 'jev' : 'openai'
+  return group === 'classify' ? 'jev' : 'mistral'
 }
 
 export function AIServiceGroup({ group, settings, client, onChanged }: AIServiceGroupProps) {
