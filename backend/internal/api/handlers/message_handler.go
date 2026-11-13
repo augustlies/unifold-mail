@@ -225,6 +225,7 @@ func parseMessageFilter(query map[string][]string) (repository.MessageFilter, *a
 		FolderRole: values("folder_role"),
 		Category:   values("category"),
 		UnreadOnly: queryBool(query, "unread_only", false),
+		Threaded:   true,
 		Cursor:     values("cursor"),
 	}
 	if filter.AccountID == "" {
