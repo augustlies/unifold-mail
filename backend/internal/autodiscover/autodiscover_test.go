@@ -312,3 +312,28 @@ func TestInferFromMXLookupErrorFallsBack(t *testing.T) {
 		t.Fatalf("unexpected provider: %+v", p)
 	}
 }
+
+func TestDiscoverGuessSource(t *testing.T) {
+	svc := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}, hostMockResolver{
+		mx: map[string][]string{
+			"google.example": {"aspmx.l.google.com."},
+			"guess.example":  {"mail.guess.example."},
+			"cf.example":     {"route1.mx.cloudflare.net."},
+		},
+		hosts: map[string][]string{
+			"imap.guess.example": {"192.0.2.1"},
+			"smtp.guess.example": {"192.0.2.2"},
+		},
+	})
+	if cfg, err := svc.Discover(context.Background(), "a@google.example"); err != nil || cfg.Source != SourceMX || cfg.ProviderCode != ProviderGmail {
+		t.Fatalf("google mx: err=%v cfg=%+v", err, cfg)
+	}
+	if cfg, err := svc.Discover(context.Background(), "a@guess.example"); err != nil || cfg.Source != SourceGuess || cfg.IMAP.Host != "imap.guess.example" || cfg.SMTP.Host != "smtp.guess.example" {
+		t.Fatalf("guess mx: err=%v cfg=%+v", err, cfg)
+	}
+	if cfg, err := svc.Discover(context.Background(), "a@cf.example"); err != nil || cfg.Source != SourceGuess || cfg.IMAP.Host != "" || len(cfg.Guide.StepsZh) == 0 {
+		t.Fatalf("cf mx: err=%v cfg=%+v", err, cfg)
+	}
+}
