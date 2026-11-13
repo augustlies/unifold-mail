@@ -136,4 +136,15 @@ func TestPlainSegmentsAndJoin(t *testing.T) {
 	if joined != want {
 		t.Fatalf("JoinPlainSegments = %q, want %q", joined, want)
 	}
+
+	inline := "https://example.com/top\nHello team,\nhttps://example.com/path\n42\nPlease review the PR.\n"
+	inlineSegs := PlainSegments(inline, 10, 1000)
+	if len(inlineSegs) != 2 || inlineSegs[0] != "Hello team," || inlineSegs[1] != "Please review the PR." {
+		t.Fatalf("inline got %v, want [Hello team,, Please review the PR.]", inlineSegs)
+	}
+	inlineJoined := JoinPlainSegments(inline, []string{"大家好，", "请审阅 PR。"})
+	inlineWant := "https://example.com/top\n大家好，\nhttps://example.com/path\n42\n请审阅 PR。\n"
+	if inlineJoined != inlineWant {
+		t.Fatalf("inline JoinPlainSegments = %q, want %q", inlineJoined, inlineWant)
+	}
 }

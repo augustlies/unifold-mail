@@ -64,7 +64,7 @@ func ExtractSegments(rawHTML string, maxSegments, maxRunes int) (*SegmentDoc, []
 		}
 		if n.Type == html.ElementNode {
 			tag := strings.ToLower(n.Data)
-			if skipExtractTags[tag] || IsHiddenOrDeceptiveNode(n) {
+			if skipExtractTags[tag] || hasHiddenAttr(n) || IsHiddenOrDeceptiveNode(n) {
 				return
 			}
 		}
@@ -77,11 +77,7 @@ func ExtractSegments(rawHTML string, maxSegments, maxRunes int) (*SegmentDoc, []
 					stopped = true
 					return
 				}
-				doc.slots = append(doc.slots, textSlot{
-					node:     n,
-					leading:  leading,
-					trailing: trailing,
-				})
+				doc.slots = append(doc.slots, textSlot{node: n, leading: leading, trailing: trailing})
 				segments = append(segments, core)
 				totalRunes += rc
 			}
@@ -137,7 +133,7 @@ func PlainSegments(text string, maxSegments, maxRunes int) []string {
 	var out []string
 	totalRunes := 0
 	for _, p := range parts {
-		if !isTranslatablePlainParagraph(p.core) {
+		if !isTranslatableSegment(p.core) {
 			continue
 		}
 		rc := utf8.RuneCountInString(p.core)
@@ -164,7 +160,7 @@ func JoinPlainSegments(original string, translated []string) string {
 		if i > 0 && i-1 < len(seps) {
 			b.WriteString(seps[i-1])
 		}
-		if isTranslatablePlainParagraph(p.core) && ti < len(translated) {
+		if isTranslatableSegment(p.core) && ti < len(translated) {
 			b.WriteString(p.leading)
 			b.WriteString(strings.TrimSpace(translated[ti]))
 			b.WriteString(p.trailing)
@@ -208,7 +204,8 @@ func splitPlainParagraphs(text string) ([]plainPart, []string) {
 	}
 
 	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || isNonTranslatablePlainLine(trimmed) {
 			if cur.Len() > 0 {
 				flushCur()
 				inSep = true
@@ -222,7 +219,8 @@ func splitPlainParagraphs(text string) ([]plainPart, []string) {
 				sep.Reset()
 				inSep = false
 			} else if len(parts) == 0 && sep.Len() > 0 {
-				cur.WriteString(sep.String())
+				parts = append(parts, plainPart{raw: sep.String()})
+				seps = append(seps, "")
 				sep.Reset()
 			}
 			cur.WriteString(line)
@@ -235,9 +233,24 @@ func splitPlainParagraphs(text string) ([]plainPart, []string) {
 	return parts, seps
 }
 
-func isTranslatablePlainParagraph(core string) bool {
-	if !isTranslatableSegment(core) {
-		return false
+func hasHiddenAttr(n *html.Node) bool {
+	for _, a := range n.Attr {
+		key := strings.ToLower(a.Key)
+		if key == "hidden" || (key == "aria-hidden" && strings.EqualFold(strings.TrimSpace(a.Val), "true")) {
+			return true
+		}
+	}
+	return false
+}
+
+func isNonTranslatablePlainLine(trimmed string) bool {
+	if reURLOnly.MatchString(trimmed) {
+		return true
+	}
+	for _, r := range trimmed {
+		if unicode.IsLetter(r) {
+			return false
+		}
 	}
 	return true
 }
@@ -276,18 +289,11 @@ func isTranslatableSegment(core string) bool {
 		runeCount++
 		if unicode.IsLetter(r) {
 			hasLetter = true
-		}
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+		} else if !unicode.IsDigit(r) {
 			allAlnum = false
 		}
 	}
-	if !hasLetter {
-		return false
-	}
-	if allAlnum && runeCount >= 20 {
-		return false
-	}
-	return true
+	return hasLetter && !(allAlnum && runeCount >= 20)
 }
 
 func sanitizeForRender(root *html.Node) {
@@ -317,10 +323,7 @@ func cleanElementAttrs(n *html.Node, tag string) {
 	kept := n.Attr[:0]
 	for _, a := range n.Attr {
 		key := strings.ToLower(a.Key)
-		if strings.HasPrefix(key, "on") {
-			continue
-		}
-		if (key == "href" || key == "src") && isDangerousURI(a.Val, tag == "img" && key == "src") {
+		if strings.HasPrefix(key, "on") || ((key == "href" || key == "src") && isDangerousURI(a.Val, tag == "img" && key == "src")) {
 			continue
 		}
 		kept = append(kept, a)
@@ -338,11 +341,5 @@ func isDangerousURI(raw string, allowDataImage bool) bool {
 	if strings.HasPrefix(cleaned, "javascript:") || strings.HasPrefix(cleaned, "vbscript:") {
 		return true
 	}
-	if strings.HasPrefix(cleaned, "data:") {
-		if allowDataImage && strings.HasPrefix(cleaned, "data:image/") {
-			return false
-		}
-		return true
-	}
-	return false
+	return strings.HasPrefix(cleaned, "data:") && !(allowDataImage && strings.HasPrefix(cleaned, "data:image/"))
 }
