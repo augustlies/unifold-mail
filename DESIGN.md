@@ -125,7 +125,7 @@
 ## 图标
 
 - 界面图标只用 lucide-react，描边 1.75（`strokeWidth={1.75}`），控件内 16px、导航 20px。
-- 品牌 logo（F1）与邮箱服务商小图标是例外，由 M6-U00b 按 `docs/design/web/` 做成内联 SVG 组件。
+- 品牌 logo 用 `web/public/brand/` 正式素材，规范见 `docs/brand/USAGE.md`；邮箱服务商小图标由 M6-U00b 按 `docs/design/web/` 做成内联 SVG 组件。
 
 ## 深浅色用法
 
