@@ -141,7 +141,7 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
     expect(window.location.search).toContain('id=acc-1')
 
     const folderList = await screen.findByRole('list', { name: 'me@gmail.com' })
-    expect(within(folderList).getByText('不单独同步')).toBeTruthy()
+    expect(within(folderList).queryByText('不单独同步')).toBeNull()
     const sentBtn = within(folderList).getByRole('button', { name: /已发送/ })
 
     // 点文件夹 → 邮件列表页并按该邮箱和文件夹调用 listMessages

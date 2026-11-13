@@ -86,8 +86,7 @@ describe('收件箱外观（M6-U02）', () => {
     expect(screen.getByText('two@gmail.com')).toBeTruthy()
     expect(screen.getAllByTitle('Gmail')).toHaveLength(2)
 
-    const folders = await screen.findByRole('list', { name: 'one@gmail.com' })
-    const badge = await within(folders).findByText('7')
+    const badge = await screen.findByText('7')
     expect(badge.className).toContain('tabular-nums')
   })
 

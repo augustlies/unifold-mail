@@ -14,6 +14,7 @@ import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
 import { MessageList } from '../components/MessageList'
 import { MobileMailNav, useIsDesktop } from '../components/MobileMailNav'
+import { FolderTabs, folderDisplayNames } from '../components/FolderTabs'
 import { SearchBar } from '../components/SearchBar'
 import type { MailSelection } from '../components/Sidebar'
 import { ThreadReader } from '../components/ThreadReader'
@@ -189,6 +190,18 @@ export function InboxPage({ client }: InboxPageProps) {
     setActionError(null)
   }, [selection])
 
+  const selectedAccount = selection.accountId !== 'all' ? list.find((a) => a.id === selection.accountId) : undefined
+  const accountFoldersQuery = useQuery({
+    queryKey: ['folders', selection.accountId],
+    queryFn: () => client.listFolders(selection.accountId),
+    enabled: selection.accountId !== 'all',
+    staleTime: 30_000,
+  })
+  const accountFolders = accountFoldersQuery.data?.folders ?? []
+  const activeFolderName = selection.accountId !== 'all'
+    ? (folderDisplayNames(accountFolders).get(selection.folderId) ?? t('nav.inbox'))
+    : t('nav.inbox')
+
   function select(next: MailSelection) {
     setSelection(next)
   }
@@ -244,9 +257,28 @@ export function InboxPage({ client }: InboxPageProps) {
     <div className="grid min-h-0 bg-background lg:h-full lg:grid-cols-[400px_minmax(0,1fr)]">
 
       <div className="flex min-h-0 min-w-0 flex-col border-l border-border bg-card">
-        <div className="flex h-[52px] shrink-0 items-center px-4">
-          <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">{t('nav.inbox')}</h1>
+        <div className="flex h-[52px] shrink-0 items-baseline gap-2 px-4 pt-3">
+          {selectedAccount ? (
+            <>
+              <h1 className="truncate font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+                {activeFolderName}
+              </h1>
+              <span className="truncate font-mono text-sm text-muted-foreground">
+                {selectedAccount.email_address}
+              </span>
+            </>
+          ) : (
+            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">{t('nav.inbox')}</h1>
+          )}
         </div>
+        {selection.accountId !== 'all' ? (
+          <FolderTabs
+            folders={accountFolders}
+            selection={selection}
+            onSelect={select}
+            accountLabel={selectedAccount?.email_address}
+          />
+        ) : null}
         {listControls}
         <MessageList
           client={client}

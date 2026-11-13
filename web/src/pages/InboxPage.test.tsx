@@ -115,8 +115,7 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     expect(screen.getByText('废纸篓')).toBeTruthy()
     expect(await screen.findByText('me@gmail.com')).toBeTruthy()
     expect(await screen.findByText('me@school.edu.cn')).toBeTruthy()
-    const gmailFolders = await screen.findByRole('list', { name: 'me@gmail.com' })
-    expect(await within(gmailFolders).findByRole('button', { name: '已发送' })).toBeTruthy()
+    expect(screen.queryByRole('list', { name: 'me@gmail.com' })).toBeNull()
 
     await waitFor(() => expect(client.listFolders).toHaveBeenCalledWith('acc-1'))
     expect(client.listFolders).toHaveBeenCalledWith('acc-2')
@@ -143,14 +142,16 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     const client = fakeClient()
     renderPage(client)
 
-    const gmailFolders = await screen.findByRole('list', { name: 'me@gmail.com' })
-    const sent = await within(gmailFolders).findByRole('button', { name: '已发送' })
-    fireEvent.click(sent)
+    const gmailBtn = await screen.findByRole('button', { name: 'me@gmail.com' })
+    fireEvent.click(gmailBtn)
+
+    const sentTab = await screen.findByRole('tab', { name: '已发送' })
+    fireEvent.mouseDown(sentTab, { button: 0 })
 
     await waitFor(() => expect(lastParams(client)).toMatchObject({
       accountId: 'acc-1', folderRole: 'sent', folderId: 'f-2',
     }))
-    expect(sent.getAttribute('aria-pressed')).toBe('true')
+    expect(sentTab.getAttribute('aria-current')).toBe('page')
   })
 
   it('点击聚合视图「星标邮件」切回跨邮箱视图', async () => {

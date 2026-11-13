@@ -101,22 +101,12 @@ export interface FolderRowProps {
   trailing?: ReactNode
 }
 
-/** 单个文件夹行（图标、名称、F04 同步标注与未读徽章），桌面侧栏与手机文件夹页共用。 */
+/** 单个文件夹行（图标、名称与未读徽章），手机文件夹页复用。 */
 export function FolderRow({ folder, active, onSelect, className, trailing }: FolderRowProps) {
   return (
     <button type="button" className={cn(rowClass(active), className)} aria-pressed={active} onClick={onSelect}>
       <RoleIcon role={folder.role} />
       <span className="min-w-0 flex-1 truncate">{folderLabel(folder)}</span>
-      {folder.sync_enabled ? null : folder.role === 'all' || folder.role === 'important' ? (
-        <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground"
-          title={t('mail.sidebar.notSyncedDuplicateHint')} aria-label={t('mail.sidebar.notSyncedDuplicateHint')}>
-          {t('mail.sidebar.notSyncedDuplicate')}
-        </Badge>
-      ) : (
-        <Badge variant="outline" className="rounded-sm px-1 py-0 text-[10px] font-normal text-muted-foreground">
-          {t('mail.sidebar.notSynced')}
-        </Badge>
-      )}
       <UnreadBadge count={folder.unread_count} />
       {trailing}
     </button>
@@ -125,6 +115,7 @@ export function FolderRow({ folder, active, onSelect, className, trailing }: Fol
 
 export interface AccountHeaderProps {
   account: Account
+  active?: boolean
   expanded?: boolean
   syncing?: boolean
   unreadCount?: number
@@ -136,24 +127,25 @@ export interface AccountHeaderProps {
 
 /** 邮箱头部（服务商图标、地址、颜色点、状态点、可选未读徽章/刷新/右箭头），桌面与手机共用。 */
 export function AccountHeader({
-  account, expanded, syncing = false, unreadCount = 0, trailing, className, onActivate, onRefresh,
+  account, active = false, expanded, syncing = false, unreadCount = 0, trailing, className, onActivate, onRefresh,
 }: AccountHeaderProps) {
   const status = account.status || 'active'
   const statusLabel = STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status
   const name = account.display_name || account.email_address
   return (
     <div onClick={!onRefresh ? onActivate : undefined}
-      className={cn('flex h-11 items-center gap-2.5 rounded-md px-2', className)}>
+      className={cn(
+        'relative flex h-11 items-center gap-2.5 rounded-md px-2 transition-colors duration-150 ease-out',
+        active
+          ? 'bg-selected font-semibold before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-r-sm before:bg-accent'
+          : 'hover:bg-muted',
+        className,
+      )}>
       <ProviderIcon email={account.email_address} size={28} />
-      <button type="button" aria-expanded={expanded}
+      <button type="button" aria-expanded={expanded} aria-pressed={active || undefined} title={name}
         onClick={(e) => { if (!onRefresh) e.stopPropagation(); onActivate() }}
         className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="block truncate text-[13px] leading-[18px] text-foreground">{name}</span>
-        {name !== account.email_address ? (
-          <span className="block truncate font-mono text-[11px] leading-4 text-muted-foreground">
-            {account.email_address}
-          </span>
-        ) : null}
+        <span className="block truncate text-[13px] leading-[18px] text-foreground">{account.email_address}</span>
       </button>
       <span aria-hidden="true" data-testid={`account-dot-${account.id}`}
         className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: account.color }} />
@@ -172,12 +164,11 @@ export function AccountHeader({
   )
 }
 
-/** 单个邮箱：颜色圆点、同步状态、手动刷新与文件夹列表。 */
-function AccountSection({ client, account, selection, onSelect }: SidebarProps['accounts'][number] extends never ? never : {
+/** 单个邮箱：只占一行，点整行切到该邮箱收件箱，保留同步状态、未读数与手动刷新。 */
+function AccountSection({ client, account, selection, onSelect }: {
   client: UnifoldClient; account: Account; selection: MailSelection; onSelect: (selection: MailSelection) => void
 }) {
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(true)
   const [notice, setNotice] = useState<string | null>(null)
   const folders = useQuery({
     queryKey: ['folders', account.id],
@@ -193,30 +184,20 @@ function AccountSection({ client, account, selection, onSelect }: SidebarProps['
     },
     onError: () => setNotice(t('mail.sidebar.syncFailed')),
   })
-  const name = account.display_name || account.email_address
   const list: Folder[] = folders.data?.folders ?? []
+  const inboxFolder = list.find((f) => f.role === 'inbox')
 
   return (
     <li>
-      <AccountHeader account={account} expanded={open} syncing={sync.isPending}
-        onActivate={() => setOpen((value) => !value)} onRefresh={() => { setNotice(null); sync.mutate() }} />
+      <AccountHeader
+        account={account}
+        active={selection.accountId === account.id}
+        syncing={sync.isPending}
+        unreadCount={inboxFolder?.unread_count ?? 0}
+        onActivate={() => onSelect({ accountId: account.id, folderRole: 'inbox', folderId: inboxFolder?.id ?? '' })}
+        onRefresh={() => { setNotice(null); sync.mutate() }}
+      />
       {notice ? <p role="status" className="px-2 pb-1 text-xs text-muted-foreground">{notice}</p> : null}
-      {folders.isError ? (
-        <p role="alert" className="px-2 pb-1 text-xs text-destructive">{t('mail.sidebar.foldersLoadFailed')}</p>
-      ) : null}
-      {open ? (
-        <ul aria-label={name} className="space-y-0.5 pb-1 pl-4">
-          {list.map((folder) => (
-            <li key={folder.id}>
-              <FolderRow folder={folder} active={isSelected(selection, account.id, folder.role, folder.id)}
-                onSelect={() => onSelect({ accountId: account.id, folderRole: folder.role, folderId: folder.id })} />
-            </li>
-          ))}
-          {!folders.isLoading && list.length === 0 ? (
-            <li className="px-2 py-1 text-xs text-faint">{t('mail.sidebar.noFolders')}</li>
-          ) : null}
-        </ul>
-      ) : null}
     </li>
   )
 }

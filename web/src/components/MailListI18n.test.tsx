@@ -104,7 +104,7 @@ describe('Sidebar / MessageList / SearchBar 双语化', () => {
     expect(screen.getByText('我的邮箱')).toBeTruthy()
     expect(screen.getByRole('navigation', { name: '邮箱导航' })).toBeTruthy()
     expect(await screen.findByRole('button', { name: '刷新 me@gmail.com' })).toBeTruthy()
-    expect(await screen.findByText('未同步')).toBeTruthy()
+    expect(screen.queryByText('未同步')).toBeNull()
     expect(screen.getByRole('img', { name: '同步状态：正常' })).toBeTruthy()
 
     renderList(client, '发票')
@@ -133,7 +133,7 @@ describe('Sidebar / MessageList / SearchBar 双语化', () => {
     expect(screen.getByText('My mailboxes')).toBeTruthy()
     expect(screen.getByRole('navigation', { name: 'Mailbox navigation' })).toBeTruthy()
     expect(await screen.findByRole('button', { name: 'Refresh me@gmail.com' })).toBeTruthy()
-    expect(await screen.findByText('Not synced')).toBeTruthy()
+    expect(screen.queryByText('Not synced')).toBeNull()
     expect(screen.getByRole('img', { name: 'Sync status: Healthy' })).toBeTruthy()
     expect(sidebar.container.textContent).not.toMatch(/[\u4e00-\u9fa5]/)
     sidebar.unmount()
