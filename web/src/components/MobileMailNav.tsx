@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
+import { applyOrder, useSidebarOrder } from '../hooks/useSidebarOrder'
 import { FolderTabs } from './FolderTabs'
 import { MessageList } from './MessageList'
 import { AGGREGATE_VIEWS, AccountHeader, SMART_CATEGORIES, type MailSelection } from './Sidebar'
+import { SortableList } from './SortableList'
 import { ThreadReader } from './ThreadReader'
 import { VerificationCodesView } from './VerificationCodesView'
 
@@ -72,10 +74,8 @@ function MobileAccountItem({ client, account, onOpen }: { client: UnifoldClient;
   const unread = list.reduce((sum, f) => sum + (f.unread_count || 0), 0)
   const inbox = list.find((f) => f.role === 'inbox') ?? list[0]
   return (
-    <li>
-      <AccountHeader account={account} unreadCount={unread} onActivate={() => onOpen(account, inbox)} className="min-h-12 px-3 hover:bg-muted active:bg-muted"
-        trailing={<ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />} />
-    </li>
+    <AccountHeader account={account} unreadCount={unread} onActivate={() => onOpen(account, inbox)} className="min-h-12 px-3 hover:bg-muted active:bg-muted"
+      trailing={<ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />} />
   )
 }
 
@@ -195,6 +195,9 @@ export function MobileMailNav({
     lastSearchRef.current = window.location.search
   }
 
+  const { aggregateIds, accountIds, saveAggregate, saveAccounts, aggregateError, accountsError: orderAccountsError } = useSidebarOrder(client)
+  const orderedViews = applyOrder(AGGREGATE_VIEWS, aggregateIds, (v) => v.role)
+  const orderedAccounts = applyOrder(accounts, accountIds, (a) => a.id)
   const isSingleAccount = Boolean(accountId && accountId !== 'all')
   const folderHeaderTitle = isSingleAccount ? (currentAccount?.email_address ?? resolvedFolderTitle) : resolvedFolderTitle
 
@@ -213,16 +216,21 @@ export function MobileMailNav({
           {accountsError ? <p role="alert" className="px-4 py-2 text-xs text-destructive">{t('mail.inbox.accountsLoadFailed')}</p> : null}
           <section className="p-2">
             <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.sidebar.aggregateHeading')}</h2>
-            <ul className="space-y-0.5">
-              {AGGREGATE_VIEWS.map((view) => (
-                <li key={view.role}>
-                  <button type="button" onClick={() => selectAndOpenFolder({ accountId: 'all', folderRole: view.role, folderId: '' }, 'all', t(view.labelKey), view.role)}
-                    className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <Inbox aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} /><span className="min-w-0 flex-1 truncate">{t(view.labelKey)}</span>{chevron}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <SortableList
+              items={orderedViews}
+              getId={(v) => v.role}
+              getName={(v) => t(v.labelKey)}
+              onReorder={saveAggregate}
+              label={t('mail.sidebar.aggregateHeading')}
+              className="space-y-0.5"
+              renderItem={(view) => (
+                <button type="button" onClick={() => selectAndOpenFolder({ accountId: 'all', folderRole: view.role, folderId: '' }, 'all', t(view.labelKey), view.role)}
+                  className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Inbox aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} /><span className="min-w-0 flex-1 truncate">{t(view.labelKey)}</span>{chevron}
+                </button>
+              )}
+            />
+            {aggregateError ? <p role="alert" className="px-2 pt-1 text-xs text-destructive">{aggregateError}</p> : null}
           </section>
           <section className="p-2 pt-0">
             <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.smart.heading')}</h2>
@@ -243,21 +251,29 @@ export function MobileMailNav({
           <section className="p-2 pt-0">
             <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.sidebar.accountsHeading')}</h2>
             {accounts.length === 0 ? <p className="px-2 py-2 text-xs text-faint">{t('mail.sidebar.noAccounts')}</p> : (
-              <ul className="space-y-0.5">
-                {accounts.map((acc) => (
-                  <MobileAccountItem
-                    key={acc.id}
-                    client={client}
-                    account={acc}
-                    onOpen={(a, inbox) => {
-                      const fid = inbox?.id ?? ''
-                      const role = inbox?.role ?? 'inbox'
-                      const title = inbox ? (inbox.display_name || inbox.remote_name) : t('nav.inbox')
-                      selectAndOpenFolder({ accountId: a.id, folderRole: role, folderId: fid }, a.id, title, fid || 'inbox')
-                    }}
-                  />
-                ))}
-              </ul>
+              <div>
+                <SortableList
+                  items={orderedAccounts}
+                  getId={(a) => a.id}
+                  getName={(a) => a.display_name || a.email_address}
+                  onReorder={saveAccounts}
+                  label={t('mail.sidebar.accountsHeading')}
+                  className="space-y-0.5"
+                  renderItem={(acc) => (
+                    <MobileAccountItem
+                      client={client}
+                      account={acc}
+                      onOpen={(a, inbox) => {
+                        const fid = inbox?.id ?? ''
+                        const role = inbox?.role ?? 'inbox'
+                        const title = inbox ? (inbox.display_name || inbox.remote_name) : t('nav.inbox')
+                        selectAndOpenFolder({ accountId: a.id, folderRole: role, folderId: fid }, a.id, title, fid || 'inbox')
+                      }}
+                    />
+                  )}
+                />
+                {orderAccountsError ? <p role="alert" className="px-2 pt-1 text-xs text-destructive">{orderAccountsError}</p> : null}
+              </div>
             )}
           </section>
         </div>
