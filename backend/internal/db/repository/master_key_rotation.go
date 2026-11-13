@@ -13,6 +13,7 @@ import (
 type MasterKeyRotation struct {
 	Accounts    int
 	TOTPSecrets int
+	AIKeys      int
 }
 
 // RotateMasterKey re-encrypts every value sealed directly with the master key
@@ -44,10 +45,14 @@ func (r *Repository) RotateMasterKey(ctx context.Context, oldKEK, newKEK []byte)
 	if err != nil {
 		return result, err
 	}
+	aiKeys, err := rotateAIKeysTx(ctx, tx, oldKEK, newKEK)
+	if err != nil {
+		return result, err
+	}
 	if err := tx.Commit(); err != nil {
 		return result, fmt.Errorf("repository: commit rotation: %w", err)
 	}
-	return MasterKeyRotation{Accounts: accounts, TOTPSecrets: secrets}, nil
+	return MasterKeyRotation{Accounts: accounts, TOTPSecrets: secrets, AIKeys: aiKeys}, nil
 }
 
 // rotateTOTPSecretsTx opens each stored TOTP secret with oldKEK, seals it
@@ -93,6 +98,66 @@ func rotateTOTPSecretsTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte)
 		}
 	}
 	return len(pending), nil
+}
+
+func rotateAIKeysTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte) (int, error) {
+	type aiDEKRow struct{ userID, classifyDEK, translateDEK string }
+	rows, err := tx.QueryContext(ctx, `
+		SELECT user_id, classify_encrypted_dek, translate_encrypted_dek
+		FROM ai_settings WHERE classify_encrypted_dek <> '' OR translate_encrypted_dek <> ''
+		ORDER BY user_id ASC`)
+	if err != nil {
+		return 0, fmt.Errorf("repository: list ai DEKs: %w", err)
+	}
+	var pending []aiDEKRow
+	for rows.Next() {
+		var item aiDEKRow
+		if err := rows.Scan(&item.userID, &item.classifyDEK, &item.translateDEK); err != nil {
+			rows.Close()
+			return 0, fmt.Errorf("repository: scan ai DEK: %w", err)
+		}
+		pending = append(pending, item)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, fmt.Errorf("repository: list ai DEKs: %w", err)
+	}
+	rows.Close()
+
+	now, count := nowMillis(), 0
+	for _, item := range pending {
+		newClassify, newTranslate := item.classifyDEK, item.translateDEK
+		if item.classifyDEK != "" {
+			if newClassify, err = crypto.RewrapDEK(oldKEK, newKEK, item.classifyDEK); err != nil {
+				return 0, fmt.Errorf("repository: rotate classify DEK of %s: %w", item.userID, err)
+			}
+			if err = verifySealed(newKEK, newClassify, nil); err != nil {
+				return 0, fmt.Errorf("repository: verify classify DEK of %s: %w", item.userID, err)
+			}
+			count++
+		}
+		if item.translateDEK != "" {
+			if newTranslate, err = crypto.RewrapDEK(oldKEK, newKEK, item.translateDEK); err != nil {
+				return 0, fmt.Errorf("repository: rotate translate DEK of %s: %w", item.userID, err)
+			}
+			if err = verifySealed(newKEK, newTranslate, nil); err != nil {
+				return 0, fmt.Errorf("repository: verify translate DEK of %s: %w", item.userID, err)
+			}
+			count++
+		}
+		res, err := tx.ExecContext(ctx, `
+			UPDATE ai_settings SET classify_encrypted_dek = ?, translate_encrypted_dek = ?,
+				key_version = key_version + 1, updated_at = ?
+			WHERE user_id = ? AND classify_encrypted_dek = ? AND translate_encrypted_dek = ?`,
+			newClassify, newTranslate, now, item.userID, item.classifyDEK, item.translateDEK)
+		if err != nil {
+			return 0, fmt.Errorf("repository: store rotated ai DEKs: %w", err)
+		}
+		if err := requireOneRow(res, "ai_settings", item.userID); err != nil {
+			return 0, err
+		}
+	}
+	return count, nil
 }
 
 // resealWithNewKEK decrypts encoded with oldKEK, encrypts it with newKEK and
