@@ -24,6 +24,7 @@ export interface ListMessagesParams {
   accountId?: string;
   folderRole?: string;
   folderId?: string;
+  category?: 'important' | 'promo' | 'billing' | 'otp';
   unreadOnly?: boolean;
   q?: string;
   remote?: boolean;
@@ -58,6 +59,7 @@ export function listMessagesPath(params: ListMessagesParams = {}): string {
   if (folderRole) query.set('folder_role', folderRole);
   const folderId = params.folderId?.trim();
   if (folderId) query.set('folder_id', folderId);
+  if (params.category) query.set('category', params.category);
   if (params.unreadOnly) query.set('unread_only', 'true');
   const q = params.q?.trim();
   if (q) query.set('q', q);
