@@ -161,7 +161,13 @@
       "viewDrafts": "草稿箱",
       "viewArchive": "归档",
       "viewJunk": "垃圾邮件",
-      "viewTrash": "废纸篓"
+      "viewTrash": "废纸篓",
+      "dragHandle": "拖动排序：{{name}}",
+      "dragStart": "已拿起 {{name}}，按上下方向键移动位置",
+      "dragOver": "{{name}} 已移动到第 {{position}} 位",
+      "dragEnd": "{{name}} 已放到第 {{position}} 位",
+      "dragCancel": "已取消 {{name}} 的拖动排序",
+      "orderSaveFailed": "顺序没保存上，稍后再试"
     },
     "folderTabs": {
       "more": "更多",
