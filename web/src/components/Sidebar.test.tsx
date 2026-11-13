@@ -97,7 +97,7 @@ describe('Sidebar', () => {
     fireEvent.click(refreshBtn)
 
     await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toContain('同步完成')
+      expect(screen.getByText('同步完成')).toBeTruthy()
     })
     expect(screen.queryByText(/the mailbox is up to date/i)).toBeNull()
   })
@@ -239,5 +239,61 @@ describe('Sidebar', () => {
     expect(importantBtn.getAttribute('aria-pressed')).toBe('false')
     expect(promoBtn.getAttribute('aria-pressed')).toBe('false')
     expect(billingBtn.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('按保存的 sidebar_order 顺序渲染聚合视图与我的邮箱', async () => {
+    const getPreferences = vi.fn().mockResolvedValue({
+      locale: 'zh-CN',
+      sidebar_order: {
+        aggregate: ['sent', 'inbox'],
+        accounts: ['acc-2', 'acc-1'],
+      },
+    })
+    renderSidebar({ getPreferences })
+
+    await waitFor(() => {
+      const aggSection = document.getElementById('sidebar-section-aggregate')!
+      const aggButtons = Array.from(aggSection.querySelectorAll('button[aria-pressed]')).map((b) => b.textContent?.trim())
+      expect(aggButtons.slice(0, 2)).toEqual(['已发送', '所有收件箱'])
+    })
+  })
+
+  it('键盘拖动后调用 updatePreferences 保存新顺序', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    Element.prototype.scrollBy = vi.fn()
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const row = this.classList?.contains('group/sortable') ? this : this.closest?.('.group\\/sortable')
+      const parent = row?.parentElement
+      const idx = row && parent ? Array.from(parent.children).indexOf(row) : 0
+      const top = Math.max(0, idx) * 32
+      return { top, bottom: top + 32, left: 0, right: 200, width: 200, height: 32, x: 0, y: top, toJSON: () => ({}) } as DOMRect
+    })
+    const getPreferences = vi.fn().mockResolvedValue({
+      locale: 'zh-CN',
+      sidebar_order: { aggregate: ['inbox', 'starred', 'sent', 'drafts', 'archive', 'junk', 'trash', 'codes'], accounts: ['acc-1'] },
+    })
+    const updatePreferences = vi.fn().mockResolvedValue({
+      locale: 'zh-CN',
+      sidebar_order: { aggregate: ['starred', 'inbox', 'sent', 'drafts', 'archive', 'junk', 'trash', 'codes'], accounts: ['acc-1'] },
+    })
+    renderSidebar({ getPreferences, updatePreferences })
+
+    await waitFor(() => expect(getPreferences).toHaveBeenCalled())
+    const handle = screen.getByRole('button', { name: '拖动排序：所有收件箱' })
+    handle.focus()
+    fireEvent.keyDown(handle, { key: ' ', code: 'Space' })
+    await new Promise((r) => setTimeout(r, 20))
+    fireEvent.keyDown(document, { key: 'ArrowDown', code: 'ArrowDown' })
+    await new Promise((r) => setTimeout(r, 20))
+    fireEvent.keyDown(document, { key: ' ', code: 'Space' })
+
+    await waitFor(() => {
+      expect(updatePreferences).toHaveBeenCalledWith({
+        sidebar_order: expect.objectContaining({
+          aggregate: ['starred', 'inbox', 'sent', 'drafts', 'archive', 'junk', 'trash', 'codes'],
+        }),
+      })
+    })
+    rectSpy.mockRestore()
   })
 })

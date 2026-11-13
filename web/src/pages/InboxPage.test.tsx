@@ -158,7 +158,7 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     const client = fakeClient()
     renderPage(client)
 
-    fireEvent.click(await screen.findByRole('button', { name: /星标邮件/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '星标邮件' }))
 
     await waitFor(() => expect(lastParams(client)).toMatchObject({
       accountId: 'all', folderRole: 'starred',
