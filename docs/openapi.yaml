@@ -860,6 +860,115 @@ paths:
         '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/profiles:
+    get:
+      tags: [ai]
+      operationId: listAIProfiles
+      summary: 列出一组（分类/翻译）已保存的 AI 配置与当前使用的那条（从不返回 key，只给 key_hint）
+      description: 旧配置没有 key 末四位时，首次读取会解密一次补存。仅人类会话。
+      parameters:
+        - {name: group, in: query, required: true, schema: {type: string, enum: [classify, translate]}}
+      responses:
+        '200': {description: 配置列表（按创建时间升序）, content: {application/json: {schema: {$ref: '#/components/schemas/AIProfileListEnvelope'}}}}
+        '400': {description: group 取值不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [ai]
+      operationId: createAIProfile
+      summary: 新增一条 AI 配置（永远是新的一条，不覆盖旧条）；activate=true 时设为当前使用
+      description: |
+        校验规则同 PUT /api/v1/ai/settings 的组字段：provider 在注册表、翻译组只许聊天模型、base_url 只许 http/https、
+        聊天模型 model 必填、非 key_optional 的供应商必须给 api_key；name 省略或空时用 preset，再没有用 provider；
+        每组最多 20 条。不合法返回 400 INVALID_AI_SETTINGS。审计 ai.profile_created（不记 key）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateAIProfileRequest'}}}}
+      responses:
+        '201': {description: 新建的配置, content: {application/json: {schema: {$ref: '#/components/schemas/AIProfileEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或配置不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/profiles/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    patch:
+      tags: [ai]
+      operationId: updateAIProfile
+      summary: 编辑一条配置；省略的字段不改，给了 api_key 才换 key；是当前使用的同步到 AI 设置
+      description: 换了 provider 又不给 api_key 时，非 key_optional 的供应商返回 400 INVALID_AI_SETTINGS，key_optional 的清掉旧 key（key 不会发给别的供应商）。审计 ai.profile_updated（只记 key_changed）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateAIProfileRequest'}}}}
+      responses:
+        '200': {description: 编辑后的配置, content: {application/json: {schema: {$ref: '#/components/schemas/AIProfileEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或配置不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 配置不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [ai]
+      operationId: deleteAIProfile
+      summary: 删除一条配置；删的是当前使用的，该组变为未配置（分类组同时关闭自动分类）
+      description: 审计 ai.profile_deleted。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '204': {description: 已删除}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 配置不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/profiles/{id}/activate:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [ai]
+      operationId: activateAIProfile
+      summary: 把一条配置设为该组当前使用（复制进 AI 设置），返回该组列表
+      description: 审计 ai.profile_activated。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 该组配置列表, content: {application/json: {schema: {$ref: '#/components/schemas/AIProfileListEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 配置不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/profiles/{id}/test:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [ai]
+      operationId: testAIProfile
+      summary: 用这条配置跑一次固定测试样例，结果写进 last_test（不计入每日用量）
+      description: 上游失败时仍返回 200，ok=false，message 为中文可读原因（不含上游原文）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '200': {description: 测试结果, content: {application/json: {schema: {$ref: '#/components/schemas/AIProfileTestResultEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 配置不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 已保存的 key 无法解开（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/models:
+    post:
+      tags: [ai]
+      operationId: listAIModels
+      summary: 向 AI 服务拉取可用模型列表（去重排序，最多 500 条）
+      description: |
+        给 profile_id 时用该配置存的地址与 key（provider 省略或相同才沿用已存的 key）；否则按 provider、base_url、api_key 拉取。
+        openai 兼容与 anthropic 读 GET <base_url>/models 的 data[].id；gemini 只留支持 generateContent 的模型，key 只放请求头；
+        jev 固定 ["jev-latest"]；bivia 返回空列表。上游失败 502 AI_UPSTREAM_ERROR（中文可读原因）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AIModelListRequest'}}}}
+      responses:
+        '200': {description: 模型列表, content: {application/json: {schema: {$ref: '#/components/schemas/AIModelListEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或 provider/base_url 不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: profile_id 对应的配置不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 已保存的 key 无法解开（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {description: AI 服务调用失败（AI_UPSTREAM_ERROR），message 为中文可读原因, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/messages/{id}/translate:
     post:
       tags: [ai]
@@ -1500,6 +1609,90 @@ components:
         started_at: {type: integer, format: int64}
         updated_at: {type: integer, format: int64}
     AIReclassifyJobEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIReclassifyJob'}, error: {type: "null"}}}
+    AIProfileLastTest:
+      type: object
+      additionalProperties: false
+      required: [ok, at, message]
+      properties:
+        ok: {type: boolean}
+        at: {type: integer, format: int64, description: 测试时间（毫秒时间戳）}
+        message: {type: string, description: 「连接成功（N 毫秒）」或中文失败原因，不含上游原文}
+    AIProfile:
+      type: object
+      additionalProperties: false
+      required: [id, name, provider, preset, base_url, model, key_hint, last_test, created_at, updated_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        provider: {type: string, description: 供应商注册名}
+        preset: {type: string}
+        base_url: {type: string, description: 空表示该供应商默认地址}
+        model: {type: string}
+        key_hint: {type: string, description: '"…" + key 末 4 位（key 短于 8 位时只有 "…"）；没有 key 为空串。从不返回 key 本身'}
+        last_test:
+          oneOf:
+            - {$ref: '#/components/schemas/AIProfileLastTest'}
+            - {type: "null"}
+          description: 没测过为 null
+        created_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+    AIProfileEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIProfile'}, error: {type: "null"}}}
+    AIProfileList:
+      type: object
+      additionalProperties: false
+      required: [group, active_id, profiles]
+      properties:
+        group: {type: string, enum: [classify, translate]}
+        active_id: {type: string, description: 当前使用的配置 id；该组未配置时为空串}
+        profiles: {type: array, items: {$ref: '#/components/schemas/AIProfile'}}
+    AIProfileListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIProfileList'}, error: {type: "null"}}}
+    CreateAIProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [group, provider]
+      properties:
+        group: {type: string, enum: [classify, translate]}
+        name: {type: string, maxLength: 64, description: 省略或空用 preset，再没有用 provider}
+        provider: {type: string, description: 供应商注册名，翻译组只许 kind=chat}
+        preset: {type: string, maxLength: 64}
+        base_url: {type: string, description: 空串表示用默认地址；非空时只许 http/https}
+        model: {type: string, maxLength: 128, description: 聊天模型必填}
+        api_key: {type: string, maxLength: 512, writeOnly: true, description: 非 key_optional 的供应商必填}
+        activate: {type: boolean, description: true 时保存后设为当前使用}
+    UpdateAIProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, maxLength: 64, description: 空串改回默认名}
+        provider: {type: string}
+        preset: {type: string, maxLength: 64}
+        base_url: {type: string}
+        model: {type: string, maxLength: 128}
+        api_key: {type: string, maxLength: 512, writeOnly: true, description: 省略或空串不换 key}
+    AIProfileTestResult:
+      type: object
+      additionalProperties: false
+      required: [ok, latency_ms, message]
+      properties:
+        ok: {type: boolean}
+        latency_ms: {type: integer, minimum: 0}
+        message: {type: string}
+    AIProfileTestResultEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIProfileTestResult'}, error: {type: "null"}}}
+    AIModelListRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        profile_id: {type: string, description: 用这条配置存的地址与 key}
+        provider: {type: string, description: 不给 profile_id 时必填}
+        base_url: {type: string}
+        api_key: {type: string, maxLength: 512, writeOnly: true}
+    AIModelList:
+      type: object
+      additionalProperties: false
+      required: [models]
+      properties:
+        models: {type: array, maxItems: 500, items: {type: string}}
+    AIModelListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIModelList'}, error: {type: "null"}}}
     TranslateMessageRequest:
       type: object
       additionalProperties: false

@@ -75,6 +75,7 @@ func (h *AIHandler) RegisterProtected(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/ai/reclassify", protect(h.StartReclassify))
 	mux.Handle("GET /api/v1/ai/reclassify", protect(h.GetReclassify))
 	mux.Handle("DELETE /api/v1/ai/reclassify", protect(h.StopReclassify))
+	h.registerProfiles(mux, protect)
 }
 
 type aiGroupView struct {
@@ -130,6 +131,7 @@ func (h *AIHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) *apiE
 	if err != nil {
 		return aiInternal()
 	}
+	old := *s
 	classifyChanged, apiErr := h.applyGroup(aiGroupClassify, &s.Classify, req.Classify, s.KeyVersion)
 	if apiErr != nil {
 		return apiErr
@@ -149,6 +151,9 @@ func (h *AIHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) *apiE
 			return aiInvalid("classify_enabled：先配置并保存「分类」组才能开启自动分类")
 		}
 		s.ClassifyEnabled = *req.ClassifyEnabled
+	}
+	if apiErr := h.syncSettingsProfiles(r.Context(), userID, old, s, req); apiErr != nil {
+		return apiErr
 	}
 	if err := h.Repo.UpsertAISettings(r.Context(), userID, s); err != nil {
 		return aiInternal()
