@@ -23,6 +23,7 @@ var coreTables = []string{
 	"agent_tokens",
 	"outbound_approvals",
 	"audit_logs",
+	"compose_uploads",
 }
 
 var coreIndexes = []string{
@@ -41,6 +42,7 @@ var coreIndexes = []string{
 	"idx_agent_tokens_user",
 	"idx_outbound_approvals_user_status",
 	"idx_audit_logs_user_time",
+	"idx_compose_uploads_user",
 }
 
 // openTestDB creates an isolated on-disk database and applies the schema.
@@ -153,8 +155,8 @@ func TestMigrateCreatesAllTablesAndIndexes(t *testing.T) {
 			t.Errorf("index %q missing", name)
 		}
 	}
-	if got := appliedCount(t, d); got != 6 {
-		t.Fatalf("applied migrations = %d, want 6", got)
+	if got := appliedCount(t, d); got != 7 {
+		t.Fatalf("applied migrations = %d, want 7", got)
 	}
 }
 
@@ -175,8 +177,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		t.Fatalf("third Migrate: %v", err)
 	}
 
-	if got := appliedCount(t, d); got != 6 {
-		t.Fatalf("applied migrations = %d, want 6", got)
+	if got := appliedCount(t, d); got != 7 {
+		t.Fatalf("applied migrations = %d, want 7", got)
 	}
 	var after int
 	if err := d.SQLDB().QueryRowContext(ctx,
@@ -204,8 +206,8 @@ func TestMigrateRollsBackFailedMigration(t *testing.T) {
 	if schemaExists(t, d, "table", "half_built") {
 		t.Fatal("half_built table survived a failed migration transaction")
 	}
-	if got := appliedCount(t, d); got != 6 {
-		t.Fatalf("applied migrations = %d, want only the 001..006 rows", got)
+	if got := appliedCount(t, d); got != 7 {
+		t.Fatalf("applied migrations = %d, want only the 001..006 and 009 rows", got)
 	}
 }
 
