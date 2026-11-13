@@ -16,6 +16,10 @@ export type TranslateMessageRequest = S['TranslateMessageRequest'];
 export type TranslateMessagePayload = S['TranslateMessagePayload'];
 export type VerificationCode = S['VerificationCode'];
 export type VerificationCodeList = S['VerificationCodeList'];
+export type AIReclassifyEstimate = S['AIReclassifyEstimate'];
+export type AIReclassifyJob = S['AIReclassifyJob'];
+export type StartAIReclassifyRequest = S['StartAIReclassifyRequest'];
+export type AIReclassifyRange = StartAIReclassifyRequest['range'];
 export type AIGroupName = TestAISettingsRequest['group'];
 export type TranslateTargetLocale = TranslateMessageRequest['target_locale'];
 
@@ -36,6 +40,7 @@ export interface AITransport {
 const AI_PROVIDERS_PATH = '/api/v1/ai/providers';
 const AI_SETTINGS_PATH = '/api/v1/ai/settings';
 const AI_SETTINGS_TEST_PATH = '/api/v1/ai/settings/test';
+const AI_RECLASSIFY_PATH = '/api/v1/ai/reclassify';
 const VERIFICATION_CODES_PATH = '/api/v1/verification-codes';
 
 function definedFields<T extends object>(input: T): T {
@@ -108,4 +113,30 @@ export function listVerificationCodes(
   const serialized = query.toString();
   const path = serialized ? `${VERIFICATION_CODES_PATH}?${serialized}` : VERIFICATION_CODES_PATH;
   return core.get<VerificationCodeList>(path);
+}
+
+/** Estimates message count and days needed for AI reclassification (`GET /api/v1/ai/reclassify/estimate`). */
+export function estimateAIReclassify(
+  core: AITransport,
+  range: AIReclassifyRange,
+): Promise<AIReclassifyEstimate> {
+  return core.get<AIReclassifyEstimate>(`${AI_RECLASSIFY_PATH}/estimate?range=${encodeURIComponent(range)}`);
+}
+
+/** Starts a background AI reclassification job (`POST /api/v1/ai/reclassify`). */
+export function startAIReclassify(
+  core: AITransport,
+  range: AIReclassifyRange,
+): Promise<AIReclassifyJob> {
+  return core.post<AIReclassifyJob>(AI_RECLASSIFY_PATH, { range });
+}
+
+/** Gets the current or last AI reclassification job (`GET /api/v1/ai/reclassify`). */
+export function getAIReclassify(core: AITransport): Promise<AIReclassifyJob> {
+  return core.get<AIReclassifyJob>(AI_RECLASSIFY_PATH);
+}
+
+/** Stops the active AI reclassification job (`DELETE /api/v1/ai/reclassify`). */
+export function stopAIReclassify(core: AITransport): Promise<void> {
+  return core.delete<void>(AI_RECLASSIFY_PATH);
 }

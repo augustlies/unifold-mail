@@ -71,6 +71,10 @@ func (h *AIHandler) RegisterProtected(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/v1/ai/settings", protect(h.DeleteSettings))
 	mux.Handle("POST /api/v1/ai/settings/test", protect(h.TestSettings))
 	mux.Handle("POST /api/v1/messages/{id}/translate", protect(h.TranslateMessage))
+	mux.Handle("GET /api/v1/ai/reclassify/estimate", protect(h.EstimateReclassify))
+	mux.Handle("POST /api/v1/ai/reclassify", protect(h.StartReclassify))
+	mux.Handle("GET /api/v1/ai/reclassify", protect(h.GetReclassify))
+	mux.Handle("DELETE /api/v1/ai/reclassify", protect(h.StopReclassify))
 }
 
 type aiGroupView struct {

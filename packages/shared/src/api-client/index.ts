@@ -34,11 +34,16 @@ import {
   type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2ProviderList,
 } from './oauth2';
 import {
-  deleteAISettings as dropAISettings, getAISettings as fetchAISettings, listAIProviders as fetchAIProviders,
-  listVerificationCodes as fetchVerificationCodes, testAISettings as postTestAISettings,
-  translateMessage as postTranslateMessage, updateAISettings as putAISettings, type AIGroupName,
-  type AIProviderList, type AISettings, type AITestResult, type ListVerificationCodesParams, type TestAISettingsRequest,
-  type TranslateMessagePayload, type TranslateMessageRequest, type TranslateTargetLocale, type UpdateAISettingsRequest, type VerificationCodeList,
+  deleteAISettings as dropAISettings, estimateAIReclassify as fetchAIReclassifyEstimate,
+  getAIReclassify as fetchAIReclassify, getAISettings as fetchAISettings,
+  listAIProviders as fetchAIProviders, listVerificationCodes as fetchVerificationCodes,
+  startAIReclassify as postAIReclassify, stopAIReclassify as dropAIReclassify,
+  testAISettings as postTestAISettings, translateMessage as postTranslateMessage,
+  updateAISettings as putAISettings, type AIGroupName, type AIProviderList,
+  type AIReclassifyEstimate, type AIReclassifyJob, type AIReclassifyRange,
+  type AISettings, type AITestResult, type ListVerificationCodesParams,
+  type TestAISettingsRequest, type TranslateMessagePayload, type TranslateMessageRequest,
+  type TranslateTargetLocale, type UpdateAISettingsRequest, type VerificationCodeList,
 } from './ai';
 import type { components } from '../types/openapi';
 import {
@@ -305,6 +310,10 @@ export class UnifoldClient extends UnifoldTransport {
   testAISettings(input: TestAISettingsRequest): Promise<AITestResult> { return postTestAISettings(this, input); }
   translateMessage(id: string, targetLocale: TranslateTargetLocale | TranslateMessageRequest): Promise<TranslateMessagePayload> { return postTranslateMessage(this, id, targetLocale); }
   listVerificationCodes(params: ListVerificationCodesParams = {}): Promise<VerificationCodeList> { return fetchVerificationCodes(this, params); }
+  estimateAIReclassify(range: AIReclassifyRange): Promise<AIReclassifyEstimate> { return fetchAIReclassifyEstimate(this, range); }
+  startAIReclassify(range: AIReclassifyRange): Promise<AIReclassifyJob> { return postAIReclassify(this, range); }
+  getAIReclassify(): Promise<AIReclassifyJob> { return fetchAIReclassify(this); }
+  stopAIReclassify(): Promise<void> { return dropAIReclassify(this); }
 
   // The transport surface the helpers in mail.ts, m3-actions.ts, agent.ts, system.ts and ai.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
