@@ -1,6 +1,6 @@
 import type { Account, UnifoldClient, VerificationCode } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
-import { Check, Copy, ExternalLink, KeyRound } from 'lucide-react'
+import { Check, Copy, KeyRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
@@ -43,7 +43,7 @@ function CodeCard({
   now: number
   onOpenThread: (threadId: string) => void
 }) {
-  const [copied, setCopied] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const codeRef = useRef<HTMLSpanElement>(null)
   const timerRef = useRef<number | null>(null)
 
@@ -54,51 +54,79 @@ function CodeCard({
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(item.code)
-      setCopied(true)
+      setCopyStatus('copied')
       if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-      timerRef.current = window.setTimeout(() => setCopied(false), 2000)
+      timerRef.current = window.setTimeout(() => setCopyStatus('idle'), 2000)
     } catch {
       selectElementText(codeRef.current)
+      setCopyStatus('failed')
     }
   }
 
   const sender = item.from_name || item.from_address || t('mail.list.unknownSender')
   const iconEmail = item.from_address || ''
+  const copyAriaLabel = t('mail.codes.copyCode', { code: item.code })
 
   return (
     <Card className={cn('w-full transition-colors', highlight && 'border-accent/40 bg-accent-soft')}>
       <CardContent className="flex flex-col gap-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <span
-              ref={codeRef}
-              className="select-all font-mono text-3xl font-bold tracking-widest tabular-nums text-foreground"
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-label={copyAriaLabel}
+              onClick={() => void handleCopy()}
+              className="rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {item.code}
-            </span>
+              <span
+                ref={codeRef}
+                className="select-all font-mono text-3xl font-bold tracking-widest tabular-nums text-foreground"
+              >
+                {item.code}
+              </span>
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+              aria-label={copyAriaLabel}
+              onClick={() => void handleCopy()}
+            >
+              {copyStatus === 'copied' ? (
+                <Check aria-hidden="true" className="h-4 w-4 text-foreground" strokeWidth={1.75} />
+              ) : (
+                <Copy aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              )}
+            </Button>
+            {copyStatus === 'copied' ? (
+              <span role="status" className="text-xs font-medium text-foreground">
+                {t('mail.codes.copied')}
+              </span>
+            ) : null}
+            {copyStatus === 'failed' ? (
+              <span role="status" className="text-xs font-medium text-destructive">
+                {t('mail.codes.copyFailed')}
+              </span>
+            ) : null}
             {item.source === 'ai' ? (
               <Badge variant="secondary" className="shrink-0">
                 {t('mail.codes.viaAi')}
               </Badge>
             ) : null}
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()}>
-            {copied ? (
-              <>
-                <Check aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                <span>{t('mail.codes.copied')}</span>
-              </>
-            ) : (
-              <>
-                <Copy aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-                <span>{t('mail.codes.copy')}</span>
-              </>
-            )}
-          </Button>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {relativeTime(item.received_at, now)}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <div className="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          aria-label={t('mail.codes.openSource')}
+          onClick={() => onOpenThread(item.thread_id)}
+          className="group flex w-full flex-col gap-1.5 rounded-md text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <ProviderIcon email={iconEmail} size={24} />
             <span className="truncate font-medium text-foreground">
               {t('mail.codes.from', { name: sender })}
@@ -110,24 +138,10 @@ function CodeCard({
               <span className="truncate font-mono text-muted-foreground">→ {recipientEmail}</span>
             ) : null}
           </div>
-          <span className="shrink-0 tabular-nums">{relativeTime(item.received_at, now)}</span>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 truncate text-sm text-foreground">
+          <p className="min-w-0 truncate text-sm text-foreground">
             {item.subject || t('mail.list.noSubject')}
           </p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            onClick={() => onOpenThread(item.thread_id)}
-          >
-            <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-            <span>{t('mail.codes.openMail')}</span>
-          </Button>
-        </div>
+        </button>
       </CardContent>
     </Card>
   )
