@@ -9,17 +9,15 @@ import type {
 import type { InfiniteData } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MailOpen } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
 import { MessageList } from '../components/MessageList'
 import { MobileMailNav, useIsDesktop } from '../components/MobileMailNav'
 import { SearchBar } from '../components/SearchBar'
-import { MAIL_SIDEBAR_SLOT_ID, Sidebar, type MailSelection } from '../components/Sidebar'
+import type { MailSelection } from '../components/Sidebar'
 import { ThreadReader } from '../components/ThreadReader'
-import { Skeleton } from '../components/ui/skeleton'
-import { cn } from '../lib/utils'
+import { useMailSelection } from '../hooks/useMailSelection'
 import {
   applyBatchActionToCache,
   restoreBatchCache,
@@ -38,17 +36,6 @@ interface BatchVariables {
   targetFolderId?: string
 }
 
-const DEFAULT_SELECTION: MailSelection = { accountId: 'all', folderRole: 'inbox', folderId: '' }
-
-/** 找应用外壳侧栏里的邮箱导航挂载点；找不到（如单独渲染本页）时本页自带 288px 侧栏列。 */
-function useSidebarSlot(): HTMLElement | null {
-  const [slot, setSlot] = useState<HTMLElement | null>(null)
-  useLayoutEffect(() => {
-    setSlot(document.getElementById(MAIL_SIDEBAR_SLOT_ID))
-  }, [])
-  return slot
-}
-
 /** 右侧阅读面板：选中会话时接入 ThreadReader，否则按 DESIGN.md 空状态提示选择邮件。 */
 function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: string | null }) {
   if (threadId) return <ThreadReader client={client} threadId={threadId} />
@@ -61,24 +48,10 @@ function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: st
   )
 }
 
-/** 邮箱列表加载中：与侧栏邮箱行同高（44px）的 Skeleton。 */
-function SidebarSkeleton() {
-  return (
-    <div aria-hidden="true" className="space-y-1 px-2 py-1">
-      {[0, 1].map((key) => (
-        <div key={key} className="flex h-11 items-center gap-2.5">
-          <Skeleton className="h-7 w-7 rounded-full" />
-          <Skeleton className="h-3.5 flex-1" />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/** 统一收件箱：左侧导航 + 顶部搜索 + 乐观更新整理操作栏 + 去重会话列表 + 详情插槽。 */
+/** 统一收件箱：顶部搜索 + 乐观更新整理操作栏 + 去重会话列表 + 详情插槽。 */
 export function InboxPage({ client }: InboxPageProps) {
   const queryClient = useQueryClient()
-  const [selection, setSelection] = useState<MailSelection>(DEFAULT_SELECTION)
+  const [selection, setSelection] = useMailSelection()
   const [searchQuery, setSearchQuery] = useState('')
   const [remoteSearch, setRemoteSearch] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
@@ -115,7 +88,6 @@ export function InboxPage({ client }: InboxPageProps) {
   })
 
   const list = accounts.data?.accounts ?? []
-  const sidebarSlot = useSidebarSlot()
   const isDesktop = useIsDesktop()
 
   const messagePages = queryClient.getQueryData<InfiniteData<MessageListPage>>([
@@ -206,11 +178,19 @@ export function InboxPage({ client }: InboxPageProps) {
     [activeMessage, batchMutation, selectedIds],
   )
 
-  function select(next: MailSelection) {
-    setSelection(next)
+  const isFirstSelection = useRef(true)
+  useEffect(() => {
+    if (isFirstSelection.current) {
+      isFirstSelection.current = false
+      return
+    }
     setActiveThreadId(null)
     setSelectedIds([])
     setActionError(null)
+  }, [selection])
+
+  function select(next: MailSelection) {
+    setSelection(next)
   }
 
   const listControls = (
@@ -260,24 +240,8 @@ export function InboxPage({ client }: InboxPageProps) {
     )
   }
 
-  const sidebar = (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {accounts.isError ? (
-        <p role="alert" className="px-2 py-1 text-xs text-destructive">
-          {t('mail.inbox.accountsLoadFailed')}
-        </p>
-      ) : null}
-      {accounts.isLoading ? <SidebarSkeleton /> : null}
-      <Sidebar client={client} accounts={list} selection={selection} onSelect={select} />
-    </div>
-  )
-
   return (
-    <div className={cn('grid min-h-0 bg-background lg:h-full',
-      sidebarSlot ? 'lg:grid-cols-[400px_minmax(0,1fr)]' : 'lg:grid-cols-[288px_400px_minmax(0,1fr)]')}>
-      {sidebarSlot ? createPortal(sidebar, sidebarSlot) : (
-        <div className="flex min-h-0 flex-col bg-sidebar px-3 py-4">{sidebar}</div>
-      )}
+    <div className="grid min-h-0 bg-background lg:h-full lg:grid-cols-[400px_minmax(0,1fr)]">
 
       <div className="flex min-h-0 min-w-0 flex-col border-l border-border bg-card">
         <div className="flex h-[52px] shrink-0 items-center px-4">

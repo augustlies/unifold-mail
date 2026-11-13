@@ -6,6 +6,7 @@ import type {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MailNavPanel } from '../components/MailNavPanel'
 import { InboxPage } from './InboxPage'
 import { relativeTime } from '../components/MessageList'
 
@@ -91,6 +92,7 @@ function renderPage(client: FakeClient) {
   })
   render(
     <QueryClientProvider client={queryClient}>
+      <MailNavPanel client={client as unknown as UnifoldClient} highlight />
       <InboxPage client={client as unknown as UnifoldClient} />
     </QueryClientProvider>,
   )

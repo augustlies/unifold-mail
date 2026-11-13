@@ -6,6 +6,7 @@ import type {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MailNavPanel } from './MailNavPanel'
 import { InboxPage } from '../pages/InboxPage'
 import { DESKTOP_MEDIA_QUERY } from './MobileMailNav'
 
@@ -184,7 +185,7 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
     // 第 3 次点返回：从文件夹页回到邮箱列表页
     fireEvent.click(screen.getByRole('button', { name: '返回' }))
     expect(await screen.findByRole('heading', { level: 1, name: '邮箱' })).toBeTruthy()
-    expect(window.location.search).toBe('')
+    expect(window.location.search).not.toContain('m=')
   })
 
   it('触发浏览器 popstate 同样逐级返回上一页', async () => {
@@ -209,7 +210,14 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
 
   it('桌面宽度下仍渲染原侧栏（Sidebar 存在、MobileMailNav 不存在）', async () => {
     mockViewport(true)
-    renderInbox()
+    const client = fakeClient()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MailNavPanel client={client as unknown as UnifoldClient} highlight />
+        <InboxPage client={client as unknown as UnifoldClient} />
+      </QueryClientProvider>,
+    )
 
     expect(await screen.findByRole('navigation', { name: '邮箱导航' })).toBeTruthy()
     expect(screen.queryByTestId('mobile-mail-nav')).toBeNull()

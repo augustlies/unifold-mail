@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, useAuthStore } from './auth'
 import { setLocalePreference } from './appI18n'
 import { AppShell, initialViewFromUrl, pushViewUrl, UserMenu } from './App'
+import { Input } from './components/ui/input'
 
 vi.mock('./pages/InboxPage', () => ({
   InboxPage: () => <div data-testid="inbox-page">InboxPage</div>,
@@ -194,5 +195,15 @@ describe('AppShell 响应式布局与导航集成测试 (M6-F19)', () => {
       expect(window.location.search).toBe('?view=security')
     })
     expect(container.querySelectorAll('#language-switcher')).toHaveLength(1)
+    // 设置页左栏仍常驻邮箱导航（「聚合视图」「我的邮箱」）
+    expect(aside?.textContent).toContain('聚合视图')
+    expect(aside?.textContent).toContain('我的邮箱')
+  })
+
+  it('Input 默认带 border-faint/60 与 bg-card 类，保证浅色背景下边框清晰', () => {
+    render(<Input aria-label="测试输入框" />)
+    const input = screen.getByLabelText('测试输入框')
+    expect(input.className).toContain('border-faint/60')
+    expect(input.className).toContain('bg-card')
   })
 })
