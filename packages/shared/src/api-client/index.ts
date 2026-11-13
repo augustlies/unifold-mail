@@ -34,16 +34,23 @@ import {
   type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2ProviderList,
 } from './oauth2';
 import {
-  deleteAISettings as dropAISettings, estimateAIReclassify as fetchAIReclassifyEstimate,
-  getAIReclassify as fetchAIReclassify, getAISettings as fetchAISettings,
-  listAIProviders as fetchAIProviders, listVerificationCodes as fetchVerificationCodes,
-  startAIReclassify as postAIReclassify, stopAIReclassify as dropAIReclassify,
+  activateAIProfile as postActivateAIProfile, createAIProfile as postCreateAIProfile,
+  deleteAIProfile as dropAIProfile, deleteAISettings as dropAISettings,
+  estimateAIReclassify as fetchAIReclassifyEstimate, getAIReclassify as fetchAIReclassify,
+  getAISettings as fetchAISettings, listAIModels as postListAIModels,
+  listAIProfiles as fetchAIProfiles, listAIProviders as fetchAIProviders,
+  listVerificationCodes as fetchVerificationCodes, startAIReclassify as postAIReclassify,
+  stopAIReclassify as dropAIReclassify, testAIProfile as postTestAIProfile,
   testAISettings as postTestAISettings, translateMessage as postTranslateMessage,
-  updateAISettings as putAISettings, type AIGroupName, type AIProviderList,
-  type AIReclassifyEstimate, type AIReclassifyJob, type AIReclassifyRange,
-  type AISettings, type AITestResult, type ListVerificationCodesParams,
+  updateAIProfile as patchAIProfile, updateAISettings as putAISettings,
+  type AIGroupName, type AIModelList, type AIModelListRequest, type AIProfile,
+  type AIProfileList, type AIProfileTestResult,
+  type AIProviderList, type AIReclassifyEstimate, type AIReclassifyJob,
+  type AIReclassifyRange, type AISettings, type AITestResult,
+  type CreateAIProfileRequest, type ListVerificationCodesParams,
   type TestAISettingsRequest, type TranslateMessagePayload, type TranslateMessageRequest,
-  type TranslateTargetLocale, type UpdateAISettingsRequest, type VerificationCodeList,
+  type TranslateTargetLocale, type UpdateAIProfileRequest, type UpdateAISettingsRequest,
+  type VerificationCodeList,
 } from './ai';
 import type { components } from '../types/openapi';
 import {
@@ -314,6 +321,13 @@ export class UnifoldClient extends UnifoldTransport {
   startAIReclassify(range: AIReclassifyRange): Promise<AIReclassifyJob> { return postAIReclassify(this, range); }
   getAIReclassify(): Promise<AIReclassifyJob> { return fetchAIReclassify(this); }
   stopAIReclassify(): Promise<void> { return dropAIReclassify(this); }
+  listAIProfiles(group: AIGroupName): Promise<AIProfileList> { return fetchAIProfiles(this, group); }
+  createAIProfile(input: CreateAIProfileRequest): Promise<AIProfile> { return postCreateAIProfile(this, input); }
+  updateAIProfile(id: string, input: UpdateAIProfileRequest): Promise<AIProfile> { return patchAIProfile(this, id, input); }
+  deleteAIProfile(id: string): Promise<void> { return dropAIProfile(this, id); }
+  activateAIProfile(id: string): Promise<AIProfileList> { return postActivateAIProfile(this, id); }
+  testAIProfile(id: string): Promise<AIProfileTestResult> { return postTestAIProfile(this, id); }
+  listAIModels(input: AIModelListRequest): Promise<AIModelList> { return postListAIModels(this, input); }
 
   // The transport surface the helpers in mail.ts, m3-actions.ts, agent.ts, system.ts and ai.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }

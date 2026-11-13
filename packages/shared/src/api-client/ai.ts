@@ -22,6 +22,14 @@ export type StartAIReclassifyRequest = S['StartAIReclassifyRequest'];
 export type AIReclassifyRange = StartAIReclassifyRequest['range'];
 export type AIGroupName = TestAISettingsRequest['group'];
 export type TranslateTargetLocale = TranslateMessageRequest['target_locale'];
+export type AIProfileLastTest = S['AIProfileLastTest'];
+export type AIProfile = S['AIProfile'];
+export type AIProfileList = S['AIProfileList'];
+export type CreateAIProfileRequest = S['CreateAIProfileRequest'];
+export type UpdateAIProfileRequest = S['UpdateAIProfileRequest'];
+export type AIProfileTestResult = S['AIProfileTestResult'];
+export type AIModelListRequest = S['AIModelListRequest'];
+export type AIModelList = S['AIModelList'];
 
 /** Optional query parameters for `GET /api/v1/verification-codes`. */
 export interface ListVerificationCodesParams {
@@ -34,6 +42,7 @@ export interface AITransport {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
   put<T>(path: string, body?: unknown): Promise<T>;
+  patch<T>(path: string, body?: unknown): Promise<T>;
   delete<T = void>(path: string): Promise<T>;
 }
 
@@ -41,6 +50,8 @@ const AI_PROVIDERS_PATH = '/api/v1/ai/providers';
 const AI_SETTINGS_PATH = '/api/v1/ai/settings';
 const AI_SETTINGS_TEST_PATH = '/api/v1/ai/settings/test';
 const AI_RECLASSIFY_PATH = '/api/v1/ai/reclassify';
+const AI_PROFILES_PATH = '/api/v1/ai/profiles';
+const AI_MODELS_PATH = '/api/v1/ai/models';
 const VERIFICATION_CODES_PATH = '/api/v1/verification-codes';
 
 function definedFields<T extends object>(input: T): T {
@@ -139,4 +150,43 @@ export function getAIReclassify(core: AITransport): Promise<AIReclassifyJob> {
 /** Stops the active AI reclassification job (`DELETE /api/v1/ai/reclassify`). */
 export function stopAIReclassify(core: AITransport): Promise<void> {
   return core.delete<void>(AI_RECLASSIFY_PATH);
+}
+
+/** Lists saved AI profiles for one group (`GET /api/v1/ai/profiles?group=`). */
+export function listAIProfiles(core: AITransport, group: AIGroupName): Promise<AIProfileList> {
+  return core.get<AIProfileList>(`${AI_PROFILES_PATH}?group=${encodeURIComponent(group)}`);
+}
+
+/** Creates a saved AI profile (`POST /api/v1/ai/profiles`). */
+export function createAIProfile(core: AITransport, input: CreateAIProfileRequest): Promise<AIProfile> {
+  return core.post<AIProfile>(AI_PROFILES_PATH, definedFields(input));
+}
+
+/** Updates a saved AI profile (`PATCH /api/v1/ai/profiles/{id}`). */
+export function updateAIProfile(
+  core: AITransport,
+  id: string,
+  input: UpdateAIProfileRequest,
+): Promise<AIProfile> {
+  return core.patch<AIProfile>(`${AI_PROFILES_PATH}/${encodeURIComponent(id)}`, definedFields(input));
+}
+
+/** Deletes a saved AI profile (`DELETE /api/v1/ai/profiles/{id}`). */
+export function deleteAIProfile(core: AITransport, id: string): Promise<void> {
+  return core.delete<void>(`${AI_PROFILES_PATH}/${encodeURIComponent(id)}`);
+}
+
+/** Activates a saved AI profile (`POST /api/v1/ai/profiles/{id}/activate`). */
+export function activateAIProfile(core: AITransport, id: string): Promise<AIProfileList> {
+  return core.post<AIProfileList>(`${AI_PROFILES_PATH}/${encodeURIComponent(id)}/activate`);
+}
+
+/** Tests connectivity for a saved AI profile (`POST /api/v1/ai/profiles/{id}/test`). */
+export function testAIProfile(core: AITransport, id: string): Promise<AIProfileTestResult> {
+  return core.post<AIProfileTestResult>(`${AI_PROFILES_PATH}/${encodeURIComponent(id)}/test`);
+}
+
+/** Lists available models for a profile or provider config (`POST /api/v1/ai/models`). */
+export function listAIModels(core: AITransport, input: AIModelListRequest): Promise<AIModelList> {
+  return core.post<AIModelList>(AI_MODELS_PATH, definedFields(input));
 }
