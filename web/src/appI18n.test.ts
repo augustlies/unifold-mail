@@ -111,11 +111,19 @@ describe('appI18n 初始化', () => {
     expect(fresh.t('nav.inbox')).toBe('收件箱')
   })
 
-  it('本地保存的值非法时按 system 处理', async () => {
+  it('本地保存的值非法时按 zh-CN 处理', async () => {
     localStorage.setItem(LOCALE_STORAGE_KEY, 'fr-FR')
     vi.resetModules()
     const fresh = await import('./appI18n')
-    expect(fresh.getLocalePreference()).toBe('system')
+    expect(fresh.getLocalePreference()).toBe('zh-CN')
+  })
+
+  it('浏览器 en-US 且没存过偏好时默认 zh-CN', async () => {
+    mockLanguages(['en-US', 'en'])
+    vi.resetModules()
+    const fresh = await import('./appI18n')
+    expect(fresh.getLocalePreference()).toBe('zh-CN')
+    expect(fresh.t('nav.inbox')).toBe('收件箱')
   })
 
   it('localStorage 读取抛异常时不崩', async () => {
@@ -124,7 +132,7 @@ describe('appI18n 初始化', () => {
     })
     vi.resetModules()
     const fresh = await import('./appI18n')
-    expect(fresh.getLocalePreference()).toBe('system')
+    expect(fresh.getLocalePreference()).toBe('zh-CN')
     expect(fresh.t('nav.inbox')).toBe('收件箱')
   })
 })
