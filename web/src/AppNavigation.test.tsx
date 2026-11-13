@@ -1,10 +1,71 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { initialViewFromUrl, pushViewUrl, UserMenu } from './App'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, useAuthStore } from './auth'
+import { setLocalePreference } from './appI18n'
+import { AppShell, initialViewFromUrl, pushViewUrl, UserMenu } from './App'
+
+vi.mock('./pages/InboxPage', () => ({
+  InboxPage: () => <div data-testid="inbox-page">InboxPage</div>,
+}))
+
+vi.mock('./pages/ApprovalsPage', () => ({
+  ApprovalsPage: () => <div data-testid="approvals-page">ApprovalsPage</div>,
+}))
+
+vi.mock('./pages/AccountsPage', () => ({
+  AccountsPage: () => <div data-testid="accounts-page">AccountsPage</div>,
+}))
+
+function mockViewportWidth(width: number) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('1024px') ? width >= 1024 : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+function renderAppShell() {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AppShell />
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  setLocalePreference('zh-CN')
+  useAuthStore.setState({ phase: 'authenticated', username: 'alice' })
+  vi.spyOn(api, 'systemStatus').mockResolvedValue({
+    status: 'ok',
+    database: { status: 'ok', journal_mode: 'wal' },
+    alloc_mb: 10,
+    sys_mb: 20,
+    master_key_unbacked_up: false,
+  })
+  vi.spyOn(api, 'listApprovals').mockResolvedValue({
+    approvals: [{ id: 'a1' }, { id: 'a2' }] as never,
+  })
+  vi.spyOn(api, 'getPreferences').mockResolvedValue({ locale: 'zh-CN' })
+  vi.spyOn(api, 'updatePreferences').mockResolvedValue({ locale: 'en-US' })
+})
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   window.history.replaceState(null, '', '/')
 })
 
@@ -57,5 +118,81 @@ describe('UserMenu 全局用户菜单', () => {
     const settingsItem = await screen.findByRole('menuitem', { name: '设置' })
     fireEvent.click(settingsItem)
     expect(onOpenSettings).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('AppShell 响应式布局与导航集成测试 (M6-F19)', () => {
+  it('手机端 (390px)：底栏切换待审批更新地址栏，顶栏不含设备工具，设置页账户标签可切换界面语言', async () => {
+    mockViewportWidth(390)
+    const { container } = renderAppShell()
+
+    // 顶栏不包含「界面语言」下拉、「开启新邮件通知」、「安装到桌面」
+    const header = container.querySelector('header')
+    expect(header).toBeTruthy()
+    expect(header?.querySelector('#language-switcher')).toBeNull()
+    expect(header?.textContent).not.toContain('开启新邮件通知')
+    expect(header?.textContent).not.toContain('安装到桌面')
+
+    // 底栏渲染 4 项，待审批有 2 条角标
+    const navs = screen.getAllByRole('navigation', { name: '主导航' })
+    const mobileNav = (navs.find((n) => n.className.includes('fixed')) ?? navs[navs.length - 1])!
+    expect(mobileNav.querySelectorAll('button')).toHaveLength(4)
+    await waitFor(() => {
+      expect(mobileNav.textContent).toContain('2')
+    })
+
+    // 点击底栏「待审批」-> 显示待审批视图且地址栏变为 ?view=approvals
+    const approvalsBtn = Array.from(mobileNav.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('待审批'),
+    )!
+    fireEvent.click(approvalsBtn)
+    expect(screen.getByTestId('approvals-page')).toBeTruthy()
+    expect(window.location.search).toBe('?view=approvals')
+    expect(approvalsBtn.getAttribute('aria-current')).toBe('page')
+
+    // 点击底栏「设置」-> 进入设置页「账户」标签，能看到并能切换「界面语言」
+    const securityBtn = Array.from(mobileNav.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('设置'),
+    )!
+    fireEvent.click(securityBtn)
+    expect(window.location.search).toBe('?view=security')
+
+    const langSelect = await screen.findByLabelText('界面语言')
+    expect(langSelect).toBeTruthy()
+    fireEvent.change(langSelect, { target: { value: 'en-US' } })
+    await waitFor(() => {
+      expect(api.updatePreferences).toHaveBeenCalledWith({ locale: 'en-US' })
+    })
+  })
+
+  it('桌面端 (1280px)：不渲染 MobileTabBar，侧栏与顶栏工具正常显示，设置页不重复语言下拉', async () => {
+    mockViewportWidth(1280)
+    const { container } = renderAppShell()
+
+    // MobileTabBar 不渲染（没有 fixed bottom-0 的底栏导航）
+    const navs = screen.getAllByRole('navigation', { name: '主导航' })
+    const mobileNav = navs.find((n) => n.className.includes('fixed'))
+    expect(mobileNav).toBeUndefined()
+
+    // 侧栏主导航正常显示
+    const aside = container.querySelector('aside')
+    expect(aside).toBeTruthy()
+    expect(aside?.textContent).toContain('收件箱')
+    expect(aside?.textContent).toContain('待审批')
+
+    // 顶栏工具正常显示（包含 #language-switcher）
+    const header = container.querySelector('header')
+    expect(header?.querySelector('#language-switcher')).toBeTruthy()
+
+    // 进入设置页，全页只有一个 #language-switcher（不出现重复语言下拉）
+    const securityBtn = Array.from(aside!.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('设置'),
+    )!
+    fireEvent.click(securityBtn)
+
+    await waitFor(() => {
+      expect(window.location.search).toBe('?view=security')
+    })
+    expect(container.querySelectorAll('#language-switcher')).toHaveLength(1)
   })
 })
