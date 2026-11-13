@@ -3,7 +3,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { AIProfileList } from './AIProfileList'
+import { AIReclassifyPanel } from './AIReclassifyPanel'
 import { Alert, AlertDescription } from './ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 import { Input } from './ui/input'
@@ -29,6 +40,7 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
   const [limitBusy, setLimitBusy] = useState(false)
   const [limitMsg, setLimitMsg] = useState<string | null>(null)
   const [limitErr, setLimitErr] = useState<string | null>(null)
+  const [disableConfirmOpen, setDisableConfirmOpen] = useState(false)
 
   useEffect(() => {
     if (data) setLimitInput(String(data.daily_limit))
@@ -42,7 +54,7 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
     }
   }
 
-  const handleToggleClassify = async (checked: boolean) => {
+  const applyClassifyEnabled = async (checked: boolean) => {
     setLimitErr(null)
     try {
       const next = await client.updateAISettings({ classify_enabled: checked })
@@ -50,6 +62,14 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
     } catch {
       setLimitErr(t('ai.settings.errorGeneric'))
     }
+  }
+
+  const handleToggleClassify = (checked: boolean) => {
+    if (!checked) {
+      setDisableConfirmOpen(true)
+      return
+    }
+    void applyClassifyEnabled(true)
   }
 
   const handleSaveLimit = async () => {
@@ -104,19 +124,27 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
               />
               <div className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-0.5">
-                  <Label htmlFor="ai-classify-enabled">{t('ai.settings.classify')}</Label>
+                  <span id="ai-classify-enabled-label" className="text-sm font-medium leading-none">
+                    {t('ai.settings.classify')}
+                  </span>
                   <p className="text-xs text-muted-foreground">
                     {data.classify.configured ? t('ai.settings.classifyHint') : t('ai.settings.classifyNeedsConfig')}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {data.classify_enabled
+                      ? t('ai.settings.classifyStatusOn', { count: data.used_today })
+                      : t('ai.settings.classifyStatusOff')}
                   </p>
                 </div>
                 <Switch
                   id="ai-classify-enabled"
-                  aria-label={t('ai.settings.classify')}
+                  aria-labelledby="ai-classify-enabled-label"
                   checked={data.classify_enabled}
                   disabled={!data.classify.configured}
                   onCheckedChange={handleToggleClassify}
                 />
               </div>
+              <AIReclassifyPanel client={client} configured={data.classify.configured} />
             </section>
 
             <Separator />
@@ -162,6 +190,25 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
           </>
         )}
       </CardContent>
+      <AlertDialog open={disableConfirmOpen} onOpenChange={setDisableConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('ai.settings.classifyDisableTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('ai.settings.classifyDisableBody')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('ai.settings.classifyDisableCancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setDisableConfirmOpen(false)
+                void applyClassifyEnabled(false)
+              }}
+            >
+              {t('ai.settings.classifyDisableConfirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   )
 }
