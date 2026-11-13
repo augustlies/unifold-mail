@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActionToolbar } from '../components/ActionToolbar'
-import { MAIL_SIDEBAR_SLOT_ID } from '../components/Sidebar'
+import { MailNavPanel } from '../components/MailNavPanel'
 import { InboxPage } from './InboxPage'
 
 const NOW = 1_760_000_000
@@ -64,7 +64,14 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 function renderPage(client = fakeClient()) {
-  return render(<InboxPage client={client as unknown as UnifoldClient} />, { wrapper })
+  const c = client as unknown as UnifoldClient
+  return render(
+    <>
+      <MailNavPanel client={c} highlight />
+      <InboxPage client={c} />
+    </>,
+    { wrapper },
+  )
 }
 
 afterEach(() => {
@@ -97,20 +104,19 @@ describe('收件箱外观（M6-U02）', () => {
     expect(row.className).toContain('bg-selected')
   })
 
-  it('页面标题用衬线字体；单独渲染时自带侧栏列', async () => {
+  it('页面标题用衬线字体；MailNavPanel 与 InboxPage 协同渲染邮箱导航', async () => {
     renderPage()
     const heading = await screen.findByRole('heading', { level: 1, name: '收件箱' })
     expect(heading.className).toContain('font-serif')
     expect(screen.getByRole('navigation', { name: '邮箱导航' })).toBeTruthy()
   })
 
-  it('外壳侧栏挂载点存在时，邮箱导航经 portal 放进挂载点', async () => {
-    const slot = document.createElement('div')
-    slot.id = MAIL_SIDEBAR_SLOT_ID
-    document.body.appendChild(slot)
-    renderPage()
-    await waitFor(() => expect(within(slot).getByRole('navigation', { name: '邮箱导航' })).toBeTruthy())
-    expect(screen.getAllByRole('navigation', { name: '邮箱导航' })).toHaveLength(1)
+  it('不在收件箱视图时 MailNavPanel 不高亮任何导航行', async () => {
+    const c = fakeClient() as unknown as UnifoldClient
+    render(<MailNavPanel client={c} highlight={false} />, { wrapper })
+    const nav = await screen.findByRole('navigation', { name: '邮箱导航' })
+    const pressed = within(nav).queryAllByRole('button', { pressed: true })
+    expect(pressed).toHaveLength(0)
   })
 })
 

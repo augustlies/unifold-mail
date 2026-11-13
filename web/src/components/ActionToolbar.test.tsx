@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ActionToolbar } from './ActionToolbar'
+import { MailNavPanel } from './MailNavPanel'
 import { InboxPage } from '../pages/InboxPage'
 
 const NOW = Math.floor(Date.now() / 1000)
@@ -228,6 +229,7 @@ describe('InboxPage 乐观更新（Optimistic UI）、失败回滚与 SSE 实时
 
     render(
       <QueryClientProvider client={queryClient}>
+        <MailNavPanel client={client as unknown as UnifoldClient} highlight />
         <InboxPage client={client as unknown as UnifoldClient} />
       </QueryClientProvider>,
     )
