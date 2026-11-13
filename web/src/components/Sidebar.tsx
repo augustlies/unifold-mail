@@ -1,7 +1,7 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { Archive, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, RefreshCw, Send, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
+import { Archive, Bookmark, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, KeyRound, Receipt, RefreshCw, Send, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { useCollapsedSections } from '../hooks/useCollapsedSections'
 import { cn } from '../lib/utils'
@@ -19,7 +19,16 @@ export const AGGREGATE_VIEWS = [
   { role: 'archive', labelKey: 'mail.sidebar.viewArchive' },
   { role: 'junk', labelKey: 'mail.sidebar.viewJunk' },
   { role: 'trash', labelKey: 'mail.sidebar.viewTrash' },
+  { role: 'codes', labelKey: 'mail.codes.title' },
 ] as const
+
+export type SmartCategory = 'important' | 'promo' | 'billing'
+
+export const SMART_CATEGORIES: ReadonlyArray<{ category: SmartCategory; labelKey: string; icon: LucideIcon }> = [
+  { category: 'important', labelKey: 'mail.smart.important', icon: Bookmark },
+  { category: 'promo', labelKey: 'mail.smart.promo', icon: Tag },
+  { category: 'billing', labelKey: 'mail.smart.billing', icon: Receipt },
+]
 
 export type AggregateRole = (typeof AGGREGATE_VIEWS)[number]['role']
 
@@ -30,7 +39,7 @@ export type AggregateRole = (typeof AGGREGATE_VIEWS)[number]['role']
 export const MAIL_SIDEBAR_SLOT_ID = 'unifold-mail-sidebar-slot'
 
 /** 当前选中的视图：聚合视图只带角色，单邮箱视图可再指定具体文件夹。 */
-export interface MailSelection { accountId: string; folderRole: string; folderId: string }
+export interface MailSelection { accountId: string; folderRole: string; folderId: string; category?: SmartCategory }
 
 export interface SidebarProps {
   client: UnifoldClient; accounts: Account[]; selection: MailSelection; onSelect: (selection: MailSelection) => void
@@ -48,7 +57,7 @@ const STATUS_DOTS: Record<string, string> = {
 /** 聚合视图与文件夹角色的 lucide 图标；未知角色回退通用文件夹图标。 */
 const ROLE_ICONS: Record<string, LucideIcon> = {
   inbox: Inbox, starred: Star, sent: Send, drafts: FileText,
-  archive: Archive, junk: ShieldAlert, trash: Trash2,
+  archive: Archive, junk: ShieldAlert, trash: Trash2, codes: KeyRound,
 }
 
 const FOLDER_ROLE_KEYS: Record<string, string> = {
@@ -72,8 +81,8 @@ function rowClass(active: boolean): string {
   )
 }
 
-function isSelected(selection: MailSelection, accountId: string, folderRole: string, folderId = ''): boolean {
-  return selection.accountId === accountId && selection.folderRole === folderRole && selection.folderId === folderId
+function isSelected(selection: MailSelection, accountId: string, folderRole: string, folderId = '', category?: SmartCategory): boolean {
+  return selection.accountId === accountId && selection.folderRole === folderRole && selection.folderId === folderId && selection.category === category
 }
 
 function RoleIcon({ role }: { role: string }) {
@@ -221,6 +230,7 @@ function AccountSection({ client, account, selection, onSelect }: {
 export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps) {
   const { isCollapsed, toggle } = useCollapsedSections()
   const aggregateCollapsed = isCollapsed('aggregate')
+  const smartCollapsed = isCollapsed('smart')
   const accountsCollapsed = isCollapsed('accounts')
   return (
     <nav aria-label={t('mail.sidebar.navLabel')} className="min-h-0 flex-1">
@@ -239,6 +249,28 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
                         onClick={() => onSelect({ accountId: 'all', folderRole: view.role, folderId: '' })}>
                         <RoleIcon role={view.role} />
                         <span className="min-w-0 truncate">{t(view.labelKey)}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : null}
+          </section>
+
+          <section>
+            <SectionHeading title={t('mail.smart.heading')} listId="sidebar-section-smart"
+              collapsed={smartCollapsed} onToggle={() => toggle('smart')} />
+            {!smartCollapsed ? (
+              <ul id="sidebar-section-smart" className="space-y-0.5">
+                {SMART_CATEGORIES.map((item) => {
+                  const active = isSelected(selection, 'all', '', '', item.category)
+                  const Icon = item.icon
+                  return (
+                    <li key={item.category}>
+                      <button type="button" className={rowClass(active)} aria-pressed={active}
+                        onClick={() => onSelect({ accountId: 'all', folderRole: '', folderId: '', category: item.category })}>
+                        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        <span className="min-w-0 truncate">{t(item.labelKey)}</span>
                       </button>
                     </li>
                   )

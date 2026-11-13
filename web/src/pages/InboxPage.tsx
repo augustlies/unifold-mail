@@ -16,8 +16,12 @@ import { MessageList } from '../components/MessageList'
 import { MobileMailNav, useIsDesktop } from '../components/MobileMailNav'
 import { FolderTabs, folderDisplayNames } from '../components/FolderTabs'
 import { SearchBar } from '../components/SearchBar'
+import { openSecurityTab } from '../components/SecuritySettingsTabs'
 import type { MailSelection } from '../components/Sidebar'
 import { ThreadReader } from '../components/ThreadReader'
+import { VerificationCodesView } from '../components/VerificationCodesView'
+import { Button } from '../components/ui/button'
+import { pushViewUrl } from '../App'
 import { useMailSelection } from '../hooks/useMailSelection'
 import {
   applyBatchActionToCache,
@@ -180,15 +184,24 @@ export function InboxPage({ client }: InboxPageProps) {
   )
 
   const isFirstSelection = useRef(true)
+  const pendingThreadRef = useRef<string | null>(null)
   useEffect(() => {
     if (isFirstSelection.current) {
       isFirstSelection.current = false
       return
     }
-    setActiveThreadId(null)
+    setActiveThreadId(pendingThreadRef.current)
+    pendingThreadRef.current = null
     setSelectedIds([])
     setActionError(null)
   }, [selection])
+
+  const aiSettings = useQuery({
+    queryKey: ['ai-settings'],
+    queryFn: () => client.getAISettings(),
+    enabled: Boolean(selection.category),
+    staleTime: 60_000,
+  })
 
   const selectedAccount = selection.accountId !== 'all' ? list.find((a) => a.id === selection.accountId) : undefined
   const accountFoldersQuery = useQuery({
@@ -253,6 +266,20 @@ export function InboxPage({ client }: InboxPageProps) {
     )
   }
 
+  if (isDesktop && selection.folderRole === 'codes') {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col border-l border-border bg-card lg:h-full">
+        <VerificationCodesView
+          client={client}
+          onOpenThread={(tid) => {
+            pendingThreadRef.current = tid
+            setSelection({ accountId: 'all', folderRole: 'inbox', folderId: '' })
+          }}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="grid min-h-0 bg-background lg:h-full lg:grid-cols-[400px_minmax(0,1fr)]">
 
@@ -268,9 +295,20 @@ export function InboxPage({ client }: InboxPageProps) {
               </span>
             </>
           ) : (
-            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">{t('nav.inbox')}</h1>
+            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+              {selection.category ? t(`mail.smart.${selection.category}`) : t('nav.inbox')}
+            </h1>
           )}
         </div>
+        {selection.category && aiSettings.data && !aiSettings.data.classify.configured ? (
+          <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
+            <span>{t('mail.smart.needsAi')}</span>
+            <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
+              onClick={() => { openSecurityTab('ai'); pushViewUrl('security', { tab: 'ai' }) }}>
+              {t('mail.smart.openSettings')}
+            </Button>
+          </div>
+        ) : null}
         {selection.accountId !== 'all' ? (
           <FolderTabs
             folders={accountFolders}
