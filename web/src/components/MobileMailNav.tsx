@@ -275,6 +275,7 @@ export function MobileMailNav({
           {activeSel.folderRole === 'codes' ? (
             <VerificationCodesView
               client={client}
+              accounts={accounts}
               onOpenThread={(tid) => {
                 const next: MailSelection = { accountId: 'all', folderRole: 'inbox', folderId: '' }
                 setActiveSel(next); onSelect(next); openThread(tid)

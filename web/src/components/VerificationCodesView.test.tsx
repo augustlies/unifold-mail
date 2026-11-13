@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { UnifoldClient, VerificationCodeList } from '@unifold/shared'
+import type { Account, UnifoldClient, VerificationCodeList } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,15 +38,23 @@ describe('VerificationCodesView', () => {
         },
       ],
     }
+    const accounts = [{ id: 'a1', email_address: 'me@example.com' } as Account]
     const onOpenThread = vi.fn()
     const listVerificationCodes = vi.fn().mockResolvedValue(payload)
 
-    renderWithQuery(<VerificationCodesView client={makeClient(listVerificationCodes)} onOpenThread={onOpenThread} />)
+    renderWithQuery(
+      <VerificationCodesView
+        client={makeClient(listVerificationCodes)}
+        accounts={accounts}
+        onOpenThread={onOpenThread}
+      />,
+    )
 
     expect(await screen.findByText('849201')).toBeTruthy()
     expect(screen.getByText('AI 识别')).toBeTruthy()
     expect(screen.getByText(/来自 GitHub/)).toBeTruthy()
     expect(screen.getByText(/noreply@github\.com/)).toBeTruthy()
+    expect(screen.getByText(/me@example\.com/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '复制' }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('849201'))
