@@ -92,7 +92,7 @@ export function AIProfileDialog({
     setTestMsg(null)
     setTesting(true)
     try {
-      if (profile && !apiKey.trim()) {
+      if (profile) {
         const res = await client.testAIProfile(profile.id)
         setTestMsg({ ok: res.ok, text: res.message })
       } else {
@@ -103,7 +103,14 @@ export function AIProfileDialog({
           model: showModel ? model.trim() || undefined : undefined,
           api_key: apiKey.trim() || undefined,
         })
-        setTestMsg({ ok: res.ok, text: `连接成功（${res.latency_ms} 毫秒）` })
+        const failMsg =
+          'message' in res && typeof (res as { message?: unknown }).message === 'string'
+            ? (res as { message: string }).message
+            : '连接失败'
+        setTestMsg({
+          ok: res.ok,
+          text: res.ok ? `连接成功（${res.latency_ms} 毫秒）` : failMsg,
+        })
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
