@@ -32,15 +32,16 @@ export function useIsDesktop(): boolean {
 
 type MobileStep = 'mailboxes' | 'account' | 'folder'
 
-function parseMobileUrl(search: string): { step: MobileStep; id: string } {
-  const params = new URLSearchParams(search), m = params.get('m'), id = params.get('id') ?? ''
-  if (m === 'account' && id) return { step: 'account', id }
-  return m === 'folder' && id ? { step: 'folder', id } : { step: 'mailboxes', id: '' }
+function parseMobileUrl(search: string): { step: MobileStep; id: string; t: string | null } {
+  const params = new URLSearchParams(search), m = params.get('m'), id = params.get('id') ?? '', t = params.get('t') || null
+  if (m === 'account' && id) return { step: 'account', id, t: null }
+  return m === 'folder' && id ? { step: 'folder', id, t } : { step: 'mailboxes', id: '', t: null }
 }
 
-function buildMobileUrl(m: 'account' | 'folder' | null, id = ''): string {
+function buildMobileUrl(m: 'account' | 'folder' | null, id = '', t: string | null = null): string {
   const params = new URLSearchParams(window.location.search)
   if (m) { params.set('m', m); params.set('id', id) } else { params.delete('m'); params.delete('id') }
+  if (m === 'folder' && t) { params.set('t', t) } else { params.delete('t') }
   const qs = params.toString()
   return `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`
 }
@@ -84,11 +85,15 @@ export function MobileMailNav({
   const [accountId, setAccountId] = useState<string>(initial.step === 'account' ? initial.id : selection.accountId !== 'all' ? selection.accountId : '')
   const [activeSel, setActiveSel] = useState<MailSelection>(selection)
   const [folderTitle, setFolderTitle] = useState<string>('')
-  const [innerThreadId, setInnerThreadId] = useState<string | null>(null)
+  const [innerThreadId, setInnerThreadId] = useState<string | null>(initial.t)
   const lastSearchRef = useRef<string>(window.location.search)
   const threadId = activeThreadId !== undefined ? activeThreadId : innerThreadId
   const setThreadId = onSelectThread ?? setInnerThreadId
   useEffect(() => { setActiveSel(selection) }, [selection])
+  useEffect(() => {
+    if (initial.t && onSelectThread && !activeThreadId) onSelectThread(initial.t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const currentAccount = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? null
   const accountFolders = useQuery({
@@ -101,8 +106,29 @@ export function MobileMailNav({
     setStep(nextStep); window.history.pushState({ m, id }, '', buildMobileUrl(m, id)); lastSearchRef.current = window.location.search
   }
 
+  function openThread(id: string | null) {
+    setThreadId(id)
+    if (id) {
+      const urlId = activeSel.folderId || activeSel.folderRole
+      window.history.pushState({ m: 'folder', id: urlId, t: id }, '', buildMobileUrl('folder', urlId, id))
+      lastSearchRef.current = window.location.search
+    }
+  }
+
+  function closeThread() {
+    const st = window.history.state as { t?: string } | null
+    if (st?.t) {
+      window.history.back()
+      return
+    }
+    const urlId = parseMobileUrl(window.location.search).id || activeSel.folderId || activeSel.folderRole
+    window.history.replaceState({ m: 'folder', id: urlId }, '', buildMobileUrl('folder', urlId))
+    lastSearchRef.current = window.location.search
+    setThreadId(null)
+  }
+
   function stepBack(useReplace = false) {
-    if (threadId) { setThreadId(null); return }
+    if (threadId) { closeThread(); return }
     const write = useReplace ? window.history.replaceState.bind(window.history) : window.history.pushState.bind(window.history)
     if (step === 'folder' && accountId && accountId !== 'all') {
       setStep('account'); write({ m: 'account', id: accountId }, '', buildMobileUrl('account', accountId))
@@ -117,9 +143,12 @@ export function MobileMailNav({
       if (window.location.search !== lastSearchRef.current) {
         lastSearchRef.current = window.location.search
         const parsed = parseMobileUrl(window.location.search)
-        setStep(parsed.step); if (parsed.step === 'account') setAccountId(parsed.id)
+        setStep(parsed.step)
+        if (parsed.step === 'account') setAccountId(parsed.id)
+        setThreadId(parsed.step === 'folder' ? parsed.t : null)
         return
       }
+      if (threadId) { setThreadId(null); return }
       stepBack(true)
     }
     window.addEventListener('popstate', onPopState)
@@ -192,7 +221,7 @@ export function MobileMailNav({
       ) : (
         <div key={`folder:${activeSel.folderId || activeSel.folderRole}`} className={slideClass}>
           <MobileBackHeader title={resolvedFolderTitle} onBack={() => stepBack(false)} />{toolbar}
-          <MessageList client={client} accounts={accounts} selection={activeSel} searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly} activeThreadId={threadId} onSelectThread={setThreadId} />
+          <MessageList client={client} accounts={accounts} selection={activeSel} searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly} activeThreadId={threadId} onSelectThread={openThread} />
         </div>
       )}
     </div>
