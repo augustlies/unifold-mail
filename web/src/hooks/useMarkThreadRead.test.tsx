@@ -100,4 +100,81 @@ describe('useMarkThreadRead', () => {
       expect(cached?.pages[0]?.messages[0]?.is_read).toBe(false)
     })
   })
+
+  it('batchAction 失败后清除已发标记，关闭再打开同一会话会重试', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }], {
+      pages: [{ messages: [summary('a', false)], total: 1, next_cursor: '', engine: 'fts5' }],
+      pageParams: [''],
+    })
+    const batchAction = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network error'))
+      .mockResolvedValueOnce({ updated: 1 })
+    const client = { batchAction } as unknown as UnifoldClient
+    const thread = makeThread([{ id: 'a', isRead: false }])
+
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <Harness client={client} thread={thread} />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(batchAction).toHaveBeenCalledTimes(1))
+    await waitFor(() => {
+      const cached = qc.getQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }])
+      expect(cached?.pages[0]?.messages[0]?.is_read).toBe(false)
+    })
+
+    rerender(
+      <QueryClientProvider client={qc}>
+        <Harness client={client} thread={undefined} />
+      </QueryClientProvider>,
+    )
+    rerender(
+      <QueryClientProvider client={qc}>
+        <Harness client={client} thread={makeThread([{ id: 'a', isRead: false }])} />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(batchAction).toHaveBeenCalledTimes(2))
+    const cached = qc.getQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }])
+    expect(cached?.pages[0]?.messages[0]?.is_read).toBe(true)
+  })
+
+  it('请求未完成时卸载组件，失败后仍会回滚缓存', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }], {
+      pages: [{ messages: [summary('a', false)], total: 1, next_cursor: '', engine: 'fts5' }],
+      pageParams: [''],
+    })
+    let rejectRequest!: (err: Error) => void
+    const batchAction = vi.fn(
+      () =>
+        new Promise<{ updated: number }>((_, reject) => {
+          rejectRequest = reject
+        }),
+    )
+    const client = { batchAction } as unknown as UnifoldClient
+    const thread = makeThread([{ id: 'a', isRead: false }])
+
+    const { unmount } = render(
+      <QueryClientProvider client={qc}>
+        <Harness client={client} thread={thread} />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(batchAction).toHaveBeenCalledTimes(1))
+    expect(
+      qc.getQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }])?.pages[0]?.messages[0]?.is_read,
+    ).toBe(true)
+
+    unmount()
+    rejectRequest(new Error('network error'))
+
+    await waitFor(() => {
+      const cached = qc.getQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }])
+      expect(cached?.pages[0]?.messages[0]?.is_read).toBe(false)
+    })
+  })
 })

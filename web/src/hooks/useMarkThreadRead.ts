@@ -31,22 +31,16 @@ export function useMarkThreadRead(client: UnifoldClient, thread?: ThreadDetail):
     const snapshot = snapshotBatchCache(queryClient)
     applyBatchActionToCache(queryClient, unreadIds, 'mark_read')
 
-    let cancelled = false
     void client.batchAction(unreadIds, 'mark_read').then(
       () => {
-        if (!cancelled) {
-          void queryClient.invalidateQueries({ queryKey: ['folders'] })
-        }
+        void queryClient.invalidateQueries({ queryKey: ['folders'] })
       },
       () => {
-        if (!cancelled) {
-          restoreBatchCache(queryClient, snapshot)
+        for (const id of unreadIds) {
+          sentIdsRef.current.delete(id)
         }
+        restoreBatchCache(queryClient, snapshot)
       },
     )
-
-    return () => {
-      cancelled = true
-    }
   }, [client, queryClient, thread])
 }
