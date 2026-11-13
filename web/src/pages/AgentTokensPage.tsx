@@ -100,11 +100,15 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
       </TableCell>
       <TableCell className="max-w-[200px] align-top text-xs text-muted-foreground">
         <div className="break-all text-foreground">{accountScope(token)}</div>
-        <div className="mt-0.5">{approvalLabel(token)}</div>
+        <Badge variant={token.require_send_approval ? 'secondary' : 'outline'} className="mt-1">
+          {approvalLabel(token)}
+        </Badge>
       </TableCell>
       <TableCell className="align-top text-xs tabular-nums text-muted-foreground">
-        <div>{formatTime(token.last_used_at, 'tokens.row.neverUsed')}</div>
-        <div className="mt-0.5">{formatTime(token.expires_at, 'tokens.row.neverExpires')}</div>
+        {formatTime(token.last_used_at, 'tokens.row.neverUsed')}
+      </TableCell>
+      <TableCell className="align-top text-xs tabular-nums text-muted-foreground">
+        {formatTime(token.expires_at, 'tokens.row.neverExpires')}
       </TableCell>
       <TableCell className="text-right align-top">
         <Button
@@ -246,8 +250,9 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
                 <TableHead>{t('tokens.create.name')}</TableHead>
                 <TableHead>{t('tokens.create.permission')}</TableHead>
                 <TableHead>{t('tokens.row.scope')}</TableHead>
-                <TableHead>{t('tokens.row.lastUsed')}</TableHead>
-                <TableHead className="text-right">{t('tokens.row.revoke')}</TableHead>
+                <TableHead>{t('tokens.columns.lastUsed')}</TableHead>
+                <TableHead>{t('tokens.columns.expires')}</TableHead>
+                <TableHead className="text-right">{t('tokens.columns.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

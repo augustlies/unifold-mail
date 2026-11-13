@@ -6,6 +6,7 @@ import { Label } from './ui/label'
 
 /** 免确认直发时的每日上限默认封数（与后端默认值一致）。 */
 export const DEFAULT_DAILY_SEND_LIMIT = 20
+export const MAX_DAILY_SEND_LIMIT = 500
 
 /** 发信确认区块的表单值：require_send_approval 为 true 时忽略 dailyLimit。 */
 export interface SendApprovalValue {
@@ -30,7 +31,7 @@ export function parseDailySendLimit(raw: string): number | null {
   const text = raw.trim()
   if (!/^\d+$/.test(text)) return null
   const limit = Number(text)
-  return limit > 0 ? limit : null
+  return limit >= 1 && limit <= MAX_DAILY_SEND_LIMIT ? limit : null
 }
 
 /**
@@ -85,10 +86,13 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
       {!value.requireApproval ? (
         <div className="mt-3 space-y-1.5">
           <Label htmlFor="daily-send-limit" className="block text-xs text-muted-foreground">
-            {t('tokens.sendApproval.dailyLimit')}
+            {t('tokens.sendApproval.dailyLimitLabel')}
           </Label>
           <Input
             id="daily-send-limit"
+            type="number"
+            min={1}
+            max={MAX_DAILY_SEND_LIMIT}
             inputMode="numeric"
             value={value.dailyLimit}
             disabled={!editable}
@@ -96,6 +100,9 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
             className="tabular-nums"
             onChange={(event) => onChange({ ...value, dailyLimit: event.target.value })}
           />
+          <p className="text-xs text-muted-foreground">
+            {t('tokens.sendApproval.noApprovalWarning')}
+          </p>
           <p className="text-xs text-muted-foreground">
             {t('tokens.sendApproval.dailyLimitHint', { count: dailyLimitHintCount(value.dailyLimit) })}
           </p>
