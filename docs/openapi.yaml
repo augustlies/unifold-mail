@@ -1478,18 +1478,32 @@ components:
         skipped: {type: array, items: {type: string}, description: 因当前用户下已存在而跳过的邮箱地址}
         agent_tokens_not_restored: {type: integer, minimum: 0, description: 包内 AI 令牌数；令牌不恢复，需在新机器重新签发}
     BackupImportEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/BackupImportPayload'}, error: {type: "null"}}}
+    SidebarOrder:
+      type: object
+      additionalProperties: false
+      required: [aggregate, accounts]
+      properties:
+        aggregate:
+          type: array
+          maxItems: 20
+          items: {type: string, enum: [inbox, starred, sent, drafts, archive, junk, trash, codes]}
+        accounts:
+          type: array
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 64}
     Preferences:
       type: object
       additionalProperties: false
-      required: [locale]
+      required: [locale, sidebar_order]
       properties:
         locale: {type: string, enum: [system, zh-CN, en-US], description: 界面语言偏好（system 表示跟随浏览器语言）}
+        sidebar_order: {$ref: '#/components/schemas/SidebarOrder'}
     UpdatePreferencesRequest:
       type: object
       additionalProperties: false
-      required: [locale]
       properties:
         locale: {type: string, enum: [system, zh-CN, en-US], description: 目标界面语言偏好}
+        sidebar_order: {$ref: '#/components/schemas/SidebarOrder'}
     ComposeUpload:
       type: object
       additionalProperties: false
