@@ -100,6 +100,7 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	// /api/v1/ai/* and POST /api/v1/messages/{id}/translate: human sessions only.
 	handlers.NewAIHandler(opts.Repo, opts.KEK, authn, messageHandler.Reader).RegisterProtected(mux)
 	handlers.NewVerificationCodeHandler(opts.Repo, authn).RegisterProtected(mux)
+	handlers.NewContactsHandler(opts.Repo, authn).RegisterProtected(mux)
 	// POST/DELETE /api/v1/compose/uploads: files sit next to the attachment cache.
 	uploadDir := filepath.Join(filepath.Dir(runtime.cache.Root()), "compose-uploads")
 	handlers.NewComposeUploadHandler(opts.Repo, authn, uploadDir).RegisterProtected(mux)
