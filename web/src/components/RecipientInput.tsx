@@ -1,5 +1,6 @@
+import type { ContactSuggestion } from '@unifold/shared'
 import { X } from 'lucide-react'
-import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { Badge } from './ui/badge'
@@ -23,7 +24,11 @@ export interface RecipientInputProps {
   disabled?: boolean
   /** 供外部 label 关联的输入框 id。 */
   id?: string
+  /** 可选：按输入内容拉联系人建议（如 `client.suggestContacts`）；不传时不显示建议下拉。 */
+  suggest?: (q: string) => Promise<ContactSuggestion[]>
 }
+
+const SUGGEST_DEBOUNCE_MS = 200 // 输入停顿多久后才拉建议
 
 /** 基础邮箱格式校验：本地部分@域名，域名至少含一个点且顶级域不少于 2 个字母。 */
 export function isValidEmail(raw: string): boolean {
@@ -62,6 +67,7 @@ export function RecipientInput({
   errorMessage,
   disabled = false,
   id,
+  suggest,
 }: RecipientInputProps) {
   const autoId = useId()
   const inputId = id ?? `recipient-${autoId}`
@@ -69,8 +75,46 @@ export function RecipientInput({
   const [draft, setDraft] = useState('')
   const [rejected, setRejected] = useState<string[]>([])
   const [notice, setNotice] = useState<string | null>(null)
+  const [options, setOptions] = useState<ContactSuggestion[]>([])
+  const [active, setActive] = useState(-1)
 
   const known = new Set(value.map(normalize))
+  const listId = `${inputId}-suggestions`
+  const open = options.length > 0
+
+  // 输入 ≥1 字符后防抖拉建议；输入变了就丢弃旧请求的结果。suggest 放 ref，父组件每次渲染传新函数也不重拉。
+  const suggestRef = useRef(suggest)
+  suggestRef.current = suggest
+  useEffect(() => {
+    const query = draft.trim()
+    const fetchSuggestions = suggestRef.current
+    if (!fetchSuggestions || query.length === 0 || disabled) {
+      setOptions([])
+      return setActive(-1)
+    }
+    let stale = false
+    const timer = setTimeout(() => {
+      fetchSuggestions(query)
+        .then((list) => {
+          if (stale) return
+          setOptions(list.filter((item) => !known.has(normalize(item.address))))
+          setActive(-1)
+        })
+        .catch(() => !stale && setOptions([]))
+    }, SUGGEST_DEBOUNCE_MS)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- known 由 value 派生，value 变化时 draft 已清空
+  }, [draft, disabled, Boolean(suggest)])
+
+  /** 选中一条建议：把它的地址变成标签。 */
+  function choose(item: ContactSuggestion) {
+    setOptions([])
+    setActive(-1)
+    commit(item.address)
+  }
 
   /** 把输入框内容（可能含多个地址）转成标签；非法项标红，重复项去重提示。 */
   function commit(raw: string) {
@@ -106,6 +150,22 @@ export function RecipientInput({
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return
+    if (open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault()
+      const step = event.key === 'ArrowDown' ? 1 : -1 // 未高亮时 ↓ 选第一项、↑ 选最后一项
+      setActive((current) => (Math.max(current, step > 0 ? -1 : 0) + step + options.length) % options.length)
+      return
+    }
+    const picked = open && active >= 0 ? options[active] : undefined
+    if (picked && (event.key === 'Enter' || event.key === 'Tab')) {
+      event.preventDefault()
+      return choose(picked)
+    }
+    if (open && event.key === 'Escape') {
+      event.preventDefault()
+      setOptions([])
+      return
+    }
     if (event.key === 'Enter' || event.key === ',' || event.key === '，') {
       event.preventDefault()
       commit(draft)
@@ -127,8 +187,13 @@ export function RecipientInput({
   const fieldInvalid = invalid || rejected.length > 0
   const describedBy = fieldInvalid ? `${inputId}-error` : undefined
 
+  const comboProps = suggest ? {
+    role: 'combobox' as const, 'aria-autocomplete': 'list' as const, 'aria-expanded': open, 'aria-controls': listId,
+    'aria-activedescendant': active >= 0 ? `${listId}-${active}` : undefined,
+  } : {}
+
   return (
-    <div className="text-xs">
+    <div className="relative text-xs">
       <Label htmlFor={inputId} className="block text-xs font-medium text-muted-foreground">
         {label}
       </Label>
@@ -175,11 +240,42 @@ export function RecipientInput({
             setNotice(null)
           }}
           onKeyDown={handleKeyDown}
-          onBlur={() => commit(draft)}
+          onBlur={() => {
+            setOptions([])
+            commit(draft)
+          }}
           onPaste={handlePaste}
           className="h-7 w-auto min-w-[8rem] flex-1 rounded-none border-0 bg-transparent px-1 py-0 text-sm text-foreground focus-visible:ring-0 disabled:opacity-100"
+          {...comboProps}
         />
       </div>
+
+      {open ? (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={t('compose.suggestions')}
+          className="absolute left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+        >
+          {options.map((item, index) => (
+            <li
+              key={item.address}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={index === active}
+              // 先于输入框失焦触发，避免失焦把半截文字提交成标签。
+              onMouseDown={(event) => {
+                event.preventDefault()
+                choose(item)
+              }}
+              onMouseEnter={() => setActive(index)}
+              className={cn('cursor-pointer truncate rounded-sm px-2 py-1.5', index === active && 'bg-selected')}
+            >
+              {item.name ? `${item.name} <${item.address}>` : item.address}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {rejected.length > 0 ? (
         <p id={`${inputId}-error`} role="alert" className="mt-1 text-destructive">
