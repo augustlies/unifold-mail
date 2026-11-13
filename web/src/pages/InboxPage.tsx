@@ -9,9 +9,10 @@ import type {
 import type { InfiniteData } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MailOpen } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
+import { ComposeWindow } from '../components/ComposeWindow'
 import { MessageList } from '../components/MessageList'
 import { MobileMailNav, useIsDesktop } from '../components/MobileMailNav'
 import { FolderTabs, folderDisplayNames } from '../components/FolderTabs'
@@ -22,7 +23,9 @@ import { ThreadReader } from '../components/ThreadReader'
 import { VerificationCodesView } from '../components/VerificationCodesView'
 import { Button } from '../components/ui/button'
 import { pushViewUrl } from '../App'
+import { useCompose } from '../hooks/useCompose'
 import { useMailSelection } from '../hooks/useMailSelection'
+import { buildComposeInitialState } from '../lib/composeInit'
 import {
   applyBatchActionToCache,
   restoreBatchCache,
@@ -248,41 +251,37 @@ export function InboxPage({ client }: InboxPageProps) {
     </>
   )
 
+  const compose = useCompose()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const composeInitial = useMemo(() => (compose.open ? buildComposeInitialState(compose.mode, compose.detail, list, selection.accountId) : null), [compose.seq])
+  const composeNode = compose.open && composeInitial ? <ComposeWindow key={compose.seq} initial={composeInitial} accounts={list} onClose={compose.close} suggest={(q) => client.suggestContacts(q)} /> : null
+
   if (!isDesktop) {
     return (
-      <MobileMailNav
-        client={client}
-        accounts={list}
-        selection={selection}
-        onSelect={select}
-        activeThreadId={activeThreadId}
-        onSelectThread={setActiveThreadId}
-        searchQuery={searchQuery}
-        remoteSearch={remoteSearch}
-        unreadOnly={unreadOnly}
-        accountsError={accounts.isError}
-        toolbar={listControls}
-      />
-    )
-  }
-
-  if (isDesktop && selection.folderRole === 'codes') {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col border-l border-border bg-card lg:h-full">
-        <VerificationCodesView
-          client={client}
-          accounts={accounts.data?.accounts ?? []}
-          onOpenThread={(tid) => {
-            pendingThreadRef.current = tid
-            setSelection({ accountId: 'all', folderRole: 'inbox', folderId: '' })
-          }}
-        />
-      </div>
+      <>
+        <MobileMailNav client={client} accounts={list} selection={selection} onSelect={select} activeThreadId={activeThreadId}
+          onSelectThread={setActiveThreadId} searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly}
+          accountsError={accounts.isError} toolbar={listControls} />
+        {composeNode}
+      </>
     )
   }
 
   return (
-    <div className="grid min-h-0 bg-background lg:h-full lg:grid-cols-[400px_minmax(0,1fr)]">
+    <>
+      {selection.folderRole === 'codes' ? (
+        <div className="flex min-h-0 flex-1 flex-col border-l border-border bg-card lg:h-full">
+          <VerificationCodesView
+            client={client}
+            accounts={accounts.data?.accounts ?? []}
+            onOpenThread={(tid) => {
+              pendingThreadRef.current = tid
+              setSelection({ accountId: 'all', folderRole: 'inbox', folderId: '' })
+            }}
+          />
+        </div>
+      ) : (
+        <div className="grid min-h-0 bg-background lg:h-full lg:grid-cols-[400px_minmax(0,1fr)]">
 
       <div className="flex min-h-0 min-w-0 flex-col border-l border-border bg-card">
         <div className="flex h-[52px] shrink-0 items-baseline gap-2 px-4 pt-3">
@@ -334,6 +333,9 @@ export function InboxPage({ client }: InboxPageProps) {
       <div className="relative z-[1] min-h-0 min-w-0 overflow-y-auto bg-card shadow-pane">
         <ThreadPanel client={client} threadId={activeThreadId} />
       </div>
-    </div>
+        </div>
+      )}
+      {composeNode}
+    </>
   )
 }

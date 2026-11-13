@@ -1,9 +1,10 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { Archive, Bookmark, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, KeyRound, Receipt, RefreshCw, Send, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
+import { Archive, Bookmark, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, KeyRound, Receipt, RefreshCw, Send, ShieldAlert, SquarePen, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { useCollapsedSections } from '../hooks/useCollapsedSections'
+import { useCompose } from '../hooks/useCompose'
 import { applyOrder, useSidebarOrder } from '../hooks/useSidebarOrder'
 import { cn } from '../lib/utils'
 import { ProviderIcon } from './ProviderIcon'
@@ -241,6 +242,11 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
     <nav aria-label={t('mail.sidebar.navLabel')} className="min-h-0 flex-1">
       <ScrollArea className="h-full [&_[data-radix-scroll-area-viewport]>div]:!block">
         <div className="space-y-3 pr-2">
+          <Button type="button" onClick={() => useCompose.getState().openCompose('new')}
+            className="w-full justify-start gap-2 bg-[var(--compose)] text-[var(--compose-foreground)] hover:opacity-90">
+            <SquarePen aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>{t('compose.title.new')}</span>
+          </Button>
           <section>
             <SectionHeading title={t('mail.sidebar.aggregateHeading')} listId="sidebar-section-aggregate"
               collapsed={aggregateCollapsed} onToggle={() => toggle('aggregate')} />
