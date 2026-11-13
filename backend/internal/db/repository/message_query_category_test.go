@@ -170,3 +170,78 @@ func TestListMessagesSyncEnabledFolderAndCrossUserIsolation(t *testing.T) {
 		t.Fatalf("bob got %d messages, want 0", len(bobRes.Messages))
 	}
 }
+
+func TestListMessagesVirtualFolderWithRole(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	user := mustUser(t, repo, "alice")
+	kek := make([]byte, 32)
+	gmail, err := repo.CreateAccount(ctx, user.ID, sampleAccount(t, kek, "alice@gmail.com"))
+	if err != nil {
+		t.Fatalf("CreateAccount(gmail): %v", err)
+	}
+	otherAcc, err := repo.CreateAccount(ctx, user.ID, sampleAccount(t, kek, "alice@work.com"))
+	if err != nil {
+		t.Fatalf("CreateAccount(other): %v", err)
+	}
+
+	inboxID := seedFolder(t, repo, user.ID, gmail.ID, "INBOX", "inbox", true)
+	sentID := seedFolder(t, repo, user.ID, gmail.ID, "[Gmail]/Sent Mail", "sent", true)
+	archiveID := seedFolder(t, repo, user.ID, gmail.ID, "Archive", "archive", true)
+	trashID := seedFolder(t, repo, user.ID, gmail.ID, "[Gmail]/Trash", "trash", true)
+	junkID := seedFolder(t, repo, user.ID, gmail.ID, "[Gmail]/Spam", "junk", true)
+	virtAllID := seedFolder(t, repo, user.ID, gmail.ID, "[Gmail]/All Mail", "all", false)
+	virtImpID := seedFolder(t, repo, user.ID, gmail.ID, "[Gmail]/Important", "important", false)
+	otherInboxID := seedFolder(t, repo, user.ID, otherAcc.ID, "INBOX", "inbox", true)
+
+	mInbox := seedMsg(t, repo, user.ID, gmail.ID, inboxID, 1, "<inbox@gm>", true, 100)
+	mSent := seedMsg(t, repo, user.ID, gmail.ID, sentID, 2, "<sent@gm>", false, 200)
+	mArchive := seedMsg(t, repo, user.ID, gmail.ID, archiveID, 3, "<arch@gm>", false, 300)
+	_ = seedMsg(t, repo, user.ID, gmail.ID, trashID, 4, "<trash@gm>", true, 400)
+	_ = seedMsg(t, repo, user.ID, gmail.ID, junkID, 5, "<junk@gm>", false, 500)
+	_ = seedMsg(t, repo, user.ID, otherAcc.ID, otherInboxID, 6, "<other@wk>", true, 600)
+
+	if err := repo.SetMessageAICategory(ctx, user.ID, mArchive, AICategoryImportant); err != nil {
+		t.Fatalf("SetMessageAICategory: %v", err)
+	}
+
+	allWithRole, err := repo.ListMessages(ctx, user.ID, MessageFilter{
+		AccountID:  gmail.ID,
+		FolderID:   virtAllID,
+		FolderRole: "all",
+	})
+	if err != nil {
+		t.Fatalf("ListMessages(virtAll+role): %v", err)
+	}
+	if len(allWithRole.Messages) != 3 {
+		t.Fatalf("virtAll+role got %d messages, want 3 (inbox+sent+archive)", len(allWithRole.Messages))
+	}
+
+	impWithRole, err := repo.ListMessages(ctx, user.ID, MessageFilter{
+		AccountID:  gmail.ID,
+		FolderID:   virtImpID,
+		FolderRole: "important",
+	})
+	if err != nil {
+		t.Fatalf("ListMessages(virtImp+role): %v", err)
+	}
+	if len(impWithRole.Messages) != 2 {
+		t.Fatalf("virtImp+role got %d messages, want 2 (starred + ai important)", len(impWithRole.Messages))
+	}
+	gotIDs := map[string]bool{impWithRole.Messages[0].ID: true, impWithRole.Messages[1].ID: true}
+	if !gotIDs[mInbox] || !gotIDs[mArchive] || gotIDs[mSent] {
+		t.Fatalf("virtImp+role got unexpected IDs: %v", gotIDs)
+	}
+
+	inboxWithRole, err := repo.ListMessages(ctx, user.ID, MessageFilter{
+		AccountID:  gmail.ID,
+		FolderID:   inboxID,
+		FolderRole: "inbox",
+	})
+	if err != nil {
+		t.Fatalf("ListMessages(inbox+role): %v", err)
+	}
+	if len(inboxWithRole.Messages) != 1 || inboxWithRole.Messages[0].ID != mInbox {
+		t.Fatalf("inbox+role got %v, want [%s]", inboxWithRole.Messages, mInbox)
+	}
+}
