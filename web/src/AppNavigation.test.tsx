@@ -60,8 +60,8 @@ beforeEach(() => {
   vi.spyOn(api, 'listApprovals').mockResolvedValue({
     approvals: [{ id: 'a1' }, { id: 'a2' }] as never,
   })
-  vi.spyOn(api, 'getPreferences').mockResolvedValue({ locale: 'zh-CN' })
-  vi.spyOn(api, 'updatePreferences').mockResolvedValue({ locale: 'en-US' })
+  vi.spyOn(api, 'getPreferences').mockResolvedValue({ locale: 'zh-CN', sidebar_order: { aggregate: [], accounts: [] } })
+  vi.spyOn(api, 'updatePreferences').mockResolvedValue({ locale: 'en-US', sidebar_order: { aggregate: [], accounts: [] } })
 })
 
 afterEach(() => {
