@@ -24,6 +24,7 @@ tags:
   - {name: agent-tokens, description: AI Agent 令牌（gy_pat_）管理，仅限人类会话}
   - {name: approvals, description: AI 发信人工确认队列，仅限人类管理员会话}
   - {name: audit, description: 审计日志（已脱敏），仅限人类管理员会话}
+  - {name: ai, description: AI 服务设置（分类/翻译两组，key 加密保存不回传）与邮件翻译，仅限人类会话}
 security:
   - cookieAuth: []
   - bearerAuth: []
@@ -681,6 +682,89 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {description: Agent 令牌调用（ERR_AGENT_FORBIDDEN_AUDIT_LOG）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/providers:
+    get:
+      tags: [ai]
+      operationId: listAIProviders
+      summary: 已注册的 AI 供应商（来自后端注册表；前端预设清单据此校验与兜底；仅人类会话）
+      responses:
+        '200': {description: 供应商列表（按名称排序）, content: {application/json: {schema: {$ref: '#/components/schemas/AIProviderListEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/settings:
+    get:
+      tags: [ai]
+      operationId: getAISettings
+      summary: 读取「分类」「翻译」两组 AI 设置、每日上限与今日用量（从不返回 key，只给 key_hint）
+      description: 尚未配置时 classify.provider=jev、translate.provider=openai、configured=false、daily_limit=500。
+      responses:
+        '200': {description: 当前 AI 设置, content: {application/json: {schema: {$ref: '#/components/schemas/AISettingsEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    put:
+      tags: [ai]
+      operationId: updateAISettings
+      summary: 保存 AI 设置；省略的组与字段保持不变，key 用信封加密保存
+      description: |
+        provider 必须是已注册的供应商，翻译组只许 kind=chat；base_url 非空时只许 http/https；
+        聊天模型 model 必填 1–128 字符，决策模型可空；api_key 省略沿用已存的，换供应商或首次配置时必填
+        （key_optional 的供应商除外，此时旧 key 被清掉），1–512 字符；classify_enabled=true 要求分类组已配置；
+        daily_limit 为 1–5000。校验失败返回 400 INVALID_AI_SETTINGS，message 写明哪组哪项。审计 ai.settings_updated（不记 key）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateAISettingsRequest'}}}}
+      responses:
+        '200': {description: 保存后的 AI 设置, content: {application/json: {schema: {$ref: '#/components/schemas/AISettingsEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或设置不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [ai]
+      operationId: deleteAISettings
+      summary: 清除一组（group=classify|translate）或全部 AI 设置
+      description: 删除分类组时一并关闭自动分类；两组都未配置时删除整行。审计 ai.settings_deleted（只记 group）。
+      parameters:
+        - {$ref: '#/components/parameters/CSRF'}
+        - {name: group, in: query, required: false, description: 省略表示两组都清, schema: {type: string, enum: [classify, translate]}}
+      responses:
+        '204': {description: 已清除}
+        '400': {description: group 取值不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/settings/test:
+    post:
+      tags: [ai]
+      operationId: testAISettings
+      summary: 用固定样例调用一次 AI 服务测试连通性（省略的字段用已存的；不计入每日用量）
+      description: classify 组用样例邮件「【测试】登录验证码」返回 category/confidence；translate 组翻译一句固定短句返回 sample。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TestAISettingsRequest'}}}}
+      responses:
+        '200': {description: 测试成功, content: {application/json: {schema: {$ref: '#/components/schemas/AITestResultEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或设置不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 已保存的 key 无法解开（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+        '502': {description: AI 服务调用失败（AI_UPSTREAM_ERROR），message 为中文可读原因，不含上游原文, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/messages/{id}/translate:
+    post:
+      tags: [ai]
+      operationId: translateMessage
+      summary: 用「翻译」组把一封邮件的主题与正文译成目标语言（只返回译文，不写库、不改原文）
+      description: 正文未取回时按需补拉；成功后今日 AI 用量 +1。
+      parameters: [{$ref: '#/components/parameters/MessageID'}, {$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TranslateMessageRequest'}}}}
+      responses:
+        '200': {description: 译文, content: {application/json: {schema: {$ref: '#/components/schemas/TranslateMessageEnvelope'}}}}
+        '400': {description: 请求体不合法或 target_locale 不是 zh-CN/en-US（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 邮件不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 翻译组未配置（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {description: 今日 AI 调用已达 daily_limit（AI_DAILY_LIMIT）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '502': {description: AI 服务调用失败（AI_UPSTREAM_ERROR）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
 components:
   securitySchemes:
     cookieAuth: {type: apiKey, in: cookie, name: unifold_session, description: httpOnly 会话 Cookie；非安全方法需 X-CSRF-Token}
@@ -1183,3 +1267,96 @@ components:
       properties:
         locale: {type: string, enum: [system, zh-CN, en-US], description: 目标界面语言偏好}
     PreferencesEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/Preferences'}, error: {type: "null"}}}
+    AIProvider:
+      type: object
+      additionalProperties: false
+      required: [name, kind, default_base_url, key_optional]
+      properties:
+        name: {type: string, description: 供应商注册名（新增供应商不改 schema）}
+        kind: {type: string, enum: [chat, decision], description: chat 聊天模型（可分类、可翻译）；decision 决策模型（只做分类）}
+        default_base_url: {type: string, description: base_url 留空时使用的默认地址}
+        key_optional: {type: boolean, description: 为 true 时可不填 API key（如本地 Ollama）}
+    AIProviderList:
+      type: object
+      additionalProperties: false
+      required: [providers]
+      properties:
+        providers: {type: array, items: {$ref: '#/components/schemas/AIProvider'}}
+    AIProviderListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIProviderList'}, error: {type: "null"}}}
+    AIGroupSettings:
+      type: object
+      additionalProperties: false
+      required: [configured, provider, preset, base_url, model, key_hint]
+      properties:
+        configured: {type: boolean, description: 本组保存过且校验通过}
+        provider: {type: string, description: 供应商注册名}
+        preset: {type: string, description: 前端预设名，仅用于回显}
+        base_url: {type: string, description: 空表示该供应商默认地址}
+        model: {type: string}
+        key_hint: {type: string, description: '"…" + key 末 4 位；没有 key 为空串。从不返回 key 本身'}
+    AISettings:
+      type: object
+      additionalProperties: false
+      required: [classify, translate, classify_enabled, daily_limit, used_today]
+      properties:
+        classify: {$ref: '#/components/schemas/AIGroupSettings'}
+        translate: {$ref: '#/components/schemas/AIGroupSettings'}
+        classify_enabled: {type: boolean, description: 是否自动给新邮件分类}
+        daily_limit: {type: integer, minimum: 1, maximum: 5000, description: 每日最多调用次数（分类+翻译合计）}
+        used_today: {type: integer, minimum: 0, description: 今日（北京时间）已用次数}
+    AISettingsEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AISettings'}, error: {type: "null"}}}
+    UpdateAIGroupSettings:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider: {type: string, description: 供应商注册名，翻译组只许 kind=chat}
+        preset: {type: string, maxLength: 64}
+        base_url: {type: string, description: 空串表示用默认地址；非空时只许 http/https}
+        model: {type: string, maxLength: 128, description: 聊天模型必填}
+        api_key: {type: string, maxLength: 512, writeOnly: true, description: 省略或空串沿用已存的 key}
+    UpdateAISettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        classify: {$ref: '#/components/schemas/UpdateAIGroupSettings'}
+        translate: {$ref: '#/components/schemas/UpdateAIGroupSettings'}
+        classify_enabled: {type: boolean}
+        daily_limit: {type: integer, minimum: 1, maximum: 5000}
+    TestAISettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [group]
+      properties:
+        group: {type: string, enum: [classify, translate]}
+        provider: {type: string, description: 省略用已存的}
+        base_url: {type: string, description: 省略用已存的}
+        model: {type: string, description: 省略用已存的}
+        api_key: {type: string, maxLength: 512, writeOnly: true, description: 省略时仅在供应商未变时沿用已存的 key}
+    AITestResult:
+      type: object
+      additionalProperties: false
+      required: [ok, latency_ms]
+      properties:
+        ok: {type: boolean, const: true}
+        latency_ms: {type: integer, minimum: 0}
+        category: {type: string, enum: [important, promo, billing, otp, other], description: 仅 group=classify}
+        confidence: {type: number, description: 仅 group=classify；聊天模型固定 0}
+        sample: {type: string, description: 仅 group=translate，样例译文}
+    AITestResultEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AITestResult'}, error: {type: "null"}}}
+    TranslateMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [target_locale]
+      properties:
+        target_locale: {type: string, enum: [zh-CN, en-US]}
+    TranslateMessagePayload:
+      type: object
+      additionalProperties: false
+      required: [message_id, target_locale, subject, text]
+      properties:
+        message_id: {type: string}
+        target_locale: {type: string, enum: [zh-CN, en-US]}
+        subject: {type: string, description: 译后主题}
+        text: {type: string, description: 译后正文（纯文本）}
+    TranslateMessageEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TranslateMessagePayload'}, error: {type: "null"}}}
