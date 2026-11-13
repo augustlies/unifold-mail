@@ -156,4 +156,61 @@ describe('AIProfileDialog', () => {
       )
     })
   })
+
+  it('uses testAIProfile when editing even if a new api_key is entered', async () => {
+    const client = makeClient()
+    const existing: AIProfile = {
+      id: 'p-1',
+      name: 'My OpenAI',
+      provider: 'openai',
+      preset: 'openai',
+      base_url: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      key_hint: '…9999',
+      last_test: null,
+      created_at: 1,
+      updated_at: 1,
+    }
+
+    render(
+      <AIProfileDialog
+        open
+        onOpenChange={vi.fn()}
+        client={client}
+        group="classify"
+        profile={existing}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sk-new-key' } })
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
+
+    await waitFor(() => {
+      expect(client.testAIProfile).toHaveBeenCalledWith('p-1')
+      expect(client.testAISettings).not.toHaveBeenCalled()
+    })
+  })
+
+  it('shows failure message instead of success when temporary test returns ok=false', async () => {
+    const client = makeClient({
+      testAISettings: vi.fn().mockResolvedValue({ ok: false, latency_ms: 50, message: '密钥无效' }),
+    })
+
+    render(
+      <AIProfileDialog
+        open
+        onOpenChange={vi.fn()}
+        client={client}
+        group="classify"
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sk-bad' } })
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('密钥无效')).toBeTruthy()
+      expect(screen.queryByText(/连接成功/)).toBeNull()
+    })
+  })
 })

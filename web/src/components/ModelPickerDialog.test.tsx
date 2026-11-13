@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 import '../testing/resizeObserverStub'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { UnifoldClient } from '@unifold/shared'
 import { ModelPickerDialog } from './ModelPickerDialog'
+
+beforeAll(() => {
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = vi.fn()
+  }
+})
 
 afterEach(cleanup)
 
@@ -75,6 +81,35 @@ describe('ModelPickerDialog', () => {
     fireEvent.submit(manual.closest('form')!)
 
     expect(onSelect).toHaveBeenCalledWith('custom-model-1')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('supports keyboard arrow navigation and Enter to select', async () => {
+    const client = makeClient()
+    const onSelect = vi.fn()
+    const onOpenChange = vi.fn()
+
+    render(
+      <ModelPickerDialog
+        open
+        onOpenChange={onOpenChange}
+        client={client}
+        provider="openai"
+        apiKey="sk-test"
+        value=""
+        onSelect={onSelect}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('gpt-4o-mini')).toBeTruthy()
+    })
+
+    const search = screen.getByPlaceholderText('搜索模型名称…')
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    fireEvent.keyDown(search, { key: 'Enter' })
+
+    expect(onSelect).toHaveBeenCalledWith('gpt-4o')
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })
