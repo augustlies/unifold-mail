@@ -1,4 +1,4 @@
-import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
+import type { AttachmentMeta, MessageDetail, ThreadDetail, TranslateMessagePayload, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
 import { useMarkThreadRead } from '../hooks/useMarkThreadRead'
 import { Paperclip } from 'lucide-react'
@@ -6,7 +6,8 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
-import { TranslatePanel } from './TranslatePanel'
+import { TranslateButton, TranslateErrorAlert, useMessageTranslation } from './TranslatePanel'
+import { TranslatedView } from './TranslatedView'
 import { Alert, AlertDescription } from './ui/alert'
 import { Avatar, AvatarFallback } from './ui/avatar'
 import { Button } from './ui/button'
@@ -130,9 +131,10 @@ interface EntryProps {
   detail: MessageDetail
   expanded: boolean
   onToggle: () => void
+  translated?: TranslateMessagePayload
 }
 
-function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
+function ThreadEntry({ client, detail, expanded, onToggle, translated }: EntryProps) {
   const message = detail.message
   const attachmentUrl = useCallback(
     (attachment: AttachmentMeta) => client.attachmentDownloadUrl(attachment.id),
@@ -173,12 +175,19 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
               : ''}
           </p>
           <div className="mt-4">
-            {detail.body_html ? (
+            {translated ? (
+              <TranslatedView
+                original={{ html: detail.body_html, plainText: detail.body_plain }}
+                translated={translated}
+                attachments={detail.attachments}
+                attachmentUrl={inlineUrl}
+                title={t('mail.reader.bodyTitleWithId', { id: message.id })}
+              />
+            ) : detail.body_html ? (
               <EmailSandboxFrame title={t('mail.reader.bodyTitleWithId', { id: message.id })}
                 html={detail.body_html} plainText={detail.body_plain} attachments={detail.attachments} attachmentUrl={inlineUrl} />
             ) : renderPlainTextWithLinks(detail.body_plain)}
           </div>
-          <TranslatePanel client={client} messageId={message.id} />
           <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
         </div>
       ) : (
@@ -233,10 +242,12 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   useMarkThreadRead(client, thread)
   const messages = thread?.messages ?? []
   const latestId = messages.length > 0 ? messages[messages.length - 1]?.message.id : undefined
+  const translation = useMessageTranslation(client, latestId)
+  const showTranslated = Boolean(latestId && translation.open && translation.data)
 
   return (
     <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-col px-10 pb-10 pt-7">
-      <div className="flex w-full max-w-[640px] min-h-0 flex-1 flex-col">
+      <div className={cn('flex w-full max-w-[640px] min-h-0 flex-1 flex-col', showTranslated && 'xl:max-w-[1320px]')}>
         <header className="mb-4 flex items-baseline gap-3">
           <h2 className="min-w-0 flex-1 break-words font-serif text-[22px] font-bold leading-8 tracking-[.01em] text-foreground">
             {messages[0]?.message.subject || t('mail.thread.noSubject')}
@@ -244,7 +255,27 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {t('mail.reader.messageCount', { count: messages.length })}
           </span>
+          {latestId ? (
+            <TranslateButton
+              isPending={translation.isPending}
+              hasData={Boolean(translation.data)}
+              open={translation.open}
+              onClick={() => {
+                if (translation.data && translation.open) {
+                  translation.setOpen(false)
+                } else {
+                  translation.start()
+                }
+              }}
+            />
+          ) : null}
         </header>
+
+        {translation.error && !translation.open ? (
+          <div className="mb-4">
+            <TranslateErrorAlert error={translation.error} onRetry={translation.start} />
+          </div>
+        ) : null}
 
         {query.isLoading ? (
           <>
@@ -270,6 +301,7 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
             const expanded = collapsed[id] ?? id === latestId
             return (
               <ThreadEntry key={id} client={client} detail={detail} expanded={expanded}
+                translated={id === latestId && showTranslated ? translation.data : undefined}
                 onToggle={() => setCollapsed((current) => ({ ...current, [id]: !expanded }))} />
             )
           })}

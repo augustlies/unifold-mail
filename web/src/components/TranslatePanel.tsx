@@ -6,97 +6,98 @@ import {
 } from '@unifold/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Languages, Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { pushViewUrl } from '../App'
 import { t, useLocale } from '../appI18n'
 import { openSecurityTab } from './SecuritySettingsTabs'
 import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 
-export interface TranslatePanelProps {
-  client: UnifoldClient
-  messageId: string
+export interface MessageTranslationState {
+  data: TranslateMessagePayload | undefined
+  isPending: boolean
+  error: unknown
+  open: boolean
+  setOpen: (open: boolean) => void
+  start: () => void
 }
 
-/** 读信一键翻译面板：译文单独显示在原文下方，不覆盖原文，同一封信同一语言复用缓存。 */
-export function TranslatePanel({ client, messageId }: TranslatePanelProps) {
+/** 读信翻译状态与请求 hook：同一封信同一语言复用 react-query 缓存，只请求一次。 */
+export function useMessageTranslation(client: UnifoldClient, messageId: string | undefined): MessageTranslationState {
   const locale = useLocale()
   const targetLocale: TranslateTargetLocale = locale.startsWith('zh') ? 'zh-CN' : 'en-US'
   const queryClient = useQueryClient()
-  const cacheKey = ['translate', messageId, targetLocale] as const
+  const cacheKey = ['translate', messageId ?? '', targetLocale] as const
   const [open, setOpen] = useState(false)
 
-  const cached = queryClient.getQueryData<TranslateMessagePayload>(cacheKey)
+  const cached = messageId ? queryClient.getQueryData<TranslateMessagePayload>(cacheKey) : undefined
 
   const mutation = useMutation({
-    mutationFn: () => client.translateMessage(messageId, targetLocale),
+    mutationFn: () => {
+      if (!messageId) return Promise.reject(new Error('missing messageId'))
+      return client.translateMessage(messageId, targetLocale)
+    },
     onSuccess: (data) => {
-      queryClient.setQueryData(cacheKey, data)
+      if (messageId) queryClient.setQueryData(cacheKey, data)
       setOpen(true)
     },
   })
 
-  const translated = cached ?? mutation.data
+  const data = cached ?? mutation.data
 
-  const handleTranslateClick = () => {
+  const start = useCallback(() => {
+    if (!messageId) return
     const hit = queryClient.getQueryData<TranslateMessagePayload>(cacheKey)
     if (hit) {
       setOpen(true)
       return
     }
     mutation.mutate()
-  }
+  }, [cacheKey, messageId, mutation, queryClient])
 
-  const langLabel = targetLocale === 'zh-CN' ? t('mail.translate.langZh') : t('mail.translate.langEn')
+  return {
+    data,
+    isPending: mutation.isPending,
+    error: mutation.isError ? mutation.error : null,
+    open,
+    setOpen,
+    start,
+  }
+}
+
+export interface TranslateButtonProps {
+  isPending: boolean
+  hasData: boolean
+  open: boolean
+  onClick: () => void
+}
+
+export function TranslateButton({ isPending, hasData, open, onClick }: TranslateButtonProps) {
+  const label = isPending
+    ? t('mail.translate.loading')
+    : hasData && open
+      ? t('mail.translate.showOriginal')
+      : t('mail.translate.action')
 
   return (
-    <div className="mt-3 space-y-2">
-      {!open || !translated ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={mutation.isPending}
-          onClick={handleTranslateClick}
-        >
-          {mutation.isPending ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Languages className="mr-1.5 h-3.5 w-3.5" />
-          )}
-          {mutation.isPending ? t('mail.translate.loading') : t('mail.translate.action')}
-        </Button>
-      ) : null}
-
-      {mutation.isError && !open ? <TranslateErrorAlert error={mutation.error} onRetry={() => mutation.mutate()} /> : null}
-
-      {open && translated ? (
-        <Card className="border-border bg-muted/30">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 py-2.5">
-            <CardTitle className="text-xs font-medium text-muted-foreground">
-              {t('mail.translate.title', { lang: langLabel })}
-            </CardTitle>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-              {t('mail.translate.hide')}
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-2 px-4 pb-3 pt-0">
-            {translated.subject ? (
-              <p className="text-sm font-medium text-foreground">{translated.subject}</p>
-            ) : null}
-            <div className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-              {translated.text}
-            </div>
-            <p className="text-xs text-muted-foreground">{t('mail.translate.showOriginalNote')}</p>
-          </CardContent>
-        </Card>
-      ) : null}
-    </div>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={isPending}
+      onClick={onClick}
+    >
+      {isPending ? (
+        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <Languages className="mr-1.5 h-3.5 w-3.5" />
+      )}
+      {label}
+    </Button>
   )
 }
 
-function TranslateErrorAlert({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function TranslateErrorAlert({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const status = error instanceof UnifoldApiError ? error.status : undefined
 
   if (status === 409) {

@@ -295,4 +295,16 @@ describe('ThreadReader 对话串阅读器', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow')
     expect(screen.queryByRole('link', { name: /javascript:/i })).toBeNull()
   })
+
+  it('翻译按钮位于顶部 header 内，正文下方不再有翻译按钮', async () => {
+    renderReader(fakeClient())
+    await screen.findByTitle(/msg-3/)
+    const header = screen.getByRole('banner')
+    expect(within(header).getByRole('button', { name: '翻译' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: '翻译' })).toHaveLength(1)
+    const entries = screen.getAllByTestId('thread-entry')
+    for (const entry of entries) {
+      expect(within(entry).queryByRole('button', { name: '翻译' })).toBeNull()
+    }
+  })
 })
