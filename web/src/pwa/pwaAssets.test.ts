@@ -110,6 +110,14 @@ describe('PWA 图标与外壳链接', () => {
     expect(viteConfigRaw).toContain('<link rel="manifest" href="/manifest.webmanifest" />')
     expect(viteConfigRaw).toContain('<link rel="icon" href="/brand/favicon.ico" sizes="any" />')
     expect(viteConfigRaw).toContain('<link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />')
-    expect(viteConfigRaw).toContain('<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />')
+    expect(viteConfigRaw).toContain('<link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png" />')
+  })
+
+  it('HTML 外壳里每个 /brand/… 引用在 web/public/brand/ 下都有对应文件', () => {
+    const refs = Array.from(viteConfigRaw.matchAll(/\/brand\/[^"'\s>]+/g), (m) => m[0])
+    expect(refs.length).toBeGreaterThan(0)
+    for (const ref of refs) {
+      expect(available.has(ref), ref).toBe(true)
+    }
   })
 })
