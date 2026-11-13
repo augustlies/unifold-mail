@@ -213,4 +213,22 @@ describe('SecuritySettingsPage 设置页子导航', () => {
     const panel = screen.getByTestId('security-panel-security')
     expect(within(panel).getByLabelText('输入验证器显示的 6 位动态码')).toBeTruthy()
   })
+
+  it('传入 deviceSettings 时在账户标签页渲染', () => {
+    const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <SecuritySettingsPage
+          client={server.client}
+          username="admin"
+          onSignOut={vi.fn()}
+          deviceSettings={<div data-testid="device-settings-slot">设备工具</div>}
+        />
+      </QueryClientProvider>,
+    )
+
+    const accountPanel = screen.getByTestId('security-panel-account')
+    expect(within(accountPanel).getByTestId('device-settings-slot')).toBeTruthy()
+  })
 })
