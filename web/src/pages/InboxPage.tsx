@@ -271,6 +271,7 @@ export function InboxPage({ client }: InboxPageProps) {
       <div className="flex min-h-0 flex-1 flex-col border-l border-border bg-card lg:h-full">
         <VerificationCodesView
           client={client}
+          accounts={accounts.data?.accounts ?? []}
           onOpenThread={(tid) => {
             pendingThreadRef.current = tid
             setSelection({ accountId: 'all', folderRole: 'inbox', folderId: '' })

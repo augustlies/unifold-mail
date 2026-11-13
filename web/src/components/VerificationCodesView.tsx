@@ -1,4 +1,4 @@
-import type { UnifoldClient, VerificationCode } from '@unifold/shared'
+import type { Account, UnifoldClient, VerificationCode } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Check, Copy, ExternalLink, KeyRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -13,6 +13,7 @@ import { Skeleton } from './ui/skeleton'
 
 export interface VerificationCodesViewProps {
   client: UnifoldClient
+  accounts?: Account[]
   onOpenThread: (threadId: string) => void
 }
 
@@ -31,11 +32,13 @@ function selectElementText(el: HTMLElement | null): void {
 
 function CodeCard({
   item,
+  recipientEmail,
   highlight,
   now,
   onOpenThread,
 }: {
   item: VerificationCode
+  recipientEmail?: string
   highlight: boolean
   now: number
   onOpenThread: (threadId: string) => void
@@ -103,6 +106,9 @@ function CodeCard({
             {item.from_address ? (
               <span className="truncate font-mono text-muted-foreground">· {item.from_address}</span>
             ) : null}
+            {recipientEmail ? (
+              <span className="truncate font-mono text-muted-foreground">→ {recipientEmail}</span>
+            ) : null}
           </div>
           <span className="shrink-0 tabular-nums">{relativeTime(item.received_at, now)}</span>
         </div>
@@ -147,7 +153,7 @@ function CodesSkeleton() {
 }
 
 /** 验证码视图：展示近 24 小时所有邮箱的验证码，支持一键复制与跳转原信。 */
-export function VerificationCodesView({ client, onOpenThread }: VerificationCodesViewProps) {
+export function VerificationCodesView({ client, accounts = [], onOpenThread }: VerificationCodesViewProps) {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -196,6 +202,7 @@ export function VerificationCodesView({ client, onOpenThread }: VerificationCode
             <CodeCard
               key={item.message_id}
               item={item}
+              recipientEmail={accounts.find((a) => a.id === item.account_id)?.email_address}
               highlight={index === 0 && now - toEpochMs(item.received_at) <= TEN_MINUTES_MS}
               now={now}
               onOpenThread={onOpenThread}
