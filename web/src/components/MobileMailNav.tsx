@@ -1,8 +1,9 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Inbox, SquarePen } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
+import { useCompose } from '../hooks/useCompose'
 import { applyOrder, useSidebarOrder } from '../hooks/useSidebarOrder'
 import { FolderTabs } from './FolderTabs'
 import { MessageList } from './MessageList'
@@ -301,6 +302,15 @@ export function MobileMailNav({
             <>
               {toolbar}
               <MessageList client={client} accounts={accounts} selection={activeSel} searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly} activeThreadId={threadId} onSelectThread={openThread} />
+              <button
+                type="button"
+                aria-label={t('compose.title.new')}
+                onClick={() => useCompose.getState().openCompose('new')}
+                className="fixed bottom-20 right-4 z-30 flex h-12 items-center gap-2 rounded-full bg-[var(--compose)] px-4 text-sm font-medium text-[var(--compose-foreground)] shadow-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <SquarePen aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+                <span>{t('compose.title.new')}</span>
+              </button>
             </>
           )}
         </div>

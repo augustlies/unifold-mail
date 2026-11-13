@@ -3,6 +3,7 @@ import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useCompose } from '../hooks/useCompose'
 import { EmailSandboxFrame, sanitizeEmailHtml } from './EmailSandboxFrame'
 import { ThreadReader, formatMoment, formatRecipients, formatSize } from './ThreadReader'
 
@@ -306,5 +307,25 @@ describe('ThreadReader 对话串阅读器', () => {
     for (const entry of entries) {
       expect(within(entry).queryByRole('button', { name: '翻译' })).toBeNull()
     }
+  })
+
+  it('header 与展开正文底部各有回复/回复全部/转发三按钮，点回复调 openCompose', async () => {
+    useCompose.getState().close()
+    renderReader(fakeClient())
+    await screen.findByTitle(/msg-3/)
+    const header = screen.getByRole('banner')
+    for (const label of ['回复', '回复全部', '转发']) {
+      expect(within(header).getByRole('button', { name: label })).toBeTruthy()
+    }
+    const entries = screen.getAllByTestId('thread-entry')
+    const latest = entries[2]!
+    for (const label of ['回复', '回复全部', '转发']) {
+      expect(within(latest).getByRole('button', { name: label })).toBeTruthy()
+    }
+    fireEvent.click(within(latest).getByRole('button', { name: '回复' }))
+    const state = useCompose.getState()
+    expect(state.open).toBe(true)
+    expect(state.mode).toBe('reply')
+    expect(state.detail?.message.id).toBe('msg-3')
   })
 })

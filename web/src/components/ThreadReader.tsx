@@ -1,7 +1,8 @@
 import type { AttachmentMeta, MessageDetail, ThreadDetail, TranslateMessagePayload, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
+import { useCompose } from '../hooks/useCompose'
 import { useMarkThreadRead } from '../hooks/useMarkThreadRead'
-import { Paperclip } from 'lucide-react'
+import { Forward, Paperclip, Reply, ReplyAll } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
@@ -126,6 +127,26 @@ function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; 
   )
 }
 
+function ReplyActions({ detail, className }: { detail: MessageDetail; className?: string }) {
+  const open = useCompose((s) => s.openCompose)
+  return (
+    <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
+      <Button type="button" variant="outline" size="sm" onClick={() => open('reply', detail)}>
+        <Reply aria-hidden="true" className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} />
+        {t('compose.title.reply')}
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => open('reply_all', detail)}>
+        <ReplyAll aria-hidden="true" className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} />
+        {t('compose.title.reply_all')}
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => open('forward', detail)}>
+        <Forward aria-hidden="true" className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} />
+        {t('compose.title.forward')}
+      </Button>
+    </div>
+  )
+}
+
 interface EntryProps {
   client: UnifoldClient
   detail: MessageDetail
@@ -189,6 +210,7 @@ function ThreadEntry({ client, detail, expanded, onToggle, translated }: EntryPr
             ) : renderPlainTextWithLinks(detail.body_plain)}
           </div>
           <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
+          <ReplyActions detail={detail} className="mt-4" />
         </div>
       ) : (
         <p className="truncate pb-1 pl-11 text-[13px] text-muted-foreground">{message.snippet || t('mail.reader.noSnippet')}</p>
@@ -241,7 +263,8 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const thread: ThreadDetail | undefined = query.data
   useMarkThreadRead(client, thread)
   const messages = thread?.messages ?? []
-  const latestId = messages.length > 0 ? messages[messages.length - 1]?.message.id : undefined
+  const latestDetail = messages.length > 0 ? messages[messages.length - 1] : undefined
+  const latestId = latestDetail?.message.id
   const translation = useMessageTranslation(client, latestId)
   const showTranslated = Boolean(latestId && translation.open && translation.data)
 
@@ -255,6 +278,7 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {t('mail.reader.messageCount', { count: messages.length })}
           </span>
+          {latestDetail ? <ReplyActions detail={latestDetail} /> : null}
           {latestId ? (
             <TranslateButton
               isPending={translation.isPending}
