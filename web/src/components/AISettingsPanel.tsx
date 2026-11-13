@@ -2,7 +2,7 @@ import type { AISettings, UnifoldClient } from '@unifold/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { t } from '../appI18n'
-import { AIServiceGroup } from './AIServiceGroup'
+import { AIProfileList } from './AIProfileList'
 import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
@@ -97,7 +97,11 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
                 <h3 className="text-sm font-semibold">{t('ai.settings.classifyGroup')}</h3>
                 <p className="text-xs text-muted-foreground">{t('ai.settings.classifyGroupHint')}</p>
               </div>
-              <AIServiceGroup group="classify" settings={data.classify} client={client} onChanged={syncSettings} />
+              <AIProfileList
+                group="classify"
+                client={client}
+                onSettingsChanged={() => void queryClient.invalidateQueries({ queryKey: AI_SETTINGS_QUERY_KEY })}
+              />
               <div className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-0.5">
                   <Label htmlFor="ai-classify-enabled">{t('ai.settings.classify')}</Label>
@@ -122,7 +126,11 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
                 <h3 className="text-sm font-semibold">{t('ai.settings.translateGroup')}</h3>
                 <p className="text-xs text-muted-foreground">{t('ai.settings.translateGroupHint')}</p>
               </div>
-              <AIServiceGroup group="translate" settings={data.translate} client={client} onChanged={syncSettings} />
+              <AIProfileList
+                group="translate"
+                client={client}
+                onSettingsChanged={() => void queryClient.invalidateQueries({ queryKey: AI_SETTINGS_QUERY_KEY })}
+              />
             </section>
 
             <Separator />
