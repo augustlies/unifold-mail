@@ -4,7 +4,9 @@ import i18n from 'i18next'
 import { Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { AuthPhase } from '../App'
+import { useLocale } from '../appI18n'
 import { BrandLogo } from '../components/BrandLogo'
+import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '../components/ui/card'
@@ -47,6 +49,7 @@ export function LoginPage({
   authenticate,
   reset,
 }: LoginPageProps) {
+  useLocale()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -206,6 +209,9 @@ export function LoginPage({
             </form>
 
             {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+            <div className="flex justify-center pt-1">
+              <LanguageSwitcher authenticated={false} />
+            </div>
           </CardContent>
         </Card>
 
