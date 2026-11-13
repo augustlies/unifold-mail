@@ -272,6 +272,19 @@ paths:
         '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/verification-codes:
+    get:
+      tags: [mail]
+      operationId: listVerificationCodes
+      summary: 获取最近一段时间内收到的邮箱验证码（规则为主 + AI 补充，不连 IMAP）
+      parameters:
+        - {name: within_minutes, in: query, schema: {type: integer, minimum: 1, maximum: 10080, default: 1440}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 30}}
+      responses:
+        '200': {description: 验证码列表（最新在前）, content: {application/json: {schema: {$ref: '#/components/schemas/VerificationCodeListEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/accounts/autodiscover:
     post:
       tags: [accounts]
@@ -1361,3 +1374,26 @@ components:
         subject: {type: string, description: 译后主题}
         text: {type: string, description: 译后正文（纯文本）}
     TranslateMessageEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TranslateMessagePayload'}, error: {type: "null"}}}
+    VerificationCode:
+      type: object
+      additionalProperties: false
+      required: [message_id, thread_id, account_id, from_name, from_address, subject, code, received_at, source]
+      properties:
+        message_id: {type: string}
+        thread_id: {type: string}
+        account_id: {type: string}
+        from_name: {type: string}
+        from_address: {type: string}
+        subject: {type: string}
+        code: {type: string}
+        received_at: {type: integer, format: int64}
+        source: {type: string, enum: [rule, ai]}
+    VerificationCodeList:
+      type: object
+      additionalProperties: false
+      required: [codes]
+      properties:
+        codes:
+          type: array
+          items: {$ref: '#/components/schemas/VerificationCode'}
+    VerificationCodeListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/VerificationCodeList'}, error: {type: "null"}}}
