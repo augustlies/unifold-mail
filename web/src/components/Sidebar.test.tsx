@@ -154,4 +154,15 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: '所有收件箱' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '展开我的邮箱' }).getAttribute('aria-expanded')).toBe('false')
   })
+
+  it('渲染「验证码」入口与「智能分类」三项，点击智能分类带上 category', () => {
+    const onSelect = vi.fn()
+    renderSidebar({}, onSelect)
+
+    fireEvent.click(screen.getByRole('button', { name: '验证码' }))
+    expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: 'codes', folderId: '' })
+
+    fireEvent.click(screen.getByRole('button', { name: '重要' }))
+    expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: '', folderId: '', category: 'important' })
+  })
 })
