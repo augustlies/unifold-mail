@@ -234,7 +234,7 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
   const accountsCollapsed = isCollapsed('accounts')
   return (
     <nav aria-label={t('mail.sidebar.navLabel')} className="min-h-0 flex-1">
-      <ScrollArea className="h-full">
+      <ScrollArea className="h-full [&_[data-radix-scroll-area-viewport]>div]:!block">
         <div className="space-y-3 pr-2">
           <section>
             <SectionHeading title={t('mail.sidebar.aggregateHeading')} listId="sidebar-section-aggregate"
