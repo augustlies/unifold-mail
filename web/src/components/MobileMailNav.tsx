@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
 import { FolderTabs } from './FolderTabs'
 import { MessageList } from './MessageList'
-import { AGGREGATE_VIEWS, AccountHeader, type MailSelection } from './Sidebar'
+import { AGGREGATE_VIEWS, AccountHeader, SMART_CATEGORIES, type MailSelection } from './Sidebar'
 import { ThreadReader } from './ThreadReader'
+import { VerificationCodesView } from './VerificationCodesView'
 
 export const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
 
@@ -175,6 +176,7 @@ export function MobileMailNav({
 
   const matchedFolder = folders.find((f) => f.id === activeSel.folderId)
   const resolvedFolderTitle = folderTitle || matchedFolder?.display_name || matchedFolder?.remote_name
+    || (activeSel.category ? t(`mail.smart.${activeSel.category}`) : '')
     || t(AGGREGATE_VIEWS.find((v) => v.role === activeSel.folderRole)?.labelKey ?? 'nav.inbox')
   const slideClass = 'flex min-h-0 flex-1 flex-col bg-card animate-in slide-in-from-right-2 duration-150 ease-out motion-reduce:animate-none motion-reduce:transition-none'
   const chevron = <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
@@ -223,6 +225,22 @@ export function MobileMailNav({
             </ul>
           </section>
           <section className="p-2 pt-0">
+            <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.smart.heading')}</h2>
+            <ul className="space-y-0.5">
+              {SMART_CATEGORIES.map((item) => {
+                const Icon = item.icon
+                return (
+                  <li key={item.category}>
+                    <button type="button" onClick={() => selectAndOpenFolder({ accountId: 'all', folderRole: '', folderId: '', category: item.category }, 'all', t(item.labelKey), item.category)}
+                      className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} /><span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>{chevron}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+          <section className="p-2 pt-0">
             <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.sidebar.accountsHeading')}</h2>
             {accounts.length === 0 ? <p className="px-2 py-2 text-xs text-faint">{t('mail.sidebar.noAccounts')}</p> : (
               <ul className="space-y-0.5">
@@ -254,8 +272,20 @@ export function MobileMailNav({
               accountLabel={currentAccount?.display_name || currentAccount?.email_address}
             />
           ) : null}
-          {toolbar}
-          <MessageList client={client} accounts={accounts} selection={activeSel} searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly} activeThreadId={threadId} onSelectThread={openThread} />
+          {activeSel.folderRole === 'codes' ? (
+            <VerificationCodesView
+              client={client}
+              onOpenThread={(tid) => {
+                const next: MailSelection = { accountId: 'all', folderRole: 'inbox', folderId: '' }
+                setActiveSel(next); onSelect(next); openThread(tid)
+              }}
+            />
+          ) : (
+            <>
+              {toolbar}
+              <MessageList client={client} accounts={accounts} selection={activeSel} searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly} activeThreadId={threadId} onSelectThread={openThread} />
+            </>
+          )}
         </div>
       )}
     </div>

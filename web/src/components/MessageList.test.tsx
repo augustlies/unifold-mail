@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '../appI18n'
 import { MessageList } from './MessageList'
@@ -97,5 +97,25 @@ describe('MessageList 标题、复数与切换清除搜索', () => {
     )
     expect(onClear).toHaveBeenCalledTimes(1)
     window.removeEventListener('unifold:clear-search', onClear)
+  })
+
+  it('选中智能分类时将 category 传入 listMessages 请求且不传 folderRole', async () => {
+    setLocalePreference('zh-CN')
+    const client = fakeClient()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={client} accounts={[ACCOUNT]}
+          selection={{ accountId: 'all', folderRole: '', folderId: '', category: 'billing' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByRole('heading', { name: '账单订单' })).toBeTruthy()
+    await waitFor(() => expect(client.listMessages).toHaveBeenCalledWith(expect.objectContaining({
+      accountId: 'all',
+      folderRole: undefined,
+      category: 'billing',
+    })))
   })
 })

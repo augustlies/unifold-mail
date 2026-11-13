@@ -53,6 +53,7 @@ function roleLabel(role: string): string {
 }
 
 function selectionTitle(selection: MailSelection): string {
+  if (selection.category) return t(`mail.smart.${selection.category}`)
   if (!selection.accountId && selection.folderRole === 'inbox') return t('mail.sidebar.viewInbox')
   return roleLabel(selection.folderRole)
 }
@@ -170,6 +171,7 @@ export function MessageList({
       accountId: selection.accountId,
       folderRole: selection.folderRole || undefined,
       folderId: selection.folderId || undefined,
+      category: selection.category || undefined,
       q: searchQuery || undefined,
       remote: remoteSearch || undefined,
       unreadOnly: unreadOnly || undefined,
@@ -186,7 +188,7 @@ export function MessageList({
 
   useEffect(() => {
     const prev = prevSelectionRef.current
-    if (prev.accountId !== selection.accountId || prev.folderRole !== selection.folderRole || prev.folderId !== selection.folderId) {
+    if (prev.accountId !== selection.accountId || prev.folderRole !== selection.folderRole || prev.folderId !== selection.folderId || prev.category !== selection.category) {
       prevSelectionRef.current = selection
       if (searchQuery) window.dispatchEvent(new CustomEvent('unifold:clear-search'))
     }
@@ -214,7 +216,7 @@ export function MessageList({
       {!query.isLoading && !query.isError && messages.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
           <Inbox aria-hidden="true" className="h-6 w-6 text-muted-foreground" strokeWidth={1.75} />
-          <p className="text-sm text-muted-foreground">{t('mail.list.empty')}</p>
+          <p className="text-sm text-muted-foreground">{selection.category && !searchQuery ? t('mail.smart.empty') : t('mail.list.empty')}</p>
         </div>
       ) : null}
 

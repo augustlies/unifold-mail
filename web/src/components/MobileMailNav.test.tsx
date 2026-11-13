@@ -266,4 +266,15 @@ describe('MobileMailNav 手机端页面栈与顶部文件夹标签（M6-G03）',
     expect(window.location.search).toContain('id=f-1')
     expect(window.location.search).not.toContain('t=')
   })
+
+  it('手机端聚合视图显示「验证码」入口与「智能分类」三项', async () => {
+    mockViewport(false)
+    renderInbox()
+
+    expect(await screen.findByTestId('mobile-mail-nav')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '验证码' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '重要' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '订阅推广' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '账单订单' })).toBeTruthy()
+  })
 })
