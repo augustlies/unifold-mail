@@ -4,7 +4,7 @@ import type {
   Account, Folder, MessageDetail, MessageList, MessageSummary, ThreadDetail, UnifoldClient,
 } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MailNavPanel } from './MailNavPanel'
 import { InboxPage } from '../pages/InboxPage'
@@ -122,30 +122,36 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', () => {
-  it('手机宽度下初始显示邮箱列表，点某邮箱进文件夹页，点文件夹进邮件列表并带正确参数调用 listMessages', async () => {
+describe('MobileMailNav 手机端页面栈与顶部文件夹标签（M6-G03）', () => {
+  it('点某邮箱直接进该邮箱收件箱，顶部显示 FolderTabs，切到已发送后 popstate 直接回邮箱列表', async () => {
     mockViewport(false)
     const client = renderInbox()
 
     expect(await screen.findByTestId('mobile-mail-nav')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: '邮箱' })).toBeTruthy()
     expect(await screen.findByText('me@gmail.com')).toBeTruthy()
-    expect(screen.getByText('me@school.edu.cn')).toBeTruthy()
     expect(client.listMessages).not.toHaveBeenCalled()
 
-    // 点某邮箱 → 进入该邮箱文件夹页并出现返回按钮与 F04 同步标注
+    // 点某邮箱 → 直接进该邮箱收件箱（无中间文件夹页）
     fireEvent.click(screen.getByText('me@gmail.com'))
     expect(await screen.findByRole('button', { name: '返回' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: 'me@gmail.com' })).toBeTruthy()
-    expect(window.location.search).toContain('m=account')
-    expect(window.location.search).toContain('id=acc-1')
+    await waitFor(() =>
+      expect(client.listMessages).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 'acc-1',
+          folderRole: 'inbox',
+          folderId: 'f-1',
+        }),
+      ),
+    )
+    expect(window.location.search).toContain('m=folder')
+    expect(window.location.search).toContain('id=f-1')
 
-    const folderList = await screen.findByRole('list', { name: 'me@gmail.com' })
-    expect(within(folderList).queryByText('不单独同步')).toBeNull()
-    const sentBtn = within(folderList).getByRole('button', { name: /已发送/ })
-
-    // 点文件夹 → 邮件列表页并按该邮箱和文件夹调用 listMessages
-    fireEvent.click(sentBtn)
+    // 顶部显示 FolderTabs，切到「已发送」用 replaceState
+    const sentTab = await screen.findByRole('tab', { name: /已发送/ })
+    fireEvent.mouseDown(sentTab)
+    fireEvent.click(sentTab)
     await waitFor(() =>
       expect(client.listMessages).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -155,18 +161,22 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
         }),
       ),
     )
-    expect(screen.getByRole('heading', { level: 1, name: '已发送' })).toBeTruthy()
     expect(window.location.search).toContain('m=folder')
     expect(window.location.search).toContain('id=f-2')
+
+    // 模拟 history.back() 回到 / → 直接回到邮箱列表
+    window.history.replaceState(null, '', '/')
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(await screen.findByRole('heading', { level: 1, name: '邮箱' })).toBeTruthy()
   })
 
-  it('点返回按钮逐级回到上一页（邮件详情 → 邮件列表 → 文件夹页 → 邮箱列表页）', async () => {
+  it('点返回按钮逐级回到上一页（邮件详情 → 邮件列表 → 邮箱列表页）', async () => {
     mockViewport(false)
     renderInbox()
 
     fireEvent.click(await screen.findByText('me@gmail.com'))
-    const folderList = await screen.findByRole('list', { name: 'me@gmail.com' })
-    fireEvent.click(within(folderList).getByRole('button', { name: /^收件箱/ }))
 
     // 在邮件列表页点开邮件进入详情
     fireEvent.click(await screen.findByText('成绩单通知'))
@@ -177,35 +187,29 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
     await waitFor(() => expect(screen.queryByTestId('email-sandbox')).toBeNull())
     expect(await screen.findByText('成绩单通知')).toBeTruthy()
 
-    // 第 2 次点返回：从邮件列表页回到该邮箱文件夹页
-    fireEvent.click(screen.getByRole('button', { name: '返回' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'me@gmail.com' })).toBeTruthy()
-    expect(window.location.search).toContain('m=account')
-
-    // 第 3 次点返回：从文件夹页回到邮箱列表页
+    // 第 2 次点返回：直接从邮件列表页回到邮箱列表页
     fireEvent.click(screen.getByRole('button', { name: '返回' }))
     expect(await screen.findByRole('heading', { level: 1, name: '邮箱' })).toBeTruthy()
     expect(window.location.search).not.toContain('m=')
   })
 
-  it('触发浏览器 popstate 同样逐级返回上一页', async () => {
+  it('旧链接 ?m=account&id=acc-1 打开时直接落到该邮箱收件箱并 replaceState 为 folder 链接', async () => {
     mockViewport(false)
-    renderInbox()
+    window.history.replaceState(null, '', '/?m=account&id=acc-1')
+    const client = renderInbox()
 
-    fireEvent.click(await screen.findByText('me@gmail.com'))
-    const folderList = await screen.findByRole('list', { name: 'me@gmail.com' })
-    fireEvent.click(within(folderList).getByRole('button', { name: /已发送/ }))
-    expect(await screen.findByRole('heading', { level: 1, name: '已发送' })).toBeTruthy()
-
-    act(() => {
-      window.dispatchEvent(new PopStateEvent('popstate'))
-    })
     expect(await screen.findByRole('heading', { level: 1, name: 'me@gmail.com' })).toBeTruthy()
-
-    act(() => {
-      window.dispatchEvent(new PopStateEvent('popstate'))
-    })
-    expect(await screen.findByRole('heading', { level: 1, name: '邮箱' })).toBeTruthy()
+    await waitFor(() =>
+      expect(client.listMessages).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 'acc-1',
+          folderRole: 'inbox',
+          folderId: 'f-1',
+        }),
+      ),
+    )
+    await waitFor(() => expect(window.location.search).toContain('m=folder'))
+    expect(window.location.search).toContain('id=f-1')
   })
 
   it('桌面宽度下仍渲染原侧栏（Sidebar 存在、MobileMailNav 不存在）', async () => {
@@ -229,8 +233,6 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
     renderInbox()
 
     fireEvent.click(await screen.findByText('me@gmail.com'))
-    const folderList = await screen.findByRole('list', { name: 'me@gmail.com' })
-    fireEvent.click(within(folderList).getByRole('button', { name: /^收件箱/ }))
 
     fireEvent.click(await screen.findByText('成绩单通知'))
     expect(await screen.findByTestId('email-sandbox')).toBeTruthy()
@@ -245,7 +247,7 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
     })
     expect(await screen.findByText('成绩单通知')).toBeTruthy()
     expect(screen.queryByTestId('email-sandbox')).toBeNull()
-    expect(screen.getByRole('heading', { level: 1, name: '收件箱' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'me@gmail.com' })).toBeTruthy()
     expect(window.location.search).not.toContain('t=')
   })
 

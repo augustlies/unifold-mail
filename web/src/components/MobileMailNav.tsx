@@ -3,8 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
+import { FolderTabs } from './FolderTabs'
 import { MessageList } from './MessageList'
-import { AGGREGATE_VIEWS, AccountHeader, FolderRow, type MailSelection } from './Sidebar'
+import { AGGREGATE_VIEWS, AccountHeader, type MailSelection } from './Sidebar'
 import { ThreadReader } from './ThreadReader'
 
 export const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
@@ -30,15 +31,15 @@ export function useIsDesktop(): boolean {
   return isDesktop
 }
 
-type MobileStep = 'mailboxes' | 'account' | 'folder'
+type MobileStep = 'mailboxes' | 'folder'
 
-function parseMobileUrl(search: string): { step: MobileStep; id: string; t: string | null } {
+function parseMobileUrl(search: string): { step: MobileStep; id: string; t: string | null; legacyAccountId: string | null } {
   const params = new URLSearchParams(search), m = params.get('m'), id = params.get('id') ?? '', t = params.get('t') || null
-  if (m === 'account' && id) return { step: 'account', id, t: null }
-  return m === 'folder' && id ? { step: 'folder', id, t } : { step: 'mailboxes', id: '', t: null }
+  if (m === 'account' && id) return { step: 'folder', id: 'inbox', t: null, legacyAccountId: id }
+  return m === 'folder' && id ? { step: 'folder', id, t, legacyAccountId: null } : { step: 'mailboxes', id: '', t: null, legacyAccountId: null }
 }
 
-function buildMobileUrl(m: 'account' | 'folder' | null, id = '', t: string | null = null): string {
+function buildMobileUrl(m: 'folder' | null, id = '', t: string | null = null): string {
   const params = new URLSearchParams(window.location.search)
   if (m) { params.set('m', m); params.set('id', id) } else { params.delete('m'); params.delete('id') }
   if (m === 'folder' && t) { params.set('t', t) } else { params.delete('t') }
@@ -64,26 +65,30 @@ function MobileBackHeader({ title, mono, onBack }: { title: string; mono?: boole
   )
 }
 
-function MobileAccountItem({ client, account, onOpen }: { client: UnifoldClient; account: Account; onOpen: (account: Account) => void }) {
+function MobileAccountItem({ client, account, onOpen }: { client: UnifoldClient; account: Account; onOpen: (account: Account, inbox?: Folder) => void }) {
   const folders = useQuery({ queryKey: ['folders', account.id], queryFn: () => client.listFolders(account.id), staleTime: 30_000 })
-  const unread = (folders.data?.folders ?? []).reduce((sum, f) => sum + (f.unread_count || 0), 0)
+  const list = folders.data?.folders ?? []
+  const unread = list.reduce((sum, f) => sum + (f.unread_count || 0), 0)
+  const inbox = list.find((f) => f.role === 'inbox') ?? list[0]
   return (
     <li>
-      <AccountHeader account={account} unreadCount={unread} onActivate={() => onOpen(account)} className="min-h-12 px-3 hover:bg-muted active:bg-muted"
+      <AccountHeader account={account} unreadCount={unread} onActivate={() => onOpen(account, inbox)} className="min-h-12 px-3 hover:bg-muted active:bg-muted"
         trailing={<ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />} />
     </li>
   )
 }
 
-/** 手机端三级页面栈：邮箱列表 → 某邮箱文件夹 → 邮件列表（读信复用 ThreadReader）。 */
+/** 手机端页面栈：邮箱列表 → 邮件列表（单邮箱顶部带 FolderTabs，读信复用 ThreadReader）。 */
 export function MobileMailNav({
   client, accounts, selection, onSelect, activeThreadId, onSelectThread,
   searchQuery = '', remoteSearch = false, unreadOnly = false, accountsError = false, toolbar,
 }: MobileMailNavProps) {
   const initial = parseMobileUrl(window.location.search)
   const [step, setStep] = useState<MobileStep>(initial.step)
-  const [accountId, setAccountId] = useState<string>(initial.step === 'account' ? initial.id : selection.accountId !== 'all' ? selection.accountId : '')
-  const [activeSel, setActiveSel] = useState<MailSelection>(selection)
+  const [accountId, setAccountId] = useState<string>(initial.legacyAccountId ?? (selection.accountId !== 'all' ? selection.accountId : ''))
+  const [activeSel, setActiveSel] = useState<MailSelection>(
+    initial.legacyAccountId ? { accountId: initial.legacyAccountId, folderRole: 'inbox', folderId: '' } : selection,
+  )
   const [folderTitle, setFolderTitle] = useState<string>('')
   const [innerThreadId, setInnerThreadId] = useState<string | null>(initial.t)
   const lastSearchRef = useRef<string>(window.location.search)
@@ -92,17 +97,31 @@ export function MobileMailNav({
   useEffect(() => { setActiveSel(selection) }, [selection])
   useEffect(() => {
     if (initial.t && onSelectThread && !activeThreadId) onSelectThread(initial.t)
+    if (initial.legacyAccountId) {
+      window.history.replaceState({ m: 'folder', id: 'inbox' }, '', buildMobileUrl('folder', 'inbox'))
+      lastSearchRef.current = window.location.search
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const currentAccount = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? null
   const accountFolders = useQuery({
     queryKey: ['folders', currentAccount?.id ?? ''], queryFn: () => client.listFolders(currentAccount!.id),
-    enabled: Boolean(currentAccount) && (step === 'account' || step === 'folder'), staleTime: 30_000,
+    enabled: Boolean(currentAccount) && step === 'folder' && accountId !== 'all', staleTime: 30_000,
   })
   const folders: Folder[] = accountFolders.data?.folders ?? []
 
-  function pushStep(nextStep: MobileStep, m: 'account' | 'folder' | null, id = '') {
+  useEffect(() => {
+    if (step !== 'folder' || !accountId || accountId === 'all' || activeSel.folderId || folders.length === 0) return
+    const inbox = folders.find((f) => f.role === 'inbox') ?? folders[0]
+    if (!inbox) return
+    const next: MailSelection = { accountId, folderRole: inbox.role, folderId: inbox.id }
+    setActiveSel(next); onSelect(next); setFolderTitle(inbox.display_name || inbox.remote_name)
+    window.history.replaceState({ m: 'folder', id: inbox.id, ...(threadId ? { t: threadId } : {}) }, '', buildMobileUrl('folder', inbox.id, threadId))
+    lastSearchRef.current = window.location.search
+  }, [step, accountId, activeSel.folderId, folders, onSelect, threadId])
+
+  function pushStep(nextStep: MobileStep, m: 'folder' | null, id = '') {
     setStep(nextStep); window.history.pushState({ m, id }, '', buildMobileUrl(m, id)); lastSearchRef.current = window.location.search
   }
 
@@ -130,11 +149,7 @@ export function MobileMailNav({
   function stepBack(useReplace = false) {
     if (threadId) { closeThread(); return }
     const write = useReplace ? window.history.replaceState.bind(window.history) : window.history.pushState.bind(window.history)
-    if (step === 'folder' && accountId && accountId !== 'all') {
-      setStep('account'); write({ m: 'account', id: accountId }, '', buildMobileUrl('account', accountId))
-    } else {
-      setStep('mailboxes'); write({ m: null, id: '' }, '', buildMobileUrl(null))
-    }
+    setStep('mailboxes'); write({ m: null, id: '' }, '', buildMobileUrl(null))
     lastSearchRef.current = window.location.search
   }
 
@@ -144,7 +159,10 @@ export function MobileMailNav({
         lastSearchRef.current = window.location.search
         const parsed = parseMobileUrl(window.location.search)
         setStep(parsed.step)
-        if (parsed.step === 'account') setAccountId(parsed.id)
+        if (parsed.legacyAccountId) {
+          setAccountId(parsed.legacyAccountId)
+          setActiveSel({ accountId: parsed.legacyAccountId, folderRole: 'inbox', folderId: '' })
+        }
         setThreadId(parsed.step === 'folder' ? parsed.t : null)
         return
       }
@@ -165,6 +183,18 @@ export function MobileMailNav({
     setActiveSel(next); onSelect(next); setThreadId(null); setAccountId(nextAccountId); setFolderTitle(title)
     pushStep('folder', 'folder', urlId)
   }
+
+  function switchFolder(next: MailSelection) {
+    const target = folders.find((f) => f.id === next.folderId)
+    setActiveSel(next); onSelect(next); setThreadId(null)
+    if (target) setFolderTitle(target.display_name || target.remote_name)
+    const urlId = next.folderId || next.folderRole
+    window.history.replaceState({ m: 'folder', id: urlId }, '', buildMobileUrl('folder', urlId))
+    lastSearchRef.current = window.location.search
+  }
+
+  const isSingleAccount = Boolean(accountId && accountId !== 'all')
+  const folderHeaderTitle = isSingleAccount ? (currentAccount?.email_address ?? resolvedFolderTitle) : resolvedFolderTitle
 
   return (
     <div data-testid="mobile-mail-nav" className="flex min-h-0 flex-1 flex-col bg-background">
@@ -196,31 +226,35 @@ export function MobileMailNav({
             <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.sidebar.accountsHeading')}</h2>
             {accounts.length === 0 ? <p className="px-2 py-2 text-xs text-faint">{t('mail.sidebar.noAccounts')}</p> : (
               <ul className="space-y-0.5">
-                {accounts.map((acc) => <MobileAccountItem key={acc.id} client={client} account={acc} onOpen={(a) => { setAccountId(a.id); pushStep('account', 'account', a.id) }} />)}
+                {accounts.map((acc) => (
+                  <MobileAccountItem
+                    key={acc.id}
+                    client={client}
+                    account={acc}
+                    onOpen={(a, inbox) => {
+                      const fid = inbox?.id ?? ''
+                      const role = inbox?.role ?? 'inbox'
+                      const title = inbox ? (inbox.display_name || inbox.remote_name) : t('nav.inbox')
+                      selectAndOpenFolder({ accountId: a.id, folderRole: role, folderId: fid }, a.id, title, fid || 'inbox')
+                    }}
+                  />
+                ))}
               </ul>
             )}
           </section>
         </div>
-      ) : step === 'account' ? (
-        <div key={`account:${currentAccount?.id ?? ''}`} className={slideClass}>
-          <MobileBackHeader title={currentAccount?.email_address ?? t('mail.mobile.folders')} mono onBack={() => stepBack(false)} />
-          <h2 className="px-4 pt-3 pb-1 text-xs text-muted-foreground">{t('mail.mobile.folders')}</h2>
-          {accountFolders.isError ? <p role="alert" className="px-4 py-2 text-xs text-destructive">{t('mail.sidebar.foldersLoadFailed')}</p> : null}
-          {currentAccount ? (
-            <ul aria-label={currentAccount.display_name || currentAccount.email_address} className="space-y-0.5 p-2">
-              {folders.map((folder) => (
-                <li key={folder.id}>
-                  <FolderRow folder={folder} active={activeSel.accountId === currentAccount.id && activeSel.folderId === folder.id} className="min-h-12 px-3 text-sm active:bg-muted" trailing={chevron}
-                    onSelect={() => selectAndOpenFolder({ accountId: currentAccount.id, folderRole: folder.role, folderId: folder.id }, currentAccount.id, folder.display_name || folder.remote_name, folder.id)} />
-                </li>
-              ))}
-              {!accountFolders.isLoading && folders.length === 0 ? <li className="px-3 py-2 text-xs text-faint">{t('mail.sidebar.noFolders')}</li> : null}
-            </ul>
-          ) : null}
-        </div>
       ) : (
-        <div key={`folder:${activeSel.folderId || activeSel.folderRole}`} className={slideClass}>
-          <MobileBackHeader title={resolvedFolderTitle} onBack={() => stepBack(false)} />{toolbar}
+        <div key={`folder:${accountId || activeSel.folderRole}`} className={slideClass}>
+          <MobileBackHeader title={folderHeaderTitle} mono={isSingleAccount} onBack={() => stepBack(false)} />
+          {isSingleAccount ? (
+            <FolderTabs
+              folders={folders}
+              selection={activeSel}
+              onSelect={switchFolder}
+              accountLabel={currentAccount?.display_name || currentAccount?.email_address}
+            />
+          ) : null}
+          {toolbar}
           <MessageList client={client} accounts={accounts} selection={activeSel} searchQuery={searchQuery} remoteSearch={remoteSearch} unreadOnly={unreadOnly} activeThreadId={threadId} onSelectThread={openThread} />
         </div>
       )}
