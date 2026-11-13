@@ -295,3 +295,21 @@ func TestMCPWriteAudited(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPOrganizeEmails_UnknownActionListsAvailable(t *testing.T) {
+	env := newMCPTestEnv(t)
+	box := env.seedSearchMailbox("org@example.com")
+	msg := env.seedMail(box, "inbox", "Test", "Alice", "a@example.com", 1, false)
+	tok := env.token(repository.NewAgentToken{PermissionLevel: repository.AgentPermissionOrganize})
+
+	res := env.organizeCall(tok.Plaintext, map[string]any{
+		"message_ids": []string{msg.ID},
+		"actions":     []string{"bogus_action"},
+	})
+	errMsg := errorText(t, res)
+	for _, want := range []string{"mark_read", "mark_unread", "star", "unstar", "archive", "trash", "move"} {
+		if !strings.Contains(errMsg, want) {
+			t.Fatalf("unknown action error %q missing %q", errMsg, want)
+		}
+	}
+}

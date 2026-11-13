@@ -293,3 +293,21 @@ func TestMCPWriteAllToolsAudited(t *testing.T) {
 		t.Fatalf("send_email audit rows = %d, want 2", seen[ToolSendEmail])
 	}
 }
+
+func TestMCPSendEmail_NoRecipientsCleanError(t *testing.T) {
+	env := newSendEnv(t)
+	box := env.seedSearchMailbox("send@example.com")
+	tok := env.token(repository.NewAgentToken{PermissionLevel: repository.AgentPermissionSend})
+	session, _ := env.initialize(tok.Plaintext)
+
+	raw, _ := json.Marshal(map[string]any{
+		"account_id": box.account.ID,
+		"subject":    "hi",
+		"body_text":  "hello",
+	})
+	res := env.callTool(tok.Plaintext, session, ToolSendEmail, string(raw))
+	msg := errorText(t, res)
+	if !strings.HasPrefix(msg, "INVALID_REQUEST:") || strings.Contains(msg, "repository:") {
+		t.Fatalf("unexpected error text: %q", msg)
+	}
+}
