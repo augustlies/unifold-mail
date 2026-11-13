@@ -4,8 +4,10 @@ import { useState, type ReactNode } from 'react'
 import { Archive, Bookmark, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, KeyRound, Receipt, RefreshCw, Send, ShieldAlert, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { useCollapsedSections } from '../hooks/useCollapsedSections'
+import { applyOrder, useSidebarOrder } from '../hooks/useSidebarOrder'
 import { cn } from '../lib/utils'
 import { ProviderIcon } from './ProviderIcon'
+import { SortableList } from './SortableList'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { ScrollArea } from './ui/scroll-area'
@@ -212,7 +214,7 @@ function AccountSection({ client, account, selection, onSelect }: {
   const inboxFolder = list.find((f) => f.role === 'inbox')
 
   return (
-    <li>
+    <div>
       <AccountHeader
         account={account}
         active={selection.accountId === account.id}
@@ -222,13 +224,16 @@ function AccountSection({ client, account, selection, onSelect }: {
         onRefresh={() => { setNotice(null); sync.mutate() }}
       />
       {notice ? <p role="status" className="px-2 pb-1 text-xs text-muted-foreground">{notice}</p> : null}
-    </li>
+    </div>
   )
 }
 
 /** 左侧导航：聚合视图 + 每个邮箱一行（服务商图标）及其文件夹树，整体放在 ScrollArea 里。 */
 export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps) {
   const { isCollapsed, toggle } = useCollapsedSections()
+  const { aggregateIds, accountIds, saveAggregate, saveAccounts, aggregateError, accountsError } = useSidebarOrder(client)
+  const orderedViews = applyOrder(AGGREGATE_VIEWS, aggregateIds, (v) => v.role)
+  const orderedAccounts = applyOrder(accounts, accountIds, (a) => a.id)
   const aggregateCollapsed = isCollapsed('aggregate')
   const smartCollapsed = isCollapsed('smart')
   const accountsCollapsed = isCollapsed('accounts')
@@ -240,20 +245,27 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
             <SectionHeading title={t('mail.sidebar.aggregateHeading')} listId="sidebar-section-aggregate"
               collapsed={aggregateCollapsed} onToggle={() => toggle('aggregate')} />
             {!aggregateCollapsed ? (
-              <ul id="sidebar-section-aggregate" className="space-y-0.5">
-                {AGGREGATE_VIEWS.map((view) => {
-                  const active = isSelected(selection, 'all', view.role)
-                  return (
-                    <li key={view.role}>
+              <div id="sidebar-section-aggregate">
+                <SortableList
+                  items={orderedViews}
+                  getId={(v) => v.role}
+                  getName={(v) => t(v.labelKey)}
+                  onReorder={saveAggregate}
+                  label={t('mail.sidebar.aggregateHeading')}
+                  className="space-y-0.5"
+                  renderItem={(view) => {
+                    const active = isSelected(selection, 'all', view.role)
+                    return (
                       <button type="button" className={rowClass(active)} aria-pressed={active}
                         onClick={() => onSelect({ accountId: 'all', folderRole: view.role, folderId: '' })}>
                         <RoleIcon role={view.role} />
                         <span className="min-w-0 truncate">{t(view.labelKey)}</span>
                       </button>
-                    </li>
-                  )
-                })}
-              </ul>
+                    )
+                  }}
+                />
+                {aggregateError ? <p role="alert" className="px-2 pt-1 text-xs text-destructive">{aggregateError}</p> : null}
+              </div>
             ) : null}
           </section>
 
@@ -286,12 +298,20 @@ export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps)
               accounts.length === 0 ? (
                 <p id="sidebar-section-accounts" className="px-2 py-1 text-xs text-faint">{t('mail.sidebar.noAccounts')}</p>
               ) : (
-                <ul id="sidebar-section-accounts" className="space-y-0.5">
-                  {accounts.map((account) => (
-                    <AccountSection key={account.id} client={client} account={account}
-                      selection={selection} onSelect={onSelect} />
-                  ))}
-                </ul>
+                <div id="sidebar-section-accounts">
+                  <SortableList
+                    items={orderedAccounts}
+                    getId={(a) => a.id}
+                    getName={(a) => a.display_name || a.email_address}
+                    onReorder={saveAccounts}
+                    label={t('mail.sidebar.accountsHeading')}
+                    className="space-y-0.5"
+                    renderItem={(account) => (
+                      <AccountSection client={client} account={account} selection={selection} onSelect={onSelect} />
+                    )}
+                  />
+                  {accountsError ? <p role="alert" className="px-2 pt-1 text-xs text-destructive">{accountsError}</p> : null}
+                </div>
               )
             ) : null}
           </section>
