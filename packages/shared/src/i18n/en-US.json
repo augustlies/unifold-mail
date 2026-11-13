@@ -259,10 +259,6 @@
     "actions": {
       "moveCrossAccount": "Selected emails are from different mailboxes"
     },
-    "sandbox": {
-      "imagesBlocked": "External images were blocked to protect your privacy",
-      "showImages": "Show images for this message"
-    },
     "recipient": {
       "remove": "Remove {{email}}",
       "invalid": "Invalid email address: {{emails}}",

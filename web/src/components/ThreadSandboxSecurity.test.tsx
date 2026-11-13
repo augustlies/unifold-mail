@@ -86,12 +86,13 @@ describe('邮件详情沙箱安全回归', () => {
     expect((window as unknown as Record<string, unknown>).__pwned).toBeUndefined()
   })
 
-  it('外部图片按 EmailSandboxFrame 规则拦截：去掉 src、留 data-original-src 并提示', async () => {
+  it('外部图片默认直接显示且带 no-referrer 元标签、不显示拦截提示', async () => {
     renderReader(THREAD)
     const { srcdoc } = await sandbox()
-    expect(srcdoc).not.toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
-    expect(srcdoc).toContain('data-original-src="https://tracker.evil/pixel.gif"')
-    expect(screen.getByRole('button', { name: '点击显示本次图片' })).toBeTruthy()
+    expect(srcdoc).toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
+    expect(srcdoc).not.toContain('data-original-src')
+    expect(srcdoc).toContain('<meta name="referrer" content="no-referrer">')
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('页面 DOM 里不出现原始 HTML（未经 dangerouslySetInnerHTML 直插）', async () => {

@@ -30,11 +30,6 @@ const PURIFY_CONFIG = {
   ADD_ATTR: ['target', 'rel'],
 }
 
-const EXTERNAL_IMAGE = /^\s*(?:https?:)?\/\//i
-
-/** 内联样式里的外部 `url(...)`（含协议相对写法），用于拦截 CSS 追踪图。 */
-const EXTERNAL_CSS_URL = /url\(\s*['"]?\s*(?:https?:)?\/\//i
-
 /** 去掉 `cid:` 前缀与尖括号，得到可比较的 Content-ID。 */
 export function normalizeContentId(value: string): string {
   return value.trim().replace(/^cid:/i, '').replace(/^<|>$/g, '').toLowerCase()
@@ -55,13 +50,10 @@ function plainTextToHtml(text: string): string {
 export interface SanitizedEmail {
   /** 可直接放进 `srcDoc` 的完整 HTML 文档。 */
   html: string
-  /** 被拦截的外部图片数量（含追踪像素）。 */
-  blockedImages: number
 }
 
 /**
- * 清洗邮件 HTML：移除脚本/样式/表单等危险节点与 `on*` 事件属性，外部图片
- * 默认改写为 `data-original-src` 占位（不发起任何网络请求），`cid:` 内嵌图
+ * 清洗邮件 HTML：移除脚本/样式/表单等危险节点与 `on*` 事件属性，`cid:` 内嵌图
  * 映射为附件流式下载地址，所有链接强制新窗口打开。
  */
 export function sanitizeEmailHtml(
@@ -69,16 +61,14 @@ export function sanitizeEmailHtml(
   options: {
     attachments?: AttachmentMeta[]
     attachmentUrl?: (attachment: AttachmentMeta) => string
-    showImages?: boolean
   } = {},
 ): SanitizedEmail {
-  const { attachments = [], attachmentUrl, showImages = false } = options
+  const { attachments = [], attachmentUrl } = options
   const byContentId = new Map<string, AttachmentMeta>()
   for (const attachment of attachments) {
     if (attachment.content_id) byContentId.set(normalizeContentId(attachment.content_id), attachment)
   }
 
-  let blockedImages = 0
   // 单次清洗直接拿到惰性 DOM 节点，避免「序列化再解析」引入的 mXSS 面。
   const clean = DOMPurify.sanitize(rawHtml, { ...PURIFY_CONFIG, RETURN_DOM: true })
   const doc = clean.ownerDocument ?? document
@@ -90,25 +80,7 @@ export function sanitizeEmailHtml(
       const url = attachment && attachmentUrl ? attachmentUrl(attachment) : ''
       if (url) image.setAttribute('src', url)
       else image.removeAttribute('src')
-      continue
     }
-    if (EXTERNAL_IMAGE.test(src)) {
-      blockedImages += 1
-      image.setAttribute('data-original-src', src)
-      if (showImages) image.setAttribute('src', src)
-      else image.removeAttribute('src')
-    }
-  }
-
-  // 内联样式里的外部 url(...) 同样是追踪像素，默认剥离并计入拦截数。
-  for (const element of Array.from(doc.querySelectorAll('[style]'))) {
-    const style = element.getAttribute('style') ?? ''
-    if (!EXTERNAL_CSS_URL.test(style)) continue
-    blockedImages += 1
-    if (showImages) continue
-    const stripped = style.replace(/url\(\s*['"]?[^)]*\)/gi, 'none')
-    if (stripped.trim()) element.setAttribute('style', stripped)
-    else element.removeAttribute('style')
   }
 
   for (const link of Array.from(doc.querySelectorAll('a'))) {
@@ -117,23 +89,22 @@ export function sanitizeEmailHtml(
   }
 
   const body = doc.body.innerHTML
-  const html = `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"></head><body>${body}</body></html>`
-  return { html, blockedImages }
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"></head><body>${body}</body></html>`
+  return { html }
 }
 
 const DEFAULT_FRAME_HEIGHT = 288
 
-/** 安全 HTML 邮件渲染器：DOMPurify 清洗 + 沙箱 iframe + 外部图片默认拦截。 */
+/** 安全 HTML 邮件渲染器：DOMPurify 清洗 + 沙箱 iframe。 */
 export function EmailSandboxFrame({
   html, attachments = [], attachmentUrl, plainText = '', title,
 }: EmailSandboxFrameProps) {
-  const [showImages, setShowImages] = useState(false)
   const [frameHeight, setFrameHeight] = useState(DEFAULT_FRAME_HEIGHT)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
   const sanitized = useMemo(
-    () => sanitizeEmailHtml(html || plainTextToHtml(plainText), { attachments, attachmentUrl, showImages }),
-    [html, plainText, attachments, attachmentUrl, showImages],
+    () => sanitizeEmailHtml(html || plainTextToHtml(plainText), { attachments, attachmentUrl }),
+    [html, plainText, attachments, attachmentUrl],
   )
 
   useEffect(() => {
@@ -153,15 +124,6 @@ export function EmailSandboxFrame({
 
   return (
     <div ref={containerRef} className="flex min-h-0 flex-col gap-2">
-      {sanitized.blockedImages > 0 && !showImages ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <span>{t('mail.sandbox.imagesBlocked')}</span>
-          <button type="button" onClick={() => setShowImages(true)}
-            className="rounded-md border border-amber-300 bg-white px-2 py-0.5 font-medium text-amber-800 transition hover:bg-amber-100">
-            {t('mail.sandbox.showImages')}
-          </button>
-        </div>
-      ) : null}
       <iframe
         title={title ?? t('mail.reader.bodyTitle')}
         data-testid="email-sandbox"
@@ -169,7 +131,7 @@ export function EmailSandboxFrame({
         referrerPolicy="no-referrer"
         srcDoc={sanitized.html}
         style={{ height: `${frameHeight}px` }}
-        className="min-h-[18rem] w-full rounded-lg border border-slate-200 bg-white"
+        className="min-h-[18rem] w-full rounded-md border border-border bg-card"
       />
     </div>
   )

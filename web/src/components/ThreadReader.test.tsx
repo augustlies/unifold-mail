@@ -80,16 +80,11 @@ describe('EmailSandboxFrame 安全清洗', () => {
     expect(html).toContain('正文')
   })
 
-  it('外部追踪像素默认改写为 data-original-src 且不保留 src', () => {
+  it('外部图片默认保留原 src 且无 data-original-src', () => {
     const result = sanitizeEmailHtml('<p>hi</p><img src="https://tracker.evil/pixel.gif">')
-    expect(result.blockedImages).toBe(1)
-    expect(result.html).toContain('data-original-src="https://tracker.evil/pixel.gif"')
-    expect(result.html).not.toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
-  })
-
-  it('showImages 为 true 时恢复外部图片地址', () => {
-    const result = sanitizeEmailHtml('<img src="https://cdn.test/a.png">', { showImages: true })
-    expect(result.html).toMatch(/\ssrc="https:\/\/cdn\.test\/a\.png"/)
+    expect(result.html).toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
+    expect(result.html).not.toContain('data-original-src')
+    expect(result.html).toContain('<meta name="referrer" content="no-referrer">')
   })
 
   it('cid 内嵌图映射为附件 inline 下载地址，未知 cid 不保留 src', () => {
@@ -112,22 +107,12 @@ describe('EmailSandboxFrame 安全清洗', () => {
     expect(html).toContain('rel="noopener noreferrer"')
   })
 
-  it('内联样式里的外部 url() 追踪图默认被拦截并计入 blockedImages', () => {
+  it('内联样式里的外部 url() 默认保留', () => {
     const result = sanitizeEmailHtml(
       '<div style="background-image:url(\'https://tracker.evil/p.gif\')">正文</div>',
     )
-    expect(result.blockedImages).toBe(1)
-    expect(result.html).not.toContain('tracker.evil')
-    expect(result.html).toContain('正文')
-  })
-
-  it('showImages 为 true 时保留内联样式的外部 url()', () => {
-    const result = sanitizeEmailHtml(
-      '<div style="background-image:url(\'https://tracker.evil/p.gif\')">正文</div>',
-      { showImages: true },
-    )
-    expect(result.blockedImages).toBe(1)
     expect(result.html).toContain('tracker.evil')
+    expect(result.html).toContain('正文')
   })
 
   it('svg / math / video / audio 等危险节点被整体移除', () => {
@@ -153,16 +138,12 @@ describe('EmailSandboxFrame 安全清洗', () => {
     expect(frame.getAttribute('srcdoc')).toContain('正文')
   })
 
-  it('点击「点击显示本次图片」后才恢复图片地址', () => {
+  it('默认直接显示外部图片且不出现拦截提示条', () => {
     render(<EmailSandboxFrame html='<p>hi</p><img src="https://tracker.evil/pixel.gif">' />)
     const frame = screen.getByTestId('email-sandbox')
-    expect(screen.getByText('为保护隐私已拦截外部图片')).toBeTruthy()
-    expect(frame.getAttribute('srcdoc')).not.toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
-
-    fireEvent.click(screen.getByRole('button', { name: '点击显示本次图片' }))
-
-    expect(screen.queryByText('为保护隐私已拦截外部图片')).toBeNull()
-    expect(screen.getByTestId('email-sandbox').getAttribute('srcdoc')).toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(frame.getAttribute('srcdoc')).toMatch(/\ssrc="https:\/\/tracker\.evil\/pixel\.gif"/)
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer')
   })
 })
 
