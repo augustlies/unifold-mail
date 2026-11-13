@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
+import { TranslatePanel } from './TranslatePanel'
 import { Alert, AlertDescription } from './ui/alert'
 import { Avatar, AvatarFallback } from './ui/avatar'
 import { Button } from './ui/button'
@@ -176,6 +177,7 @@ function ThreadEntry({ client, detail, expanded, onToggle }: EntryProps) {
                 html={detail.body_html} plainText={detail.body_plain} attachments={detail.attachments} attachmentUrl={inlineUrl} />
             ) : renderPlainTextWithLinks(detail.body_plain)}
           </div>
+          <TranslatePanel client={client} messageId={message.id} />
           <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
         </div>
       ) : (
