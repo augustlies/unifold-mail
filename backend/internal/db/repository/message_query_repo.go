@@ -21,6 +21,7 @@ type MessageFilter struct {
 	Category   string
 	UnreadOnly bool
 	Dedup      *bool
+	Threaded   bool
 	Cursor     string
 	Limit      int
 }
@@ -71,6 +72,9 @@ func (r *Repository) ListMessages(ctx context.Context, userID string, filter Mes
 	where, args, err := r.messageFilterClause(ctx, userID, filter)
 	if err != nil {
 		return nil, err
+	}
+	if filter.Threaded {
+		return r.listThreadRows(ctx, where, args, filter.Cursor, limit, filter.dedupEnabled())
 	}
 	if !filter.dedupEnabled() {
 		return r.listRawMessages(ctx, where, args, filter.Cursor, limit)
