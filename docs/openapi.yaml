@@ -535,12 +535,14 @@ paths:
         Agent 令牌同时提交 body_text 与 body_html 且两者可见文本不一致时拒绝发信，返回 422 ERR_BODY_MISMATCH。
         Agent 令牌 require_send_approval=true 时不发出，入人工确认队列并返回 202 pending_approval；
         免确认令牌直接发出（200，status=sent），当日已达 daily_send_limit 返回 429 ERR_DAILY_SEND_LIMIT_EXCEEDED。
+        附件（attachment_ids、forward_attachment_ids）仅人类会话可用；Agent 令牌带任一附件字段返回 400「Agent 发信暂不支持附件」，不进审批。
+        人类会话发送成功后删除用到的写信上传，并写审计 mail.sent_by_user（只记邮箱 id、收件人数、附件数与总大小、是否回复/转发）。
       parameters: [{$ref: '#/components/parameters/CSRF'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SendMessageRequest'}}}}
       responses:
         '200': {description: 已发送, content: {application/json: {schema: {$ref: '#/components/schemas/SendResultEnvelope'}}}}
         '202': {description: Agent 发信已入人工确认队列（仅 Agent 令牌）, content: {application/json: {schema: {$ref: '#/components/schemas/SendPendingEnvelope'}}}}
-        '400': {$ref: '#/components/responses/Error'}
+        '400': {description: 'INVALID_REQUEST：message 为可读原因，如「收件人超过 50 个」「主题不能包含换行」「正文超过 2MB」「附件超过 10 个」「附件 x 超过 20MB」「附件合计超过 25MB」「Agent 发信暂不支持附件」；ERR_ACCOUNT_RECEIVE_ONLY：只收不发的邮箱', content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '401': {$ref: '#/components/responses/Error'}
         '403': {description: Agent 令牌权限不足或邮箱不在白名单, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '404': {$ref: '#/components/responses/Error'}
@@ -1175,6 +1177,9 @@ components:
         subject: {type: string}
         body_text: {type: string}
         body_html: {type: string}
+        attachment_ids: {type: array, maxItems: 10, items: {type: string}, description: 写信上传 id（POST /api/v1/compose/uploads 返回），须属于当前用户，否则 404；发送成功后删除；仅人类会话}
+        forward_attachment_ids: {type: array, maxItems: 10, items: {type: string}, description: 转发时带上的原邮件附件 id，须属于当前用户，否则 404；仅人类会话}
+        forward_of_message_id: {type: string, description: 被转发的原邮件 id，仅用于审计标记「转发」}
     SendResultPayload:
       type: object
       required: [sent, message_id, answered_message_id, skipped_append]

@@ -103,6 +103,7 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	// POST/DELETE /api/v1/compose/uploads: files sit next to the attachment cache.
 	uploadDir := filepath.Join(filepath.Dir(runtime.cache.Root()), "compose-uploads")
 	handlers.NewComposeUploadHandler(opts.Repo, authn, uploadDir).RegisterProtected(mux)
+	sendHandler.Streamer, sendHandler.UploadDir = attachmentHandler.Streamer, uploadDir // attachments on send
 	oauth2Handler := handlers.NewOAuth2Handler(opts.Repo, opts.KEK, authn, opts.OAuth2)
 	oauth2Handler.OnAccountChanged = runtime.InvalidateAccount
 	oauth2Handler.RegisterPublic(mux) // GET /api/v1/accounts/oauth2/callback (identity from state)
