@@ -173,8 +173,8 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
 
     // 第 1 次点返回：从邮件详情回到邮件列表页
     fireEvent.click(screen.getByRole('button', { name: '返回' }))
+    await waitFor(() => expect(screen.queryByTestId('email-sandbox')).toBeNull())
     expect(await screen.findByText('成绩单通知')).toBeTruthy()
-    expect(screen.queryByTestId('email-sandbox')).toBeNull()
 
     // 第 2 次点返回：从邮件列表页回到该邮箱文件夹页
     fireEvent.click(screen.getByRole('button', { name: '返回' }))
@@ -214,5 +214,46 @@ describe('MobileMailNav 手机端三级页面栈与返回导航（M6-F10）', ()
     expect(await screen.findByRole('navigation', { name: '邮箱导航' })).toBeTruthy()
     expect(screen.queryByTestId('mobile-mail-nav')).toBeNull()
     expect(await screen.findByText('me@gmail.com')).toBeTruthy()
+  })
+
+  it('点邮件推入 t 参数，history.back + popstate 回到同一文件夹邮件列表（M6-F19b）', async () => {
+    mockViewport(false)
+    renderInbox()
+
+    fireEvent.click(await screen.findByText('me@gmail.com'))
+    const folderList = await screen.findByRole('list', { name: 'me@gmail.com' })
+    fireEvent.click(within(folderList).getByRole('button', { name: /^收件箱/ }))
+
+    fireEvent.click(await screen.findByText('成绩单通知'))
+    expect(await screen.findByTestId('email-sandbox')).toBeTruthy()
+    expect(window.location.search).toContain('m=folder')
+    expect(window.location.search).toContain('id=f-1')
+    expect(window.location.search).toContain('t=thr-1')
+
+    // 模拟浏览器后退：URL 回到 ?m=folder&id=f-1 并触发 popstate
+    window.history.replaceState({ m: 'folder', id: 'f-1' }, '', '/?m=folder&id=f-1')
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(await screen.findByText('成绩单通知')).toBeTruthy()
+    expect(screen.queryByTestId('email-sandbox')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: '收件箱' })).toBeTruthy()
+    expect(window.location.search).not.toContain('t=')
+  })
+
+  it('直接以 ?m=folder&id=<id>&t=<thread> 挂载显示读信页，点返回回到邮件列表且 URL 无 t（M6-F19b）', async () => {
+    mockViewport(false)
+    window.history.replaceState(null, '', '/?m=folder&id=f-1&t=thr-1')
+    renderInbox()
+
+    expect(await screen.findByTestId('email-sandbox')).toBeTruthy()
+    expect(window.location.search).toContain('t=thr-1')
+
+    fireEvent.click(screen.getByRole('button', { name: '返回' }))
+    expect(await screen.findByText('成绩单通知')).toBeTruthy()
+    expect(screen.queryByTestId('email-sandbox')).toBeNull()
+    expect(window.location.search).toContain('m=folder')
+    expect(window.location.search).toContain('id=f-1')
+    expect(window.location.search).not.toContain('t=')
   })
 })
