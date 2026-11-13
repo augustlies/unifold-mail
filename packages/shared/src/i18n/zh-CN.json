@@ -259,10 +259,6 @@
     "actions": {
       "moveCrossAccount": "选中的邮件来自不同邮箱，不能一起移动"
     },
-    "sandbox": {
-      "imagesBlocked": "为保护隐私已拦截外部图片",
-      "showImages": "点击显示本次图片"
-    },
     "recipient": {
       "remove": "移除 {{email}}",
       "invalid": "邮箱格式不正确：{{emails}}",
