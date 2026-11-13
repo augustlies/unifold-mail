@@ -5,6 +5,7 @@ import { AgentTokensPage } from '../pages/AgentTokensPage'
 import { ApprovalsPage } from '../pages/ApprovalsPage'
 import { AuditLogsPage } from '../pages/AuditLogsPage'
 import { BackupRestorePage } from '../pages/BackupRestorePage'
+import { AISettingsPanel } from './AISettingsPanel'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs'
 
 /** 设置页子导航的四个面板；`account` 与 `security` 的账户/TOTP 区块由宿主页面注入。 */
@@ -188,6 +189,7 @@ export function SecuritySettingsTabs({
           ? panel(
               'ai',
               <div className="space-y-8">
+                <AISettingsPanel client={client} />
                 <AgentTokensPage client={client} />
                 <ApprovalsPage client={client} />
               </div>,
