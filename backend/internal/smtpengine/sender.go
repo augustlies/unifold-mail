@@ -18,6 +18,7 @@ import (
 
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/sanitizer"
 )
 
 const (
@@ -51,6 +52,7 @@ type flagBatchUpdater interface {
 type SendRequest struct {
 	AccountID, Subject, BodyText, BodyHTML, InReplyToMessageID string
 	To, CC, BCC                                                []string
+	Attachments                                                []OutgoingAttachment
 }
 type SendResult struct {
 	MessageID, AnsweredMessageID string
@@ -82,6 +84,9 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	if s == nil || s.accounts == nil {
 		return nil, fmt.Errorf("smtpengine: sender is not configured")
 	}
+	if err := validateOutgoing(req); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(req.AccountID) == "" {
 		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidRequest)
 	}
@@ -98,16 +103,19 @@ func (s *Sender) SendEmail(ctx context.Context, userID string, req SendRequest) 
 	if account.ReceiveOnly {
 		return nil, fmt.Errorf("%w: account %s", ErrAccountReceiveOnly, account.ID)
 	}
-	if len(trimAll(req.To))+len(trimAll(req.CC))+len(trimAll(req.BCC)) == 0 ||
-		(strings.TrimSpace(req.BodyText) == "" && strings.TrimSpace(req.BodyHTML) == "") {
-		return nil, fmt.Errorf("%w: recipient and body are required", ErrInvalidRequest)
-	}
 	if err := s.waitForToken(ctx, account); err != nil {
 		return nil, err
 	}
 	credential, err := s.credential(ctx, account)
 	if err != nil {
 		return nil, err
+	}
+	if len(req.Attachments) > 0 {
+		release, err := acquireAttachmentSlot(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
 	}
 	inReplyTo, references, orig := s.resolveReplyHeaders(ctx, userID, req.InReplyToMessageID)
 	msg, messageID, err := s.buildMessage(account, req, inReplyTo, references)
@@ -162,9 +170,12 @@ func (s *Sender) buildMessage(account *repository.Account, req SendRequest, inRe
 		domain = account.EmailAddress[at+1:]
 	}
 	messageID := fmt.Sprintf("%d.%s@%s", time.Now().UnixNano(), hex.EncodeToString(buf[:]), domain)
-	sum := sha256.Sum256([]byte(messageID))
 	msg := mail.NewMsg(mail.WithNoDefaultUserAgent())
-	msg.SetBoundary("unifold-" + hex.EncodeToString(sum[:16]))
+	if len(req.Attachments) == 0 {
+		// A fixed boundary would be shared by the mixed and alternative parts.
+		sum := sha256.Sum256([]byte(messageID))
+		msg.SetBoundary("unifold-" + hex.EncodeToString(sum[:16]))
+	}
 	if err := msg.FromFormat(account.DisplayName, account.EmailAddress); err != nil {
 		return nil, "", fmt.Errorf("%w: from address: %v", ErrInvalidRequest, err)
 	}
@@ -186,9 +197,23 @@ func (s *Sender) buildMessage(account *repository.Account, req SendRequest, inRe
 		msg.SetGenHeader(mail.HeaderInReplyTo, inReplyTo)
 		msg.SetGenHeader(mail.HeaderReferences, references)
 	}
-	msg.SetBodyString(mail.TypeTextPlain, req.BodyText)
-	if html := strings.TrimSpace(req.BodyHTML); html != "" {
+	var html string
+	if strings.TrimSpace(req.BodyHTML) != "" {
+		html = sanitizer.CleanOutgoingHTML(req.BodyHTML)
+	}
+	text := req.BodyText
+	if strings.TrimSpace(text) == "" && html != "" {
+		text = sanitizer.SanitizeHTMLToRenderedText(html)
+	}
+	if strings.TrimSpace(text) == "" && html == "" {
+		return nil, "", fmt.Errorf("%w: 正文不能为空", ErrInvalidRequest)
+	}
+	msg.SetBodyString(mail.TypeTextPlain, text)
+	if html != "" {
 		msg.AddAlternativeString(mail.TypeTextHTML, html)
+	}
+	if err := attachAll(msg, req.Attachments); err != nil {
+		return nil, "", err
 	}
 	return msg, messageID, nil
 }
