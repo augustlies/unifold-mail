@@ -54,7 +54,7 @@ function renderModal(overrides: { accounts?: Account[] } = {}) {
 }
 
 function submit() {
-  fireEvent.click(screen.getByRole('button', { name: '创建' }))
+  fireEvent.click(screen.getByRole('button', { name: '创建 AI 令牌' }))
 }
 
 function fillName(value = '收件箱助手') {
@@ -71,9 +71,11 @@ afterEach(() => {
 })
 
 describe('CreateTokenModal 表单结构', () => {
-  it('渲染三档权限单选与每档说明文案', () => {
+  it('渲染三档权限单选与每档说明文案，且不露出内部字段名', () => {
     renderModal()
-    expect(screen.getByRole('heading', { name: '创建 AI 钥匙' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '创建 AI 令牌' })).toBeTruthy()
+    expect(screen.getByText('包括以后新添加的邮箱。')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('allowed_account_ids')
     expect(screen.getByRole('radio', { name: /只读/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /允许整理/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /允许发信/ })).toBeTruthy()

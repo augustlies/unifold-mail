@@ -95,7 +95,7 @@ function approvalChecked(): boolean {
 }
 
 function submit() {
-  fireEvent.click(screen.getByRole('button', { name: '创建' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '创建 AI 令牌' }))
 }
 
 afterEach(() => {
@@ -108,7 +108,7 @@ describe('SendApprovalFields 发信确认区块', () => {
     renderModal()
     expect(approvalChecked()).toBe(true)
     expect(screen.getByText('AI 每次发信都会等你点批准。')).toBeTruthy()
-    expect(screen.queryByLabelText('每日上限封数')).toBeNull()
+    expect(screen.queryByLabelText('每日发信上限')).toBeNull()
   })
 
   it('关闭人工确认需二次确认，确认后展示每日上限输入（默认 20）', () => {
@@ -120,7 +120,7 @@ describe('SendApprovalFields 发信确认区块', () => {
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(confirm.mock.calls[0]?.[0]).toContain('直接发信')
     expect(approvalChecked()).toBe(false)
-    const limit = screen.getByLabelText('每日上限封数') as HTMLInputElement
+    const limit = screen.getByLabelText('每日发信上限') as HTMLInputElement
     expect(limit.value).toBe('20')
     expect(screen.getByText(/超额自动拦截/)).toBeTruthy()
   })
@@ -132,7 +132,7 @@ describe('SendApprovalFields 发信确认区块', () => {
     fireEvent.click(approvalCheckbox())
 
     expect(approvalChecked()).toBe(true)
-    expect(screen.queryByLabelText('每日上限封数')).toBeNull()
+    expect(screen.queryByLabelText('每日发信上限')).toBeNull()
   })
 
   it('非 send 档位时区块置灰并说明原因', () => {
@@ -150,9 +150,9 @@ describe('SendApprovalFields 发信确认区块', () => {
     fireEvent.click(approvalCheckbox())
 
     for (const bad of ['0', '-3', '', '2.5']) {
-      fireEvent.change(screen.getByLabelText('每日上限封数'), { target: { value: bad } })
+      fireEvent.change(screen.getByLabelText('每日发信上限'), { target: { value: bad } })
       submit()
-      expect(screen.getByText('每日上限必须是大于 0 的整数。')).toBeTruthy()
+      expect(screen.getByText('每日上限必须是 1 到 500 之间的整数。')).toBeTruthy()
     }
     expect(onSubmit).not.toHaveBeenCalled()
   })
@@ -182,7 +182,7 @@ describe('CreateTokenModal 提交请求体', () => {
     fillName()
     choosePermission('允许发信')
     fireEvent.click(approvalCheckbox())
-    fireEvent.change(screen.getByLabelText('每日上限封数'), { target: { value: '35' } })
+    fireEvent.change(screen.getByLabelText('每日发信上限'), { target: { value: '35' } })
     submit()
 
     const body = onSubmit.mock.calls[0]?.[0]

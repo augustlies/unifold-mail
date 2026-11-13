@@ -506,7 +506,7 @@
       "revoking": "Revoking…",
       "inactive": "Inactive",
       "revoke": "Revoke",
-      "scope": "Mailboxes:",
+      "scope": "Mailboxes",
       "approval": "Send approval:",
       "lastUsed": "Last used:",
       "expires": "Expires:",
@@ -516,9 +516,14 @@
       "requireApproval": "Sending requires approval",
       "autoSend": "Sends without approval · up to {{count}} per day"
     },
+    "columns": {
+      "lastUsed": "Last used",
+      "expires": "Expires",
+      "actions": "Actions"
+    },
     "create": {
-      "title": "Create AI key",
-      "subtitle": "The key (gy_pat_) is shown only once after creation. Grant the least privilege needed.",
+      "title": "Create AI token",
+      "subtitle": "The token (gy_pat_) is shown only once after creation. Grant the least privilege needed.",
       "close": "Close",
       "name": "Token name",
       "namePlaceholder": "e.g. Inbox digest assistant",
@@ -528,7 +533,8 @@
       "sendHint": "Can read, organize and send on your behalf (see the send approval policy below).",
       "scope": "Allowed mailboxes",
       "scopeAll": "All mailboxes",
-      "scopeAllHint": "Includes mailboxes added later (allowed_account_ids is [\"*\"]).",
+      "scopeAllHint": "Includes mailboxes added later.",
+      "allAccountsHint": "Includes mailboxes added later",
       "scopeSelected": "Selected mailboxes",
       "scopeSelectedHint": "Only the mailboxes checked below.",
       "noAccounts": "No mailboxes yet. Choose “All mailboxes” for now.",
@@ -541,10 +547,10 @@
       "errorPermission": "Choose a permission level.",
       "errorAccounts": "Check at least one mailbox, or switch to “All mailboxes”.",
       "errorExpiry": "Choose a valid expiration.",
-      "errorDailyLimit": "The daily limit must be a whole number greater than 0.",
+      "errorDailyLimit": "The daily limit must be a whole number between 1 and 500.",
       "cancel": "Cancel",
       "submitting": "Creating…",
-      "submit": "Create"
+      "submit": "Create AI token"
     },
     "sendApproval": {
       "legend": "AI send approval",
@@ -552,6 +558,8 @@
       "requireHint": "Every AI send waits until you approve it.",
       "disableConfirm": "Without approval, the AI assistant can send mail directly, limited only by the daily cap. Turn approval off?",
       "dailyLimit": "Daily send limit",
+      "dailyLimitLabel": "Daily send limit",
+      "noApprovalWarning": "Without approval, AI can send directly up to the daily limit; extra sends are blocked.",
       "dailyLimitHint": "Without approval, at most {{count}} messages per day. Extra sends are blocked.",
       "notEditable": "Send approval applies only to the “Can send” level. Read-only and organize levels cannot send."
     },

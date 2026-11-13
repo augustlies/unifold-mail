@@ -506,7 +506,7 @@
       "revoking": "正在吊销…",
       "inactive": "已失效",
       "revoke": "吊销",
-      "scope": "邮箱范围：",
+      "scope": "邮箱范围",
       "approval": "发信确认：",
       "lastUsed": "最近使用：",
       "expires": "过期时间：",
@@ -516,9 +516,14 @@
       "requireApproval": "发信需人工确认",
       "autoSend": "免确认直发 · 每日上限 {{count}} 封"
     },
+    "columns": {
+      "lastUsed": "最近使用",
+      "expires": "过期时间",
+      "actions": "操作"
+    },
     "create": {
-      "title": "创建 AI 钥匙",
-      "subtitle": "钥匙（gy_pat_）只在创建成功时显示一次，请按最小权限签发。",
+      "title": "创建 AI 令牌",
+      "subtitle": "令牌（gy_pat_）只在创建成功时显示一次，请按最小权限签发。",
       "close": "关闭",
       "name": "令牌名称",
       "namePlaceholder": "例如：收件箱摘要助手",
@@ -528,7 +533,8 @@
       "sendHint": "可读取、整理，并可代你发信（发信确认策略见下方）。",
       "scope": "允许访问的邮箱",
       "scopeAll": "全部邮箱",
-      "scopeAllHint": "包括以后新添加的邮箱（allowed_account_ids 为 [\"*\"]）。",
+      "scopeAllHint": "包括以后新添加的邮箱。",
+      "allAccountsHint": "包括以后新添加的邮箱",
       "scopeSelected": "指定邮箱",
       "scopeSelectedHint": "只允许访问下面勾选的邮箱。",
       "noAccounts": "还没有邮箱账号，只能先选「全部邮箱」。",
@@ -541,10 +547,10 @@
       "errorPermission": "请选择一档权限。",
       "errorAccounts": "请至少勾选一个邮箱，或改为「全部邮箱」。",
       "errorExpiry": "请选择有效的过期时间。",
-      "errorDailyLimit": "每日上限必须是大于 0 的整数。",
+      "errorDailyLimit": "每日上限必须是 1 到 500 之间的整数。",
       "cancel": "取消",
       "submitting": "正在创建…",
-      "submit": "创建"
+      "submit": "创建 AI 令牌"
     },
     "sendApproval": {
       "legend": "AI 发信确认",
@@ -552,6 +558,8 @@
       "requireHint": "AI 每次发信都会等你点批准。",
       "disableConfirm": "关闭人工确认后，AI 助手可以不经你批准直接发信，只受每日上限约束。确定关闭吗？",
       "dailyLimit": "每日上限封数",
+      "dailyLimitLabel": "每日发信上限",
+      "noApprovalWarning": "关闭人工确认后，AI 可直接发信，每天最多发上限封数；超过的会被拦下。",
       "dailyLimitHint": "免确认直发时每天最多发 {{count}} 封，超额自动拦截。",
       "notEditable": "只有「允许发信」档位才需要设置发信确认；只读与允许整理档位不能发信。"
     },
