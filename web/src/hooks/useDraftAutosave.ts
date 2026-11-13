@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../auth'
 import type { ComposeInitialState } from '../lib/composeInit'
 
-export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+export type AutosaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error'
 
 export interface UseDraftAutosaveOptions {
   values: ComposeInitialState
@@ -62,8 +62,8 @@ export function useDraftAutosave({
   saveDraftRef.current = saveDraft
 
   const performSave = useCallback(async (): Promise<string | null> => {
-    if (inFlightRef.current) {
-      return inFlightRef.current
+    while (inFlightRef.current) {
+      await inFlightRef.current
     }
     const current = valuesRef.current
     if (!current.fromAccountId || !hasAnyContent(current)) {
@@ -99,6 +99,13 @@ export function useDraftAutosave({
         return draftIdRef.current
       } finally {
         inFlightRef.current = null
+        if (
+          valuesRef.current.fromAccountId &&
+          hasAnyContent(valuesRef.current) &&
+          serializeForDraft(valuesRef.current) !== lastSavedSnapshotRef.current
+        ) {
+          setStatus('unsaved')
+        }
       }
     })()
 
@@ -119,6 +126,9 @@ export function useDraftAutosave({
     if (!values.fromAccountId || !hasAnyContent(values)) return
     if (snapshot === lastSavedSnapshotRef.current) return
 
+    if (!inFlightRef.current) {
+      setStatus('unsaved')
+    }
     if (timerRef.current !== null) {
       clearTimeout(timerRef.current)
     }
