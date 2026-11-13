@@ -29,9 +29,9 @@ func (m hostMockResolver) LookupHost(_ context.Context, host string) ([]string, 
 
 func TestInferFromMXCloudflareForwarding(t *testing.T) {
 	r := hostMockResolver{
-		mx: map[string][]string{"sueexin.dev": {"route1.mx.cloudflare.net.", "route2.mx.cloudflare.net."}},
+		mx: map[string][]string{"example.dev": {"route1.mx.cloudflare.net.", "route2.mx.cloudflare.net."}},
 	}
-	p := InferFromMX(context.Background(), r, "sueexin.dev")
+	p := InferFromMX(context.Background(), r, "example.dev")
 	if p.IMAP.Host != "" || p.SMTP.Host != "" {
 		t.Fatalf("expected empty hosts for cloudflare forwarding, got %+v", p)
 	}

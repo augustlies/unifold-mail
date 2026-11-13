@@ -33,7 +33,7 @@ const GMAIL_FOLDERS: Folder[] = [
   makeFolder({ id: 'f-all', role: 'all', remote_name: '[Gmail]/所有邮件', sync_enabled: false }),
   makeFolder({ id: 'f-imp', role: 'important', remote_name: '[Gmail]/重要', sync_enabled: false }),
   makeFolder({ id: 'f-starred', role: 'custom', remote_name: '已加星标', display_name: '已加星标' }),
-  makeFolder({ id: 'f-user', role: 'custom', remote_name: 'owner@example.com', display_name: 'owner@example.com' }),
+  makeFolder({ id: 'f-user', role: 'custom', remote_name: 'someone@example.com', display_name: 'someone@example.com' }),
 ]
 
 const NETEASE_FOLDERS: Folder[] = [

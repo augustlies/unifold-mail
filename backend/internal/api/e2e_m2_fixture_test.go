@@ -30,7 +30,7 @@ import (
 const (
 	m2AdminName, m2AdminPassword = "admin", "correct-horse-battery-staple"
 	m2GmailAddress               = "alice@gmail.com"
-	m2SchoolAddress              = "zhangsan@school.example.edu.cn"
+	m2SchoolAddress              = "zhangsan@example.edu.cn"
 	m2MailboxSecret              = "app-password-16x"
 	// m2InvoiceSubject is the GBK encoded-word of 增值税电子普通发票通知.
 	m2InvoiceSubject = "=?GBK?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?="
@@ -147,7 +147,7 @@ func seedSchoolMailbox(server *fakemail.Server) []byte {
 	pdf := []byte("%PDF-1.4\n" + strings.Repeat("Unifold invoice payload. ", 30))
 	server.AddMessage("INBOX", fakemail.Message{
 		Flags:   []string{`\Seen`},
-		Raw:     []byte("Message-ID: <school-invoice-2026@school.example.edu.cn>\r\nSubject: " + m2InvoiceSubject + "\r\nContent-Type: multipart/mixed\r\n\r\n"),
+		Raw:     []byte("Message-ID: <school-invoice-2026@example.edu.cn>\r\nSubject: " + m2InvoiceSubject + "\r\nContent-Type: multipart/mixed\r\n\r\n"),
 		Subject: "增值税电子普通发票通知",
 		From:    "张三 <zhangsan@163.com>",
 		To:      m2SchoolAddress,
