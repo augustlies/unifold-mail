@@ -117,11 +117,7 @@ export function AIServiceGroup({ group, settings, client, onChanged }: AIService
     setBusy('test')
     try {
       const res = await client.testAISettings({ group, ...buildPayload() })
-      setStatusMsg(
-        group === 'classify' && res.category
-          ? t('ai.settings.testCategory', { category: res.category })
-          : t('ai.settings.testOk', { ms: res.latency_ms }),
-      )
+      setStatusMsg(t('ai.settings.testOk', { ms: res.latency_ms }))
     } catch (err) {
       const reason = (err as { message?: string }).message || t('ai.settings.errorGeneric')
       setErrorMsg(t('ai.settings.testFailed', { reason }))

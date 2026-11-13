@@ -125,7 +125,10 @@ describe('AISettingsPanel', () => {
     const testBtns = screen.getAllByRole('button', { name: '测试连接' })
     fireEvent.click(testBtns[0]!)
 
-    expect(await screen.findByText('测试通过：样例被分到「important」')).toBeTruthy()
+    expect(await screen.findByText('连接成功（42 毫秒）')).toBeTruthy()
+    expect(screen.queryByText(/样例被分到/)).toBeNull()
+    expect(screen.getByText(/聚合视图/)).toBeTruthy()
+    expect(screen.getByText(/验证码在/)).toBeTruthy()
     expect(client.testAISettings).toHaveBeenCalledWith({
       group: 'classify',
       provider: 'jev',
