@@ -206,7 +206,7 @@ export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBan
     : ''
 
   return (
-    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 space-y-2 sm:left-auto sm:w-[min(26rem,calc(100vw-2rem))]">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 space-y-2 sm:left-auto sm:w-[min(26rem,calc(100vw-2rem))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]">
       {head ? (
         <Alert
           data-testid="approval-toast"

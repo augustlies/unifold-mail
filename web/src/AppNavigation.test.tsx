@@ -30,6 +30,12 @@ describe('App 视图与地址栏双向同步', () => {
     pushViewUrl('security', { tab: 'account' })
     expect(window.location.search).toBe('?view=security&tab=account')
   })
+
+  it('从手机收件箱 ?view=inbox&m=folder&id=x&t=th1 切到设置后，地址栏不再有 m/id/t', () => {
+    window.history.replaceState(null, '', '/?view=inbox&m=folder&id=x&t=th1')
+    pushViewUrl('security')
+    expect(window.location.search).toBe('?view=security')
+  })
 })
 
 describe('UserMenu 全局用户菜单', () => {

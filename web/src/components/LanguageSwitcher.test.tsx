@@ -143,4 +143,10 @@ describe('LanguageSwitcher 与服务端同步', () => {
     expect(t('nav.inbox')).toBe('Inbox')
     await waitFor(() => expect(calls.find((call) => call.key === PATCH_PREFERENCES)?.body).toEqual({ locale: 'system' }))
   })
+
+  it('标签带 whitespace-nowrap 以避免窄顶栏折行', () => {
+    render(<LanguageSwitcher authenticated={false} />)
+    const label = screen.getByText(t('language.label'))
+    expect(label.className).toContain('whitespace-nowrap')
+  })
 })

@@ -56,8 +56,8 @@ export function LanguageSwitcher({ client, authenticated = true }: LanguageSwitc
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor="language-switcher" className="text-sm text-slate-600">
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor="language-switcher" className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
         {t('language.label')}
       </label>
       <select
@@ -67,7 +67,7 @@ export function LanguageSwitcher({ client, authenticated = true }: LanguageSwitc
           const next = event.target.value
           if (isLocalePreference(next)) change(next)
         }}
-        className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700 shadow-sm transition hover:bg-slate-50"
+        className="min-w-0 rounded-lg border border-input bg-card px-2 py-1.5 text-sm text-foreground shadow-sm transition hover:bg-muted"
       >
         {LOCALE_PREFERENCES.map((value) => (
           <option key={value} value={value}>
