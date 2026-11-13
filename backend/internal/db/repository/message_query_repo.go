@@ -88,6 +88,7 @@ func (r *Repository) messageFilterClause(ctx context.Context, userID string, fil
 		clauses = append(clauses, "m.account_id = ?")
 		args = append(args, accountID)
 	}
+	virtual := false
 	if folderID := strings.TrimSpace(filter.FolderID); folderID != "" {
 		var virtAccountID, virtRole string
 		var syncEnabled bool
@@ -99,6 +100,7 @@ func (r *Repository) messageFilterClause(ctx context.Context, userID string, fil
 			return "", nil, fmt.Errorf("lookup folder %q: %w", folderID, err)
 		}
 		if err == nil && !syncEnabled && (virtRole == "all" || virtRole == "important") {
+			virtual = true
 			clauses = append(clauses, "m.account_id = ?", "f.role NOT IN ('trash', 'junk')")
 			args = append(args, virtAccountID)
 			if virtRole == "important" {
@@ -109,21 +111,23 @@ func (r *Repository) messageFilterClause(ctx context.Context, userID string, fil
 			args = append(args, folderID)
 		}
 	}
-	role := strings.ToLower(strings.TrimSpace(filter.FolderRole))
-	switch role {
-	case "":
-		// No role asked: the unified inbox hides the folders a user does not
-		// want in a list, unless a concrete folder was requested.
-		if strings.TrimSpace(filter.FolderID) == "" {
-			clauses = append(clauses, "f.role NOT IN ('trash', 'junk', 'drafts')")
+	if !virtual {
+		role := strings.ToLower(strings.TrimSpace(filter.FolderRole))
+		switch role {
+		case "":
+			// No role asked: the unified inbox hides the folders a user does not
+			// want in a list, unless a concrete folder was requested.
+			if strings.TrimSpace(filter.FolderID) == "" {
+				clauses = append(clauses, "f.role NOT IN ('trash', 'junk', 'drafts')")
+			}
+		case RoleStarred:
+			clauses = append(clauses, "m.is_starred = 1", "f.role NOT IN ('trash', 'junk')")
+		case "inbox", "sent", "drafts", "trash", "junk", "archive", "all", "important", "custom":
+			clauses = append(clauses, "f.role = ?")
+			args = append(args, role)
+		default:
+			return "", nil, fmt.Errorf("%w: unknown folder role %q", ErrInvalidArgument, filter.FolderRole)
 		}
-	case RoleStarred:
-		clauses = append(clauses, "m.is_starred = 1", "f.role NOT IN ('trash', 'junk')")
-	case "inbox", "sent", "drafts", "trash", "junk", "archive", "all", "important", "custom":
-		clauses = append(clauses, "f.role = ?")
-		args = append(args, role)
-	default:
-		return "", nil, fmt.Errorf("%w: unknown folder role %q", ErrInvalidArgument, filter.FolderRole)
 	}
 	if cat := strings.ToLower(strings.TrimSpace(filter.Category)); cat != "" {
 		if !isValidAICategory(cat) || cat == AICategoryOther {
