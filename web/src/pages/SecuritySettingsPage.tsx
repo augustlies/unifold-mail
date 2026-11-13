@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import i18n from 'i18next'
 import { QRCodeSVG } from 'qrcode.react'
 import { Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { PasswordSessionPanel } from '../components/PasswordSessionPanel'
 import { ThemePicker } from '../components/ThemePicker'
 import { UsernameChangePanel } from '../components/UsernameChangePanel'
@@ -34,6 +34,7 @@ export interface SecuritySettingsPageProps {
   client: UnifoldClient
   username: string | null
   onSignOut: () => Promise<void>
+  deviceSettings?: ReactNode
 }
 
 const spinner = <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" />
@@ -71,6 +72,7 @@ export function SecuritySettingsPage({
   client,
   username,
   onSignOut,
+  deviceSettings,
 }: SecuritySettingsPageProps) {
   const [setup, setSetup] = useState<TotpSetupPayload | null>(null)
   const [code, setCode] = useState('')
@@ -205,6 +207,7 @@ export function SecuritySettingsPage({
 
   const accountPanel = (
     <div className="max-w-[640px]">
+      {deviceSettings}
       <UsernameChangePanel client={client} username={username} />
       <PasswordSessionPanel client={client} section="password" />
       <ThemePicker />

@@ -8,7 +8,8 @@ import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
 import { ApprovalToastBanner } from './components/ApprovalToastBanner'
 import { BrandLogo } from './components/BrandLogo'
-import { InstallAppButton } from './components/InstallAppButton'
+import { useIsDesktop } from './components/MobileMailNav'
+import { DeviceTools, MobileTabBar } from './components/MobileShell'
 import { Button } from './components/ui/button'
 import {
   DropdownMenu,
@@ -19,7 +20,6 @@ import {
   DropdownMenuTrigger,
 } from './components/ui/dropdown-menu'
 import { useNewMailNotifications } from './hooks/useNewMailNotifications'
-import { LanguageSwitcher } from './components/LanguageSwitcher'
 import { OAuth2ReturnNotice } from './components/OAuth2ReturnNotice'
 import { PendingCountBadge, usePendingApprovalCount } from './components/PendingApprovals'
 import { MAIL_SIDEBAR_SLOT_ID } from './components/Sidebar'
@@ -132,6 +132,11 @@ export function pushViewUrl(next: MainView, options?: { tab?: string }): void {
   if (next !== 'security') url.searchParams.delete('tab')
   else if (options?.tab) url.searchParams.set('tab', options.tab)
   if (next !== 'approvals') url.searchParams.delete('approval')
+  if (next !== 'inbox') {
+    url.searchParams.delete('m')
+    url.searchParams.delete('id')
+    url.searchParams.delete('t')
+  }
   const nextHref = `${url.pathname}${url.search}${url.hash}`
   if (nextHref !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
     window.history.pushState(null, '', nextHref)
@@ -215,6 +220,7 @@ export function AppShell() {
   const [view, setView] = useState<MainView>(() => initialViewFromUrl())
   const notifications = useNewMailNotifications(api, phase === 'authenticated')
   const pendingCount = usePendingApprovalCount(api, phase === 'authenticated')
+  const isDesktop = useIsDesktop()
   useSystemColorScheme()
 
   const navigateView = (next: MainView, options?: { tab?: string }) => {
@@ -244,7 +250,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground lg:grid lg:h-screen lg:grid-cols-[288px_minmax(0,1fr)] lg:overflow-hidden">
-      <aside className="flex min-h-0 flex-col bg-sidebar py-4 pl-3 pr-2.5">
+      <aside className="hidden min-h-0 flex-col bg-sidebar py-4 pl-3 pr-2.5 lg:flex">
         <div className="mb-3 flex h-9 items-center px-2"><BrandLogo size={28} withWordmark /></div>
         <nav className="space-y-0.5" aria-label={t('nav.mainNav')}>
           {MAIN_VIEWS.map(({ id, labelKey, icon: Icon }) => (
@@ -262,20 +268,18 @@ export function AppShell() {
 
       <div className="flex min-h-0 min-w-0 flex-col">
         <MasterKeyWarningBanner />
-        <header className="flex h-[52px] shrink-0 items-center justify-end gap-2 border-b border-border bg-card px-4">
-          {notifications.permission === 'default' ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => void notifications.requestPermission()}>
-              {t('pwa.enableNotifications')}
-            </Button>
-          ) : null}
-          <InstallAppButton /><LanguageSwitcher client={api} />
-          <UserMenu
-            username={username}
-            onOpenSettings={() => navigateView('security', { tab: 'account' })}
-            onSignOut={signOut}
-          />
+        <header className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:justify-end">
+          <div className="lg:hidden"><BrandLogo size={24} withWordmark /></div>
+          <div className="flex items-center gap-2">
+            {isDesktop ? <DeviceTools client={api} notifications={notifications} layout="header" /> : null}
+            <UserMenu
+              username={username}
+              onOpenSettings={() => navigateView('security', { tab: 'account' })}
+              onSignOut={signOut}
+            />
+          </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-auto">
+        <main className="min-h-0 flex-1 overflow-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
           <OAuth2ReturnNotice />
           {view === 'inbox' ? <InboxPage client={api} /> : null}
           {view === 'approvals' ? (
@@ -285,10 +289,22 @@ export function AppShell() {
             <div className="mx-auto max-w-5xl px-6 py-8"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
           ) : null}
           {view === 'security' ? (
-            <div className="mx-auto max-w-5xl px-6 py-8"><SecuritySettingsPage client={api} username={username} onSignOut={signOut} /></div>
+            <div className="mx-auto max-w-5xl px-6 py-8">
+              <SecuritySettingsPage
+                client={api}
+                username={username}
+                onSignOut={signOut}
+                deviceSettings={
+                  !isDesktop ? <DeviceTools client={api} notifications={notifications} layout="settings" /> : undefined
+                }
+              />
+            </div>
           ) : null}
         </main>
       </div>
+      {!isDesktop ? (
+        <MobileTabBar items={MAIN_VIEWS} view={view} onNavigate={navigateView} pendingCount={pendingCount} />
+      ) : null}
       <ApprovalToastBanner client={api} hidden={view === 'approvals'} />
     </div>
   )
