@@ -94,8 +94,7 @@ describe('邮件读写区域双语化', () => {
     expect(screen.getByText(/To: me@example\.test/)).toBeTruthy()
     expect(screen.getByLabelText('Attachments')).toBeTruthy()
     expect(screen.getByText('Unnamed attachment')).toBeTruthy()
-    expect(screen.getByText('External images were blocked to protect your privacy')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Show images for this message' })).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByTitle('Message body msg-2')).toBeTruthy()
     expect(CJK.test(container.textContent ?? '')).toBe(false)
   })
@@ -120,14 +119,14 @@ describe('邮件读写区域双语化', () => {
     expect(CJK.test(container.textContent ?? '')).toBe(false)
   })
 
-  it('英文界面下 EmailSandboxFrame 默认标题与提示均为英文', () => {
+  it('英文界面下 EmailSandboxFrame 默认标题为英文且无拦截提示', () => {
     setLocalePreference('en-US')
     const { container } = render(
       <EmailSandboxFrame html={'<p>hi</p><img src="https://tracker.evil/pixel.gif">'} />,
     )
 
     expect(screen.getByTitle('Message body')).toBeTruthy()
-    expect(screen.getByText('External images were blocked to protect your privacy')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
     expect(CJK.test(container.textContent ?? '')).toBe(false)
   })
 
@@ -138,6 +137,6 @@ describe('邮件读写区域双语化', () => {
     expect(await screen.findByLabelText('邮件详情')).toBeTruthy()
     await waitFor(() => expect(screen.getByText('2 封')).toBeTruthy())
     expect(screen.getByText('（无主题）')).toBeTruthy()
-    expect(screen.getByText('为保护隐私已拦截外部图片')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })
