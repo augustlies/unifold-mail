@@ -280,7 +280,7 @@ func (h *AIHandler) loadProfile(ctx context.Context, userID, id string) (*reposi
 // profileAudit records non-secret fields only, never the key.
 func (h *AIHandler) profileAudit(r *http.Request, action string, p *repository.AIProfile, keyChanged bool) {
 	detail := groupAudit(profileGroup(*p))
-	detail["group"], detail["profile_id"], detail["key_changed"] = p.Group, p.ID, keyChanged
+	detail["group"], detail["key_changed"] = p.Group, keyChanged
 	h.audit(r, action, detail)
 }
 
