@@ -35,8 +35,9 @@ type Classifier struct {
 	Window   time.Duration
 	Now      func() time.Time
 
-	skipMu    sync.Mutex
-	skipUsers map[string]int
+	skipMu          sync.Mutex
+	skipUsers       map[string]int
+	reclassifyFails map[string]int
 }
 
 // Run executes RunOnce immediately and then on every Interval tick until ctx is canceled.
@@ -71,20 +72,35 @@ func (c *Classifier) RunOnce(ctx context.Context) {
 		slog.Warn("ai classify: list users failed", "err", err)
 		return
 	}
-	for _, userID := range users {
+	reclassifyUsers, _ := c.Repo.ListActiveReclassifyUsers(ctx)
+	reclassifySet := make(map[string]bool, len(reclassifyUsers))
+	seen := make(map[string]bool, len(users)+len(reclassifyUsers))
+	allUsers := make([]string, 0, len(users)+len(reclassifyUsers))
+	for _, u := range users {
+		seen[u] = true
+		allUsers = append(allUsers, u)
+	}
+	for _, u := range reclassifyUsers {
+		reclassifySet[u] = true
+		if !seen[u] {
+			seen[u] = true
+			allUsers = append(allUsers, u)
+		}
+	}
+	for _, userID := range allUsers {
 		if ctx.Err() != nil {
 			return
 		}
 		if c.consumeSkip(userID) {
 			continue
 		}
-		c.processUser(ctx, userID)
+		c.processUser(ctx, userID, reclassifySet[userID])
 	}
 }
 
-func (c *Classifier) processUser(ctx context.Context, userID string) {
+func (c *Classifier) processUser(ctx context.Context, userID string, hasReclassify bool) {
 	settings, err := c.Repo.GetAISettings(ctx, userID)
-	if err != nil || !settings.ClassifyEnabled || !settings.Classify.Configured {
+	if err != nil || !settings.Classify.Configured || (!settings.ClassifyEnabled && !hasReclassify) {
 		return
 	}
 	apiKey := ""
@@ -113,25 +129,31 @@ func (c *Classifier) processUser(ctx context.Context, userID string) {
 		return
 	}
 	remaining := settings.DailyLimit - used
-	if remaining <= 0 {
-		return
+	if settings.ClassifyEnabled && remaining > 0 {
+		batch := c.Batch
+		if batch <= 0 {
+			batch = defaultBatch
+		}
+		if remaining < batch {
+			batch = remaining
+		}
+		window := c.Window
+		if window <= 0 {
+			window = defaultWindow
+		}
+		sinceMs := now.Add(-window).UnixMilli()
+		candidates, err := c.Repo.ListUnclassifiedMessages(ctx, userID, sinceMs, batch)
+		if err == nil && len(candidates) > 0 {
+			classified := c.classifyAuto(ctx, userID, day, clf, candidates)
+			remaining -= classified
+		}
 	}
-	batch := c.Batch
-	if batch <= 0 {
-		batch = defaultBatch
+	if hasReclassify {
+		c.runReclassify(ctx, userID, clf, remaining)
 	}
-	if remaining < batch {
-		batch = remaining
-	}
-	window := c.Window
-	if window <= 0 {
-		window = defaultWindow
-	}
-	sinceMs := now.Add(-window).UnixMilli()
-	candidates, err := c.Repo.ListUnclassifiedMessages(ctx, userID, sinceMs, batch)
-	if err != nil || len(candidates) == 0 {
-		return
-	}
+}
+
+func (c *Classifier) classifyAuto(ctx context.Context, userID, day string, clf aiprovider.Classifier, candidates []repository.AIClassifyCandidate) int {
 
 	classified := 0
 	for _, msg := range candidates {
@@ -173,6 +195,7 @@ func (c *Classifier) processUser(ctx context.Context, userID string) {
 			Data:   map[string]any{"source": "ai_classify"},
 		})
 	}
+	return classified
 }
 
 func (c *Classifier) now() time.Time {
