@@ -165,4 +165,35 @@ describe('Sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: '重要' }))
     expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: '', folderId: '', category: 'important' })
   })
+
+  it('ScrollArea 强制块级布局防止横向溢出，三个分组收起按钮均存在且 aria-expanded 正确', () => {
+    const { container } = (() => {
+      const client = {
+        listFolders: vi.fn().mockResolvedValue({ folders: FOLDERS }),
+        syncAccount: vi.fn().mockResolvedValue({ status: 'ok' }),
+      } as unknown as UnifoldClient
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      })
+      return render(
+        <QueryClientProvider client={queryClient}>
+          <Sidebar
+            client={client}
+            accounts={[ACCOUNT]}
+            selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
+            onSelect={vi.fn()}
+          />
+        </QueryClientProvider>,
+      )
+    })()
+
+    const scrollAreaRoot = container.querySelector('nav > div')
+    expect(scrollAreaRoot?.className).toContain('[&_[data-radix-scroll-area-viewport]>div]:!block')
+
+    for (const name of ['收起聚合视图', '收起智能分类', '收起我的邮箱']) {
+      const btn = screen.getByRole('button', { name })
+      expect(btn).toBeTruthy()
+      expect(btn.getAttribute('aria-expanded')).toBe('true')
+    }
+  })
 })
