@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/unifold-project/unifold/backend/internal/crypto"
@@ -11,9 +12,10 @@ import (
 
 // MasterKeyRotation reports how many KEK-sealed values were re-encrypted.
 type MasterKeyRotation struct {
-	Accounts    int
-	TOTPSecrets int
-	AIKeys      int
+	Accounts      int
+	TOTPSecrets   int
+	AIKeys        int
+	AIProfileKeys int
 }
 
 // RotateMasterKey re-encrypts every value sealed directly with the master key
@@ -49,10 +51,14 @@ func (r *Repository) RotateMasterKey(ctx context.Context, oldKEK, newKEK []byte)
 	if err != nil {
 		return result, err
 	}
+	profileKeys, err := rotateAIProfileKeysTx(ctx, tx, oldKEK, newKEK)
+	if err != nil {
+		return result, err
+	}
 	if err := tx.Commit(); err != nil {
 		return result, fmt.Errorf("repository: commit rotation: %w", err)
 	}
-	return MasterKeyRotation{Accounts: accounts, TOTPSecrets: secrets, AIKeys: aiKeys}, nil
+	return MasterKeyRotation{Accounts: accounts, TOTPSecrets: secrets, AIKeys: aiKeys, AIProfileKeys: profileKeys}, nil
 }
 
 // rotateTOTPSecretsTx opens each stored TOTP secret with oldKEK, seals it
@@ -66,19 +72,15 @@ func rotateTOTPSecretsTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte)
 		return 0, fmt.Errorf("repository: list TOTP secrets: %w", err)
 	}
 	var pending []sealedSecret
-	for rows.Next() {
+	for err == nil && rows.Next() {
 		var item sealedSecret
-		if err := rows.Scan(&item.id, &item.enc); err != nil {
-			rows.Close()
-			return 0, fmt.Errorf("repository: scan TOTP secret: %w", err)
+		if err = rows.Scan(&item.id, &item.enc); err == nil {
+			pending = append(pending, item)
 		}
-		pending = append(pending, item)
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
+	if err = errors.Join(err, rows.Err(), rows.Close()); err != nil {
 		return 0, fmt.Errorf("repository: list TOTP secrets: %w", err)
 	}
-	rows.Close()
 
 	now := nowMillis()
 	for _, item := range pending {
@@ -110,20 +112,15 @@ func rotateAIKeysTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte) (int
 		return 0, fmt.Errorf("repository: list ai DEKs: %w", err)
 	}
 	var pending []aiDEKRow
-	for rows.Next() {
+	for err == nil && rows.Next() {
 		var item aiDEKRow
-		if err := rows.Scan(&item.userID, &item.classifyDEK, &item.translateDEK); err != nil {
-			rows.Close()
-			return 0, fmt.Errorf("repository: scan ai DEK: %w", err)
+		if err = rows.Scan(&item.userID, &item.classifyDEK, &item.translateDEK); err == nil {
+			pending = append(pending, item)
 		}
-		pending = append(pending, item)
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
+	if err = errors.Join(err, rows.Err(), rows.Close()); err != nil {
 		return 0, fmt.Errorf("repository: list ai DEKs: %w", err)
 	}
-	rows.Close()
-
 	now, count := nowMillis(), 0
 	for _, item := range pending {
 		newClassify, newTranslate := item.classifyDEK, item.translateDEK
@@ -158,6 +155,39 @@ func rotateAIKeysTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte) (int
 		}
 	}
 	return count, nil
+}
+
+// rotateAIProfileKeysTx re-wraps every ai_profiles DEK (system-wide, optimistic lock).
+func rotateAIProfileKeysTx(ctx context.Context, tx *sql.Tx, oldKEK, newKEK []byte) (int, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT user_id, id, encrypted_dek FROM ai_profiles WHERE encrypted_dek <> ''`)
+	if err != nil {
+		return 0, fmt.Errorf("repository: list ai profile DEKs: %w", err)
+	}
+	var pending [][3]string // user_id, id, encrypted_dek
+	for err == nil && rows.Next() {
+		var w [3]string
+		if err = rows.Scan(&w[0], &w[1], &w[2]); err == nil {
+			pending = append(pending, w)
+		}
+	}
+	if err = errors.Join(err, rows.Err(), rows.Close()); err != nil {
+		return 0, fmt.Errorf("repository: list ai profile DEKs: %w", err)
+	}
+	for _, w := range pending {
+		dek, err := crypto.RewrapDEK(oldKEK, newKEK, w[2])
+		if err == nil {
+			err = verifySealed(newKEK, dek, nil)
+		}
+		if err == nil { // RETURNING: a row changed since the read yields sql.ErrNoRows
+			err = tx.QueryRowContext(ctx, `UPDATE ai_profiles SET encrypted_dek = ?, key_version = key_version + 1,
+				updated_at = ? WHERE user_id = ? AND id = ? AND encrypted_dek = ? RETURNING id`,
+				dek, nowMillis(), w[0], w[1], w[2]).Scan(new(string))
+		}
+		if err != nil {
+			return 0, fmt.Errorf("repository: rotate DEK of ai profile %s: %w", w[1], err)
+		}
+	}
+	return len(pending), nil
 }
 
 // resealWithNewKEK decrypts encoded with oldKEK, encrypts it with newKEK and

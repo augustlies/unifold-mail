@@ -178,3 +178,76 @@ func TestRotateMasterKeyAIKeys(t *testing.T) {
 		t.Fatal("old KEK must no longer open translate key")
 	}
 }
+
+func TestRotateMasterKeyAIProfiles(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	oldKEK := bytes.Repeat([]byte{15}, crypto.KeySize)
+	newKEK := bytes.Repeat([]byte{16}, crypto.KeySize)
+	alice := mustUser(t, repo, "alice")
+	bob := mustUser(t, repo, "bob")
+
+	var ids []string
+	for i, owner := range []string{alice.ID, alice.ID, bob.ID} {
+		key, dek, _, err := crypto.SealCredential(oldKEK, 1, []byte("profile-secret"))
+		if err != nil {
+			t.Fatalf("SealCredential: %v", err)
+		}
+		grp := AIGroupClassify
+		if i == 1 {
+			grp = AIGroupTranslate
+		}
+		p, err := repo.CreateAIProfile(ctx, owner, &AIProfile{Group: grp, Name: "p", Provider: "openai",
+			EncryptedKey: key, EncryptedDEK: dek})
+		if err != nil {
+			t.Fatalf("CreateAIProfile: %v", err)
+		}
+		ids = append(ids, owner+"/"+p.ID)
+	}
+	// A key-optional profile (e.g. local Ollama) has no DEK and is skipped.
+	if _, err := repo.CreateAIProfile(ctx, bob.ID, &AIProfile{Group: AIGroupTranslate, Name: "ollama",
+		Provider: "openai"}); err != nil {
+		t.Fatalf("CreateAIProfile keyless: %v", err)
+	}
+	if err := repo.ActivateAIProfile(ctx, alice.ID, ids[0][len(alice.ID)+1:]); err != nil {
+		t.Fatalf("ActivateAIProfile: %v", err)
+	}
+
+	got, err := repo.RotateMasterKey(ctx, oldKEK, newKEK)
+	if err != nil || got.AIProfileKeys != 3 || got.AIKeys != 1 {
+		t.Fatalf("RotateMasterKey = %+v, %v; want AIProfileKeys=3 AIKeys=1", got, err)
+	}
+	for _, ref := range ids {
+		owner, id := ref[:len(alice.ID)], ref[len(alice.ID)+1:]
+		p, err := repo.GetAIProfile(ctx, owner, id)
+		if err != nil || p.KeyVersion != 2 {
+			t.Fatalf("GetAIProfile: %v (version %d)", err, p.KeyVersion)
+		}
+		if plain, err := crypto.OpenCredential(newKEK, p.EncryptedKey, p.EncryptedDEK); err != nil || string(plain) != "profile-secret" {
+			t.Fatalf("new KEK cannot open ai profile key: %v", err)
+		}
+		if _, err := crypto.OpenCredential(oldKEK, p.EncryptedKey, p.EncryptedDEK); err == nil {
+			t.Fatal("old KEK must no longer open the ai profile key")
+		}
+	}
+}
+
+func TestRotateMasterKeyRollsBackOnBrokenAIProfile(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	oldKEK := bytes.Repeat([]byte{17}, crypto.KeySize)
+	alice := mustUser(t, repo, "alice")
+	account, err := repo.CreateAccount(ctx, alice.ID, sampleAccount(t, oldKEK, "a@163.com"))
+	if err != nil {
+		t.Fatalf("CreateAccount: %v", err)
+	}
+	goodTOTP := enableTestTOTP(t, repo, alice.ID, oldKEK)
+	if _, err := repo.CreateAIProfile(ctx, alice.ID, &AIProfile{Group: AIGroupClassify, Name: "bad",
+		Provider: "openai", EncryptedKey: "x", EncryptedDEK: "v1:broken:broken"}); err != nil {
+		t.Fatalf("CreateAIProfile: %v", err)
+	}
+	if _, err := repo.RotateMasterKey(ctx, oldKEK, bytes.Repeat([]byte{18}, crypto.KeySize)); err == nil {
+		t.Fatal("rotation must fail on an unreadable ai profile DEK")
+	}
+	assertNotRotated(t, repo, alice.ID, account, goodTOTP, oldKEK)
+}
