@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import type { MailSelection } from '../components/Sidebar'
+import type { MailSelection, SmartCategory } from '../components/Sidebar'
+
+const VALID_CATEGORIES = new Set<SmartCategory>(['important', 'promo', 'billing'])
+
+function parseCategory(raw: string | null): SmartCategory | undefined {
+  return raw && VALID_CATEGORIES.has(raw as SmartCategory) ? (raw as SmartCategory) : undefined
+}
 
 export const DEFAULT_MAIL_SELECTION: MailSelection = {
   accountId: 'all',
@@ -15,24 +21,34 @@ let cachedSelection: MailSelection = DEFAULT_MAIL_SELECTION
 export function readMailSelectionFromUrl(search: string): MailSelection {
   const params = new URLSearchParams(search)
   const accountId = params.get('box') || 'all'
-  const folderRole = params.get('role') || 'inbox'
+  const category = parseCategory(params.get('cat'))
+  const folderRole = category ? (params.get('role') ?? '') : (params.get('role') || 'inbox')
   const folderId = params.get('fid') || ''
-  return { accountId, folderRole, folderId }
+  return category ? { accountId, folderRole, folderId, category } : { accountId, folderRole, folderId }
 }
 
 function sameSelection(a: MailSelection, b: MailSelection): boolean {
-  return a.accountId === b.accountId && a.folderRole === b.folderRole && a.folderId === b.folderId
+  return (
+    a.accountId === b.accountId &&
+    a.folderRole === b.folderRole &&
+    a.folderId === b.folderId &&
+    (a.category ?? '') === (b.category ?? '')
+  )
 }
 
 function writeMailSelectionToUrl(next: MailSelection) {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
   const isDefault =
-    next.accountId === 'all' && next.folderRole === 'inbox' && next.folderId === ''
+    next.accountId === 'all' &&
+    next.folderRole === 'inbox' &&
+    next.folderId === '' &&
+    !next.category
   if (isDefault) {
     url.searchParams.delete('box')
     url.searchParams.delete('role')
     url.searchParams.delete('fid')
+    url.searchParams.delete('cat')
   } else {
     url.searchParams.set('box', next.accountId)
     url.searchParams.set('role', next.folderRole)
@@ -40,6 +56,11 @@ function writeMailSelectionToUrl(next: MailSelection) {
       url.searchParams.set('fid', next.folderId)
     } else {
       url.searchParams.delete('fid')
+    }
+    if (next.category) {
+      url.searchParams.set('cat', next.category)
+    } else {
+      url.searchParams.delete('cat')
     }
   }
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
