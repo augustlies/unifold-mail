@@ -1,0 +1,76 @@
+package otpcode
+
+import "testing"
+
+func TestExtract(t *testing.T) {
+	cases := []struct {
+		name    string
+		subject string
+		text    string
+		want    string
+		wantOK  bool
+	}{
+		// 常见中文验证码
+		{"taobao_zh", "淘宝网安全中心", "您的验证码：123456，5分钟内有效。", "123456", true},
+		{"alipay_zh", "支付宝校验码", "本次校验码为 884210，请勿泄露。", "884210", true},
+		{"dynamic_code", "登录通知", "您的动态码是 4829，用于本次登录。", "4829", true},
+		{"confirm_code", "操作确认", "请输入确认码：952701 完成绑定。", "952701", true},
+		{"security_code_zh", "安全提醒", "您的安全码：739104。", "739104", true},
+		{"login_code_zh", "登录验证", "本次登录码 654321。", "654321", true},
+		{"dynamic_pwd", "银行通知", "动态密码：338812，请勿告知他人。", "338812", true},
+		// 常见英文验证码
+		{"google_g_prefix", "Google Verification", "G-123456 is your Google verification code.", "123456", true},
+		{"microsoft_7digit", "Microsoft account security code", "Security code: 1234567", "1234567", true},
+		{"github_8digit", "GitHub", "Your GitHub launch code / verification code is 87654321", "87654321", true},
+		{"one_time_passcode", "Sign in", "Use this one-time passcode to sign in: 445566", "445566", true},
+		{"otp_upper", "Login OTP", "Your OTP is 908172.", "908172", true},
+		{"login_code_en", "Acme", "Your login code: 112233", "112233", true},
+		{"confirmation_code", "Confirm", "Confirmation code: 556677", "556677", true},
+		{"your_code", "App", "Your code is 246810", "246810", true},
+		{"2fa_code", "2FA", "Enter 2FA token 135790", "135790", true},
+		{"two_factor", "Two-Factor Authentication", "Code: 998877", "998877", true},
+		// 分组与字母数字混合
+		{"grouped_space", "验证码", "您的验证码为 123 456，请及时输入。", "123456", true},
+		{"grouped_dash", "Verification code", "Use 123-456 to verify.", "123456", true},
+		{"alnum_6", "Verification code", "Your code is A7K9Q2.", "A7K9Q2", true},
+		{"alnum_8", "Passcode", "Enter passcode X9B2M4K1 now.", "X9B2M4K1", true},
+		// 优先取关键词后 60 字符内
+		{"prefer_after_keyword", "Order 998877", "您的订单 112233 已发货，验证码：654321。", "654321", true},
+		// 年份紧挨关键词时允许
+		{"year_adjacent_keyword", "验证码", "验证码：2026", "2026", true},
+		// 反例
+		{"no_keyword_digits", "通知", "您的尾号 123456 消费成功。", "", false},
+		{"long_order_id", "验证码通知", "订单号 123456789012 已创建，暂无码。", "", false},
+		{"phone_number", "Security code", "Call 13800138000 for help.", "", false},
+		{"amount_rmb", "验证码", "本次消费 ¥12.30，无其他码。", "", false},
+		{"amount_yuan", "验证码", "需支付 1200元。", "", false},
+		{"percent", "验证码", "折扣 50% 优惠。", "", false},
+		{"px_unit", "OTP", "width 1200px", "", false},
+		{"date_ymd", "Verification code", "Date: 2026-11-13", "", false},
+		{"time_hm", "Verification code", "Time: 10:25", "", false},
+		{"year_not_adjacent", "验证码", "版权所有 2026 公司，请查收。", "", false},
+		{"pure_letters_6", "Verification code", "Please verifyABCDEF", "", false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := Extract(tc.subject, tc.text)
+			if ok != tc.wantOK || got != tc.want {
+				t.Fatalf("Extract(%q, %q) = (%q, %v), want (%q, %v)",
+					tc.subject, tc.text, got, ok, tc.want, tc.wantOK)
+			}
+		})
+	}
+}
+
+func TestExtractWithHint(t *testing.T) {
+	// 无关键词但 aiOTP=true 时仍可取码
+	got, ok := ExtractWithHint("登录提醒", "请在页面输入 482910 完成操作。", true)
+	if !ok || got != "482910" {
+		t.Fatalf("ExtractWithHint(aiOTP=true) = (%q, %v), want (482910, true)", got, ok)
+	}
+	// aiOTP=false 时无关键词不取码
+	if got2, ok2 := ExtractWithHint("登录提醒", "请在页面输入 482910 完成操作。", false); ok2 || got2 != "" {
+		t.Fatalf("ExtractWithHint(aiOTP=false) = (%q, %v), want ('', false)", got2, ok2)
+	}
+}
