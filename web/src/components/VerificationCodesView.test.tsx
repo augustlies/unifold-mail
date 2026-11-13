@@ -56,12 +56,48 @@ describe('VerificationCodesView', () => {
     expect(screen.getByText(/noreply@github\.com/)).toBeTruthy()
     expect(screen.getByText(/me@example\.com/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: '复制' }))
+    expect(screen.queryByRole('button', { name: '查看原信' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '复制' })).toBeNull()
+
+    const copyButtons = screen.getAllByRole('button', { name: '复制验证码 849201' })
+    expect(copyButtons).toHaveLength(2)
+
+    fireEvent.click(copyButtons[0]!)
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('849201'))
     expect(await screen.findByText('已复制')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: '查看原信' }))
+    fireEvent.click(copyButtons[1]!)
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(2))
+
+    fireEvent.click(screen.getByRole('button', { name: '打开原信' }))
     expect(onOpenThread).toHaveBeenCalledWith('t1')
+  })
+
+  it('剪贴板不可用时显示复制失败提示', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    })
+    const payload: VerificationCodeList = {
+      codes: [
+        {
+          code: '123456',
+          source: 'rule',
+          message_id: 'm2',
+          thread_id: 't2',
+          account_id: 'a1',
+          from_name: 'Acme',
+          from_address: 'no-reply@acme.test',
+          subject: 'Code',
+          received_at: Date.now() - 10_000,
+        },
+      ],
+    }
+    renderWithQuery(
+      <VerificationCodesView client={makeClient(vi.fn().mockResolvedValue(payload))} onOpenThread={vi.fn()} />,
+    )
+    const [digitBtn] = await screen.findAllByRole('button', { name: '复制验证码 123456' })
+    fireEvent.click(digitBtn!)
+    expect(await screen.findByText('复制失败，请手动选中')).toBeTruthy()
   })
 
   it('空状态显示近 24 小时无验证码提示', async () => {

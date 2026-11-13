@@ -289,13 +289,14 @@
     "codes": {
       "title": "Codes",
       "intro": "Verification codes from all mailboxes over the last 24 hours, newest first",
-      "copy": "Copy",
+      "copyCode": "Copy code {{code}}",
       "copied": "Copied",
+      "copyFailed": "Copy failed, please select manually",
       "from": "From {{name}}",
       "empty": "No verification codes received in the last 24 hours",
       "loadFailed": "Could not load verification codes",
       "retry": "Retry",
-      "openMail": "View message",
+      "openSource": "Open original message",
       "viaAi": "AI detected"
     },
     "translate": {
