@@ -19,6 +19,13 @@ func TestAISpecOperationsMatchRoutes(t *testing.T) {
 		{"/api/v1/ai/settings", "delete", "deleteAISettings"},
 		{"/api/v1/ai/settings/test", "post", "testAISettings"},
 		{"/api/v1/messages/{id}/translate", "post", "translateMessage"},
+		{"/api/v1/ai/profiles", "get", "listAIProfiles"},
+		{"/api/v1/ai/profiles", "post", "createAIProfile"},
+		{"/api/v1/ai/profiles/{id}", "patch", "updateAIProfile"},
+		{"/api/v1/ai/profiles/{id}", "delete", "deleteAIProfile"},
+		{"/api/v1/ai/profiles/{id}/activate", "post", "activateAIProfile"},
+		{"/api/v1/ai/profiles/{id}/test", "post", "testAIProfile"},
+		{"/api/v1/ai/models", "post", "listAIModels"},
 	}
 	for _, tc := range cases {
 		op := strings.Join(specOperation(t, lines, tc.path, tc.method), "\n")
