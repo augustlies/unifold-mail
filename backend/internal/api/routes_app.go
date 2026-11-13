@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"path/filepath"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
@@ -99,6 +100,9 @@ func mountAppRoutes(mux *http.ServeMux, opts Options, authn *middleware.Authenti
 	// /api/v1/ai/* and POST /api/v1/messages/{id}/translate: human sessions only.
 	handlers.NewAIHandler(opts.Repo, opts.KEK, authn, messageHandler.Reader).RegisterProtected(mux)
 	handlers.NewVerificationCodeHandler(opts.Repo, authn).RegisterProtected(mux)
+	// POST/DELETE /api/v1/compose/uploads: files sit next to the attachment cache.
+	uploadDir := filepath.Join(filepath.Dir(runtime.cache.Root()), "compose-uploads")
+	handlers.NewComposeUploadHandler(opts.Repo, authn, uploadDir).RegisterProtected(mux)
 	oauth2Handler := handlers.NewOAuth2Handler(opts.Repo, opts.KEK, authn, opts.OAuth2)
 	oauth2Handler.OnAccountChanged = runtime.InvalidateAccount
 	oauth2Handler.RegisterPublic(mux) // GET /api/v1/accounts/oauth2/callback (identity from state)
