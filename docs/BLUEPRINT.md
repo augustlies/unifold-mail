@@ -151,7 +151,7 @@
 ### 2.7 垃圾邮件、废纸篓与三级自动发现（Autodiscover）
 * **大白话解释**：
   * **文件夹自动认路**：不管原邮箱叫 `Trash`、`Deleted Messages` 还是 `已删除`，系统统一归为「废纸篓」。**垃圾邮件和废纸篓里的信默认不出现在「所有收件箱」，也默认禁止 AI 读取**（防止垃圾信里的恶意指令骗过 AI）。
-  * **学校和公司邮箱也能自动认出**：除了内置网易、QQ、Gmail、Outlook、iCloud、阿里、腾讯等常用配置，当你输入 `zhangsan@ecut.edu.cn` 这类高校或企业邮箱时，系统会先查国际开源邮箱配置库（Mozilla ISPDB），再自动查这个域名的收信邮局记录（DNS MX 记录），发现它背后用的是腾讯企业邮或网易企业邮，瞬间自动填好服务器地址。
+  * **学校和公司邮箱也能自动认出**：除了内置网易、QQ、Gmail、Outlook、iCloud、阿里、腾讯等常用配置，当你输入 `zhangsan@example.edu.cn` 这类高校或企业邮箱时，系统会先查国际开源邮箱配置库（Mozilla ISPDB），再自动查这个域名的收信邮局记录（DNS MX 记录），发现它背后用的是腾讯企业邮或网易企业邮，瞬间自动填好服务器地址。
 * **给 AI 的技术规范**：
   * **文件夹角色归一化**：连接 IMAP 后通过 `LIST`（RFC 6154 `SPECIAL-USE` 标志 `\Inbox`, `\Sent`, `\Drafts`, `\Trash`, `\Junk`, `\Archive`）+ 中英文名称映射表（如 `已发送`/`Sent Items`、`已删除`/`Trash`、`垃圾邮件`/`Junk`/`Spam`），映射为标准枚举 `role`。
   * **三级自动配置发现引擎（`internal/autodiscover`）**：
@@ -739,7 +739,7 @@ unifold/
 * **核心任务**：搭建 Monorepo 目录结构与 SQLite WAL 数据库迁移引擎；实现 **DEK+KEK 信封加密**、主密钥独立路径加载与 `rotate-master-key` 命令；实现管理员 Argon2id 登录、**TOTP 两步验证**与恢复码、防爆破限流、双轨会话（Web `httpOnly` Cookie + App JWT）；实现**三级邮箱自动发现引擎**（内置主流邮箱 + Thunderbird ISPDB + DNS MX 记录推断高校/企业邮箱）与连通性测试（含网易 `IMAP ID` 握手）；完成登录页、TOTP 绑定页、添加邮箱向导与 Docker 单容器打包。
 * **做完后你能用上什么**：
   * 一条 Docker 命令启动「归一」，使用账号密码 + 手机 TOTP 动态码安全登录。
-  * 输入 `163`、`QQ`、`Gmail` 或 `xxx@ecut.edu.cn` 高校邮箱，系统自动识别服务器参数并给出授权码获取指南，点「测试连接」显示绿色成功，保存后授权码以信封加密安全落库，且可随时用 `rotate-master-key` 轮换总钥匙。
+  * 输入 `163`、`QQ`、`Gmail` 或 `xxx@example.edu.cn` 高校邮箱，系统自动识别服务器参数并给出授权码获取指南，点「测试连接」显示绿色成功，保存后授权码以信封加密安全落库，且可随时用 `rotate-master-key` 轮换总钥匙。
 
 ### 🏁 里程碑 2（M2）：双连接收信引擎、Gmail 去重、头体分离存储与双引擎搜索
 * **核心任务**：实现每个邮箱最多 **2 条连接**（1 条 `INBOX` 专属 `IDLE` + 1 条 Worker 轮询与按需拉取）的同步引擎；支持 `CONDSTORE`/`QRESYNC` 增量同步标志位；显式集成 `go-message/charset` 完美解码 **GBK/GB2312/GB18030/Big5** 中文邮件；实现**头体分离 + `message_bodies` zstd 压缩**；实现 **Gmail 标签过滤**（默认不同步 `All Mail` / `Important`）与跨文件夹/跨邮箱 `Message-ID`（及 `X-GM-MSGID`）去重；实现邮件对话归并（Thread）；实现 **FTS5 trigram（≥3 字）+ 限定范围扫描（1–2 字短词如「发票」）+ 远端穿透 SEARCH** 搜索；完成统一收件箱、会话阅读器（DOMPurify 沙箱）与附件流式下载。
