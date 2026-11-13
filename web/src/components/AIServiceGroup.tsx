@@ -33,7 +33,7 @@ export function AIServiceGroup({ group, settings, client, onChanged }: AIService
   const [provider, setProvider] = useState<AIPreset['provider']>(() =>
     (settings.provider as AIPreset['provider']) || findPreset(initialPreset(group, settings))?.provider || 'openai',
   )
-  const [baseUrl, setBaseUrl] = useState(settings.base_url ?? findPreset(initialPreset(group, settings))?.baseUrl ?? '')
+  const [baseUrl, setBaseUrl] = useState(settings.base_url || findPreset(initialPreset(group, settings))?.baseUrl || '')
   const [model, setModel] = useState(settings.model ?? '')
   const [apiKey, setApiKey] = useState('')
   const [busy, setBusy] = useState<'save' | 'test' | 'delete' | null>(null)
@@ -44,7 +44,7 @@ export function AIServiceGroup({ group, settings, client, onChanged }: AIService
     const nextPreset = initialPreset(group, settings)
     setPresetId(nextPreset)
     setProvider((settings.provider as AIPreset['provider']) || findPreset(nextPreset)?.provider || 'openai')
-    setBaseUrl(settings.base_url ?? findPreset(nextPreset)?.baseUrl ?? '')
+    setBaseUrl(settings.base_url || findPreset(nextPreset)?.baseUrl || '')
     setModel(settings.model ?? '')
     setApiKey('')
   }, [group, settings])
@@ -244,7 +244,7 @@ export function AIServiceGroup({ group, settings, client, onChanged }: AIService
                 <AlertDialogDescription>{t('ai.settings.removeConfirmBody')}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                <AlertDialogCancel>{t('ai.settings.cancel')}</AlertDialogCancel>
                 <AlertDialogAction onClick={handleDelete}>{t('ai.settings.remove')}</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

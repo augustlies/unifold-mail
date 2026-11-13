@@ -174,7 +174,7 @@ describe('AISettingsPanel', () => {
     const removeBtns = screen.getAllByRole('button', { name: '删除这组配置' })
     fireEvent.click(removeBtns[0]!)
     const dialog = await screen.findByRole('alertdialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'common.cancel' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
     expect(client.deleteAISettings).not.toHaveBeenCalled()
 
     fireEvent.click(removeBtns[0]!)
@@ -207,5 +207,21 @@ describe('AISettingsPanel', () => {
     expect(triggers[1]!.textContent).toContain('Mistral')
     const urlInputs = screen.getAllByLabelText('接口地址') as HTMLInputElement[]
     expect(urlInputs[urlInputs.length - 1]!.value).toBe('https://api.mistral.ai/v1')
+  })
+
+  it('falls back to preset baseUrl when base_url is empty string and never renders common.* keys', async () => {
+    const client = makeClient({
+      classify: { configured: false, provider: '', preset: '', base_url: '', model: '', key_hint: '' },
+      translate: { configured: false, provider: '', preset: '', base_url: '', model: '', key_hint: '' },
+      classify_enabled: false,
+      daily_limit: 200,
+      used_today: 0,
+    })
+    const { container } = renderPanel(client)
+    await screen.findAllByRole('combobox', { name: '快速填写' })
+    const urlInputs = screen.getAllByLabelText('接口地址') as HTMLInputElement[]
+    expect(urlInputs.every((el) => el.value !== '')).toBe(true)
+    expect(urlInputs[urlInputs.length - 1]!.value).toBe('https://api.mistral.ai/v1')
+    expect(container.textContent ?? '').not.toMatch(/common\./)
   })
 })

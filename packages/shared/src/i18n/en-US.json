@@ -831,7 +831,9 @@
       "removed": "Removed",
       "notConfigured": "Not configured yet",
       "errorInvalid": "{{message}}",
-      "errorGeneric": "Could not save settings, please try again later"
+      "errorGeneric": "Could not save settings, please try again later",
+      "cancel": "Cancel",
+      "loading": "Loading AI settings…"
     }
   }
 }
