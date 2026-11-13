@@ -379,7 +379,7 @@
       "stepTest": "Test and save",
       "close": "Close",
       "emailLabel": "Email address",
-      "emailPlaceholder": "you@163.com, you@qq.com or you@ecut.edu.cn",
+      "emailPlaceholder": "Enter your email address",
       "emailHint": "Enter the full address and the provider plus incoming and outgoing servers are detected automatically — school and company mailboxes work too.",
       "cancel": "Cancel",
       "discovering": "Discovering…",

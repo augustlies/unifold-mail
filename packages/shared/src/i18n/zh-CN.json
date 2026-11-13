@@ -379,7 +379,7 @@
       "stepTest": "测试并保存",
       "close": "关闭",
       "emailLabel": "邮箱地址",
-      "emailPlaceholder": "you@163.com、you@qq.com 或 you@ecut.edu.cn",
+      "emailPlaceholder": "输入邮箱地址",
       "emailHint": "输入完整邮箱地址，系统会自动识别服务商与收发信服务器，学校和企业邮箱同样适用。",
       "cancel": "取消",
       "discovering": "正在自动发现…",

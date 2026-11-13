@@ -41,6 +41,7 @@ lint: license-check ## 协议与行数检查 + 后端 go vet + 前端类型检�
 	cd $(BACKEND_DIR) && $(GO) vet ./...
 	@if [ -f packages/shared/package.json ]; then $(PNPM) --filter @unifold/shared typecheck; else echo "skip @unifold/shared typecheck (not initialised yet)"; fi
 	@if [ -f $(WEB_DIR)/package.json ]; then $(PNPM) --filter @unifold/web typecheck; else echo "skip @unifold/web typecheck (not initialised yet)"; fi
+	bash scripts/check-personal-info.sh
 
 gen-api: ## 由 docs/openapi.yaml 生成共享 TypeScript 类型
 	$(PNPM) --filter @unifold/shared gen-api
