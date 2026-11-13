@@ -159,7 +159,7 @@ describe('ThreadReader 对话串阅读器', () => {
     const [first, second, latest] = entries as [HTMLElement, HTMLElement, HTMLElement]
     expect(within(first).getByRole('button').getAttribute('aria-expanded')).toBe('false')
     expect(within(second).getByRole('button').getAttribute('aria-expanded')).toBe('false')
-    expect(within(latest).getByRole('button').getAttribute('aria-expanded')).toBe('true')
+    expect(within(latest).getAllByRole('button')[0]!.getAttribute('aria-expanded')).toBe('true')
 
     expect(within(first).getByText('第一封：发票通知 的摘要')).toBeTruthy()
     expect(within(first).queryByTestId('email-sandbox')).toBeNull()
@@ -175,7 +175,7 @@ describe('ThreadReader 对话串阅读器', () => {
 
     expect(within(first).getByTestId('email-sandbox').getAttribute('srcdoc')).toContain('历史正文一')
 
-    fireEvent.click(within(first).getByRole('button'))
+    fireEvent.click(within(first).getAllByRole('button')[0]!)
     expect(within(first).queryByTestId('email-sandbox')).toBeNull()
   })
 
