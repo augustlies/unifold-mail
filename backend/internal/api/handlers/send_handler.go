@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
@@ -62,22 +63,29 @@ type SendRequest struct {
 	Subject            string   `json:"subject"`
 	BodyText           string   `json:"body_text"`
 	BodyHTML           string   `json:"body_html"`
+	// AttachmentIDs are compose uploads and ForwardAttachmentIDs parts of an
+	// original mail, both of the caller (human sessions only).
+	AttachmentIDs        []string `json:"attachment_ids"`
+	ForwardAttachmentIDs []string `json:"forward_attachment_ids"`
+	ForwardOfMessageID   string   `json:"forward_of_message_id"` // audit flag only
 }
 
 // SendHandler serves the send endpoint. Human sessions send directly; Agent
 // Token calls are handed to ApprovalInterceptor (see agent_send.go).
 type SendHandler struct {
-	Repo     *repository.Repository
-	Auth     *middleware.Authenticator
-	Limiter  *middleware.Limiter
-	Sender   EmailSender
-	SentCopy SentCopyHandler
-	Drafts   DraftCleaner
-	DraftGet DraftLookup
-	Accounts AccountLookup
-	Approval ApprovalInterceptor
-	Events   *events.Hub                     // optional: nil skips the message.new / message.updated frames
-	Either   *middleware.EitherAuthenticator // optional: lets send-level Agent tokens in
+	Repo      *repository.Repository
+	Auth      *middleware.Authenticator
+	Limiter   *middleware.Limiter
+	Sender    EmailSender
+	SentCopy  SentCopyHandler
+	Drafts    DraftCleaner
+	DraftGet  DraftLookup
+	Accounts  AccountLookup
+	Approval  ApprovalInterceptor
+	Events    *events.Hub                     // optional: nil skips the message.new / message.updated frames
+	Either    *middleware.EitherAuthenticator // optional: lets send-level Agent tokens in
+	Streamer  AttachmentStreamer              // forwards original attachments; nil refuses them
+	UploadDir string                          // compose uploads root; forwarded parts spool here
 }
 
 // NewSendHandler wires the handler; tests may replace the services with fakes.
@@ -139,10 +147,19 @@ func (h *SendHandler) Send(w http.ResponseWriter, r *http.Request) *apiError {
 		return h.sendAsAgent(w, r, agent.UserID, input)
 	}
 	userID := middleware.UserID(r)
-	result, err := h.Sender.SendEmail(r.Context(), userID, toEngineRequest(input))
+	atts, cleanup, err := h.resolveAttachments(r.Context(), userID, input.AttachmentIDs, input.ForwardAttachmentIDs)
+	defer cleanup()
+	if err != nil {
+		return sendError(err, "could not attach the files")
+	}
+	req := toEngineRequest(input)
+	req.Attachments = atts
+	result, err := h.Sender.SendEmail(r.Context(), userID, req)
 	if err != nil {
 		return sendError(err, "could not send the message")
 	}
+	h.removeUsedUploads(r.Context(), userID, input.AttachmentIDs)
+	h.auditUserSend(r, userID, input, atts)
 	accountID := strings.TrimSpace(input.AccountID)
 	if storeSentCopy(r.Context(), h.SentCopy, h.Accounts, userID, accountID, result) {
 		h.publish(events.Event{Type: events.TypeMessageNew, UserID: userID, AccountID: accountID,
@@ -160,6 +177,9 @@ func (h *SendHandler) Send(w http.ResponseWriter, r *http.Request) *apiError {
 // queued for a human, 200 when sent under the daily limit. Without an
 // interceptor the Agent is refused rather than sent unchecked.
 func (h *SendHandler) sendAsAgent(w http.ResponseWriter, r *http.Request, userID string, input SendRequest) *apiError {
+	if input.hasAttachments() {
+		return errAgentAttachments
+	}
 	if h.Approval == nil {
 		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "agent sending is not configured")
 	}
@@ -281,10 +301,24 @@ func sendError(err error, message string) *apiError {
 	case errors.Is(err, smtpengine.ErrAccountNotFound), errors.Is(err, repository.ErrNotFound):
 		return fail(http.StatusNotFound, "NOT_FOUND", "not found")
 	case errors.Is(err, smtpengine.ErrInvalidRequest), errors.Is(err, repository.ErrInvalidArgument):
-		return fail(http.StatusBadRequest, "INVALID_REQUEST", "the request is not usable")
+		return fail(http.StatusBadRequest, "INVALID_REQUEST", invalidReason(err))
 	case errors.Is(err, smtpengine.ErrRateLimited):
 		return fail(http.StatusTooManyRequests, "RATE_LIMITED", "too many messages in a short time")
 	default:
 		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", message)
 	}
+}
+
+// invalidReason returns the readable Chinese reason of an H08a validation
+// error ("smtpengine: invalid send request: 收件人超过 50 个" → "收件人超过 50 个");
+// English internal details (account ids, parser output) stay generic.
+func invalidReason(err error) string {
+	prefix := smtpengine.ErrInvalidRequest.Error() + ": "
+	msg := err.Error()
+	if i := strings.Index(msg, prefix); i >= 0 {
+		if reason := msg[i+len(prefix):]; strings.IndexFunc(reason, func(r rune) bool { return unicode.Is(unicode.Han, r) }) >= 0 {
+			return reason
+		}
+	}
+	return "the request is not usable"
 }

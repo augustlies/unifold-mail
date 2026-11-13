@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"sync"
 	"time"
 )
@@ -46,6 +47,7 @@ type JanitorReport struct {
 	SessionsDeleted int64
 	AuditDeleted    int64
 	BodiesDeleted   int64
+	UploadsDeleted  int64
 	CacheTrimmed    bool
 	Optimized       bool
 }
@@ -97,6 +99,9 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 		}
 	}
 
+	if d, ok := j.Store.(interface{ DeleteComposeUpload(context.Context, string, string) error }); ok && j.DB != nil {
+		errs = append(errs, j.sweepUploads(ctx, d.DeleteComposeUpload, now.Add(-24*time.Hour).UnixMilli(), &report))
+	}
 	if j.Cache != nil {
 		if err := j.Cache.Trim(ctx); err != nil {
 			errs = append(errs, fmt.Errorf("db: janitor trim attachment cache: %w", err))
@@ -117,7 +122,7 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 	slog.Info("janitor pass finished",
 		"users", report.Users, "user_errors", report.UserErrors,
 		"sessions_deleted", report.SessionsDeleted, "audit_deleted", report.AuditDeleted,
-		"bodies_deleted", report.BodiesDeleted)
+		"bodies_deleted", report.BodiesDeleted, "uploads_deleted", report.UploadsDeleted)
 	return report, errors.Join(errs...)
 }
 
@@ -165,6 +170,25 @@ func (j *Janitor) cleanUser(ctx context.Context, userID string, nowMs, cutoffMs 
 	}
 	r.BodiesDeleted += n
 	return nil
+}
+
+// sweepUploads: ≤200 compose uploads past 24h per pass, file before row (inline scan: db cannot import repository).
+func (j *Janitor) sweepUploads(ctx context.Context, del func(context.Context, string, string) error, cutoffMs int64, r *JanitorReport) error {
+	rows, err := j.DB.QueryContext(ctx, `SELECT id, user_id, path FROM compose_uploads WHERE created_at < ? LIMIT 200`, cutoffMs)
+	if err != nil {
+		return fmt.Errorf("db: janitor list expired uploads: %w", err)
+	}
+	var found [][3]string // id, user_id, path
+	for e := [3]string{}; rows.Next() && rows.Scan(&e[0], &e[1], &e[2]) == nil; {
+		found = append(found, e)
+	}
+	_ = rows.Close()
+	for _, e := range found {
+		if err := os.Remove(e[2]); (err == nil || errors.Is(err, os.ErrNotExist)) && del(ctx, e[1], e[0]) == nil {
+			r.UploadsDeleted++
+		}
+	}
+	return rows.Err()
 }
 
 // optimizeDue reports whether now is inside the local Sunday 02:00–05:00
