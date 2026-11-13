@@ -2,6 +2,7 @@ package handlers_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -258,6 +259,9 @@ func TestAIProfilesAuditHasNoKey(t *testing.T) {
 			}
 		}
 		seen[l.Action] = true
+		if strings.HasPrefix(l.Action, "ai.profile_") {
+			assertProfileAuditKeys(t, l.Action, l.DetailJSON)
+		}
 		if l.Action == "ai.profile_updated" && !strings.Contains(l.DetailJSON, `"key_changed":true`) {
 			t.Fatalf("updated audit lacks key_changed: %s", l.DetailJSON)
 		}
@@ -265,6 +269,24 @@ func TestAIProfilesAuditHasNoKey(t *testing.T) {
 	for _, action := range []string{"ai.profile_created", "ai.profile_updated", "ai.profile_activated", "ai.profile_deleted"} {
 		if !seen[action] {
 			t.Fatalf("missing audit %s", action)
+		}
+	}
+}
+
+// assertProfileAuditKeys requires detail to hold exactly the fields the task card allows.
+func assertProfileAuditKeys(t *testing.T, action, raw string) {
+	t.Helper()
+	var detail map[string]any
+	if err := json.Unmarshal([]byte(raw), &detail); err != nil {
+		t.Fatalf("audit %s detail not JSON: %v", action, err)
+	}
+	allowed := []string{"group", "provider", "preset", "base_url_host", "model", "key_changed"}
+	if len(detail) != len(allowed) {
+		t.Fatalf("audit %s detail keys = %v, want exactly %v", action, detail, allowed)
+	}
+	for _, k := range allowed {
+		if _, ok := detail[k]; !ok {
+			t.Fatalf("audit %s detail lacks %s: %s", action, k, raw)
 		}
 	}
 }
