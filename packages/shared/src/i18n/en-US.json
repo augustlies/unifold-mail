@@ -808,7 +808,13 @@
       "saving": "Saving…",
       "saved": "Saved",
       "errorGeneric": "Could not save settings, please try again later",
-      "loading": "Loading AI settings…"
+      "loading": "Loading AI settings…",
+      "classifyStatusOn": "Enabled · {{count}} used today",
+      "classifyStatusOff": "Disabled",
+      "classifyDisableTitle": "Turn off auto-classify?",
+      "classifyDisableBody": "New emails will no longer be classified automatically. Turn it off?",
+      "classifyDisableConfirm": "Turn off",
+      "classifyDisableCancel": "Cancel"
     },
     "profiles": {
       "add": "Add configuration",
@@ -833,6 +839,28 @@
       "testUntested": "Not tested",
       "errorGeneric": "Action failed, please try again later",
       "loading": "Loading configurations…"
+    },
+    "reclassify": {
+      "title": "Reclassify existing emails",
+      "needsConfig": "Configure and save Classify first",
+      "range7d": "Last 7 days",
+      "range30d": "Last 30 days",
+      "rangeAll": "All",
+      "estimate": "About {{messages}} emails (~{{calls}} calls); {{remaining}} left today, ~{{days}} day(s) to finish (resumes daily)",
+      "estimating": "Estimating…",
+      "start": "Start reclassifying",
+      "confirmTitle": "Start reclassifying?",
+      "confirmBody": "This will overwrite existing categories and use your daily AI quota.",
+      "confirmAction": "Start",
+      "cancel": "Cancel",
+      "stop": "Stop",
+      "stopping": "Stopping…",
+      "statusRunning": "Running ({{done}} / {{total}})",
+      "statusWaitingQuota": "Daily quota reached, resumes tomorrow ({{done}} / {{total}})",
+      "statusDone": "Completed ({{done}} / {{total}})",
+      "statusStopped": "Stopped ({{done}} / {{total}})",
+      "statusFailed": "Failed: {{reason}}",
+      "errorGeneric": "Action failed, please try again"
     }
   }
 }

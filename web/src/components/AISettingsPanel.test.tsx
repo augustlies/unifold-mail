@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import type { AIProfile, AIProfileList, AISettings, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AISettingsPanel } from './AISettingsPanel'
+
+afterEach(cleanup)
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
@@ -126,5 +128,41 @@ describe('AISettingsPanel', () => {
     expect(within(alertDialog).getByText(/后这一组将不能用，自动分类会关闭/)).toBeTruthy()
     fireEvent.click(within(alertDialog).getByRole('button', { name: '删除' }))
     await waitFor(() => expect(client.deleteAIProfile).toHaveBeenCalledWith('p-deepseek'))
+  })
+
+  it('does not toggle switch when clicking title and confirms before disabling classify', async () => {
+    const client = {
+      getAISettings: vi.fn().mockResolvedValue(makeSettings({ classify_enabled: true, used_today: 7 })),
+      updateAISettings: vi.fn().mockResolvedValue(makeSettings({ classify_enabled: false, used_today: 7 })),
+      listAIProfiles: vi.fn().mockResolvedValue({ group: 'classify', active_id: '', profiles: [] }),
+      getAIReclassify: vi.fn().mockResolvedValue({ status: 'none' }),
+      estimateAIReclassify: vi.fn().mockResolvedValue({
+        range: '7d',
+        messages: 0,
+        calls: 0,
+        remaining_today: 193,
+        daily_limit: 200,
+        days_needed: 0,
+      }),
+    } as unknown as UnifoldClient
+
+    renderWithQuery(<AISettingsPanel client={client} />)
+
+    expect(await screen.findByText('已开启 · 今天已用 7 次')).toBeTruthy()
+    fireEvent.click(screen.getByText('自动给新邮件分类'))
+    expect(client.updateAISettings).not.toHaveBeenCalled()
+
+    const sw = screen.getByRole('switch', { name: '自动给新邮件分类' })
+    fireEvent.click(sw)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('关闭后新邮件不再自动分类，确定关闭吗？')).toBeTruthy()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
+    expect(client.updateAISettings).not.toHaveBeenCalled()
+
+    fireEvent.click(sw)
+    const dialog2 = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog2).getByRole('button', { name: '确认关闭' }))
+    await waitFor(() => expect(client.updateAISettings).toHaveBeenCalledWith({ classify_enabled: false }))
   })
 })
