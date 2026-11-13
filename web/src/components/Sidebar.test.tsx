@@ -58,7 +58,7 @@ const FOLDERS = [
   },
 ] as unknown as Folder[]
 
-function renderSidebar(overrides: Partial<UnifoldClient> = {}) {
+function renderSidebar(overrides: Partial<UnifoldClient> = {}, onSelect = vi.fn()) {
   const client = {
     listFolders: vi.fn().mockResolvedValue({ folders: FOLDERS }),
     syncAccount: vi.fn().mockResolvedValue({ status: 'ok', message: 'the mailbox is up to date' }),
@@ -75,7 +75,7 @@ function renderSidebar(overrides: Partial<UnifoldClient> = {}) {
         client={client}
         accounts={[ACCOUNT]}
         selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
-        onSelect={vi.fn()}
+        onSelect={onSelect}
       />
     </QueryClientProvider>,
   )
@@ -100,22 +100,25 @@ describe('Sidebar', () => {
     expect(screen.queryByText(/the mailbox is up to date/i)).toBeNull()
   })
 
-  it('Gmail 所有邮件/重要标为「不单独同步」并带提示，普通未同步文件夹仍显示「未同步」', async () => {
-    renderSidebar()
+  it('每个邮箱只占一行且不渲染文件夹树与「不单独同步」徽章', async () => {
+    const onSelect = vi.fn()
+    const { client } = renderSidebar({}, onSelect)
 
-    const duplicateBadges = await screen.findAllByText('不单独同步')
-    expect(duplicateBadges).toHaveLength(2)
-    for (const badge of duplicateBadges) {
-      expect(badge.getAttribute('title')).toBe('与收件箱重复，归一不单独同步')
-      expect(badge.getAttribute('aria-label')).toBe('与收件箱重复，归一不单独同步')
-    }
+    const accountBtn = await screen.findByRole('button', { name: 'alice@gmail.com' })
+    await waitFor(() => expect(client.listFolders).toHaveBeenCalled())
+    expect(screen.queryByText('不单独同步')).toBeNull()
+    expect(screen.queryByText('未同步')).toBeNull()
+    expect(screen.queryByText('收件箱')).toBeNull()
 
-    expect(screen.getByText('未同步')).toBeTruthy()
+    fireEvent.click(accountBtn)
+    await waitFor(() => {
+      expect(onSelect).toHaveBeenCalledWith({ accountId: 'acc-1', folderRole: 'inbox', folderId: 'f-inbox' })
+    })
   })
 
   it('侧栏不再渲染独立「标签」板块', async () => {
     renderSidebar()
-    await screen.findByText('收件箱')
+    await screen.findByText('alice@gmail.com')
     expect(screen.queryByRole('heading', { name: '标签' })).toBeNull()
   })
 })

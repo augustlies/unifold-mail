@@ -158,8 +158,13 @@
       "viewSent": "Sent",
       "viewDrafts": "Drafts",
       "viewArchive": "Archive",
-      "viewJunk": "Junk",
+      "viewJunk": "Spam",
       "viewTrash": "Trash"
+    },
+    "folderTabs": {
+      "more": "More",
+      "emptyGroup": "Empty folders",
+      "label": "Folders of {{name}}"
     },
     "list": {
       "regionLabel": "Message list",
@@ -184,7 +189,7 @@
       "roleSent": "Sent",
       "roleDrafts": "Drafts",
       "roleTrash": "Trash",
-      "roleJunk": "Junk",
+      "roleJunk": "Spam",
       "roleArchive": "Archive",
       "roleAll": "All mail",
       "roleImportant": "Important",
