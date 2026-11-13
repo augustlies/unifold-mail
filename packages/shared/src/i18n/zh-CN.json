@@ -808,7 +808,13 @@
       "saving": "正在保存…",
       "saved": "已保存",
       "errorGeneric": "保存失败，请稍后重试",
-      "loading": "正在加载 AI 设置…"
+      "loading": "正在加载 AI 设置…",
+      "classifyStatusOn": "已开启 · 今天已用 {{count}} 次",
+      "classifyStatusOff": "已关闭",
+      "classifyDisableTitle": "关闭自动分类？",
+      "classifyDisableBody": "关闭后新邮件不再自动分类，确定关闭吗？",
+      "classifyDisableConfirm": "确认关闭",
+      "classifyDisableCancel": "取消"
     },
     "profiles": {
       "add": "新增配置",
@@ -833,6 +839,28 @@
       "testUntested": "未测试",
       "errorGeneric": "操作失败，请稍后重试",
       "loading": "正在加载配置…"
+    },
+    "reclassify": {
+      "title": "给已有邮件重新分类",
+      "needsConfig": "先配置并保存「分类」才能使用",
+      "range7d": "最近 7 天",
+      "range30d": "最近 30 天",
+      "rangeAll": "全部",
+      "estimate": "约 {{messages}} 封，约用 {{calls}} 次额度；今天还剩 {{remaining}} 次，预计 {{days}} 天跑完（超出部分每天自动续跑）",
+      "estimating": "正在估算…",
+      "start": "开始重新分类",
+      "confirmTitle": "确认开始重新分类？",
+      "confirmBody": "会覆盖已有分类，并消耗每日 AI 额度。",
+      "confirmAction": "确认开始",
+      "cancel": "取消",
+      "stop": "停止",
+      "stopping": "正在停止…",
+      "statusRunning": "进行中（{{done}} / {{total}}）",
+      "statusWaitingQuota": "今日额度用完，明天继续（{{done}} / {{total}}）",
+      "statusDone": "已完成（{{done}} / {{total}}）",
+      "statusStopped": "已停止（{{done}} / {{total}}）",
+      "statusFailed": "失败：{{reason}}",
+      "errorGeneric": "操作失败，请稍后重试"
     }
   }
 }
