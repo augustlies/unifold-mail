@@ -762,6 +762,53 @@ paths:
         '409': {description: 已保存的 key 无法解开（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
         '502': {description: AI 服务调用失败（AI_UPSTREAM_ERROR），message 为中文可读原因，不含上游原文, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/ai/reclassify/estimate:
+    get:
+      tags: [ai]
+      operationId: estimateAIReclassify
+      summary: 估算已有邮件重新分类的邮件数与预计耗时天数
+      parameters:
+        - name: range
+          in: query
+          required: true
+          schema: {type: string, enum: [7d, 30d, all]}
+      responses:
+        '200': {description: 估算结果, content: {application/json: {schema: {$ref: '#/components/schemas/AIReclassifyEstimateEnvelope'}}}}
+        '400': {description: range 参数不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/reclassify:
+    get:
+      tags: [ai]
+      operationId: getAIReclassify
+      summary: 查询当前用户的已有邮件重新分类任务状态
+      responses:
+        '200': {description: 任务状态（无任务时 status 为 none）, content: {application/json: {schema: {$ref: '#/components/schemas/AIReclassifyJobEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [ai]
+      operationId: startAIReclassify
+      summary: 启动已有邮件重新分类后台任务
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StartAIReclassifyRequest'}}}}
+      responses:
+        '202': {description: 任务已创建, content: {application/json: {schema: {$ref: '#/components/schemas/AIReclassifyJobEnvelope'}}}}
+        '400': {description: 请求体不合法（INVALID_REQUEST）或 range 不合法（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 分类组未配置（AI_NOT_CONFIGURED）或已有任务正在运行（AI_RECLASSIFY_RUNNING）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+    delete:
+      tags: [ai]
+      operationId: stopAIReclassify
+      summary: 停止当前用户的已有邮件重新分类任务
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      responses:
+        '204': {description: 已停止}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/messages/{id}/translate:
     post:
       tags: [ai]
@@ -1358,6 +1405,37 @@ components:
         confidence: {type: number, description: 仅 group=classify；聊天模型固定 0}
         sample: {type: string, description: 仅 group=translate，样例译文}
     AITestResultEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AITestResult'}, error: {type: "null"}}}
+    AIReclassifyEstimate:
+      type: object
+      additionalProperties: false
+      required: [range, messages, calls, remaining_today, daily_limit, days_needed]
+      properties:
+        range: {type: string, enum: [7d, 30d, all]}
+        messages: {type: integer, minimum: 0}
+        calls: {type: integer, minimum: 0}
+        remaining_today: {type: integer, minimum: 0}
+        daily_limit: {type: integer, minimum: 1}
+        days_needed: {type: integer, minimum: 1}
+    AIReclassifyEstimateEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIReclassifyEstimate'}, error: {type: "null"}}}
+    StartAIReclassifyRequest:
+      type: object
+      additionalProperties: false
+      required: [range]
+      properties:
+        range: {type: string, enum: [7d, 30d, all]}
+    AIReclassifyJob:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [none, running, waiting_quota, done, stopped, failed]}
+        range: {type: string, enum: [7d, 30d, all]}
+        total: {type: integer, minimum: 0}
+        done: {type: integer, minimum: 0}
+        last_error: {type: string}
+        started_at: {type: integer, format: int64}
+        updated_at: {type: integer, format: int64}
+    AIReclassifyJobEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIReclassifyJob'}, error: {type: "null"}}}
     TranslateMessageRequest:
       type: object
       additionalProperties: false
