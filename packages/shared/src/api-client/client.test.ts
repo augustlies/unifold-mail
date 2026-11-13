@@ -49,12 +49,12 @@ const account: Account = {
 };
 
 const discovery: DiscoveryConfig = {
-  email_address: 'me@ecut.edu.cn',
-  domain: 'ecut.edu.cn',
+  email_address: 'me@example.edu.cn',
+  domain: 'example.edu.cn',
   provider_code: 'tencent-exmail',
   source: 'mx',
-  imap: { host: 'imap.exmail.qq.com', port: 993, security: 'tls', username: 'me@ecut.edu.cn' },
-  smtp: { host: 'smtp.exmail.qq.com', port: 465, security: 'tls', username: 'me@ecut.edu.cn' },
+  imap: { host: 'imap.exmail.qq.com', port: 993, security: 'tls', username: 'me@example.edu.cn' },
+  smtp: { host: 'smtp.exmail.qq.com', port: 465, security: 'tls', username: 'me@example.edu.cn' },
   send_imap_id: false,
   guide: {
     title_zh: '如何获取授权码',
@@ -69,9 +69,9 @@ function messageHeader(): Message {
   return {
     id: 'message-0', user_id: '11111111-2222-3333-4444-555555555555',
     account_id: 'account-1', folder_id: 'folder-1', remote_uid: 42, modseq: 0,
-    message_id: '<invoice@ecut.edu.cn>', x_gm_msgid: '', x_gm_thrid: '',
+    message_id: '<invoice@example.edu.cn>', x_gm_msgid: '', x_gm_thrid: '',
     thread_id: 'thread-1', in_reply_to: '', references_header: '',
-    subject: '增值税电子普通发票通知', from_name: '财务处', from_address: 'finance@ecut.edu.cn',
+    subject: '增值税电子普通发票通知', from_name: '财务处', from_address: 'finance@example.edu.cn',
     to_json: '[]', cc_json: '[]', bcc_json: '[]', reply_to_json: '[]',
     snippet: '您的增值税电子普通发票已开具', body_fetched: false, is_read: false,
     is_starred: false, is_answered: false, is_draft: false, has_attachments: false,
@@ -124,7 +124,7 @@ describe('UnifoldClient', () => {
     const calls = mockFetch({ body: { data: { config: discovery }, error: null } });
     const client = new UnifoldClient({ fetch: calls });
 
-    const config = await client.autodiscover('me@ecut.edu.cn');
+    const config = await client.autodiscover('me@example.edu.cn');
 
     expect(config.provider_code).toBe('tencent-exmail');
     expect(config.source).toBe('mx');

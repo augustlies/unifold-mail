@@ -103,11 +103,11 @@ func TestMilestone1EndToEnd(t *testing.T) {
 		t.Fatalf("163.com guide = %v", guide)
 	}
 	edu := env.data(env.call(http.MethodPost, "/api/v1/accounts/autodiscover",
-		map[string]any{"email_address": "zhangsan@ecut.edu.cn"}, nil), http.StatusOK)["config"].(map[string]any)
+		map[string]any{"email_address": "zhangsan@example.edu.cn"}, nil), http.StatusOK)["config"].(map[string]any)
 	if edu["source"] != autodiscover.SourceMX ||
 		edu["provider_code"] != autodiscover.ProviderTencentExmail ||
 		edu["imap"].(map[string]any)["host"] != "imap.exmail.qq.com" {
-		t.Fatalf("ecut.edu.cn discovery = %v", edu)
+		t.Fatalf("example.edu.cn discovery = %v", edu)
 	}
 
 	// 7. The mailbox runs against the fake servers: NetEase ID is sent
@@ -231,7 +231,7 @@ func newE2E(t *testing.T, ctx context.Context) *e2eEnv {
 }
 
 var e2eDiscovery = autodiscover.New(&http.Client{Transport: offlineTransport{}},
-	staticMX{"ecut.edu.cn": {{Host: "mx.exmail.qq.com."}}})
+	staticMX{"example.edu.cn": {{Host: "mx.exmail.qq.com."}}})
 
 type offlineTransport struct{}
 

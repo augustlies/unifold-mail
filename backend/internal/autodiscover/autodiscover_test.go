@@ -116,11 +116,11 @@ func TestLookupProviderNormalizesDomain(t *testing.T) {
 }
 
 func TestSplitEmail(t *testing.T) {
-	local, domain, err := SplitEmail("zhang.san+tag@ECUT.edu.cn.")
+	local, domain, err := SplitEmail("zhang.san+tag@EXAMPLE.edu.cn.")
 	if err != nil {
 		t.Fatalf("SplitEmail returned error: %v", err)
 	}
-	if local != "zhang.san+tag" || domain != "ecut.edu.cn" {
+	if local != "zhang.san+tag" || domain != "example.edu.cn" {
 		t.Fatalf("got local=%q domain=%q", local, domain)
 	}
 	for _, bad := range []string{"", "zhangsan", "@example.com", "zhangsan@", "zhang san@example.com", "a@localhost"} {
@@ -246,10 +246,10 @@ func TestDiscoverFallsBackToMX(t *testing.T) {
 	svc := newTestService(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
 	}, mockResolver{hosts: map[string][]string{
-		"ecut.edu.cn": {"mxdomain.qq.com."},
+		"example.edu.cn": {"mxdomain.qq.com."},
 	}})
 
-	cfg, err := svc.Discover(context.Background(), "zhangsan@ecut.edu.cn")
+	cfg, err := svc.Discover(context.Background(), "zhangsan@example.edu.cn")
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
 	}
@@ -272,7 +272,7 @@ func TestInferFromMX(t *testing.T) {
 		wantPort int
 		wantID   bool
 	}{
-		{"tencent qq", "ecut.edu.cn", []string{"mxdomain.qq.com."}, ProviderTencentExmail, "imap.exmail.qq.com", "smtp.exmail.qq.com", 465, false},
+		{"tencent qq", "example.edu.cn", []string{"mxdomain.qq.com."}, ProviderTencentExmail, "imap.exmail.qq.com", "smtp.exmail.qq.com", 465, false},
 		{"tencent exmail", "corp.example", []string{"mx1.exmail.qq.com"}, ProviderTencentExmail, "imap.exmail.qq.com", "smtp.exmail.qq.com", 465, false},
 		{"netease qiye", "school.edu.cn", []string{"mx1.qiye.163.com."}, ProviderNeteaseQiye, "imap.qiye.163.com", "smtp.qiye.163.com", 465, true},
 		{"netease ym", "old.example", []string{"mx.ym.163.com"}, ProviderNeteaseQiye, "imap.qiye.163.com", "smtp.qiye.163.com", 465, true},
