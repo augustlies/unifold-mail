@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '../appI18n'
 import { RecipientInput } from '../components/RecipientInput'
+import { MailNavPanel } from '../components/MailNavPanel'
 import { InboxPage } from './InboxPage'
 
 const NOW = 1_760_000_000
@@ -73,6 +74,7 @@ function renderPage(client: FakeClient) {
   })
   return render(
     <QueryClientProvider client={queryClient}>
+      <MailNavPanel client={client as unknown as UnifoldClient} highlight />
       <InboxPage client={client as unknown as UnifoldClient} />
     </QueryClientProvider>,
   )

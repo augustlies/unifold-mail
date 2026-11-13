@@ -22,7 +22,7 @@ import {
 import { useNewMailNotifications } from './hooks/useNewMailNotifications'
 import { OAuth2ReturnNotice } from './components/OAuth2ReturnNotice'
 import { PendingCountBadge, usePendingApprovalCount } from './components/PendingApprovals'
-import { MAIL_SIDEBAR_SLOT_ID } from './components/Sidebar'
+import { MailNavPanel } from './components/MailNavPanel'
 import { AccountsPage } from './pages/AccountsPage'
 import { ApprovalsPage } from './pages/ApprovalsPage'
 import { InboxPage } from './pages/InboxPage'
@@ -262,8 +262,15 @@ export function AppShell() {
             </button>
           ))}
         </nav>
-        {/* 收件箱把邮箱导航（聚合视图 + 我的邮箱）经 portal 挂到这里，与设计稿同一列。 */}
-        <div id={MAIL_SIDEBAR_SLOT_ID} className="mt-3 flex min-h-0 flex-1 flex-col" />
+        <div className="mt-3 flex min-h-0 flex-1 flex-col">
+          <MailNavPanel
+            client={api}
+            highlight={view === 'inbox'}
+            onPicked={() => {
+              if (view !== 'inbox') navigateView('inbox')
+            }}
+          />
+        </div>
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-col">
