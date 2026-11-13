@@ -33,9 +33,16 @@ import {
   listOAuth2Providers as fetchOAuth2Providers, startOAuth2Authorize as postOAuth2Authorize,
   type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2ProviderList,
 } from './oauth2';
+import {
+  deleteAISettings as dropAISettings, getAISettings as fetchAISettings, listAIProviders as fetchAIProviders,
+  listVerificationCodes as fetchVerificationCodes, testAISettings as postTestAISettings,
+  translateMessage as postTranslateMessage, updateAISettings as putAISettings, type AIGroupName,
+  type AIProviderList, type AISettings, type AITestResult, type ListVerificationCodesParams, type TestAISettingsRequest,
+  type TranslateMessagePayload, type TranslateMessageRequest, type TranslateTargetLocale, type UpdateAISettingsRequest, type VerificationCodeList,
+} from './ai';
 import type { components } from '../types/openapi';
 import {
-  UnifoldTransport,
+  UnifoldApiError, UnifoldTransport,
   type AckBackupPayload, type Account, type AccountList, type AccountPayload,
   type ConnectionRequest, type CreateAccountRequest, type DeletedPayload,
   type DiscoveryConfig, type DiscoveryPayload, type FolderOptionsRequest,
@@ -86,6 +93,7 @@ export {
   type SystemTransport, type UpdatePreferencesRequest,
 } from './system';
 export { listOAuth2Providers, startOAuth2Authorize, type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2Provider, type OAuth2ProviderList } from './oauth2';
+export * from './ai';
 
 type S = components['schemas'];
 
@@ -290,10 +298,18 @@ export class UnifoldClient extends UnifoldTransport {
   approveApproval(id: string): Promise<OutboundApproval> { return postApprove(this, id); }
   rejectApproval(id: string): Promise<OutboundApproval> { return postReject(this, id); }
   listAuditLogs(params: ListAuditLogsParams = {}): Promise<AuditLogListResult> { return fetchAuditLogs(this, params); }
+  listAIProviders(): Promise<AIProviderList> { return fetchAIProviders(this); }
+  getAISettings(): Promise<AISettings> { return fetchAISettings(this); }
+  updateAISettings(input: UpdateAISettingsRequest): Promise<AISettings> { return putAISettings(this, input); }
+  deleteAISettings(group?: AIGroupName): Promise<void> { return dropAISettings(this, group); }
+  testAISettings(input: TestAISettingsRequest): Promise<AITestResult> { return postTestAISettings(this, input); }
+  translateMessage(id: string, targetLocale: TranslateTargetLocale | TranslateMessageRequest): Promise<TranslateMessagePayload> { return postTranslateMessage(this, id, targetLocale); }
+  listVerificationCodes(params: ListVerificationCodesParams = {}): Promise<VerificationCodeList> { return fetchVerificationCodes(this, params); }
 
-  // The transport surface the helpers in mail.ts, m3-actions.ts, agent.ts and system.ts build on.
+  // The transport surface the helpers in mail.ts, m3-actions.ts, agent.ts, system.ts and ai.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
   post<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'POST', body); }
+  put<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'PUT' as 'POST', body); }
   patch<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'PATCH', body); }
-  delete<T>(path: string): Promise<T> { return this.request<T>(path, 'DELETE'); }
+  delete<T = void>(path: string): Promise<T> { return this.request<T>(path, 'DELETE').catch((e) => { if (e instanceof UnifoldApiError && e.status === 204 && e.code === 'EMPTY_RESPONSE') return undefined as T; throw e; }); }
 }
