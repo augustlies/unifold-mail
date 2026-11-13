@@ -26,21 +26,23 @@ const ToolSearchEmails = "search_emails"
 const (
 	searchToolDefaultLimit = 20
 	searchToolMaxLimit     = 50
+	searchListMaxLimit     = 100
 )
 
 func searchEmailsTool() mcp.Tool {
 	return mcp.NewTool(ToolSearchEmails,
-		mcp.WithDescription("Search the mail of the mailboxes this agent token may access. "+
+		mcp.WithDescription("Search or list the mail of the mailboxes this agent token may access. "+
 			"1-2 character keywords (e.g. 发票) and longer phrases are both supported. "+
+			"When query is omitted, at least one of account_id, folder_role, or since is required to list recent mail. "+
 			"Returns summaries only; read full bodies with read_email_thread. Trash and junk are never searched."),
-		mcp.WithString("query", mcp.Required(), mcp.Description("Keyword or phrase to search for.")),
+		mcp.WithString("query", mcp.Description("Optional keyword or phrase to search for.")),
 		mcp.WithString("account_id", mcp.Description("Only search this mailbox (id from list_accounts).")),
 		mcp.WithString("from", mcp.Description("Only keep mail whose sender name or address contains this text.")),
 		mcp.WithBoolean("unread_only", mcp.Description("Only return unread mail.")),
 		mcp.WithString("since", mcp.Description("Received at or after this time (RFC 3339 or YYYY-MM-DD).")),
 		mcp.WithString("until", mcp.Description("Received at or before this time (RFC 3339 or YYYY-MM-DD, whole day).")),
 		mcp.WithString("folder_role", mcp.Description("Optional folder role: inbox, sent, archive, starred, important, custom.")),
-		mcp.WithNumber("limit", mcp.Description("Page size, default 20, max 50."), mcp.Min(1), mcp.Max(searchToolMaxLimit)),
+		mcp.WithNumber("limit", mcp.Description("Page size, default 20, max 50 for search or 100 for listing."), mcp.Min(1), mcp.Max(searchListMaxLimit)),
 		mcp.WithNumber("offset", mcp.Description("Number of hits to skip, default 0."), mcp.Min(0)),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
@@ -54,9 +56,7 @@ type searchHitView struct {
 	MessageID string `json:"message_id"`
 	ThreadID  string `json:"thread_id"`
 	AccountID string `json:"account_id"`
-	From      string `json:"from"`
-	Subject   string `json:"subject"`
-	Snippet   string `json:"snippet"`
+	Content   string `json:"content"`
 	Date      string `json:"date"`
 	Unread    bool   `json:"unread"`
 }
@@ -88,12 +88,12 @@ func searchEmailsHandler(deps Deps) server.ToolHandlerFunc {
 		if !ok {
 			return mcp.NewToolResultError("an agent token is required"), nil
 		}
-		if deps.Searcher == nil {
-			return mcp.NewToolResultError("search is not available"), nil
-		}
 		args, err := parseSearchArgs(call)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
+		}
+		if args.req.Query != "" && deps.Searcher == nil {
+			return mcp.NewToolResultError("search is not available"), nil
 		}
 		guard := middleware.AgentFolderFilter(ctx)
 		if err := guard.CheckRole(args.req.FolderRole); err != nil {
@@ -103,7 +103,15 @@ func searchEmailsHandler(deps Deps) server.ToolHandlerFunc {
 		if err != nil {
 			return toolScopeError(err), nil
 		}
-		hits, engine, err := runScopedSearch(ctx, deps.Searcher, agent.UserID, args, accounts)
+		var (
+			hits   []repository.MessageSummary
+			engine string
+		)
+		if args.req.Query == "" {
+			hits, engine, err = runScopedList(ctx, deps.Repo, agent.UserID, args, accounts)
+		} else {
+			hits, engine, err = runScopedSearch(ctx, deps.Searcher, agent.UserID, args, accounts)
+		}
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
@@ -119,12 +127,14 @@ func searchEmailsHandler(deps Deps) server.ToolHandlerFunc {
 // parseSearchArgs validates the tool arguments.
 func parseSearchArgs(call mcp.CallToolRequest) (searchArgs, error) {
 	query := strings.TrimSpace(call.GetString("query", ""))
-	if query == "" {
-		return searchArgs{}, errors.New("query is required")
-	}
+	accountID := strings.TrimSpace(call.GetString("account_id", ""))
+	folderRole := strings.ToLower(strings.TrimSpace(call.GetString("folder_role", "")))
 	since, err := parseSearchTime(call.GetString("since", ""), false)
 	if err != nil {
 		return searchArgs{}, err
+	}
+	if query == "" && accountID == "" && folderRole == "" && since == 0 {
+		return searchArgs{}, errors.New("INVALID_REQUEST: query or at least one of account_id, folder_role, since is required")
 	}
 	until, err := parseSearchTime(call.GetString("until", ""), true)
 	if err != nil {
@@ -134,13 +144,17 @@ func parseSearchArgs(call mcp.CallToolRequest) (searchArgs, error) {
 	if limit <= 0 {
 		limit = searchToolDefaultLimit
 	}
-	limit = min(limit, searchToolMaxLimit)
+	maxLimit := searchToolMaxLimit
+	if query == "" {
+		maxLimit = searchListMaxLimit
+	}
+	limit = min(limit, maxLimit)
 	offset := max(call.GetInt("offset", 0), 0)
 	return searchArgs{
 		req: search.SearchRequest{
 			Query:       query,
-			AccountID:   strings.TrimSpace(call.GetString("account_id", "")),
-			FolderRole:  strings.ToLower(strings.TrimSpace(call.GetString("folder_role", ""))),
+			AccountID:   accountID,
+			FolderRole:  folderRole,
 			UnreadOnly:  call.GetBool("unread_only", false),
 			SinceMillis: since,
 			UntilMillis: until,
@@ -264,9 +278,7 @@ func newSearchHitView(hit repository.MessageSummary) searchHitView {
 		MessageID: hit.ID,
 		ThreadID:  hit.ThreadID,
 		AccountID: hit.AccountID,
-		From:      sanitizer.WrapUntrustedField(from),
-		Subject:   sanitizer.WrapUntrustedField(hit.Subject),
-		Snippet:   sanitizer.WrapUntrustedField(hit.Snippet),
+		Content:   sanitizer.WrapCleanText(hit.Subject, from, hit.Snippet),
 		Date:      time.UnixMilli(hit.ReceivedAt).UTC().Format(time.RFC3339),
 		Unread:    !hit.IsRead,
 	}

@@ -50,7 +50,7 @@ func parseComposeArgs(call mcp.CallToolRequest) composeArgs {
 func composeOptions(withThread bool) []mcp.ToolOption {
 	opts := []mcp.ToolOption{
 		mcp.WithString("account_id", mcp.Required(), mcp.Description("Sending mailbox id (from list_accounts).")),
-		mcp.WithArray("to", mcp.WithStringItems(), mcp.Description("Recipient addresses.")),
+		mcp.WithArray("to", mcp.Required(), mcp.WithStringItems(), mcp.Description("Recipient addresses.")),
 		mcp.WithArray("cc", mcp.WithStringItems(), mcp.Description("Cc addresses.")),
 		mcp.WithArray("bcc", mcp.WithStringItems(), mcp.Description("Bcc addresses.")),
 		mcp.WithString("subject", mcp.Description("Subject line.")),
@@ -237,7 +237,11 @@ func sendToolError(err error) *mcp.CallToolResult {
 	case errors.Is(err, repository.ErrNotFound), errors.Is(err, smtpengine.ErrAccountNotFound):
 		return mcp.NewToolResultError("NOT_FOUND: mailbox or message not found")
 	case errors.Is(err, repository.ErrInvalidArgument), errors.Is(err, smtpengine.ErrInvalidRequest):
-		return mcp.NewToolResultError("INVALID_REQUEST: " + err.Error())
+		msg := err.Error()
+		for _, prefix := range []string{"repository: invalid argument: ", "smtpengine: invalid request: "} {
+			msg = strings.TrimPrefix(msg, prefix)
+		}
+		return mcp.NewToolResultError("INVALID_REQUEST: " + msg)
 	case errors.Is(err, smtpengine.ErrRateLimited):
 		return mcp.NewToolResultError("RATE_LIMITED: too many messages in a short time")
 	case strings.HasPrefix(err.Error(), "INVALID_REQUEST"):

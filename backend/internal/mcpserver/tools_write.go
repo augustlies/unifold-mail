@@ -121,7 +121,7 @@ func planOrganize(ctx context.Context, deps Deps, userID string, rawIDs, rawActi
 	folderAction := ""
 	for _, action := range plan.actions {
 		if !organizeActions[action] {
-			return nil, fmt.Errorf("INVALID_REQUEST: unknown action %q", action)
+			return nil, fmt.Errorf("INVALID_REQUEST: unknown action %q; available actions: mark_read, mark_unread, star, unstar, archive, trash, move", action)
 		}
 		if _, moves := folderActions[action]; moves {
 			if folderAction != "" {
