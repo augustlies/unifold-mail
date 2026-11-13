@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/unifold-project/unifold/backend/internal/aiclassify"
 	"github.com/unifold-project/unifold/backend/internal/db"
 )
 
@@ -32,6 +33,32 @@ func startJanitor(opts Options, runtime *runtimeMailServices) (stop func()) {
 	go func() {
 		defer close(done)
 		j.Run(ctx)
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			cancel()
+			<-done
+		})
+	}
+}
+
+// startAIClassifier launches the background AI email classification loop when
+// backed by a real *db.DB.
+func startAIClassifier(opts Options) (stop func()) {
+	if _, ok := opts.Database.(*db.DB); !ok || opts.Repo == nil || len(opts.KEK) == 0 {
+		return func() {}
+	}
+	clf := &aiclassify.Classifier{
+		Repo:   opts.Repo,
+		KEK:    opts.KEK,
+		Events: opts.Events,
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		clf.Run(ctx)
 	}()
 	var once sync.Once
 	return func() {

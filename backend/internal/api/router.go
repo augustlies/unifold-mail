@@ -75,10 +75,12 @@ func New(opts Options) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mountAppRoutes(mux, opts, authn, runtime)
 	stopJanitor := func() {}
+	stopAIClassify := func() {}
 	if opts.Janitor {
 		stopJanitor = startJanitor(opts, runtime)
+		stopAIClassify = startAIClassifier(opts)
 	}
-	closeFn := func() error { stopJanitor(); return runtime.Close() }
+	closeFn := func() error { stopAIClassify(); stopJanitor(); return runtime.Close() }
 	return &routerWithCloser{Handler: mux, closeFn: closeFn}, nil
 }
 
