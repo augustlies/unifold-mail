@@ -1,0 +1,287 @@
+import type { AIGroupName, AIProfile, UnifoldClient } from '@unifold/shared'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { t } from '../appI18n'
+import { AIProfileDialog } from './AIProfileDialog'
+import { Alert, AlertDescription } from './ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog'
+import { Badge } from './ui/badge'
+import { Button } from './ui/button'
+import { Skeleton } from './ui/skeleton'
+
+export interface AIProfileListProps {
+  client: UnifoldClient
+  group: AIGroupName
+  onSettingsChanged?: () => void
+}
+
+export function aiProfilesQueryKey(group: AIGroupName) {
+  return ['ai-profiles', group] as const
+}
+
+function formatKind(profile: AIProfile): string {
+  if (profile.provider === 'jev') return t('ai.profiles.kindDecision', { provider: 'Jev' })
+  if (profile.provider === 'bivia') return t('ai.profiles.kindDecision', { provider: 'Bivia' })
+  if (profile.provider === 'anthropic') return t('ai.profiles.kindAnthropic')
+  if (profile.provider === 'gemini') return t('ai.profiles.kindGemini')
+  if (profile.preset === 'ollama' || profile.base_url.includes('11434')) {
+    return t('ai.profiles.kindOllama')
+  }
+  return t('ai.profiles.kindOpenai')
+}
+
+function formatTestTime(ts?: number): string {
+  if (!ts) return ''
+  try {
+    return new Date(ts).toLocaleString([], {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  } catch {
+    return ''
+  }
+}
+
+export function AIProfileList({ client, group, onSettingsChanged }: AIProfileListProps) {
+  const queryClient = useQueryClient()
+  const { data, isLoading, isError } = useQuery({
+    queryKey: aiProfilesQueryKey(group),
+    queryFn: () => client.listAIProfiles(group),
+  })
+
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState<AIProfile | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<AIProfile | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [testingId, setTestingId] = useState<string | null>(null)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: aiProfilesQueryKey(group) })
+    onSettingsChanged?.()
+  }
+
+  const handleOpenCreate = () => {
+    setEditing(null)
+    setDialogOpen(true)
+  }
+
+  const handleOpenEdit = (profile: AIProfile) => {
+    setEditing(profile)
+    setDialogOpen(true)
+  }
+
+  const handleActivate = async (profile: AIProfile) => {
+    setErrorMsg(null)
+    setBusyId(profile.id)
+    try {
+      const next = await client.activateAIProfile(profile.id)
+      queryClient.setQueryData(aiProfilesQueryKey(group), next)
+      onSettingsChanged?.()
+    } catch {
+      setErrorMsg(t('ai.profiles.errorGeneric'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleTest = async (profile: AIProfile) => {
+    setErrorMsg(null)
+    setTestingId(profile.id)
+    try {
+      await client.testAIProfile(profile.id)
+    } catch {
+      // Test result is persisted on profile when upstream fails; refresh to show it
+    } finally {
+      setTestingId(null)
+      void queryClient.invalidateQueries({ queryKey: aiProfilesQueryKey(group) })
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setErrorMsg(null)
+    setBusyId(deleteTarget.id)
+    try {
+      await client.deleteAIProfile(deleteTarget.id)
+      setDeleteTarget(null)
+      refresh()
+    } catch {
+      setErrorMsg(t('ai.profiles.errorGeneric'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2" role="status" aria-label={t('ai.profiles.loading')}>
+        <Skeleton className="h-12 w-full" />
+      </div>
+    )
+  }
+
+  if (isError || !data) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{t('ai.profiles.errorGeneric')}</AlertDescription>
+      </Alert>
+    )
+  }
+
+  const profiles = data.profiles ?? []
+  const activeId = data.active_id
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <Button type="button" size="sm" variant="outline" onClick={handleOpenCreate}>
+          {t('ai.profiles.add')}
+        </Button>
+      </div>
+
+      {profiles.length === 0 ? (
+        <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span>{t('ai.profiles.empty')}</span>
+          <Button type="button" size="sm" onClick={handleOpenCreate}>
+            {t('ai.profiles.add')}
+          </Button>
+        </div>
+      ) : (
+        <ul className="divide-y rounded-md border">
+          {profiles.map((profile) => {
+            const isActive = profile.id === activeId
+            const isBusy = busyId === profile.id
+            const isTesting = testingId === profile.id
+            const lastTest = profile.last_test
+            const timeStr = formatTestTime(lastTest?.at)
+
+            return (
+              <li
+                key={profile.id}
+                className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-sm">{profile.name}</span>
+                    {isActive ? (
+                      <Badge variant="default">{t('ai.profiles.active')}</Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>{formatKind(profile)}</span>
+                    {profile.model ? <span className="font-mono">{profile.model}</span> : null}
+                    {profile.key_hint ? <span className="font-mono">{profile.key_hint}</span> : null}
+                    {!lastTest ? (
+                      <span>{t('ai.profiles.testUntested')}</span>
+                    ) : lastTest.ok ? (
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        {t('ai.profiles.testOk', { time: timeStr })}
+                      </span>
+                    ) : (
+                      <span className="text-destructive">
+                        {t('ai.profiles.testFail', {
+                          reason: lastTest.message || t('ai.profiles.errorGeneric'),
+                          time: timeStr,
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  {!isActive ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => void handleActivate(profile)}
+                    >
+                      {t('ai.profiles.activate')}
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isTesting || isBusy}
+                    onClick={() => void handleTest(profile)}
+                  >
+                    {isTesting ? t('ai.profiles.testing') : t('ai.profiles.test')}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={isBusy}
+                    onClick={() => handleOpenEdit(profile)}
+                  >
+                    {t('ai.profiles.edit')}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    disabled={isBusy}
+                    onClick={() => setDeleteTarget(profile)}
+                  >
+                    {t('ai.profiles.delete')}
+                  </Button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {errorMsg ? (
+        <Alert variant="destructive">
+          <AlertDescription>{errorMsg}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      <AIProfileDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        client={client}
+        group={group}
+        profile={editing}
+        onSaved={() => refresh()}
+      />
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('ai.profiles.deleteTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget
+                ? deleteTarget.id === activeId
+                  ? t('ai.profiles.deleteActiveBody', { name: deleteTarget.name })
+                  : t('ai.profiles.deleteBody', { name: deleteTarget.name })
+                : ''}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('ai.profiles.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleConfirmDelete()}>
+              {t('ai.profiles.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
