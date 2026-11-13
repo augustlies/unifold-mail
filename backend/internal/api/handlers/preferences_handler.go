@@ -1,15 +1,27 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
 
-// ErrCodeInvalidLocale answers a PATCH whose locale is not system, zh-CN or en-US.
-const ErrCodeInvalidLocale = "ERR_INVALID_LOCALE"
+const (
+	// ErrCodeInvalidLocale answers a PATCH whose locale is not system, zh-CN or en-US.
+	ErrCodeInvalidLocale = "ERR_INVALID_LOCALE"
+	// ErrCodeInvalidPreferences answers a PATCH whose sidebar_order fails validation.
+	ErrCodeInvalidPreferences = "ERR_INVALID_PREFERENCES"
+)
+
+// SidebarOrder stores the user's preferred order for aggregate views and accounts.
+type SidebarOrder struct {
+	Aggregate []string `json:"aggregate"`
+	Accounts  []string `json:"accounts"`
+}
 
 // PreferencesHandler serves the caller's own interface preferences. Both
 // routes are human sessions only; gy_pat_ Agent tokens get 401.
@@ -34,34 +46,117 @@ func (h *PreferencesHandler) RegisterProtected(mux *http.ServeMux) {
 	mux.Handle("PATCH /api/v1/preferences", protect(h.Update))
 }
 
-type preferencesBody struct {
-	Locale string `json:"locale"`
+type preferencesResponse struct {
+	Locale       string       `json:"locale"`
+	SidebarOrder SidebarOrder `json:"sidebar_order"`
 }
 
-// Get returns {locale} for the signed-in user.
+type updatePreferencesRequest struct {
+	Locale       *string       `json:"locale"`
+	SidebarOrder *SidebarOrder `json:"sidebar_order"`
+}
+
+// Get returns {locale, sidebar_order} for the signed-in user.
 func (h *PreferencesHandler) Get(w http.ResponseWriter, r *http.Request) *apiError {
-	user, err := h.Repo.GetUserByID(r.Context(), middleware.UserID(r))
+	uid := middleware.UserID(r)
+	user, err := h.Repo.GetUserByID(r.Context(), uid)
 	if err != nil {
 		return preferencesError(err)
 	}
-	middleware.WriteJSON(w, http.StatusOK, preferencesBody{Locale: user.Locale})
+	raw, err := h.Repo.GetUserSidebarOrder(r.Context(), uid)
+	if err != nil {
+		return preferencesError(err)
+	}
+	middleware.WriteJSON(w, http.StatusOK, preferencesResponse{
+		Locale:       user.Locale,
+		SidebarOrder: parseSidebarOrder(raw),
+	})
 	return nil
 }
 
-// Update stores the new locale and returns the updated {locale}.
+// Update stores optional locale and/or sidebar_order and returns the updated preferences.
 func (h *PreferencesHandler) Update(w http.ResponseWriter, r *http.Request) *apiError {
-	var req preferencesBody
+	var req updatePreferencesRequest
 	if !middleware.DecodeJSON(w, r, &req) {
 		return nil
 	}
-	if !repository.IsValidLocale(req.Locale) {
+	if req.Locale == nil && req.SidebarOrder == nil {
+		return fail(http.StatusBadRequest, ErrCodeInvalidLocale, "at least one preference field is required")
+	}
+	if req.Locale != nil && !repository.IsValidLocale(*req.Locale) {
 		return fail(http.StatusBadRequest, ErrCodeInvalidLocale,
 			"locale must be one of system, zh-CN, en-US")
 	}
-	if err := h.Repo.UpdateUserLocale(r.Context(), middleware.UserID(r), req.Locale); err != nil {
-		return preferencesError(err)
+	if req.SidebarOrder != nil {
+		if err := validateSidebarOrder(req.SidebarOrder); err != nil {
+			return err
+		}
 	}
-	middleware.WriteJSON(w, http.StatusOK, preferencesBody{Locale: req.Locale})
+
+	uid := middleware.UserID(r)
+	if req.Locale != nil {
+		if err := h.Repo.UpdateUserLocale(r.Context(), uid, *req.Locale); err != nil {
+			return preferencesError(err)
+		}
+	}
+	if req.SidebarOrder != nil {
+		norm := normalizeSidebarOrder(*req.SidebarOrder)
+		raw, err := json.Marshal(norm)
+		if err != nil {
+			return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not encode preferences")
+		}
+		if err := h.Repo.UpdateUserSidebarOrder(r.Context(), uid, string(raw)); err != nil {
+			return preferencesError(err)
+		}
+	}
+	return h.Get(w, r)
+}
+
+func parseSidebarOrder(raw string) SidebarOrder {
+	var out SidebarOrder
+	if raw != "" && raw != "{}" {
+		_ = json.Unmarshal([]byte(raw), &out)
+	}
+	return normalizeSidebarOrder(out)
+}
+
+func normalizeSidebarOrder(in SidebarOrder) SidebarOrder {
+	if in.Aggregate == nil {
+		in.Aggregate = []string{}
+	}
+	if in.Accounts == nil {
+		in.Accounts = []string{}
+	}
+	return in
+}
+
+var allowedAggregateRoles = map[string]bool{
+	"inbox": true, "starred": true, "sent": true, "drafts": true,
+	"archive": true, "junk": true, "trash": true, "codes": true,
+}
+
+func validateSidebarOrder(order *SidebarOrder) *apiError {
+	if len(order.Aggregate) > 20 {
+		return fail(http.StatusBadRequest, ErrCodeInvalidPreferences, "aggregate order exceeds 20 items")
+	}
+	seenAgg := make(map[string]bool, len(order.Aggregate))
+	for _, role := range order.Aggregate {
+		if !allowedAggregateRoles[role] || seenAgg[role] {
+			return fail(http.StatusBadRequest, ErrCodeInvalidPreferences, "invalid or duplicate aggregate role")
+		}
+		seenAgg[role] = true
+	}
+	if len(order.Accounts) > 100 {
+		return fail(http.StatusBadRequest, ErrCodeInvalidPreferences, "accounts order exceeds 100 items")
+	}
+	seenAcc := make(map[string]bool, len(order.Accounts))
+	for _, id := range order.Accounts {
+		n := utf8.RuneCountInString(id)
+		if n < 1 || n > 64 || seenAcc[id] {
+			return fail(http.StatusBadRequest, ErrCodeInvalidPreferences, "invalid or duplicate account id")
+		}
+		seenAcc[id] = true
+	}
 	return nil
 }
 

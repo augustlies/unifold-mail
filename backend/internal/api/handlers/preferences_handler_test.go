@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
@@ -23,9 +25,6 @@ func preferencesLocale(t *testing.T, rec *httptest.ResponseRecorder, wantStatus 
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode: %v (%s)", err, rec.Body.String())
-	}
-	if len(env.Data) != 1 {
-		t.Fatalf("data = %v, want only locale", env.Data)
 	}
 	locale, _ := env.Data["locale"].(string)
 	return locale
@@ -120,5 +119,116 @@ func TestPreferencesRejectAgentTokenAndAnonymous(t *testing.T) {
 	user, err := host.repo.GetUserByID(context.Background(), host.userID)
 	if err != nil || user.Locale != "system" {
 		t.Fatalf("locale after rejected callers = %v, %v", user, err)
+	}
+}
+
+type sidebarOrderPayload struct {
+	Aggregate []string `json:"aggregate"`
+	Accounts  []string `json:"accounts"`
+}
+
+func decodePreferences(t *testing.T, rec *httptest.ResponseRecorder, wantStatus int) (string, sidebarOrderPayload) {
+	t.Helper()
+	if rec.Code != wantStatus {
+		t.Fatalf("status = %d, want %d (%s)", rec.Code, wantStatus, rec.Body.String())
+	}
+	var env struct {
+		Data struct {
+			Locale       string              `json:"locale"`
+			SidebarOrder sidebarOrderPayload `json:"sidebar_order"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode: %v (%s)", err, rec.Body.String())
+	}
+	return env.Data.Locale, env.Data.SidebarOrder
+}
+
+func TestPreferencesSidebarOrderRoundTrip(t *testing.T) {
+	host := newBackupHost(t, 0x56)
+	admin := host.login("admin", adminPassword)
+
+	loc, order := decodePreferences(t, host.send(http.MethodGet, preferencesPath, nil, admin, ""), http.StatusOK)
+	if loc != "system" || len(order.Aggregate) != 0 || len(order.Accounts) != 0 {
+		t.Fatalf("initial = (%q, %+v)", loc, order)
+	}
+
+	want := sidebarOrderPayload{
+		Aggregate: []string{"codes", "inbox", "starred"},
+		Accounts:  []string{"acc-2", "acc-1"},
+	}
+	loc, order = decodePreferences(t, host.send(http.MethodPatch, preferencesPath, map[string]any{
+		"sidebar_order": want,
+	}, admin, ""), http.StatusOK)
+	if loc != "system" || !reflect.DeepEqual(order, want) {
+		t.Fatalf("after PATCH order = (%q, %+v), want (%q, %+v)", loc, order, "system", want)
+	}
+
+	// Updating only locale preserves sidebar_order.
+	loc, order = decodePreferences(t, host.send(http.MethodPatch, preferencesPath, map[string]any{
+		"locale": "zh-CN",
+	}, admin, ""), http.StatusOK)
+	if loc != "zh-CN" || !reflect.DeepEqual(order, want) {
+		t.Fatalf("after PATCH locale = (%q, %+v), want (%q, %+v)", loc, order, "zh-CN", want)
+	}
+
+	loc, order = decodePreferences(t, host.send(http.MethodGet, preferencesPath, nil, admin, ""), http.StatusOK)
+	if loc != "zh-CN" || !reflect.DeepEqual(order, want) {
+		t.Fatalf("GET = (%q, %+v), want (%q, %+v)", loc, order, "zh-CN", want)
+	}
+}
+
+func TestPreferencesSidebarOrderValidation(t *testing.T) {
+	host := newBackupHost(t, 0x57)
+	admin := host.login("admin", adminPassword)
+
+	tooManyAcc := make([]string, 101)
+	for i := range tooManyAcc {
+		tooManyAcc[i] = strings.Repeat("a", 2) + string(rune('0'+i%10)) + string(rune('a'+i/10))
+	}
+
+	invalid := []sidebarOrderPayload{
+		{Aggregate: []string{"unknown"}, Accounts: []string{}},
+		{Aggregate: []string{"inbox", "inbox"}, Accounts: []string{}},
+		{Aggregate: []string{}, Accounts: []string{""}},
+		{Aggregate: []string{}, Accounts: []string{strings.Repeat("x", 65)}},
+		{Aggregate: []string{}, Accounts: []string{"acc-1", "acc-1"}},
+		{Aggregate: []string{}, Accounts: tooManyAcc},
+	}
+	for i, order := range invalid {
+		rec := host.send(http.MethodPatch, preferencesPath, map[string]any{"sidebar_order": order}, admin, "")
+		if code := backupErrorCode(t, rec, http.StatusBadRequest); code != "ERR_INVALID_PREFERENCES" {
+			t.Fatalf("case %d: code = %s, want ERR_INVALID_PREFERENCES", i, code)
+		}
+	}
+}
+
+func TestPreferencesSidebarOrderIsolatedAndAuth(t *testing.T) {
+	host := newBackupHost(t, 0x58)
+	admin := host.login("admin", adminPassword)
+	member := host.login("member", backupMemberPass)
+
+	wantAdmin := sidebarOrderPayload{Aggregate: []string{"inbox", "codes"}, Accounts: []string{"a1"}}
+	wantMember := sidebarOrderPayload{Aggregate: []string{"trash"}, Accounts: []string{"m1"}}
+	decodePreferences(t, host.send(http.MethodPatch, preferencesPath, map[string]any{"sidebar_order": wantAdmin}, admin, ""), http.StatusOK)
+	decodePreferences(t, host.send(http.MethodPatch, preferencesPath, map[string]any{"sidebar_order": wantMember}, member, ""), http.StatusOK)
+
+	_, gotAdmin := decodePreferences(t, host.send(http.MethodGet, preferencesPath, nil, admin, ""), http.StatusOK)
+	_, gotMember := decodePreferences(t, host.send(http.MethodGet, preferencesPath, nil, member, ""), http.StatusOK)
+	if !reflect.DeepEqual(gotAdmin, wantAdmin) || !reflect.DeepEqual(gotMember, wantMember) {
+		t.Fatalf("isolated = (%+v, %+v)", gotAdmin, gotMember)
+	}
+
+	accounts := host.seedAccounts()
+	token, err := host.repo.CreateAgentToken(context.Background(), host.userID, repository.NewAgentToken{
+		Name: "agent", PermissionLevel: "send", AllowedAccountIDs: []string{accounts[0].ID},
+		RequireSendApproval: true, DailySendLimit: 20,
+	})
+	if err != nil {
+		t.Fatalf("CreateAgentToken: %v", err)
+	}
+	rec := host.send(http.MethodPatch, preferencesPath, map[string]any{"sidebar_order": wantAdmin}, nil, token.Plaintext)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("agent PATCH = %d, want 401", rec.Code)
 	}
 }
