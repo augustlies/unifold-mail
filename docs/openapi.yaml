@@ -1372,7 +1372,8 @@ components:
         message_id: {type: string}
         target_locale: {type: string, enum: [zh-CN, en-US]}
         subject: {type: string, description: 译后主题}
-        text: {type: string, description: 译后正文（纯文本）}
+        html: {type: string, description: 与原邮件同结构、只替换可见文字的 HTML，前端仍需按原邮件同样方式消毒后在沙箱 iframe 渲染}
+        text: {type: string, description: 纯文本邮件的译文}
     TranslateMessageEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TranslateMessagePayload'}, error: {type: "null"}}}
     VerificationCode:
       type: object
