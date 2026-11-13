@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useCompose } from '../hooks/useCompose'
+import { buildComposeInitialState } from '../lib/composeInit'
 import { MobileMailNav } from './MobileMailNav'
 import { Sidebar } from './Sidebar'
 
@@ -62,6 +63,11 @@ describe('ComposeEntry 写邮件入口', () => {
     expect(state.open).toBe(true)
     expect(state.mode).toBe('new')
     expect(state.seq).toBeGreaterThan(0)
+    const twoAccounts = [
+      ...accounts,
+      { ...accounts[0], id: 'acc-2', email_address: 'second@example.com', display_name: 'Second' },
+    ] as unknown as Account[]
+    expect(buildComposeInitialState(state.mode, state.detail, twoAccounts, 'acc-2').fromAccountId).toBe('acc-2')
   })
 
   it('手机邮件列表页右下角浮动写邮件按钮存在且可打开 new 模式', () => {
