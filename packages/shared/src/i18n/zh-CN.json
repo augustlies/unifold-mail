@@ -372,7 +372,8 @@
     "source": {
       "builtin": "内置服务商库",
       "ispdb": "Thunderbird 配置库",
-      "mx": "DNS MX 推断"
+      "mx": "DNS MX 推断",
+      "guess": "推测（请核对服务器地址）"
     },
     "serverField": {
       "host": "{{name}} 主机",

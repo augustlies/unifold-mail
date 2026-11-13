@@ -372,7 +372,8 @@
     "source": {
       "builtin": "Built-in provider list",
       "ispdb": "Thunderbird autoconfig database",
-      "mx": "DNS MX inference"
+      "mx": "DNS MX inference",
+      "guess": "Guessed (please check the server addresses)"
     },
     "serverField": {
       "host": "{{name}} host",
