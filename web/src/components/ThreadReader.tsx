@@ -1,5 +1,6 @@
 import type { AttachmentMeta, MessageDetail, ThreadDetail, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
+import { useMarkThreadRead } from '../hooks/useMarkThreadRead'
 import { Paperclip } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { t } from '../appI18n'
@@ -229,6 +230,7 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   }, [query.isLoading, threadId, retryTick])
 
   const thread: ThreadDetail | undefined = query.data
+  useMarkThreadRead(client, thread)
   const messages = thread?.messages ?? []
   const latestId = messages.length > 0 ? messages[messages.length - 1]?.message.id : undefined
 
