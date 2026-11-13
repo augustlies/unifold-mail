@@ -1,8 +1,9 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { Archive, FileText, Folder as FolderIcon, Inbox, RefreshCw, Send, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, RefreshCw, Send, ShieldAlert, Star, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
+import { useCollapsedSections } from '../hooks/useCollapsedSections'
 import { cn } from '../lib/utils'
 import { ProviderIcon } from './ProviderIcon'
 import { Badge } from './ui/badge'
@@ -89,8 +90,22 @@ function UnreadBadge({ count }: { count: number }) {
   )
 }
 
-function SectionHeading({ children }: { children: string }) {
-  return <h2 className="flex h-5 items-center px-2 pb-1 text-xs font-normal text-muted-foreground">{children}</h2>
+function SectionHeading({ title, listId, collapsed, onToggle }: {
+  title: string; listId: string; collapsed: boolean; onToggle: () => void
+}) {
+  const label = t(collapsed ? 'mail.sidebar.expandSection' : 'mail.sidebar.collapseSection', { name: title })
+  return (
+    <h2 className="flex h-6 items-center justify-between px-2 pb-1 text-xs font-normal text-muted-foreground">
+      <button type="button" onClick={onToggle}
+        className="min-w-0 flex-1 truncate text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {title}
+      </button>
+      <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0"
+        aria-expanded={!collapsed} aria-controls={listId} aria-label={label} title={label} onClick={onToggle}>
+        {collapsed ? <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} /> : <ChevronDown aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
+      </Button>
+    </h2>
+  )
 }
 
 export interface FolderRowProps {
@@ -204,40 +219,49 @@ function AccountSection({ client, account, selection, onSelect }: {
 
 /** 左侧导航：聚合视图 + 每个邮箱一行（服务商图标）及其文件夹树，整体放在 ScrollArea 里。 */
 export function Sidebar({ client, accounts, selection, onSelect }: SidebarProps) {
+  const { isCollapsed, toggle } = useCollapsedSections()
+  const aggregateCollapsed = isCollapsed('aggregate')
+  const accountsCollapsed = isCollapsed('accounts')
   return (
     <nav aria-label={t('mail.sidebar.navLabel')} className="min-h-0 flex-1">
       <ScrollArea className="h-full">
         <div className="space-y-3 pr-2">
           <section>
-            <SectionHeading>{t('mail.sidebar.aggregateHeading')}</SectionHeading>
-            <ul className="space-y-0.5">
-              {AGGREGATE_VIEWS.map((view) => {
-                const active = isSelected(selection, 'all', view.role)
-                return (
-                  <li key={view.role}>
-                    <button type="button" className={rowClass(active)} aria-pressed={active}
-                      onClick={() => onSelect({ accountId: 'all', folderRole: view.role, folderId: '' })}>
-                      <RoleIcon role={view.role} />
-                      <span className="min-w-0 truncate">{t(view.labelKey)}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            <SectionHeading title={t('mail.sidebar.aggregateHeading')} listId="sidebar-section-aggregate"
+              collapsed={aggregateCollapsed} onToggle={() => toggle('aggregate')} />
+            {!aggregateCollapsed ? (
+              <ul id="sidebar-section-aggregate" className="space-y-0.5">
+                {AGGREGATE_VIEWS.map((view) => {
+                  const active = isSelected(selection, 'all', view.role)
+                  return (
+                    <li key={view.role}>
+                      <button type="button" className={rowClass(active)} aria-pressed={active}
+                        onClick={() => onSelect({ accountId: 'all', folderRole: view.role, folderId: '' })}>
+                        <RoleIcon role={view.role} />
+                        <span className="min-w-0 truncate">{t(view.labelKey)}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : null}
           </section>
 
           <section>
-            <SectionHeading>{t('mail.sidebar.accountsHeading')}</SectionHeading>
-            {accounts.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-faint">{t('mail.sidebar.noAccounts')}</p>
-            ) : (
-              <ul className="space-y-0.5">
-                {accounts.map((account) => (
-                  <AccountSection key={account.id} client={client} account={account}
-                    selection={selection} onSelect={onSelect} />
-                ))}
-              </ul>
-            )}
+            <SectionHeading title={t('mail.sidebar.accountsHeading')} listId="sidebar-section-accounts"
+              collapsed={accountsCollapsed} onToggle={() => toggle('accounts')} />
+            {!accountsCollapsed ? (
+              accounts.length === 0 ? (
+                <p id="sidebar-section-accounts" className="px-2 py-1 text-xs text-faint">{t('mail.sidebar.noAccounts')}</p>
+              ) : (
+                <ul id="sidebar-section-accounts" className="space-y-0.5">
+                  {accounts.map((account) => (
+                    <AccountSection key={account.id} client={client} account={account}
+                      selection={selection} onSelect={onSelect} />
+                  ))}
+                </ul>
+              )
+            ) : null}
           </section>
         </div>
       </ScrollArea>
