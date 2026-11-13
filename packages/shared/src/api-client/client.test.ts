@@ -333,4 +333,17 @@ describe('UnifoldClient', () => {
       UnifoldApiError,
     );
   });
+
+  it('calls AI reclassify endpoints with expected paths and methods', async () => {
+    const calls = mockFetch({ body: { data: { status: 'none' }, error: null } });
+    const client = new UnifoldClient({ fetch: calls });
+    await client.estimateAIReclassify('7d'); await client.startAIReclassify('30d');
+    await client.getAIReclassify(); await client.stopAIReclassify();
+    expect(calls.mock.calls.map((c) => [c[0], c[1]?.method])).toEqual([
+      ['/api/v1/ai/reclassify/estimate?range=7d', 'GET'],
+      ['/api/v1/ai/reclassify', 'POST'],
+      ['/api/v1/ai/reclassify', 'GET'],
+      ['/api/v1/ai/reclassify', 'DELETE'],
+    ]);
+  });
 });
