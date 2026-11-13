@@ -195,3 +195,91 @@ func TestAITranslateHTML_DailyLimitCheckedBeforeUpstream(t *testing.T) {
 		t.Fatalf("upstream calls = %d, want 1", calls)
 	}
 }
+
+func makeMultiBatchHTML(count int) string {
+	var b strings.Builder
+	b.WriteString("<div>")
+	for i := 0; i < count; i++ {
+		b.WriteString("<p>Segment paragraph number ")
+		b.WriteString(strings.Repeat("x", 10))
+		b.WriteString("</p>")
+	}
+	b.WriteString("</div>")
+	return b.String()
+}
+
+func getAIUsageToday(t *testing.T, f *mailFixture) int {
+	t.Helper()
+	rec := aiCall(f, http.MethodGet, "/api/v1/ai/settings", "", "", false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get ai settings status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Data struct {
+			UsedToday int `json:"used_today"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode settings: %v", err)
+	}
+	return resp.Data.UsedToday
+}
+
+func TestAITranslateHTML_UsageIncrementedByBatchCount(t *testing.T) {
+	f := newMailFixture(t)
+	srv := newFakeSegmentOpenAI(t)
+	configureTranslateOpenAI(f, srv.srv.URL, 50)
+
+	f.reader.detail.Message.Subject = "Multi batch"
+	f.reader.detail.BodyPlain = ""
+	f.reader.detail.BodyHTML = makeMultiBatchHTML(45) // >40 segments => 2 batches
+
+	before := getAIUsageToday(t, f)
+	rec := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	srv.mu.Lock()
+	calls := len(srv.requests)
+	srv.mu.Unlock()
+	if calls != 2 {
+		t.Fatalf("upstream calls = %d, want 2", calls)
+	}
+	after := getAIUsageToday(t, f)
+	if after-before != 2 {
+		t.Fatalf("usage_today delta = %d, want 2 (before=%d, after=%d)", after-before, before, after)
+	}
+}
+
+func TestAITranslateHTML_DailyLimitCheckedByPlannedBatches(t *testing.T) {
+	f := newMailFixture(t)
+	srv := newFakeSegmentOpenAI(t)
+	configureTranslateOpenAI(f, srv.srv.URL, 2)
+
+	// First call: 1 batch, uses 1/2 quota.
+	f.reader.detail.Message.Subject = "One batch"
+	f.reader.detail.BodyPlain = ""
+	f.reader.detail.BodyHTML = "<p>Hello</p>"
+	rec1 := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("first call status = %d: %s", rec1.Code, rec1.Body.String())
+	}
+
+	// Second call: 2 batches planned, 1 + 2 > 2 => 429 before calling upstream.
+	f.reader.detail.Message.Subject = "Two batches"
+	f.reader.detail.BodyHTML = makeMultiBatchHTML(45)
+	rec2 := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
+	if rec2.Code != http.StatusTooManyRequests {
+		t.Fatalf("second call status = %d, want 429: %s", rec2.Code, rec2.Body.String())
+	}
+	if !strings.Contains(rec2.Body.String(), handlers.ErrCodeAIDailyLimit) {
+		t.Fatalf("expected %s, got %s", handlers.ErrCodeAIDailyLimit, rec2.Body.String())
+	}
+	srv.mu.Lock()
+	calls := len(srv.requests)
+	srv.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("upstream calls = %d, want 1 (must not call upstream when planned batches exceed limit)", calls)
+	}
+}
