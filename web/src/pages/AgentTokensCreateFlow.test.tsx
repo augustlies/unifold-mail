@@ -58,7 +58,7 @@ async function createToken() {
   await screen.findByRole('dialog')
   fireEvent.change(screen.getByLabelText('令牌名称'), { target: { value: '新助手' } })
   fireEvent.click(screen.getByRole('radio', { name: /只读/ }))
-  fireEvent.click(screen.getByRole('button', { name: '创建' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '创建 AI 令牌' }))
 }
 
 afterEach(() => {

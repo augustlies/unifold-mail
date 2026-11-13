@@ -188,4 +188,12 @@ describe('AgentTokensPage 加载失败与空态', () => {
     expect(await screen.findByText('还没有 AI 令牌')).toBeTruthy()
     expect(rows()).toHaveLength(0)
   })
+
+  it('表头统一不带冒号，最近使用与过期时间分列，操作列表头为「操作」', async () => {
+    renderPage(fakeClient([makeToken()]))
+    await screen.findByTestId('agent-token-row')
+    const headers = screen.getAllByRole('columnheader').map((th) => th.textContent)
+    expect(headers).toEqual(['令牌名称', '权限档位', '邮箱范围', '最近使用', '过期时间', '操作'])
+    expect(headers.every((text) => !text?.includes('：') && !text?.includes(':'))).toBe(true)
+  })
 })

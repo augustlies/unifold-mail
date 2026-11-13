@@ -154,7 +154,7 @@ describe('CreateTokenModal 双语化', () => {
   it('zh-CN 下弹窗标题、权限档位与过期预设显示中文', () => {
     const page = renderModal()
 
-    expect(screen.getByRole('heading', { name: '创建 AI 钥匙' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '创建 AI 令牌' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /只读/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /允许整理/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /允许发信/ })).toBeTruthy()
@@ -167,14 +167,14 @@ describe('CreateTokenModal 双语化', () => {
     setLocalePreference('en-US')
     const page = renderModal()
 
-    expect(screen.getByRole('heading', { name: 'Create AI key' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Create AI token' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /Read only/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /Can organize/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /Can send/ })).toBeTruthy()
     expect(screen.getByRole('radio', { name: /All mailboxes/ })).toBeTruthy()
     expect(screen.getByLabelText('Token name')).toBeTruthy()
     expect(screen.getByLabelText('Expiration')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Create AI token' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
     const options = Array.from(page.container.querySelectorAll('option')).map((item) => item.textContent)
     expect(options).toEqual([
@@ -196,7 +196,7 @@ describe('CreateTokenModal 双语化', () => {
     setLocalePreference('en-US')
     renderModal()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create AI token' }))
 
     expect(screen.getByText('Enter a token name so you can recognize it later.')).toBeTruthy()
     expect(screen.getByText('Choose a permission level.')).toBeTruthy()
