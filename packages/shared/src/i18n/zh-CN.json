@@ -183,6 +183,7 @@
       "unknownSender": "（未知发件人）",
       "noSubject": "（无主题）",
       "hasAttachments": "含附件",
+      "unreadDot": "未读",
       "justNow": "刚刚",
       "minutesAgo": "{{count}} 分钟前",
       "hoursAgo": "{{count}} 小时前",

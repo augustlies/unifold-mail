@@ -105,7 +105,12 @@ function MessageRow({ message, accounts, active, onSelect }: RowProps) {
             ? 'bg-selected before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:rounded-r-sm before:bg-accent'
             : 'hover:bg-muted',
         )}>
-        <span aria-hidden="true" data-testid={unread ? 'unread-dot' : undefined}
+        <span
+          role={unread ? 'img' : undefined}
+          aria-hidden={unread ? undefined : true}
+          aria-label={unread ? t('mail.list.unreadDot') : undefined}
+          title={unread ? t('mail.list.unreadDot') : undefined}
+          data-testid={unread ? 'unread-dot' : undefined}
           className={cn('mt-[7px] h-1.5 w-1.5 rounded-full', unread ? 'bg-accent' : 'bg-transparent')} />
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
