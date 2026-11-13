@@ -188,4 +188,73 @@ describe('ComposeWindowSend (M6-H09c)', () => {
     expect(uploadAttachment).not.toHaveBeenCalled()
     expect(screen.getByText(/不能超过 20MB/)).toBeTruthy()
   })
+
+  it('编辑后显示「未保存」，保存后显示「草稿已保存于」，再编辑回到「未保存」', async () => {
+    vi.useFakeTimers()
+    const saveDraft = vi.fn(async (): Promise<Draft> => ({
+      id: 'draft-200', user_id: 'u-1', account_id: 'acc-1', to: [], cc: [], bcc: [],
+      subject: '第一版', body_html: '', body_text: '正文', in_reply_to_message_id: '', created_at: 0, updated_at: 0,
+    }))
+
+    render(
+      <ComposeWindow
+        initial={makeInitial()}
+        accounts={[makeAccount()]}
+        onClose={vi.fn()}
+        saveDraft={saveDraft}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: '第一版' } })
+    expect(screen.getByText('未保存')).toBeTruthy()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    expect(screen.getByText(/草稿已保存于/)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: '第二版' } })
+    expect(screen.getByText('未保存')).toBeTruthy()
+  })
+
+  it('在途保存未返回时继续修改并 flush，等待结束后会串联保存最新改动', async () => {
+    vi.useFakeTimers()
+    let resolveFirst!: (d: Draft) => void
+    const saveDraft = vi.fn()
+      .mockImplementationOnce(() => new Promise<Draft>((resolve) => { resolveFirst = resolve }))
+      .mockImplementationOnce(async (req): Promise<Draft> => ({
+        id: req.id ?? 'draft-300', user_id: 'u-1', account_id: 'acc-1', to: [], cc: [], bcc: [],
+        subject: req.subject, body_html: '', body_text: '正文', in_reply_to_message_id: '', created_at: 0, updated_at: 0,
+      }))
+
+    render(
+      <ComposeWindow
+        initial={makeInitial()}
+        accounts={[makeAccount()]}
+        onClose={vi.fn()}
+        saveDraft={saveDraft}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: '第一次' } })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(screen.getByLabelText('主题'), { target: { value: '最新改动' } })
+    fireEvent.click(screen.getByRole('button', { name: '最小化' }))
+
+    await act(async () => {
+      resolveFirst({
+        id: 'draft-300', user_id: 'u-1', account_id: 'acc-1', to: [], cc: [], bcc: [],
+        subject: '第一次', body_html: '', body_text: '正文', in_reply_to_message_id: '', created_at: 0, updated_at: 0,
+      })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(saveDraft).toHaveBeenCalledTimes(2)
+    expect(saveDraft).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'draft-300', subject: '最新改动' }))
+  })
 })

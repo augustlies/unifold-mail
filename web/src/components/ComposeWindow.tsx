@@ -149,7 +149,9 @@ export function ComposeWindow({
     }
   }
 
+  const unsavedText = t('compose.saving') === 'Saving' ? 'Unsaved' : '未保存'
   const autosaveStatusNode = status !== undefined ? status : (
+    autosave.status === 'unsaved' ? unsavedText :
     autosave.status === 'saving' ? t('compose.saving') :
     autosave.status === 'saved' && autosave.savedAt ? t('compose.draftSavedAt', {
       time: new Date(autosave.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
