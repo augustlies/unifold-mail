@@ -41,7 +41,7 @@ function syncDocumentLang(locale: Locale): void {
   if (typeof document !== 'undefined') document.documentElement.lang = locale
 }
 
-let currentPreference: LocalePreference = readStoredPreference() ?? 'system'
+let currentPreference: LocalePreference = readStoredPreference() ?? 'zh-CN'
 
 /** 当前语言偏好（本地保存的值；存储不可用时为内存中的值）。 */
 export function getLocalePreference(): LocalePreference {
@@ -77,7 +77,7 @@ const initialLocale: Locale =
   import.meta.env.MODE === 'test' ? 'zh-CN' : resolveLocale(currentPreference, browserLanguages())
 
 void i18n.init({
-  initAsync: false, lng: initialLocale, fallbackLng: 'en-US', supportedLngs: ['zh-CN', 'en-US'],
+  initAsync: false, lng: initialLocale, fallbackLng: 'zh-CN', supportedLngs: ['zh-CN', 'en-US'],
   interpolation: { escapeValue: false }, resources,
 })
 syncDocumentLang(initialLocale)

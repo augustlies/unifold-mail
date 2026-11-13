@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { getLocalePreference, setLocalePreference, t } from '../appI18n'
 
 export interface LanguageSwitcherProps {
-  client: UnifoldClient
+  client?: UnifoldClient
+  authenticated?: boolean
 }
 
 /** 三个选项的文案 key；「简体中文」「English」在任何语言下都显示原文。 */
@@ -18,13 +19,15 @@ const OPTION_LABEL_KEYS: Record<LocalePreference, string> = {
  * 界面语言下拉框：挂载后以服务端偏好为准，切换时先本地生效再写回用户设置。
  * 保存失败只提示，不回滚已切换的语言（本地偏好仍可用）。
  */
-export function LanguageSwitcher({ client }: LanguageSwitcherProps) {
+export function LanguageSwitcher({ client, authenticated = true }: LanguageSwitcherProps) {
+  const canSync = Boolean(client && authenticated)
   const [preference, setPreference] = useState<LocalePreference>(getLocalePreference)
   const [saveFailed, setSaveFailed] = useState(false)
   /** 用户已手动切换过就不再让服务端结果覆盖，避免慢响应把选择弹回去。 */
   const touched = useRef(false)
 
   useEffect(() => {
+    if (!canSync || !client) return
     let alive = true
     client
       .getPreferences()
@@ -40,14 +43,16 @@ export function LanguageSwitcher({ client }: LanguageSwitcherProps) {
     return () => {
       alive = false
     }
-  }, [client])
+  }, [canSync, client])
 
   const change = (next: LocalePreference) => {
     touched.current = true
     setPreference(next)
     setSaveFailed(false)
     setLocalePreference(next)
-    client.updatePreferences({ locale: next }).catch(() => setSaveFailed(true))
+    if (canSync && client) {
+      client.updatePreferences({ locale: next }).catch(() => setSaveFailed(true))
+    }
   }
 
   return (
