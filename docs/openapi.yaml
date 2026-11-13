@@ -547,6 +547,42 @@ paths:
         '422': {description: Agent 发信时 body_text 与 body_html 可见文本不一致（ERR_BODY_MISMATCH）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {description: 短时限流（RATE_LIMITED）或免确认令牌当日发信达上限（ERR_DAILY_SEND_LIMIT_EXCEEDED，error 内另带 limit 与 used）, content: {application/json: {schema: {$ref: '#/components/schemas/DailyLimitErrorEnvelope'}}}}
         '503': {$ref: '#/components/responses/Error'}
+  /api/v1/compose/uploads:
+    post:
+      tags: [send]
+      operationId: createComposeUpload
+      summary: 上传一个写信附件（仅人类会话；流式落盘，单个 ≤20MB，未发出的上传合计 ≤100MB）
+      description: |
+        multipart/form-data，字段 `file`。文件名去掉路径、控制字符与引号，最多 200 字符；
+        content_type 取表单里该文件的类型，没有时按扩展名猜，再没有为 application/octet-stream。
+        Agent 令牌 401 AGENT_TOKEN_NOT_ALLOWED。审计 mail.upload_created 只记大小与扩展名。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, required: [file], properties: {file: {type: string, format: binary}}}
+      responses:
+        '201': {description: 已保存的上传, content: {application/json: {schema: {$ref: '#/components/schemas/ComposeUploadEnvelope'}}}}
+        '400': {description: 不是 multipart/form-data、没有 file 字段或上传中断（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '413': {description: 单个附件超过 20MB（ERR_ATTACHMENT_TOO_LARGE）或未发出的上传合计超过 100MB（ERR_UPLOAD_QUOTA_EXCEEDED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/compose/uploads/{id}:
+    delete:
+      tags: [send]
+      operationId: deleteComposeUpload
+      summary: 删除自己的一个写信附件上传（库记录与文件一起删）
+      parameters:
+        - {$ref: '#/components/parameters/CSRF'}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: 已删除}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 不存在或不属于当前用户（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/agent-tokens:
     get:
       tags: [agent-tokens]
@@ -1327,6 +1363,16 @@ components:
       required: [locale]
       properties:
         locale: {type: string, enum: [system, zh-CN, en-US], description: 目标界面语言偏好}
+    ComposeUpload:
+      type: object
+      additionalProperties: false
+      required: [id, filename, content_type, size_bytes]
+      properties:
+        id: {type: string}
+        filename: {type: string, description: 清洗后的文件名（无路径、≤200 字符）}
+        content_type: {type: string}
+        size_bytes: {type: integer, format: int64, minimum: 0, maximum: 20971520}
+    ComposeUploadEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ComposeUpload'}, error: {type: "null"}}}
     PreferencesEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/Preferences'}, error: {type: "null"}}}
     AIProvider:
       type: object
