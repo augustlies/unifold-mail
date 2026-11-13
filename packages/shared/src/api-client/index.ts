@@ -52,6 +52,11 @@ import {
   type TranslateTargetLocale, type UpdateAIProfileRequest, type UpdateAISettingsRequest,
   type VerificationCodeList,
 } from './ai';
+import {
+  deleteComposeUpload as dropComposeUpload, suggestContacts as fetchContactSuggestions,
+  uploadComposeAttachment as postComposeUpload, type ComposeUpload, type ContactSuggestion,
+  type UploadProgressCallback,
+} from './compose';
 import type { components } from '../types/openapi';
 import {
   UnifoldApiError, UnifoldTransport,
@@ -106,6 +111,7 @@ export {
 } from './system';
 export { listOAuth2Providers, startOAuth2Authorize, type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2Provider, type OAuth2ProviderList } from './oauth2';
 export * from './ai';
+export * from './compose';
 
 type S = components['schemas'];
 
@@ -151,33 +157,16 @@ export class UnifoldClient extends UnifoldTransport {
     return payload;
   }
 
-  setupTOTP(): Promise<TotpSetupPayload> {
-    return this.request<TotpSetupPayload>('/api/v1/auth/totp/setup', 'POST');
-  }
-
-  enableTOTP(input: TotpEnableRequest): Promise<TotpEnablePayload> {
-    return this.request<TotpEnablePayload>('/api/v1/auth/totp/enable', 'POST', input);
-  }
-
-  disableTOTP(input: TotpDisableRequest): Promise<TotpStatusPayload> {
-    return this.request<TotpStatusPayload>('/api/v1/auth/totp/disable', 'POST', input);
-  }
-
+  setupTOTP(): Promise<TotpSetupPayload> { return this.request<TotpSetupPayload>('/api/v1/auth/totp/setup', 'POST'); }
+  enableTOTP(input: TotpEnableRequest): Promise<TotpEnablePayload> { return this.request<TotpEnablePayload>('/api/v1/auth/totp/enable', 'POST', input); }
+  disableTOTP(input: TotpDisableRequest): Promise<TotpStatusPayload> { return this.request<TotpStatusPayload>('/api/v1/auth/totp/disable', 'POST', input); }
   refresh(): Promise<SessionPayload> { return this.rotateTokens(); }
 
   /** Re-checks the current password, sets the new one and signs out every device. */
-  changePassword(body: ChangePasswordRequest): Promise<ChangePasswordPayload> {
-    return this.request<ChangePasswordPayload>('/api/v1/auth/password', 'POST', body);
-  }
-
-  changeUsername(body: ChangeUsernameRequest): Promise<ChangeUsernamePayload> {
-    return this.request<ChangeUsernamePayload>('/api/v1/auth/username', 'POST', body);
-  }
-
+  changePassword(body: ChangePasswordRequest): Promise<ChangePasswordPayload> { return this.request<ChangePasswordPayload>('/api/v1/auth/password', 'POST', body); }
+  changeUsername(body: ChangeUsernameRequest): Promise<ChangeUsernamePayload> { return this.request<ChangeUsernamePayload>('/api/v1/auth/username', 'POST', body); }
   /** Revokes every login session of this user, the current one included. */
-  revokeAllSessions(): Promise<RevokeSessionsPayload> {
-    return this.request<RevokeSessionsPayload>('/api/v1/auth/sessions/revoke-all', 'POST');
-  }
+  revokeAllSessions(): Promise<RevokeSessionsPayload> { return this.request<RevokeSessionsPayload>('/api/v1/auth/sessions/revoke-all', 'POST'); }
 
   async logout(): Promise<LogoutPayload> {
     try {
@@ -328,6 +317,9 @@ export class UnifoldClient extends UnifoldTransport {
   activateAIProfile(id: string): Promise<AIProfileList> { return postActivateAIProfile(this, id); }
   testAIProfile(id: string): Promise<AIProfileTestResult> { return postTestAIProfile(this, id); }
   listAIModels(input: AIModelListRequest): Promise<AIModelList> { return postListAIModels(this, input); }
+  uploadComposeAttachment(file: File, onProgress?: UploadProgressCallback, signal?: AbortSignal): Promise<ComposeUpload> { return postComposeUpload(this, file, onProgress, signal); }
+  deleteComposeUpload(id: string): Promise<void> { return dropComposeUpload(this, id); }
+  suggestContacts(q: string, limit?: number): Promise<ContactSuggestion[]> { return fetchContactSuggestions(this, q, limit); }
 
   // The transport surface the helpers in mail.ts, m3-actions.ts, agent.ts, system.ts and ai.ts build on.
   get<T>(path: string): Promise<T> { return this.request<T>(path, 'GET'); }
