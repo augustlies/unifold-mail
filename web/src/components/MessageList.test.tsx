@@ -118,4 +118,23 @@ describe('MessageList 标题、复数与切换清除搜索', () => {
       category: 'billing',
     })))
   })
+
+  it('未读行圆点有 role="img"、aria-label「未读」与 title，已读行不渲染圆点', async () => {
+    setLocalePreference('zh-CN')
+    const readMsg = { ...MESSAGE, id: 'msg-2', thread_id: 'thr-2', is_read: true }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient([MESSAGE, readMsg])} accounts={[ACCOUNT]}
+          selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    const dot = await screen.findByTestId('unread-dot')
+    expect(dot.getAttribute('role')).toBe('img')
+    expect(dot.getAttribute('aria-label')).toBe('未读')
+    expect(dot.getAttribute('title')).toBe('未读')
+    expect(screen.getAllByTestId('unread-dot')).toHaveLength(1)
+  })
 })
