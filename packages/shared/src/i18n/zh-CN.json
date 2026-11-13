@@ -137,6 +137,8 @@
       "navLabel": "邮箱导航",
       "aggregateHeading": "聚合视图",
       "accountsHeading": "我的邮箱",
+      "collapseSection": "收起{{name}}",
+      "expandSection": "展开{{name}}",
       "noAccounts": "还没有绑定邮箱",
       "noFolders": "暂无文件夹",
       "foldersLoadFailed": "文件夹加载失败",
