@@ -137,6 +137,8 @@
       "navLabel": "Mailbox navigation",
       "aggregateHeading": "Aggregate views",
       "accountsHeading": "My mailboxes",
+      "collapseSection": "Collapse {{name}}",
+      "expandSection": "Expand {{name}}",
       "noAccounts": "No mailbox connected yet",
       "noFolders": "No folders",
       "foldersLoadFailed": "Could not load folders",

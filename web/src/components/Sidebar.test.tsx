@@ -85,6 +85,7 @@ function renderSidebar(overrides: Partial<UnifoldClient> = {}, onSelect = vi.fn(
 
 afterEach(() => {
   cleanup()
+  window.localStorage.clear()
 })
 
 describe('Sidebar', () => {
@@ -120,5 +121,37 @@ describe('Sidebar', () => {
     renderSidebar()
     await screen.findByText('alice@gmail.com')
     expect(screen.queryByRole('heading', { name: '标签' })).toBeNull()
+  })
+
+  it('点击「聚合视图」与「我的邮箱」收起/展开按钮可独立折叠并持久化到 localStorage', async () => {
+    renderSidebar()
+    expect(screen.getByRole('button', { name: '所有收件箱' })).toBeTruthy()
+    expect(screen.getByText('alice@gmail.com')).toBeTruthy()
+
+    const collapseAggregate = screen.getByRole('button', { name: '收起聚合视图' })
+    expect(collapseAggregate.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(collapseAggregate)
+
+    expect(screen.queryByRole('button', { name: '所有收件箱' })).toBeNull()
+    expect(screen.getByText('alice@gmail.com')).toBeTruthy()
+    const expandAggregate = screen.getByRole('button', { name: '展开聚合视图' })
+    expect(expandAggregate.getAttribute('aria-expanded')).toBe('false')
+    expect(window.localStorage.getItem('unifold.web.sidebar.collapsed')).toBe('{"aggregate":true}')
+
+    // 重新挂载后仍保持收起
+    cleanup()
+    renderSidebar()
+    expect(screen.queryByRole('button', { name: '所有收件箱' })).toBeNull()
+    expect(screen.getByRole('button', { name: '展开聚合视图' }).getAttribute('aria-expanded')).toBe('false')
+
+    // 点击标题文字也能恢复展开
+    fireEvent.click(screen.getByRole('button', { name: '聚合视图' }))
+    expect(screen.getByRole('button', { name: '所有收件箱' })).toBeTruthy()
+
+    // 「我的邮箱」独立折叠
+    fireEvent.click(screen.getByRole('button', { name: '收起我的邮箱' }))
+    expect(screen.queryByText('alice@gmail.com')).toBeNull()
+    expect(screen.getByRole('button', { name: '所有收件箱' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '展开我的邮箱' }).getAttribute('aria-expanded')).toBe('false')
   })
 })
