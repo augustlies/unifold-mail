@@ -33,14 +33,6 @@ export const SMART_CATEGORIES: ReadonlyArray<{ category: SmartCategory; labelKey
   { category: 'billing', labelKey: 'mail.smart.billing', icon: Receipt },
 ]
 
-export type AggregateRole = (typeof AGGREGATE_VIEWS)[number]['role']
-
-/**
- * 应用外壳左侧栏里给邮箱导航预留的挂载点 id：App.tsx 渲染这个空容器，收件箱经 portal 把 Sidebar 放进去，
- * 与设计稿同一列（侧栏 288 · 列表 400 · 阅读区）。
- */
-export const MAIL_SIDEBAR_SLOT_ID = 'unifold-mail-sidebar-slot'
-
 /** 当前选中的视图：聚合视图只带角色，单邮箱视图可再指定具体文件夹。 */
 export interface MailSelection { accountId: string; folderRole: string; folderId: string; category?: SmartCategory }
 
@@ -61,17 +53,6 @@ const STATUS_DOTS: Record<string, string> = {
 const ROLE_ICONS: Record<string, LucideIcon> = {
   inbox: Inbox, starred: Star, sent: Send, drafts: FileText,
   archive: Archive, junk: ShieldAlert, trash: Trash2, codes: KeyRound,
-}
-
-const FOLDER_ROLE_KEYS: Record<string, string> = {
-  inbox: 'mail.list.roleInbox', sent: 'mail.list.roleSent', drafts: 'mail.list.roleDrafts',
-  trash: 'mail.list.roleTrash', junk: 'mail.list.roleJunk', archive: 'mail.list.roleArchive',
-  all: 'mail.list.roleAll', important: 'mail.list.roleImportant', starred: 'mail.list.roleStarred',
-}
-
-function folderLabel(folder: Folder): string {
-  const key = FOLDER_ROLE_KEYS[folder.role]
-  return key ? t(key) : (folder.display_name || folder.remote_name)
 }
 
 /** 侧栏导航行 32px；选中为 `--selected` 底 + 左侧 2px 墨蓝竖条（上下各留 4px），悬停 `--muted` 底。 */
@@ -117,26 +98,6 @@ function SectionHeading({ title, listId, collapsed, onToggle }: {
         {collapsed ? <ChevronRight aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} /> : <ChevronDown aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
       </Button>
     </h2>
-  )
-}
-
-export interface FolderRowProps {
-  folder: Folder
-  active: boolean
-  onSelect: () => void
-  className?: string
-  trailing?: ReactNode
-}
-
-/** 单个文件夹行（图标、名称与未读徽章），手机文件夹页复用。 */
-export function FolderRow({ folder, active, onSelect, className, trailing }: FolderRowProps) {
-  return (
-    <button type="button" className={cn(rowClass(active), className)} aria-pressed={active} onClick={onSelect}>
-      <RoleIcon role={folder.role} />
-      <span className="min-w-0 flex-1 truncate">{folderLabel(folder)}</span>
-      <UnreadBadge count={folder.unread_count} />
-      {trailing}
-    </button>
   )
 }
 
