@@ -29,14 +29,19 @@ const FOLDER_ROLE_KEYS: Record<string, string> = {
   starred: 'mail.list.roleStarred',
 }
 
+/** 返回单个文件夹的本地化基础显示名（已知角色走词典，自定义走 display_name || remote_name）。 */
+export function folderLabel(folder: Folder): string {
+  const key = FOLDER_ROLE_KEYS[folder.role]
+  return folder.role !== 'custom' && key ? t(key) : (folder.display_name || folder.remote_name)
+}
+
 /** 计算同一账户内各文件夹的显示名，保证返回 Map 的值两两不同。 */
 export function folderDisplayNames(folders: Folder[]): Map<string, string> {
   const names = new Map<string, string>()
   const counts = new Map<string, number>()
 
   for (const folder of folders) {
-    const key = FOLDER_ROLE_KEYS[folder.role]
-    const base = folder.role !== 'custom' && key ? t(key) : (folder.display_name || folder.remote_name)
+    const base = folderLabel(folder)
     names.set(folder.id, base)
     counts.set(base, (counts.get(base) ?? 0) + 1)
   }
