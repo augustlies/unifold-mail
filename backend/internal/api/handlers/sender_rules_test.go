@@ -178,6 +178,10 @@ func TestSenderRulesEndpoints(t *testing.T) {
 	if updatedJunkMsg.FolderID != inboxID {
 		t.Fatalf("unexpected junk->important msg: folder=%s", updatedJunkMsg.FolderID)
 	}
+	impList, err := f.repo.ListMessages(ctx, f.userID, repository.MessageFilter{Category: "important"})
+	if err != nil || len(impList.Messages) != 1 || impList.Messages[0].ID != mJunk.ID {
+		t.Fatalf("expected mJunk in important category, got err=%v messages=%+v", err, impList.Messages)
+	}
 
 	// 3. No junk folder -> 409 NO_JUNK_FOLDER, rule not written
 	acc2, err := f.repo.CreateAccount(ctx, f.userID, repository.NewAccount{
@@ -207,10 +211,34 @@ func TestSenderRulesEndpoints(t *testing.T) {
 	}
 
 	// 4. Other user's message -> 404
-	rec = f.doAuthReq(t, mux, http.MethodPost, "/api/v1/messages/nonexistent-or-other/recategorize",
+	bob, err := f.repo.CreateUser(ctx, "bob", "argon2-hash", repository.RoleMember)
+	if err != nil {
+		t.Fatalf("CreateUser bob: %v", err)
+	}
+	bobAcc, err := f.repo.CreateAccount(ctx, bob.ID, repository.NewAccount{
+		EmailAddress: "bob@example.com",
+		IMAPHost:     "imap.example.com", IMAPPort: 993, IMAPSecurity: "tls",
+		SMTPHost: "smtp.example.com", SMTPPort: 465, SMTPSecurity: "tls",
+		EncryptedCredential: "enc", EncryptedDEK: "dek",
+	})
+	if err != nil {
+		t.Fatalf("CreateAccount bob: %v", err)
+	}
+	_, _ = f.repo.UpsertFolders(ctx, bob.ID, bobAcc.ID, []repository.NewFolder{
+		{RemoteName: "INBOX", DisplayName: "INBOX", Role: "inbox", SyncEnabled: true},
+	})
+	bobFolders, _ := f.repo.ListFoldersByAccount(ctx, bob.ID, bobAcc.ID)
+	mBob, err := f.repo.InsertMessage(ctx, bob.ID, repository.MessageHeader{
+		AccountID: bobAcc.ID, FolderID: bobFolders[0].ID, RemoteUID: 1, ThreadID: "thr-bob",
+		Subject: "Bob Subject", FromAddress: "bob-sender@example.com", ReceivedAt: 1004,
+	})
+	if err != nil {
+		t.Fatalf("InsertMessage bob: %v", err)
+	}
+	rec = f.doAuthReq(t, mux, http.MethodPost, "/api/v1/messages/"+mBob.ID+"/recategorize",
 		`{"target":"promo","remember":false}`, true)
 	if rec.Code != http.StatusNotFound {
-		t.Fatalf("other message: status=%d, want 404", rec.Code)
+		t.Fatalf("other user's message: status=%d, want 404", rec.Code)
 	}
 
 	// 5. Sent folder -> 400
@@ -264,7 +292,7 @@ func TestSenderRulesEndpoints(t *testing.T) {
 	// 9. Audit detail must not contain sender address or subject
 	logs, _ := f.repo.ListAuditLogs(ctx, f.userID, 20, 0)
 	for _, l := range logs {
-		if strings.Contains(l.DetailJSON, "spammer@example.com") || strings.Contains(l.DetailJSON, "Secret Subject") {
+		if strings.Contains(strings.ToLower(l.DetailJSON), "spammer@example.com") || strings.Contains(l.DetailJSON, "Secret Subject") {
 			t.Fatalf("audit log leaked address/subject: %s", l.DetailJSON)
 		}
 	}
