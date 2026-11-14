@@ -2,10 +2,20 @@
 import type { AIProfile, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AIProfileList } from './AIProfileList'
 
-afterEach(cleanup)
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+  },
+}))
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
@@ -86,12 +96,12 @@ describe('AIProfileList', () => {
         updated_at: 1,
       },
       {
-        id: 'p-jev',
-        name: 'Jev',
-        provider: 'jev',
-        preset: 'jev',
-        base_url: 'https://api.typesafe.dev',
-        model: 'jev-latest',
+        id: 'p-classify-only',
+        name: 'Classify Only',
+        provider: 'openai',
+        preset: 'classify-only-preset',
+        base_url: 'https://api.example.com/v1',
+        model: 'classify-1',
         key_hint: '…2222',
         last_test: null,
         created_at: 1,
@@ -112,7 +122,7 @@ describe('AIProfileList', () => {
         generated_at: '2026-01-01',
         providers: [
           { id: 'openai', name: 'OpenAI', protocol: 'openai', base_url: '', doc: '', key_optional: false, model_optional: false, classify_only: false, models: [] },
-          { id: 'jev', name: 'TypeSafe Jev', protocol: 'jev', base_url: '', doc: '', key_optional: false, model_optional: true, classify_only: true, models: [] },
+          { id: 'classify-only-preset', name: 'Classify Only', protocol: 'openai', base_url: '', doc: '', key_optional: false, model_optional: true, classify_only: true, models: [] },
         ],
       }),
       copyAIProfile,
@@ -127,6 +137,8 @@ describe('AIProfileList', () => {
     await waitFor(() => {
       expect(copyAIProfile).toHaveBeenCalledWith('p-openai', { group: 'translate', activate: false })
     })
-    expect(await screen.findByText(/已复制到翻译/)).toBeTruthy()
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('已复制到翻译'))
+    })
   })
 })
