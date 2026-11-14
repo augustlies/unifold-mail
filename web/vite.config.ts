@@ -132,6 +132,12 @@ const CSS_CODE = `@tailwind base;
   :root.light.theme-cream {${CREAM_VARS}
   }
 
+  @media (max-width: 1023.98px) {
+    .font-serif {
+      font-family: theme('fontFamily.sans');
+    }
+  }
+
   * {
     @apply border-border;
     scrollbar-width: thin;
