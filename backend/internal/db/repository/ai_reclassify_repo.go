@@ -44,7 +44,8 @@ func (r *Repository) CountReclassifyCandidates(ctx context.Context, userID strin
 		FROM messages m
 		JOIN folders f ON f.id = m.folder_id AND f.user_id = m.user_id
 		WHERE m.user_id = ? AND m.received_at >= ?
-		  AND f.role NOT IN ('sent', 'drafts', 'trash', 'junk')`,
+		  AND f.role NOT IN ('sent', 'drafts', 'trash', 'junk')
+		  AND LOWER(TRIM(m.from_address)) NOT IN (SELECT from_address FROM sender_rules WHERE user_id = m.user_id)`,
 		userID, sinceMs,
 	).Scan(&count)
 	if err != nil {
@@ -128,6 +129,7 @@ func (r *Repository) ListReclassifyCandidates(ctx context.Context, userID string
 		JOIN folders f ON f.id = m.folder_id AND f.user_id = m.user_id
 		WHERE m.user_id = ? AND m.received_at >= ?
 		  AND f.role NOT IN ('sent', 'drafts', 'trash', 'junk')
+		  AND LOWER(TRIM(m.from_address)) NOT IN (SELECT from_address FROM sender_rules WHERE user_id = m.user_id)
 		  AND (m.received_at < ? OR (m.received_at = ? AND m.id < ?))
 		ORDER BY m.received_at DESC, m.id DESC
 		LIMIT ?`,

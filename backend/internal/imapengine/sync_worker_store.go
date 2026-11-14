@@ -42,7 +42,11 @@ func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *re
 	if err != nil {
 		return err
 	}
-	return w.repo.ReplaceMessageAttachments(ctx, userID, stored.ID, attachmentRecords(attachments))
+	if err := w.repo.ReplaceMessageAttachments(ctx, userID, stored.ID, attachmentRecords(attachments)); err != nil {
+		return err
+	}
+	w.applySenderRule(ctx, userID, folder, stored)
+	return nil
 }
 
 // attachSnippets fills the plain-text preview of every fetched message. The
