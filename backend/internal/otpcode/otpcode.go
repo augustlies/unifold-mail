@@ -47,15 +47,13 @@ func ExtractWithHint(subject, text string, aiOTP bool) (string, bool) {
 	}
 
 	for _, sp := range findAllKeywords(combined, kws) {
-		winEnd := advanceRunes(combined, sp.end, afterRunes)
-		if code, ok := findCandidateInRange(combined, sp.end, winEnd, true); ok {
-			return code, true
-		}
+		winStart := sp.start
 		if beforeRunes > 0 {
-			winStart := rewindRunes(combined, sp.start, beforeRunes)
-			if code, ok := findCandidateInRange(combined, winStart, sp.start, true); ok {
-				return code, true
-			}
+			winStart = rewindRunes(combined, sp.start, beforeRunes)
+		}
+		winEnd := advanceRunes(combined, sp.end, afterRunes)
+		if code, ok := findCandidateInRange(combined, winStart, winEnd, true); ok {
+			return code, true
 		}
 	}
 
