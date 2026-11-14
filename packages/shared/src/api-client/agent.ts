@@ -3,7 +3,7 @@
 // Like m3-actions.ts, this module only shapes payloads and builds paths; auth,
 // CSRF, refresh and error decoding stay in core.ts's UnifoldTransport.request.
 import type { components } from '../types/openapi';
-import { UnifoldApiError } from './core';
+import { definedFields, UnifoldApiError } from './core';
 import type { M3Transport } from './m3-actions';
 
 type S = components['schemas'];
@@ -30,15 +30,6 @@ const BASE = '/api/v1/agent-tokens';
 
 function tokenPath(id: string): string {
   return `${BASE}/${encodeURIComponent(id)}`;
-}
-
-/** Copies only the fields the caller set, so omitted ones keep server defaults. */
-function definedFields<T extends object>(input: T): T {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(input)) {
-    if (value !== undefined) out[key] = value;
-  }
-  return out as T;
 }
 
 /** Every token of the caller, newest first; never contains plaintext or hashes. */

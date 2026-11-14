@@ -1,6 +1,7 @@
 // M6 surface: AI provider registry, two-group (classify/translate) AI settings,
 // connection test, on-demand message translation, and recent verification codes.
 import type { components } from '../types/openapi';
+import { definedFields } from './core';
 
 type S = components['schemas'];
 
@@ -53,14 +54,6 @@ const AI_RECLASSIFY_PATH = '/api/v1/ai/reclassify';
 const AI_PROFILES_PATH = '/api/v1/ai/profiles';
 const AI_MODELS_PATH = '/api/v1/ai/models';
 const VERIFICATION_CODES_PATH = '/api/v1/verification-codes';
-
-function definedFields<T extends object>(input: T): T {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(input)) {
-    if (value !== undefined) out[key] = value;
-  }
-  return out as T;
-}
 
 /** Lists registered AI providers (`GET /api/v1/ai/providers`). */
 export function listAIProviders(core: AITransport): Promise<AIProviderList> {
