@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
 
 // ThreadSubjectWindow is how far back the subject fallback looks. Two messages
@@ -38,6 +40,24 @@ type ThreadCandidate struct {
 	ReferencesHeader string
 	Subject          string
 	ReceivedAt       int64
+}
+
+// ThreadCandidatesFromRepo converts repository thread candidates into the
+// imapengine representation.
+func ThreadCandidatesFromRepo(rows []repository.ThreadCandidate) []ThreadCandidate {
+	out := make([]ThreadCandidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ThreadCandidate{
+			MessageID:        r.MessageID,
+			XGMThrid:         r.XGMThrid,
+			ThreadID:         r.ThreadID,
+			InReplyTo:        r.InReplyTo,
+			ReferencesHeader: r.ReferencesHeader,
+			Subject:          r.Subject,
+			ReceivedAt:       r.ReceivedAt,
+		})
+	}
+	return out
 }
 
 // ThreadRepository is the slice of the repository the threading algorithm
