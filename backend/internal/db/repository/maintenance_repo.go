@@ -56,6 +56,62 @@ func (r *Repository) DeleteOrphanMessageBodies(ctx context.Context, userID strin
 		   AND message_id NOT IN (SELECT id FROM messages WHERE user_id = ?)`, userID, userID)
 }
 
+// defaultSnippetRepairLimit caps one RepairEmptySnippets pass.
+const defaultSnippetRepairLimit = 200
+
+// RepairEmptySnippets rebuilds the list preview of the user's messages whose
+// snippet is empty although the body is stored (body_fetched = 1), newest
+// first, at most limit rows (200 when limit <= 0). The preview is cut from the
+// stored body exactly as SaveMessageBody does; a result that is empty or
+// LooksLikeCode leaves the row untouched. It returns how many rows changed.
+func (r *Repository) RepairEmptySnippets(ctx context.Context, userID string, limit int) (int64, error) {
+	if strings.TrimSpace(userID) == "" {
+		return 0, fmt.Errorf("%w: user id is required", ErrInvalidArgument)
+	}
+	if limit <= 0 {
+		limit = defaultSnippetRepairLimit
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT id FROM messages
+		WHERE user_id = ? AND snippet = '' AND body_fetched = 1
+		ORDER BY received_at DESC LIMIT ?`, userID, limit)
+	if err != nil {
+		return 0, fmt.Errorf("repository: list empty snippets: %w", err)
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return 0, fmt.Errorf("repository: scan empty snippet: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("repository: list empty snippets: %w", err)
+	}
+	var repaired int64
+	for _, id := range ids {
+		plain, html, found, err := r.GetMessageBody(ctx, userID, id)
+		if err != nil {
+			return repaired, err
+		}
+		snippet := bodySnippet(plainOrDerived(plain, html))
+		if !found || snippet == "" || LooksLikeCode(snippet) {
+			continue
+		}
+		res, err := r.db.ExecContext(ctx, `UPDATE messages SET snippet = ?
+			WHERE user_id = ? AND id = ? AND snippet = ''`, snippet, userID, id)
+		if err != nil {
+			return repaired, fmt.Errorf("repository: repair snippet: %w", err)
+		}
+		if n, err := res.RowsAffected(); err == nil {
+			repaired += n
+		}
+	}
+	return repaired, nil
+}
+
 // maintenanceDelete validates userID, runs one scoped DELETE and reports the
 // affected row count.
 func (r *Repository) maintenanceDelete(ctx context.Context, userID, what, query string, args ...any) (int64, error) {

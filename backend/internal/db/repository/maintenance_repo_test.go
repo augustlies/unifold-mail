@@ -240,3 +240,58 @@ func TestMaintenanceRejectsEmptyUserID(t *testing.T) {
 		wantErr(t, err, ErrInvalidArgument)
 	}
 }
+
+// blankSnippet clears a message's preview the way migration 011 does.
+func blankSnippet(t *testing.T, repo *Repository, userID, messageID string) {
+	t.Helper()
+	if _, err := repo.db.ExecContext(context.Background(),
+		`UPDATE messages SET snippet = '' WHERE user_id = ? AND id = ?`, userID, messageID); err != nil {
+		t.Fatalf("blank snippet: %v", err)
+	}
+}
+
+func snippetOf(t *testing.T, repo *Repository, userID, messageID string) string {
+	t.Helper()
+	msg, err := repo.GetMessage(context.Background(), userID, messageID)
+	if err != nil {
+		t.Fatalf("GetMessage: %v", err)
+	}
+	return msg.Snippet
+}
+
+func TestMaintenanceRepairEmptySnippets(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	alice := mustUser(t, repo, "alice")
+	bob := mustUser(t, repo, "bob")
+	good := mustMessageWithBody(t, repo, alice.ID, "alice@163.com")
+	codeMsg := mustMessageWithBody(t, repo, alice.ID, "alice2@163.com")
+	const css = "body{margin:0;} table{border:0;} td{font-size:14px;}"
+	if err := repo.SaveMessageBody(ctx, alice.ID, codeMsg, css, ""); err != nil {
+		t.Fatalf("SaveMessageBody: %v", err)
+	}
+	bobMsg := mustMessageWithBody(t, repo, bob.ID, "bob@163.com")
+	for _, id := range []string{good, codeMsg} {
+		blankSnippet(t, repo, alice.ID, id)
+	}
+	blankSnippet(t, repo, bob.ID, bobMsg)
+
+	n, err := repo.RepairEmptySnippets(ctx, alice.ID, 0)
+	if err != nil || n != 1 {
+		t.Fatalf("RepairEmptySnippets = %d, %v; want 1", n, err)
+	}
+	if got := snippetOf(t, repo, alice.ID, good); got != "正文" {
+		t.Fatalf("repaired snippet = %q, want 正文", got)
+	}
+	if got := snippetOf(t, repo, alice.ID, codeMsg); got != "" {
+		t.Fatalf("code-like body gave snippet %q, want empty", got)
+	}
+	if got := snippetOf(t, repo, bob.ID, bobMsg); got != "" {
+		t.Fatalf("other user's snippet changed to %q", got)
+	}
+	if n, err := repo.RepairEmptySnippets(ctx, alice.ID, 200); err != nil || n != 0 {
+		t.Fatalf("second RepairEmptySnippets = %d, %v; want 0", n, err)
+	}
+	_, err = repo.RepairEmptySnippets(ctx, " ", 10)
+	wantErr(t, err, ErrInvalidArgument)
+}
