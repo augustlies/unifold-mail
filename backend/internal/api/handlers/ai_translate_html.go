@@ -40,61 +40,49 @@ func translateBody(
 ) (outSubject, outHTML, outText string, calls int, err error) {
 	if strings.TrimSpace(rawHTML) != "" {
 		doc, segs := sanitizer.ExtractSegments(rawHTML, translateMaxSegments, translateMaxRunes)
-		batches := capBatches(aiprovider.SegmentBatch(segs, translateBatchMaxCount, translateBatchMaxRunes))
-		if len(batches) == 0 {
-			if strings.TrimSpace(subject) != "" {
-				outSubject, _, err = tr.TranslateSegments(ctx, subject, []string{}, locale)
-				if err != nil {
-					return "", "", "", calls, err
-				}
-				calls++
-			} else {
-				outSubject = subject
-			}
-			return outSubject, doc.Render(), "", calls, nil
-		}
-
-		for bi, batch := range batches {
-			batchSegs := make([]string, len(batch))
-			for j, idx := range batch {
-				batchSegs[j] = segs[idx]
-			}
-			batchSubj := ""
-			if bi == 0 {
-				batchSubj = subject
-			}
-			translatedSubj, translatedSegs, err := tr.TranslateSegments(ctx, batchSubj, batchSegs, locale)
-			if err != nil {
-				return "", "", "", calls, err
-			}
-			calls++
-			if bi == 0 {
-				outSubject = translatedSubj
-			}
-			for j, idx := range batch {
-				doc.Replace(idx, translatedSegs[j])
-			}
+		outSubject, calls, err = translateSegmentBatches(ctx, tr, subject, segs, locale, func(idx int, translated string) {
+			doc.Replace(idx, translated)
+		})
+		if err != nil {
+			return "", "", "", calls, err
 		}
 		return outSubject, doc.Render(), "", calls, nil
 	}
 
 	segs := sanitizer.PlainSegments(rawPlain, translateMaxSegments, translateMaxRunes)
+	translatedAll := make([]string, len(segs))
+	copy(translatedAll, segs)
+	outSubject, calls, err = translateSegmentBatches(ctx, tr, subject, segs, locale, func(idx int, translated string) {
+		translatedAll[idx] = translated
+	})
+	if err != nil {
+		return "", "", "", calls, err
+	}
+	return outSubject, "", sanitizer.JoinPlainSegments(rawPlain, translatedAll), calls, nil
+}
+
+func translateSegmentBatches(
+	ctx context.Context,
+	tr aiprovider.SegmentTranslator,
+	subject string,
+	segs []string,
+	locale string,
+	apply func(idx int, translated string),
+) (outSubject string, calls int, err error) {
 	batches := capBatches(aiprovider.SegmentBatch(segs, translateBatchMaxCount, translateBatchMaxRunes))
 	if len(batches) == 0 {
 		if strings.TrimSpace(subject) != "" {
 			outSubject, _, err = tr.TranslateSegments(ctx, subject, []string{}, locale)
 			if err != nil {
-				return "", "", "", calls, err
+				return "", calls, err
 			}
 			calls++
 		} else {
 			outSubject = subject
 		}
-		return outSubject, "", rawPlain, calls, nil
+		return outSubject, calls, nil
 	}
 
-	translatedAll := make([]string, len(segs))
-	copy(translatedAll, segs)
 	for bi, batch := range batches {
 		batchSegs := make([]string, len(batch))
 		for j, idx := range batch {
@@ -106,17 +94,17 @@ func translateBody(
 		}
 		translatedSubj, translatedSegs, err := tr.TranslateSegments(ctx, batchSubj, batchSegs, locale)
 		if err != nil {
-			return "", "", "", calls, err
+			return "", calls, err
 		}
 		calls++
 		if bi == 0 {
 			outSubject = translatedSubj
 		}
 		for j, idx := range batch {
-			translatedAll[idx] = translatedSegs[j]
+			apply(idx, translatedSegs[j])
 		}
 	}
-	return outSubject, "", sanitizer.JoinPlainSegments(rawPlain, translatedAll), calls, nil
+	return outSubject, calls, nil
 }
 
 func capBatches(batches [][]int) [][]int {
