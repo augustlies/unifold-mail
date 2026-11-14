@@ -179,7 +179,7 @@
 - 测试用 ResizeObserver 替身（jsdom 缺它，shadcn `Checkbox` 的隐藏表单输入要用；只被 *.test.tsx 引入，不进生产构建）→ web/src/testing/resizeObserverStub.ts
 - 界面语言下拉框（主导航右侧与登录页底部；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；`authenticated !== false` 且传 `client` 时挂载后与服务端同步，未登录或 `authenticated={false}` 时只切本地语言不调接口）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
 - 浅色外观主题切换（安全设置页最上方：纯白 `:root` / 米色 `.theme-cream`，存 `unifold.web.theme`、HTML 内联脚本启动即套用）→ web/src/components/ThemePicker.tsx : `ThemePicker`、`readLightTheme`、`applyLightTheme`、`THEME_STORAGE_KEY`、`LightTheme`
-- AI 配置面板（分类/翻译两组、测试连接/保存/删除确认、每日上限）→ web/src/components/AISettingsPanel.tsx : `AISettingsPanel`、`AISettingsPanelProps`、`AI_SETTINGS_QUERY_KEY`
+- AI 配置面板（分类/翻译两组、测试连接/保存/删除确认、今天已用（只统计））→ web/src/components/AISettingsPanel.tsx : `AISettingsPanel`、`AISettingsPanelProps`、`AI_SETTINGS_QUERY_KEY`
 - 设置页「给已有邮件重新分类」面板 → web/src/components/AIReclassifyPanel.tsx : `AIReclassifyPanel`、`AIReclassifyPanelProps`
 - 设置页 AI「已保存的配置」列表（含「同时用于翻译/分类」复制按钮）→ web/src/components/AIProfileList.tsx : `AIProfileList`、`AIProfileListProps`、`aiProfilesQueryKey`
 
