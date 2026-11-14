@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { AICatalog, AIProfile, UnifoldClient } from '@unifold/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setLocalePreference } from '../appI18n'
 import { AIProfileDialog } from './AIProfileDialog'
 
 afterEach(cleanup)
@@ -89,11 +90,15 @@ function makeClient(overrides: Partial<UnifoldClient> = {}): UnifoldClient {
   } as unknown as UnifoldClient
 }
 
-function renderDialog(client: UnifoldClient, group: 'classify' | 'translate' = 'classify') {
+function renderDialog(
+  client: UnifoldClient,
+  group: 'classify' | 'translate' = 'classify',
+  profile?: AIProfile | null,
+) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <AIProfileDialog open onOpenChange={vi.fn()} client={client} group={group} />
+      <AIProfileDialog open onOpenChange={vi.fn()} client={client} group={group} profile={profile} />
     </QueryClientProvider>,
   )
 }
@@ -170,5 +175,87 @@ describe('AIProfileDialog', () => {
 
     expect(screen.queryByLabelText('模型')).toBeNull()
     expect(screen.getByLabelText('API key（可选）')).toBeTruthy()
+  })
+
+  it('omits api_key on edit when left blank', async () => {
+    const client = makeClient({ updateAIProfile: vi.fn().mockResolvedValue({}) })
+    const existing: AIProfile = {
+      id: 'p-1',
+      name: 'My OpenAI',
+      provider: 'openai',
+      preset: 'acme-chat',
+      base_url: 'https://api.acme.example/v1',
+      model: 'gpt-4o-mini',
+      key_hint: '…9999',
+      last_test: null,
+      created_at: 1,
+      updated_at: 1,
+    }
+
+    renderDialog(client, 'classify', existing)
+
+    fireEvent.change(screen.getByLabelText('名称'), { target: { value: 'Updated' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => {
+      expect(client.updateAIProfile).toHaveBeenCalledWith(
+        'p-1',
+        expect.not.objectContaining({ api_key: expect.anything() }),
+      )
+    })
+  })
+
+  it('uses testAIProfile when editing even if a new api_key is entered', async () => {
+    const client = makeClient({
+      testAIProfile: vi.fn().mockResolvedValue({ ok: true, latency_ms: 42, message: 'ok' }),
+    })
+    const existing: AIProfile = {
+      id: 'p-1',
+      name: 'My OpenAI',
+      provider: 'openai',
+      preset: 'acme-chat',
+      base_url: 'https://api.acme.example/v1',
+      model: 'gpt-4o-mini',
+      key_hint: '…9999',
+      last_test: null,
+      created_at: 1,
+      updated_at: 1,
+    }
+
+    renderDialog(client, 'classify', existing)
+
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sk-new-key' } })
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
+
+    await waitFor(() => {
+      expect(client.testAIProfile).toHaveBeenCalledWith('p-1')
+      expect(client.testAISettings).not.toHaveBeenCalled()
+    })
+  })
+
+  it('shows failure message instead of success when temporary test returns ok=false', async () => {
+    const client = makeClient({
+      testAISettings: vi.fn().mockResolvedValue({ ok: false, latency_ms: 50, message: '密钥无效' }),
+    })
+
+    renderDialog(client)
+
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'sk-bad' } })
+    fireEvent.click(screen.getByRole('button', { name: '测试连接' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('密钥无效')).toBeTruthy()
+      expect(screen.queryByText(/连接成功/)).toBeNull()
+    })
+  })
+
+  it('renders English title when locale is en-US', () => {
+    setLocalePreference('en-US')
+    try {
+      renderDialog(makeClient())
+      expect(screen.getByRole('heading', { name: 'Add configuration' })).toBeTruthy()
+    } finally {
+      setLocalePreference('zh-CN')
+    }
   })
 })
