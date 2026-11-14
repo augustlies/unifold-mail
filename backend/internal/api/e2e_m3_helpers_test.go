@@ -101,22 +101,6 @@ func m3WaitFor(t *testing.T, what string, timeout time.Duration, cond func() boo
 	}
 }
 
-// m3WaitFolder waits until the account's folder list contains name.
-func (e *m2Env) m3WaitFolder(t *testing.T, accountID, name string) {
-	t.Helper()
-	m3WaitFor(t, "folder "+name, 10*time.Second, func() bool {
-		list := e.data(e.call(http.MethodGet,
-			"/api/v1/accounts/"+accountID+"/folders", nil, nil), http.StatusOK)
-		items, _ := list["folders"].([]any)
-		for _, item := range items {
-			if folder, ok := item.(map[string]any); ok && folder["name"] == name {
-				return true
-			}
-		}
-		return false
-	})
-}
-
 // m3WaitMessageCount waits until the unified inbox holds n messages.
 func (e *m2Env) m3WaitMessageCount(t *testing.T, n int) {
 	t.Helper()

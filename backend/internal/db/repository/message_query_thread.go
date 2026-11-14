@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-const threadKeySQL = `COALESCE(NULLIF(thread_id, ''), id)`
-
 var threadQueryColumns = strings.Replace(
 	messageQueryColumns,
 	"m.is_read, m.is_starred",
