@@ -108,9 +108,9 @@ func TestReviewMultiPartPlainBodyBackfillKeepsEveryPart(t *testing.T) {
 	uid := addTwoTextPartsLetter(t, f.server, multiPlainID, "项目周报", "PLAIN", multiPlainMain, multiPlainFooter)
 	withTwoTextPartsStructure(t, f, uid, func(client *imapclient.Client, uid imap.UID) {
 		bs := twoTextPartsStructure("PLAIN")
-		plain, html, err := f.worker.fetchTextParts(client, uid, bs)
+		plain, html, err := fetchMessageText(client, uid, bs, BackfillBodyLimit)
 		if err != nil {
-			t.Fatalf("fetchTextParts: %v", err)
+			t.Fatalf("fetchMessageText: %v", err)
 		}
 		if html != "" {
 			t.Fatalf("a text/plain letter must not report an HTML body, got %q", html)
@@ -126,7 +126,7 @@ func TestReviewMultiPartPlainBodyOnDemandKeepsEveryPart(t *testing.T) {
 	uid := addTwoTextPartsLetter(t, f.server, multiPlainID, "项目周报", "PLAIN", multiPlainMain, multiPlainFooter)
 	withTwoTextPartsStructure(t, f, uid, func(client *imapclient.Client, uid imap.UID) {
 		bs := twoTextPartsStructure("PLAIN")
-		plain, html, err := fetchMessageText(client, uid, bs)
+		plain, html, err := fetchMessageText(client, uid, bs, OnDemandBodyLimit)
 		if err != nil {
 			t.Fatalf("fetchMessageText: %v", err)
 		}
@@ -144,14 +144,14 @@ func TestReviewMultiPartHTMLBodyKeepsEveryPart(t *testing.T) {
 	uid := addTwoTextPartsLetter(t, f.server, multiHTMLID, "订单发货", "HTML", multiHTMLMain, multiHTMLFooter)
 	withTwoTextPartsStructure(t, f, uid, func(client *imapclient.Client, uid imap.UID) {
 		bs := twoTextPartsStructure("HTML")
-		_, html, err := f.worker.fetchTextParts(client, uid, bs)
+		_, html, err := fetchMessageText(client, uid, bs, BackfillBodyLimit)
 		if err != nil {
-			t.Fatalf("fetchTextParts: %v", err)
+			t.Fatalf("fetchMessageText: %v", err)
 		}
 		assertBothParts(t, "backfilled HTML body", html, multiHTMLMain, multiHTMLFooter)
 
 		// The on-demand path must agree with the backfill on the same message.
-		plain, onDemandHTML, err := fetchMessageText(client, uid, bs)
+		plain, onDemandHTML, err := fetchMessageText(client, uid, bs, OnDemandBodyLimit)
 		if err != nil {
 			t.Fatalf("fetchMessageText: %v", err)
 		}

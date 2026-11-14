@@ -168,7 +168,7 @@ func (s *BodyService) fetchAndStore(ctx context.Context, userID string, msg *rep
 		if len(buffers) == 0 || buffers[0] == nil {
 			return fmt.Errorf("imapengine: message %d is gone", msg.RemoteUID)
 		}
-		plain, html, err = fetchMessageText(client, uid, buffers[0].BodyStructure)
+		plain, html, err = fetchMessageText(client, uid, buffers[0].BodyStructure, OnDemandBodyLimit)
 		return err
 	})
 	if err != nil {
@@ -181,8 +181,8 @@ func (s *BodyService) fetchAndStore(ctx context.Context, userID string, msg *rep
 }
 
 // fetchMessageText fetches the plain-text and HTML parts of one message and
-// transcodes them to UTF-8, capped at OnDemandBodyLimit.
-func fetchMessageText(client *imapclient.Client, uid imap.UID, bs imap.BodyStructure) (plain, html string, err error) {
+// transcodes them to UTF-8, capped at limit.
+func fetchMessageText(client *imapclient.Client, uid imap.UID, bs imap.BodyStructure, limit int64) (plain, html string, err error) {
 	parts := ParseBodyParts(bs)
 	if len(parts) == 0 {
 		return "", "", nil
@@ -191,7 +191,7 @@ func fetchMessageText(client *imapclient.Client, uid imap.UID, bs imap.BodyStruc
 	for _, part := range parts {
 		sections = append(sections, &imap.FetchItemBodySection{
 			Part:    partPath(part.PartID),
-			Partial: &imap.SectionPartial{Offset: 0, Size: OnDemandBodyLimit},
+			Partial: &imap.SectionPartial{Offset: 0, Size: limit},
 			Peek:    true,
 		})
 	}
@@ -215,7 +215,7 @@ func fetchMessageText(client *imapclient.Client, uid imap.UID, bs imap.BodyStruc
 		if !ok {
 			continue
 		}
-		text := string(decodeBodySection(part, section.Bytes, OnDemandBodyLimit))
+		text := string(decodeBodySection(part, section.Bytes, limit))
 		if part.ContentType == "text/html" {
 			html = appendBodyPart(html, text)
 			continue

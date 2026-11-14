@@ -19,51 +19,6 @@ const (
 	BackfillBodyLimit = 2 << 20
 )
 
-// fetchTextParts fetches the plain-text and HTML parts of one message and
-// transcodes them to UTF-8, capped at BackfillBodyLimit.
-func (w *SyncWorker) fetchTextParts(client *imapclient.Client, uid imap.UID, bs imap.BodyStructure) (plain, html string, err error) {
-	parts := ParseBodyParts(bs)
-	if len(parts) == 0 {
-		return "", "", nil
-	}
-	sections := make([]*imap.FetchItemBodySection, 0, len(parts))
-	for _, part := range parts {
-		sections = append(sections, &imap.FetchItemBodySection{
-			Part:    partPath(part.PartID),
-			Partial: &imap.SectionPartial{Offset: 0, Size: BackfillBodyLimit},
-			Peek:    true,
-		})
-	}
-	buffers, err := client.Fetch(imap.UIDSetNum(uid),
-		&imap.FetchOptions{UID: true, BodySection: sections}).Collect()
-	if err != nil {
-		return "", "", fmt.Errorf("imapengine: fetch body: %w", err)
-	}
-	if len(buffers) == 0 || buffers[0] == nil {
-		return "", "", fmt.Errorf("imapengine: message %d is gone", uid)
-	}
-	byPart := make(map[string]BodyPart, len(parts))
-	for _, part := range parts {
-		byPart[part.PartID] = part
-	}
-	for _, section := range buffers[0].BodySection {
-		if section.Section == nil {
-			continue
-		}
-		part, ok := byPart[joinPartPath(section.Section.Part)]
-		if !ok {
-			continue
-		}
-		text := string(decodeBodySection(part, section.Bytes, BackfillBodyLimit))
-		if part.ContentType == "text/html" {
-			html = appendBodyPart(html, text)
-			continue
-		}
-		plain = appendBodyPart(plain, text)
-	}
-	return derivePlainText(plain, html), html, nil
-}
-
 // sleepContext waits for d and reports false when ctx was cancelled first.
 func sleepContext(ctx context.Context, d time.Duration) bool {
 	if d <= 0 {
@@ -145,7 +100,7 @@ func (w *SyncWorker) backfillOne(ctx context.Context, userID string, folder *rep
 		if len(buffers) == 0 || buffers[0] == nil {
 			return fmt.Errorf("imapengine: message %d is gone", msg.RemoteUID)
 		}
-		plain, html, err := w.fetchTextParts(client, imap.UID(msg.RemoteUID), buffers[0].BodyStructure)
+		plain, html, err := fetchMessageText(client, imap.UID(msg.RemoteUID), buffers[0].BodyStructure, BackfillBodyLimit)
 		if err != nil {
 			return err
 		}
