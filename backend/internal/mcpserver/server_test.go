@@ -301,3 +301,39 @@ func readSSEData(t *testing.T, r *bufio.Reader, event string) string {
 		}
 	}
 }
+
+func TestMCPInitializeInstructionsAndWaitTool(t *testing.T) {
+	env := newMCPTestEnv(t)
+	tok := env.token(repository.NewAgentToken{})
+
+	session, initOut := env.initialize(tok.Plaintext)
+	result, _ := initOut["result"].(map[string]any)
+	inst, _ := result["instructions"].(string)
+	if inst == "" || !strings.Contains(inst, "wait_for_verification_code") || !strings.Contains(inst, "list_accounts") {
+		t.Fatalf("unexpected instructions: %q", inst)
+	}
+	if strings.Contains(inst, "@") {
+		t.Fatalf("instructions must not contain email address: %q", inst)
+	}
+
+	resp2, listOut := env.rpc(tok.Plaintext, session, `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+	if resp2.StatusCode != http.StatusOK {
+		t.Fatalf("tools/list status = %d", resp2.StatusCode)
+	}
+	listRes, _ := listOut["result"].(map[string]any)
+	tools, _ := listRes["tools"].([]any)
+	found := false
+	for _, item := range tools {
+		tool, _ := item.(map[string]any)
+		if tool["name"] == ToolWaitForVerificationCode {
+			found = true
+			desc, _ := tool["description"].(string)
+			if !strings.HasPrefix(desc, "Call this BEFORE asking the human") {
+				t.Fatalf("unexpected description: %q", desc)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("tool %s not found in tools/list", ToolWaitForVerificationCode)
+	}
+}
