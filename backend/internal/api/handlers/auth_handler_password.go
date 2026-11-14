@@ -6,6 +6,7 @@ import (
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
 	"github.com/unifold-project/unifold/backend/internal/crypto"
+	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
 
 // MinLoginPasswordLen is the minimum length in runes for a new login password.
@@ -24,20 +25,9 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) *ap
 		return nil
 	}
 	userID := middleware.UserID(r)
-	user, err := h.Repo.GetUserByID(r.Context(), userID)
-	if err != nil {
-		return fail(http.StatusUnauthorized, "UNAUTHORIZED", "unknown user")
+	if _, apiErr := h.verifyCurrentPassword(r, userID, req.CurrentPassword); apiErr != nil {
+		return apiErr
 	}
-	ip := middleware.ClientIP(r)
-	ok, err := crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash)
-	if err != nil {
-		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "stored password hash is unreadable")
-	}
-	if !ok {
-		h.LoginLimiter.Failure(ip)
-		return fail(http.StatusForbidden, "INVALID_CREDENTIALS", "invalid current password")
-	}
-	h.LoginLimiter.Success(ip)
 
 	if utf8.RuneCountInString(req.NewPassword) < MinLoginPasswordLen || req.NewPassword == req.CurrentPassword {
 		return fail(http.StatusBadRequest, "PASSWORD_TOO_WEAK",
@@ -61,6 +51,28 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) *ap
 		"sessions_revoked": revoked,
 	})
 	return nil
+}
+
+// verifyCurrentPassword loads the signed-in user and checks the supplied
+// current password, counting a mismatch against the caller's IP in the login
+// limiter and clearing that count on success. Shared by the password and
+// username changes; errors never carry the password or its hash.
+func (h *AuthHandler) verifyCurrentPassword(r *http.Request, userID, current string) (*repository.User, *apiError) {
+	user, err := h.Repo.GetUserByID(r.Context(), userID)
+	if err != nil {
+		return nil, fail(http.StatusUnauthorized, "UNAUTHORIZED", "unknown user")
+	}
+	ip := middleware.ClientIP(r)
+	ok, err := crypto.VerifyPassword(current, user.PasswordHash)
+	if err != nil {
+		return nil, fail(http.StatusInternalServerError, "INTERNAL_ERROR", "stored password hash is unreadable")
+	}
+	if !ok {
+		h.LoginLimiter.Failure(ip)
+		return nil, fail(http.StatusForbidden, "INVALID_CREDENTIALS", "invalid current password")
+	}
+	h.LoginLimiter.Success(ip)
+	return user, nil
 }
 
 // RevokeAllSessions deletes every Web cookie and mobile refresh session of the

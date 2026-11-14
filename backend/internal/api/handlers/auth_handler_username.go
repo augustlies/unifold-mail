@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/unifold-project/unifold/backend/internal/api/middleware"
-	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
 
@@ -45,20 +44,10 @@ func (h *AuthHandler) ChangeUsername(w http.ResponseWriter, r *http.Request) *ap
 		return nil
 	}
 	userID := middleware.UserID(r)
-	user, err := h.Repo.GetUserByID(r.Context(), userID)
-	if err != nil {
-		return fail(http.StatusUnauthorized, "UNAUTHORIZED", "unknown user")
+	user, apiErr := h.verifyCurrentPassword(r, userID, req.CurrentPassword)
+	if apiErr != nil {
+		return apiErr
 	}
-	ip := middleware.ClientIP(r)
-	ok, err := crypto.VerifyPassword(req.CurrentPassword, user.PasswordHash)
-	if err != nil {
-		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "stored password hash is unreadable")
-	}
-	if !ok {
-		h.LoginLimiter.Failure(ip)
-		return fail(http.StatusForbidden, "INVALID_CREDENTIALS", "invalid current password")
-	}
-	h.LoginLimiter.Success(ip)
 
 	trimmed := strings.TrimSpace(req.NewUsername)
 	if !isValidUsername(trimmed) {
