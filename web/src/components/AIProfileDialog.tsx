@@ -19,13 +19,13 @@ export interface AIProfileDialogProps {
   onSaved?: (profile: AIProfile) => void
 }
 
-type Kind = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'decision'
+export type Kind = 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'decision'
 
 const CHAT_PRESETS = AI_PRESETS.filter((p) =>
   ['openai', 'deepseek', 'qwen', 'kimi', 'zhipu', 'mistral', 'openrouter'].includes(p.id),
 )
 
-function kindFromProfile(p?: AIProfile | null): Kind {
+export function kindFromProfile(p?: AIProfile | null): Kind {
   if (!p) return 'openai'
   if (p.provider === 'jev' || p.provider === 'bivia') return 'decision'
   if (p.provider === 'anthropic') return 'anthropic'
