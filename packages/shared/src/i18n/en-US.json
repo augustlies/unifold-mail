@@ -5,6 +5,7 @@
     "logout": "Sign out"
   },
   "login": {
+    "checking": "Checking your sign-in…",
     "title": "Sign in",
     "subtitle": "Use your administrator account to enter Unifold",
     "username": "Username",

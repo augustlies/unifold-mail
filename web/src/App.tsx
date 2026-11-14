@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { UnifoldApiError, type SystemStatusPayload } from '@unifold/shared'
-import { AtSign, ChevronDown, Inbox, LogOut, MailCheck, Settings, Shield, User, type LucideIcon } from 'lucide-react'
+import { AtSign, ChevronDown, Inbox, Loader2, LogOut, MailCheck, Settings, Shield, User, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
@@ -244,6 +244,15 @@ export function AppShell() {
     }
   }, [])
 
+  if (phase === 'checking') {
+    return (
+      <div role="status" className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background font-sans text-muted-foreground">
+        <BrandLogo size={40} />
+        <p className="flex items-center gap-2 text-sm"><Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" strokeWidth={1.75} />{t('login.checking')}</p>
+      </div>
+    )
+  }
+
   if (phase !== 'authenticated') {
     return <LoginPage client={api} phase={phase} totpTicket={totpTicket} beginTotp={beginTotp} authenticate={authenticate} reset={reset} />
   }
@@ -319,6 +328,8 @@ export function AppShell() {
 export default function App() {
   // 以当前语言作 key：切换语言后整棵界面重新挂载并重新取词。
   const locale = useLocale()
+  // 只在挂载时问一次服务器「我还登录着吗」；重复调用由 checkSession 合并。
+  useEffect(() => { void useAuthStore.getState().checkSession() }, [])
   return (
     <QueryClientProvider client={queryClient}>
       <AppShell key={locale} />
