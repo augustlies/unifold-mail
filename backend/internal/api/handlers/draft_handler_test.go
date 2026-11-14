@@ -27,7 +27,6 @@ type draftFixture struct {
 	otherID  string
 	account  *repository.Account
 	otherAcc *repository.Account
-	other    *repository.User
 	message  *repository.MessageHeader
 	cookies  map[string]string
 }

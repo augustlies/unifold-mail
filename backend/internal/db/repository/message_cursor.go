@@ -12,16 +12,6 @@ type messageCursor struct {
 	id         string
 }
 
-func (c messageCursor) before(receivedAt int64, id string) bool {
-	if c.id == "" {
-		return true
-	}
-	if receivedAt != c.receivedAt {
-		return receivedAt < c.receivedAt
-	}
-	return id < c.id
-}
-
 func encodeMessageCursor(receivedAt int64, id string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(receivedAt, 10) + ":" + id))
 }

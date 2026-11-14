@@ -64,7 +64,6 @@ type mailboxStore struct {
 	order     []string
 	uidNext   map[string]uint32
 	modSeq    uint64
-	selects   int
 	searches  int
 	fetches   int
 	lastFetch string

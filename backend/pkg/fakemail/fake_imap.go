@@ -164,11 +164,6 @@ func (c *imapConn) idle(tag string) bool {
 	}
 }
 
-// notify pushes an unsolicited EXISTS to a connection blocked in IDLE.
-func (c *imapConn) notify() {
-	c.reply(fmt.Sprintf("* %d EXISTS", c.srv.mailboxCount()))
-}
-
 func (c *imapConn) markClosed() {
 	c.wmu.Lock()
 	c.closed = true
