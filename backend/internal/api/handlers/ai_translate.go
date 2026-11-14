@@ -3,7 +3,6 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -204,27 +203,7 @@ func (h *AIHandler) providerConfig(g repository.AIGroupSettings) (aiprovider.Con
 // aiUpstream maps a provider failure onto 502 with a readable reason; the
 // upstream response text is never passed through.
 func aiUpstream(err error) *apiError {
-	kind := "upstream"
-	var upstream *aiprovider.UpstreamError
-	switch {
-	case errors.As(err, &upstream):
-		kind = upstream.Kind
-	case errors.Is(err, context.DeadlineExceeded):
-		kind = "timeout"
-	}
-	reasons := map[string]string{
-		"unauthorized": "AI 服务拒绝了这个 key",
-		"not_found":    "找不到这个模型或地址",
-		"rate_limited": "AI 服务限流",
-		"timeout":      "连接超时",
-		"bad_response": "AI 返回的内容看不懂",
-		"network":      "连不上 AI 服务",
-	}
-	reason, ok := reasons[kind]
-	if !ok {
-		reason = "AI 服务出错"
-	}
-	return fail(http.StatusBadGateway, ErrCodeAIUpstream, reason)
+	return fail(http.StatusBadGateway, ErrCodeAIUpstream, aiprovider.ReadableReason(err))
 }
 
 // checkModel requires a 1–128 character model for chat providers; decision

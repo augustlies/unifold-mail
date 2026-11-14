@@ -188,3 +188,144 @@ func TestReclassifySharesDailyQuotaWithAutoClassify(t *testing.T) {
 		t.Fatalf("job = %+v; want done=3 waiting_quota", job)
 	}
 }
+
+func TestReclassifyUpstreamErrorAfterProgress(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	uid, accID, folderID := env.seedUserAndFolder(t, "reclass-u4", "inbox")
+
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) <= 2 {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"choices": []map[string]any{{"message": map[string]any{"content": "work"}}},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	seedReclassifySettings(t, env, uid, srv.URL, false, 10)
+	for i := 1; i <= 4; i++ {
+		seedReclassifyMsg(t, env, uid, accID, folderID, fmt.Sprintf("m-%d", i), "spam", int64(1000+i))
+	}
+	if _, err := env.repo.StartReclassifyJob(ctx, uid, 0, 4, env.now.UnixMilli()); err != nil {
+		t.Fatalf("StartReclassifyJob: %v", err)
+	}
+
+	clf := &Classifier{Repo: env.repo, KEK: env.kek, Batch: 20, Now: func() time.Time { return env.now }}
+	clf.RunOnce(ctx)
+
+	job, _ := env.repo.GetReclassifyJob(ctx, uid)
+	if job.Done != 2 || job.CursorID != "m-3" || job.Status != "running" {
+		t.Fatalf("job = %+v; want done=2 cursor=m-3 running", job)
+	}
+}
+
+func TestReclassifyFailsAfterThreeRounds(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	uid, accID, folderID := env.seedUserAndFolder(t, "reclass-u5", "inbox")
+
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Odd calls succeed, even calls 500 -> each round succeeds 1 then fails
+		if calls.Add(1)%2 == 1 {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"choices": []map[string]any{{"message": map[string]any{"content": "work"}}},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	seedReclassifySettings(t, env, uid, srv.URL, false, 10)
+	for i := 1; i <= 5; i++ {
+		seedReclassifyMsg(t, env, uid, accID, folderID, fmt.Sprintf("m-%d", i), "spam", int64(1000+i))
+	}
+	if _, err := env.repo.StartReclassifyJob(ctx, uid, 0, 5, env.now.UnixMilli()); err != nil {
+		t.Fatalf("StartReclassifyJob: %v", err)
+	}
+
+	clf := &Classifier{Repo: env.repo, KEK: env.kek, Batch: 20, Now: func() time.Time { return env.now }}
+	clf.RunOnce(ctx)
+	clf.RunOnce(ctx)
+	clf.RunOnce(ctx)
+
+	job, _ := env.repo.GetReclassifyJob(ctx, uid)
+	if job.Status != "failed" || job.Done != 3 {
+		t.Fatalf("job = %+v; want failed done=3", job)
+	}
+}
+
+func TestReclassifyFailCountResetsOnCleanRound(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	uid, accID, folderID := env.seedUserAndFolder(t, "reclass-u6", "inbox")
+
+	var shouldFail atomic.Bool
+	shouldFail.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if shouldFail.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]any{"content": "work"}}},
+		})
+	}))
+	defer srv.Close()
+
+	seedReclassifySettings(t, env, uid, srv.URL, false, 10)
+	for i := 1; i <= 3; i++ {
+		seedReclassifyMsg(t, env, uid, accID, folderID, fmt.Sprintf("m-%d", i), "spam", int64(1000+i))
+	}
+	if _, err := env.repo.StartReclassifyJob(ctx, uid, 0, 3, env.now.UnixMilli()); err != nil {
+		t.Fatalf("StartReclassifyJob: %v", err)
+	}
+
+	clf := &Classifier{Repo: env.repo, KEK: env.kek, Batch: 1, Now: func() time.Time { return env.now }}
+	// 2 failed rounds -> clean round -> 2 failed rounds -> still running
+	clf.RunOnce(ctx)
+	clf.RunOnce(ctx)
+	shouldFail.Store(false)
+	clf.RunOnce(ctx)
+	shouldFail.Store(true)
+	clf.RunOnce(ctx)
+	clf.RunOnce(ctx)
+
+	job, _ := env.repo.GetReclassifyJob(ctx, uid)
+	if job.Status != "running" {
+		t.Fatalf("job = %+v; want running", job)
+	}
+}
+
+func TestReclassifyLastErrorReadable(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	uid, accID, folderID := env.seedUserAndFolder(t, "reclass-u7", "inbox")
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte("upstream-said-something-private"))
+	}))
+	defer srv.Close()
+
+	seedReclassifySettings(t, env, uid, srv.URL, false, 10)
+	seedReclassifyMsg(t, env, uid, accID, folderID, "m-1", "spam", 1000)
+	if _, err := env.repo.StartReclassifyJob(ctx, uid, 0, 1, env.now.UnixMilli()); err != nil {
+		t.Fatalf("StartReclassifyJob: %v", err)
+	}
+
+	clf := &Classifier{Repo: env.repo, KEK: env.kek, Now: func() time.Time { return env.now }}
+	clf.RunOnce(ctx)
+	clf.RunOnce(ctx)
+	clf.RunOnce(ctx)
+
+	job, _ := env.repo.GetReclassifyJob(ctx, uid)
+	if job.Status != "failed" || job.LastError != "AI 服务出错" {
+		t.Fatalf("job = %+v; want failed with LastError='AI 服务出错'", job)
+	}
+}
