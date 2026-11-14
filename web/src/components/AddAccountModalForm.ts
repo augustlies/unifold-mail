@@ -24,11 +24,6 @@ export const SYNC_CHOICES: Array<[number, string]> = [
 export const SECURITY_CHOICES: Array<[Security, string]> = [
   ['tls', 'accounts.security.tls'], ['starttls', 'accounts.security.starttls'], ['none', 'accounts.security.none'],
 ]
-/** 自动发现来源 → 词典 key（取词在渲染处完成）。 */
-export const SOURCE_LABEL_KEYS: Record<string, string> = {
-  builtin: 'accounts.source.builtin', ispdb: 'accounts.source.ispdb',
-  mx: 'accounts.source.mx', guess: 'accounts.source.guess',
-}
 
 export const blankServer = (fallbackPort: number): ServerForm => ({ host: '', port: String(fallbackPort), security: 'tls', username: '' })
 
