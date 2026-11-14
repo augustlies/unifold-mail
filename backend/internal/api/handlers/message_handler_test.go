@@ -49,6 +49,7 @@ type mailFixture struct {
 type fakeReader struct {
 	messages    []repository.MessageSummary
 	nextCursor  string
+	total       int
 	detail      handlers.MessageDetail
 	thread      []imapengine.ThreadMessageDetail
 	attachments []repository.AttachmentRecord
@@ -60,6 +61,13 @@ type fakeReader struct {
 func (f *fakeReader) ListMessages(_ context.Context, _ string, filter repository.MessageFilter) (*repository.MessageListResult, error) {
 	f.listFilters = append(f.listFilters, filter)
 	return &repository.MessageListResult{Messages: f.messages, NextCursor: f.nextCursor}, nil
+}
+
+func (f *fakeReader) CountMessages(_ context.Context, _ string, _ repository.MessageFilter) (int, error) {
+	if f.total > 0 {
+		return f.total, nil
+	}
+	return len(f.messages), nil
 }
 
 func (f *fakeReader) GetMessage(_ context.Context, _, messageID string) (*repository.MessageHeader, error) {
