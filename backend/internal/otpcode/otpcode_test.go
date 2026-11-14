@@ -50,6 +50,34 @@ func TestExtract(t *testing.T) {
 		{"time_hm", "Verification code", "Time: 10:25", "", false},
 		{"year_not_adjacent", "验证码", "版权所有 2026 公司，请查收。", "", false},
 		{"pure_letters_6", "Verification code", "Please verifyABCDEF", "", false},
+		// M6-M05 新增反例与正例
+		{
+			"grok_new_login",
+			"New login to your Grok Account",
+			"Time: Sat, 14 Nov 2026 04:40:47 +0000\nIP address: 192.0.2.10\nplease change your password (https://accounts.example.com/change-password) and enable two-factor authentication.\n© 2026 Example LLC\n800 Example St., Austin, TX 78701, USA",
+			"", false,
+		},
+		{
+			"grok_new_login_forwarded",
+			"Fwd: New login to your Grok Account",
+			"测试转发，请忽略\n---------- 转发的邮件 ----------\n发件人：Example <noreply@example.com>\n时间：2026/11/14 12:40:47\n主题：New login to your Grok Account\nTime: Sat, 14 Nov 2026 04:40:47 +0000\nIP address: 192.0.2.10\nplease change your password (https://accounts.example.com/change-password) and enable two-factor authentication.\n© 2026 Example LLC\n800 Example St., Austin, TX 78701, USA",
+			"", false,
+		},
+		// 社交平台陌生人交友/引流类垃圾通知，样例应为「垃圾、无码」
+		{
+			"reddit_social_spam",
+			`"Looking for Friends on wechat"`,
+			"(https://click.example.com/CL0/https:%2F%2Fwww.example.com%3F%2524deep_link=true%26correlation_id=acc4d24b%26ref=email_digest) r/Wechat (https://click.example.com/...%3F$deep_link=true...) Your top post today",
+			"", false,
+		},
+		{"repeated_digits_4", "验证码", "验证码：0000", "", false},
+		{"repeated_digits_6", "Your code", "Your code is 111111", "", false},
+		{"url_fragment", "Verification", "Verification code https://example.com/a?c=AB12CD34", "", false},
+		{"lowercase_word_mix", "Verification", "verification code: abc123def", "", false},
+		{"timezone_offset", "Verification", "Your verification code expires. Date: Sat, 14 Nov 2026 04:40:47 +0000", "", false},
+		{"otp_inside_word", "Footprint report", "copyright 482913", "", false},
+		{"two_factor_reminder", "Security", "Please enable two-factor authentication. Ref 735190", "", false},
+		{"login_alert_with_code", "New sign-in", "Your verification code is 482913.", "482913", true},
 	}
 
 	for _, tc := range cases {
@@ -64,13 +92,16 @@ func TestExtract(t *testing.T) {
 }
 
 func TestExtractWithHint(t *testing.T) {
-	// 无关键词但 aiOTP=true 时仍可取码
-	got, ok := ExtractWithHint("登录提醒", "请在页面输入 482910 完成操作。", true)
-	if !ok || got != "482910" {
-		t.Fatalf("ExtractWithHint(aiOTP=true) = (%q, %v), want (482910, true)", got, ok)
+	// aiOTP=true 仅额外允许主题中的 4-8 位纯数字
+	got, ok := ExtractWithHint("482913 is your code", "Thanks", true)
+	if !ok || got != "482913" {
+		t.Fatalf("ExtractWithHint(subject_digits, aiOTP=true) = (%q, %v), want (482913, true)", got, ok)
+	}
+	if got2, ok2 := ExtractWithHint("Hello", "Time: 04:40:47 +0000 ref 735190", true); ok2 || got2 != "" {
+		t.Fatalf("ExtractWithHint(body_no_kw, aiOTP=true) = (%q, %v), want ('', false)", got2, ok2)
 	}
 	// aiOTP=false 时无关键词不取码
-	if got2, ok2 := ExtractWithHint("登录提醒", "请在页面输入 482910 完成操作。", false); ok2 || got2 != "" {
-		t.Fatalf("ExtractWithHint(aiOTP=false) = (%q, %v), want ('', false)", got2, ok2)
+	if got3, ok3 := ExtractWithHint("482913", "Thanks", false); ok3 || got3 != "" {
+		t.Fatalf("ExtractWithHint(aiOTP=false) = (%q, %v), want ('', false)", got3, ok3)
 	}
 }

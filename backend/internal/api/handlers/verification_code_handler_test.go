@@ -53,17 +53,31 @@ func TestVerificationCodes_ListAndFilters(t *testing.T) {
 		t.Fatalf("insert m_old_rule: %v", err)
 	}
 
-	// 2. 最新的 AI 命中邮件（5 分钟前，无关键词但 ai_category='otp'）
+	// 2. 最新的 AI 命中邮件（5 分钟前，无关键词但主题含 4-8 位纯数字且 ai_category='otp'）
 	_, err = f.repo.InsertMessage(ctx, f.userID, repository.MessageHeader{
 		ID: "m_new_ai", AccountID: f.account.ID, FolderID: f.inbox.ID, ThreadID: "t_2",
-		RemoteUID: 102, Subject: "登录提醒", FromName: "Acme", FromAddress: "no-reply@acme.com",
-		Snippet: "请在页面输入 482910 完成操作。", ReceivedAt: now.Add(-5 * time.Minute).UnixMilli(),
+		RemoteUID: 102, Subject: "482910 安全通知", FromName: "Acme", FromAddress: "no-reply@acme.com",
+		Snippet: "请在页面输入完成操作。", ReceivedAt: now.Add(-5 * time.Minute).UnixMilli(),
 	})
 	if err != nil {
 		t.Fatalf("insert m_new_ai: %v", err)
 	}
 	if err := f.repo.SetMessageAICategory(ctx, f.userID, "m_new_ai", "otp"); err != nil {
 		t.Fatalf("set ai category: %v", err)
+	}
+
+	// 2b. 登录提醒误判防护：ai_category='otp' 但正文是 grok_new_login，接口返回里不应出现
+	_, err = f.repo.InsertMessage(ctx, f.userID, repository.MessageHeader{
+		ID: "m_grok_login", AccountID: f.account.ID, FolderID: f.inbox.ID, ThreadID: "t_2b",
+		RemoteUID: 1020, Subject: "New login to your Grok Account", FromName: "Grok", FromAddress: "noreply@example.com",
+		Snippet:    "Time: Sat, 14 Nov 2026 04:40:47 +0000 IP address: 192.0.2.10 please change your password (https://accounts.example.com/change-password) and enable two-factor authentication. © 2026 Example LLC 800 Example St., Austin, TX 78701, USA",
+		ReceivedAt: now.Add(-3 * time.Minute).UnixMilli(),
+	})
+	if err != nil {
+		t.Fatalf("insert m_grok_login: %v", err)
+	}
+	if err := f.repo.SetMessageAICategory(ctx, f.userID, "m_grok_login", "otp"); err != nil {
+		t.Fatalf("set ai category m_grok_login: %v", err)
 	}
 
 	// 3. 超出 within_minutes=60 的邮件（90 分钟前）
