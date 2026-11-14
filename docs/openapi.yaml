@@ -979,6 +979,27 @@ paths:
         '404': {description: 配置不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '409': {description: 已保存的 key 无法解开（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/profiles/{id}/copy:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [ai]
+      operationId: copyAIProfile
+      summary: 把本人的一条配置复制到另一组（分类 ↔ 翻译），key 在服务端用新 DEK 重新加密；activate=true 时设为该组当前使用，返回目标组列表
+      description: |
+        新行与源行不共用任何密文，源行不变；名称、provider、preset、base_url、model、key 末四位照抄。
+        目标组与源组相同、目标组为 translate 而源供应商不是聊天模型（jev/bivia，「这个服务只会分类，不能用于翻译」）、
+        目标组已满 20 条时返回 400 INVALID_AI_SETTINGS。审计 ai.profile_copied（只记 from_group/to_group/provider/preset/base_url host/model，不记 key）。
+      parameters: [{$ref: '#/components/parameters/CSRF'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CopyAIProfileRequest'}}}}
+      responses:
+        '200': {description: 目标组配置列表, content: {application/json: {schema: {$ref: '#/components/schemas/AIProfileListEnvelope'}}}}
+        '400': {description: 请求体不是合法 JSON（INVALID_REQUEST）或不能复制（INVALID_AI_SETTINGS）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 配置不存在或不属于当前用户（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '409': {description: 已保存的 key 无法解开（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
   /api/v1/ai/models:
     post:
       tags: [ai]
@@ -1760,6 +1781,13 @@ components:
         base_url: {type: string}
         model: {type: string, maxLength: 128}
         api_key: {type: string, maxLength: 512, writeOnly: true, description: 省略或空串不换 key}
+    CopyAIProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [group]
+      properties:
+        group: {type: string, enum: [classify, translate], description: 目标组，必须与源配置所在组不同}
+        activate: {type: boolean, description: true 时复制后设为目标组当前使用}
     AIProfileTestResult:
       type: object
       additionalProperties: false

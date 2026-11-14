@@ -29,6 +29,7 @@ export type AIProfileList = S['AIProfileList'];
 export type CreateAIProfileRequest = S['CreateAIProfileRequest'];
 export type UpdateAIProfileRequest = S['UpdateAIProfileRequest'];
 export type AIProfileTestResult = S['AIProfileTestResult'];
+export type CopyAIProfileRequest = S['CopyAIProfileRequest'];
 export type AIModelListRequest = S['AIModelListRequest'];
 export type AIModelList = S['AIModelList'];
 export type AICatalogProvider = S['AICatalogProvider'];
@@ -193,6 +194,11 @@ export function activateAIProfile(core: AITransport, id: string): Promise<AIProf
 /** Tests connectivity for a saved AI profile (`POST /api/v1/ai/profiles/{id}/test`). */
 export function testAIProfile(core: AITransport, id: string): Promise<AIProfileTestResult> {
   return core.post<AIProfileTestResult>(`${AI_PROFILES_PATH}/${encodeURIComponent(id)}/test`);
+}
+
+/** Copies a saved AI profile into the other group (`POST /api/v1/ai/profiles/{id}/copy`); returns the target group's list. */
+export function copyAIProfile(core: AITransport, id: string, input: CopyAIProfileRequest): Promise<AIProfileList> {
+  return core.post<AIProfileList>(`${AI_PROFILES_PATH}/${encodeURIComponent(id)}/copy`, definedFields(input));
 }
 
 /** Lists available models for a profile or provider config (`POST /api/v1/ai/models`). */
