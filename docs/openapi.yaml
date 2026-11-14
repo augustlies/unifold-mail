@@ -286,7 +286,7 @@ paths:
       operationId: suggestContacts
       summary: 收件人地址补全建议（需人类会话，Agent 令牌 401）
       parameters:
-        - {name: q, in: query, schema: {type: string}}
+        - {name: q, in: query, description: 可空；为空时返回最近发过信的联系人, schema: {type: string}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}}
       responses:
         '200': {description: 匹配的联系人列表, content: {application/json: {schema: {$ref: '#/components/schemas/ContactsSuggestEnvelope'}}}}

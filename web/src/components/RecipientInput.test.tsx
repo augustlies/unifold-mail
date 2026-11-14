@@ -268,6 +268,45 @@ describe('RecipientInput 联系人建议下拉', () => {
     expect(onChange).toHaveBeenLastCalledWith(['already@example.com', 'alan@example.com'])
   })
 
+  it('聚焦空输入框立即调 suggest(\'\') 显示最近联系人，已填地址不重复，Esc 关闭', async () => {
+    const suggest = vi.fn().mockResolvedValue(contacts)
+    render(<SuggestControlled suggest={suggest} />)
+    const box = screen.getByRole('combobox')
+    await act(async () => {
+      fireEvent.focus(box)
+    })
+    expect(suggest).toHaveBeenCalledWith('')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Alice <alice@example.org>', 'alan@example.com'])
+    expect(box.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.keyDown(box, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    await act(async () => {
+      fireEvent.blur(box)
+      fireEvent.focus(box)
+    })
+    expect(suggest).toHaveBeenCalledTimes(2)
+    fireEvent.blur(box)
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('聚焦后的最近联系人请求晚于失焦返回时丢弃；已有输入时聚焦不调 suggest(\'\')', async () => {
+    let resolve: (list: typeof contacts) => void = () => {}
+    const suggest = vi.fn(() => new Promise<typeof contacts>((r) => { resolve = r }))
+    render(<SuggestControlled suggest={suggest} />)
+    const box = screen.getByRole('combobox')
+    fireEvent.focus(box)
+    fireEvent.blur(box)
+    await act(async () => resolve(contacts))
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    vi.useFakeTimers()
+    fireEvent.change(box, { target: { value: 'zz' } })
+    suggest.mockClear()
+    fireEvent.focus(box)
+    expect(suggest).not.toHaveBeenCalledWith('')
+  })
+
   it('不传 suggest 时仍是普通文本框，不出现下拉', () => {
     render(<Controlled />)
     expect(screen.queryByRole('combobox')).toBeNull()
