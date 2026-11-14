@@ -34,8 +34,9 @@ func TestExtract(t *testing.T) {
 		{"grouped_dash", "Verification code", "Use 123-456 to verify.", "123456", true},
 		{"alnum_6", "Verification code", "Your code is A7K9Q2.", "A7K9Q2", true},
 		{"alnum_8", "Passcode", "Enter passcode X9B2M4K1 now.", "X9B2M4K1", true},
-		// 优先取关键词后 60 字符内
-		{"prefer_after_keyword", "Order 998877", "您的订单 112233 已发货，验证码：654321。", "654321", true},
+		// 同一窗口内按出现顺序取第一个有效候选（含关键词前 20 字至关键词后 60 字）
+		{"first_in_window_before_kw", "482913 your code 123456", "", "482913", true},
+		{"prefer_after_keyword", "Order 998877", "您的订单 112233 已发货，验证码：654321。", "112233", true},
 		// 年份紧挨关键词时允许
 		{"year_adjacent_keyword", "验证码", "验证码：2026", "2026", true},
 		// 反例
