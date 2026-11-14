@@ -42,6 +42,7 @@ type Options struct {
 	BatchActionStore       handlers.BatchActionStore
 	Janitor                bool          // starts the periodic maintenance pass (needs a *db.DB)
 	JanitorInterval        time.Duration // <= 0 uses db.DefaultJanitorInterval
+	AICatalogURL           string        // 空表示不自动更新 AI 服务商目录
 	// OAuth2 lists the Gmail / Microsoft clients; nil enables none.
 	OAuth2 *mailoauth.Providers
 }
@@ -76,11 +77,13 @@ func New(opts Options) (http.Handler, error) {
 	mountAppRoutes(mux, opts, authn, runtime)
 	stopJanitor := func() {}
 	stopAIClassify := func() {}
+	stopAICatalog := func() {}
 	if opts.Janitor {
 		stopJanitor = startJanitor(opts, runtime)
 		stopAIClassify = startAIClassifier(opts)
+		stopAICatalog = startAICatalogRefresh(opts)
 	}
-	closeFn := func() error { stopAIClassify(); stopJanitor(); return runtime.Close() }
+	closeFn := func() error { stopAICatalog(); stopAIClassify(); stopJanitor(); return runtime.Close() }
 	return &routerWithCloser{Handler: mux, closeFn: closeFn}, nil
 }
 

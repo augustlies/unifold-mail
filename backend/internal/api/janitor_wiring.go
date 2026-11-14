@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/unifold-project/unifold/backend/internal/aiclassify"
+	"github.com/unifold-project/unifold/backend/internal/aiprovider"
 	"github.com/unifold-project/unifold/backend/internal/db"
 )
 
@@ -59,6 +60,30 @@ func startAIClassifier(opts Options) (stop func()) {
 	go func() {
 		defer close(done)
 		clf.Run(ctx)
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			cancel()
+			<-done
+		})
+	}
+}
+
+// startAICatalogRefresh launches the daily AI provider catalog refresher when
+// AICatalogURL is non-empty.
+func startAICatalogRefresh(opts Options) (stop func()) {
+	if opts.AICatalogURL == "" {
+		return func() {}
+	}
+	refresher := &aiprovider.CatalogRefresher{
+		URL: opts.AICatalogURL,
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		refresher.Run(ctx)
 	}()
 	var once sync.Once
 	return func() {
