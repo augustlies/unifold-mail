@@ -298,7 +298,7 @@ describe('MobileMailNav 手机端页面栈与顶部文件夹标签（M6-G03）',
     expect(screen.queryByText('INBOX')).toBeNull()
 
     act(() => { setLocalePreference('en-US') })
-    expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Inbox' })).toBeTruthy()
     act(() => { setLocalePreference('zh-CN') })
   })
 })
