@@ -217,7 +217,7 @@ export function RecipientInput({
                 event.stopPropagation()
                 removeAt(index)
               }}
-              className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none"
+              className="-my-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none"
             >
               <X aria-hidden="true" strokeWidth={1.75} className="h-3 w-3" />
             </button>

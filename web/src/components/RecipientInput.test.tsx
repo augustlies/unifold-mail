@@ -115,6 +115,14 @@ describe('RecipientInput 标签生成与删除', () => {
     expect(onChange).toHaveBeenLastCalledWith(['b@x.com'])
   })
 
+  it('× 删除按钮点击区域至少 24×24（h-6 w-6），图标仍 12px', () => {
+    render(<Controlled initial={['a@x.com']} />)
+    const remove = screen.getByLabelText('移除 a@x.com')
+    expect(remove.className).toContain('h-6')
+    expect(remove.className).toContain('w-6')
+    expect(remove.querySelector('svg')?.getAttribute('class')).toContain('h-3 w-3')
+  })
+
   it('输入框有内容时 Backspace 只删字符不删标签', () => {
     render(<Controlled initial={['a@x.com']} />)
     fireEvent.change(input(), { target: { value: 'b' } })

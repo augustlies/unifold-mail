@@ -93,12 +93,13 @@ export function DeviceTools({ client, notifications, layout }: DeviceToolsProps)
 
   return (
     <Card className="mb-6">
-      <CardContent className="flex flex-col gap-3 pt-6">
+      <CardContent className="flex flex-col gap-3 py-4">
         {notificationButton}
-        <div className="flex min-h-10 items-center">
+        {/* InstallAppButton 不可安装时渲染 null，empty:hidden 让空格子不占位 */}
+        <div className="flex min-h-10 items-center empty:hidden">
           <InstallAppButton />
         </div>
-        <div className="flex min-h-10 items-center">
+        <div className="flex min-h-10 items-center empty:hidden">
           <LanguageSwitcher client={client} />
         </div>
       </CardContent>

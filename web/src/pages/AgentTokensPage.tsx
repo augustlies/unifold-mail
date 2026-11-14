@@ -90,24 +90,28 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
           {maskPrefix(token.token_prefix)}
         </p>
       </TableCell>
-      <TableCell className="align-top">
+      <TableCell className="whitespace-nowrap align-top">
         <Badge
+          className="whitespace-nowrap"
           variant={PERMISSION_VARIANTS[token.permission_level]}
           title={t(PERMISSION_HINT_KEYS[token.permission_level])}
         >
           {t(PERMISSION_LABEL_KEYS[token.permission_level])}
         </Badge>
       </TableCell>
-      <TableCell className="max-w-[200px] align-top text-xs text-muted-foreground">
-        <div className="break-all text-foreground">{accountScope(token)}</div>
-        <Badge variant={token.require_send_approval ? 'secondary' : 'outline'} className="mt-1">
+      <TableCell className="max-w-[200px] whitespace-nowrap align-top text-xs text-muted-foreground">
+        <div className="whitespace-normal break-all text-foreground">{accountScope(token)}</div>
+        <Badge
+          variant={token.require_send_approval ? 'secondary' : 'outline'}
+          className="mt-1 whitespace-nowrap"
+        >
           {approvalLabel(token)}
         </Badge>
       </TableCell>
-      <TableCell className="align-top text-xs tabular-nums text-muted-foreground">
+      <TableCell className="whitespace-nowrap align-top text-xs tabular-nums text-muted-foreground">
         {formatTime(token.last_used_at, 'tokens.row.neverUsed')}
       </TableCell>
-      <TableCell className="align-top text-xs tabular-nums text-muted-foreground">
+      <TableCell className="whitespace-nowrap align-top text-xs tabular-nums text-muted-foreground">
         {formatTime(token.expires_at, 'tokens.row.neverExpires')}
       </TableCell>
       <TableCell className="text-right align-top">
@@ -243,8 +247,8 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
       ) : null}
 
       {list.length > 0 ? (
-        <div className="rounded-lg border border-border bg-card">
-          <Table>
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <Table className="min-w-[640px]">
             <TableHeader>
               <TableRow>
                 <TableHead>{t('tokens.create.name')}</TableHead>
