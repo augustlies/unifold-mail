@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '../appI18n'
 import { MessageList } from './MessageList'
@@ -136,5 +136,42 @@ describe('MessageList 标题、复数与切换清除搜索', () => {
     expect(dot.getAttribute('aria-label')).toBe('未读')
     expect(dot.getAttribute('title')).toBe('未读')
     expect(screen.getAllByTestId('unread-dot')).toHaveLength(1)
+  })
+
+  it('长按 500ms 弹菜单且不打开邮件，短按照常打开邮件', async () => {
+    setLocalePreference('zh-CN')
+    const onSelectThread = vi.fn()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient()} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'inbox', folderId: 'fld-1' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={onSelectThread} />
+      </QueryClientProvider>,
+    )
+
+    const rowBtn = await screen.findByRole('button', { name: /Hello/ })
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.touchStart(rowBtn, { touches: [{ clientX: 50, clientY: 60 }], changedTouches: [{ clientX: 50, clientY: 60 }] })
+      act(() => {
+        vi.advanceTimersByTime(500)
+      })
+      fireEvent.touchEnd(rowBtn)
+      fireEvent.click(rowBtn)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(onSelectThread).not.toHaveBeenCalled()
+    expect(await screen.findByText('改分类')).toBeTruthy()
+
+    // 短按（<500ms）照常打开邮件
+    fireEvent.touchStart(rowBtn, { touches: [{ clientX: 50, clientY: 60 }], changedTouches: [{ clientX: 50, clientY: 60 }] })
+    fireEvent.touchEnd(rowBtn)
+    fireEvent.click(rowBtn)
+    expect(onSelectThread).toHaveBeenCalledWith('thr-1')
   })
 })
