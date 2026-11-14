@@ -3,7 +3,7 @@
 | 文件路径 | 一句话说明 |
 | :--- | :--- |
 | [`README.md`](<README.md>) | 面向用户的中英双语项目简介、核心特性、快速启动命令与 AGPL-3.0 协议声明。 |
-| [`AGENTS.md`](<AGENTS.md>) | 给编程 Agent（DeepSeek V4）的根目录最高执行规矩，涵盖项目定位、目录地图、常用命令、八条铁律、完成定义（DoD）、Git 提交格式与遇疑停笔机制。 |
+| [`AGENTS.md`](<AGENTS.md>) | 给编程 Agent 的根目录最高执行规矩，涵盖项目定位、目录地图、常用命令、铁律、完成定义（DoD）、Git 提交格式与遇疑停笔机制。 |
 | [`CLAUDE.md`](<CLAUDE.md>) | 兼容 Claude Code 等工具的入口规则文件，指向 `AGENTS.md`。 |
 | [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) | 定稿产品与技术架构总蓝图（Single Source of Truth），采用「大白话解释 + 给 AI 的技术规范」双层写法，包含功能演进、核心细节、安全设计、技术选型、13 张核心表 DDL、API/MCP 列表及 AGPL-3.0 协议说明。 |
 | [`docs/DECISIONS.md`](<docs/DECISIONS.md>) | 主人已拍板的 18 条核心架构与工程决定清单（含决定、理由与日期 `2026-11-08`）。 |
