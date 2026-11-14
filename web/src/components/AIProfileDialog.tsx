@@ -319,6 +319,7 @@ export function AIProfileDialog({ open, onOpenChange, client, group, profile, re
         provider={provider}
         baseUrl={baseUrl}
         apiKey={apiKey}
+        catalogId={preset || undefined}
         value={model}
         onSelect={setModel}
       />

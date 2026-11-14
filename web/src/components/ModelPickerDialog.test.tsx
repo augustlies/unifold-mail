@@ -112,4 +112,42 @@ describe('ModelPickerDialog', () => {
     expect(onSelect).toHaveBeenCalledWith('gpt-4o')
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it('falls back to catalog models when listAIModels fails and catalogId is set', async () => {
+    const client = makeClient({
+      listAIModels: vi.fn().mockRejectedValue(new Error('上游返回 401')),
+      getAICatalogModels: vi.fn().mockResolvedValue({
+        id: 'deepseek',
+        models: [
+          { id: 'deepseek-chat', name: 'DeepSeek Chat', context: 65536 },
+          { id: 'deepseek-reasoner', name: 'DeepSeek R1', context: 65536 },
+        ],
+      }),
+    })
+    const onSelect = vi.fn()
+    const onOpenChange = vi.fn()
+
+    render(
+      <ModelPickerDialog
+        open
+        onOpenChange={onOpenChange}
+        client={client}
+        provider="openai"
+        apiKey="sk-bad"
+        catalogId="deepseek"
+        value=""
+        onSelect={onSelect}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('deepseek-chat')).toBeTruthy()
+      expect(screen.getByText('DeepSeek Chat')).toBeTruthy()
+    })
+    expect(screen.getByText(/公开目录里的模型/)).toBeTruthy()
+
+    fireEvent.click(screen.getByText('deepseek-reasoner'))
+    expect(onSelect).toHaveBeenCalledWith('deepseek-reasoner')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
 })

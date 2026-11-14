@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import type { AIProfile, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AIProfileList } from './AIProfileList'
+
+afterEach(cleanup)
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
@@ -67,5 +69,64 @@ describe('AIProfileList', () => {
     expect(screen.getByText(/连接成功/)).toBeTruthy()
     expect(screen.getByText(/无效的 API key/)).toBeTruthy()
     expect(screen.getByText('未测试')).toBeTruthy()
+  })
+
+  it('copies non-classify-only profile to translate and hides copy button for classify_only', async () => {
+    const profiles: AIProfile[] = [
+      {
+        id: 'p-openai',
+        name: 'OpenAI',
+        provider: 'openai',
+        preset: 'openai',
+        base_url: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        key_hint: '…1111',
+        last_test: null,
+        created_at: 1,
+        updated_at: 1,
+      },
+      {
+        id: 'p-jev',
+        name: 'Jev',
+        provider: 'jev',
+        preset: 'jev',
+        base_url: 'https://api.typesafe.dev',
+        model: 'jev-latest',
+        key_hint: '…2222',
+        last_test: null,
+        created_at: 1,
+        updated_at: 1,
+      },
+    ]
+
+    const copyAIProfile = vi.fn().mockResolvedValue({ group: 'translate', active_id: '', profiles: [] })
+    const client = {
+      listAIProfiles: vi.fn().mockResolvedValue({
+        group: 'classify',
+        active_id: 'p-openai',
+        profiles,
+      }),
+      getAICatalog: vi.fn().mockResolvedValue({
+        source: 'models.dev',
+        license: 'MIT',
+        generated_at: '2026-01-01',
+        providers: [
+          { id: 'openai', name: 'OpenAI', protocol: 'openai', base_url: '', doc: '', key_optional: false, model_optional: false, classify_only: false, models: [] },
+          { id: 'jev', name: 'TypeSafe Jev', protocol: 'jev', base_url: '', doc: '', key_optional: false, model_optional: true, classify_only: true, models: [] },
+        ],
+      }),
+      copyAIProfile,
+    } as unknown as UnifoldClient
+
+    renderWithQuery(<AIProfileList client={client} group="classify" />)
+
+    const copyBtns = await screen.findAllByRole('button', { name: '同时用于翻译' })
+    expect(copyBtns).toHaveLength(1)
+
+    fireEvent.click(copyBtns[0]!)
+    await waitFor(() => {
+      expect(copyAIProfile).toHaveBeenCalledWith('p-openai', { group: 'translate', activate: false })
+    })
+    expect(await screen.findByText(/已复制到翻译/)).toBeTruthy()
   })
 })
