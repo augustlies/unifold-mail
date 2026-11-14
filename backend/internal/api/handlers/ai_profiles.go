@@ -37,6 +37,7 @@ func (h *AIHandler) registerProfiles(mux *http.ServeMux, protect func(func(http.
 	mux.Handle("DELETE /api/v1/ai/profiles/{id}", protect(h.DeleteProfile))
 	mux.Handle("POST /api/v1/ai/profiles/{id}/activate", protect(h.ActivateProfile))
 	mux.Handle("POST /api/v1/ai/profiles/{id}/test", protect(h.TestProfile))
+	mux.Handle("POST /api/v1/ai/profiles/{id}/copy", protect(h.CopyProfile))
 	mux.Handle("POST /api/v1/ai/models", protect(h.ListModels))
 }
 
