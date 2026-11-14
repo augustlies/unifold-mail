@@ -196,4 +196,19 @@ describe('AgentTokensPage 加载失败与空态', () => {
     expect(headers).toEqual(['令牌名称', '权限档位', '邮箱范围', '最近使用', '过期时间', '操作'])
     expect(headers.every((text) => !text?.includes('：') && !text?.includes(':'))).toBe(true)
   })
+
+  it('手机窄屏：表格在带 overflow-x-auto 的外框里横向滑动，权限/范围/时间列不换行', async () => {
+    renderPage(fakeClient([makeToken()]))
+    const row = (await screen.findByTestId('agent-token-row')) as HTMLElement
+    const table = row.closest('table') as HTMLTableElement
+    expect(table.className).toContain('min-w-[640px]')
+    const frame = table.parentElement?.parentElement as HTMLElement
+    expect(frame.className).toContain('overflow-x-auto')
+    const cells = within(row).getAllByRole('cell')
+    for (const index of [1, 2, 3, 4]) {
+      expect(cells[index]?.className).toContain('whitespace-nowrap')
+    }
+    expect(within(row).getByText('只读').className).toContain('whitespace-nowrap')
+    expect(within(row).getByText('发信需人工确认').className).toContain('whitespace-nowrap')
+  })
 })
