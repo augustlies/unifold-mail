@@ -23,12 +23,14 @@ func registerReadTools(s *server.MCPServer, deps Deps) {
 	s.AddTool(searchEmailsTool(), searchEmailsHandler(deps))
 	s.AddTool(readEmailThreadTool(), readEmailThreadHandler(deps))
 	s.AddTool(listPendingApprovalsTool(), listPendingApprovalsHandler(deps))
+	s.AddTool(waitForVerificationCodeTool(), waitForVerificationCodeHandler(deps))
 }
 
 func listAccountsTool() mcp.Tool {
 	return mcp.NewTool(ToolListAccounts,
 		mcp.WithDescription("List the mailboxes this agent token may access, with a folder sync summary. "+
-			"Credentials are never returned."),
+			"Credentials are never returned. "+
+			"Results are live: the user may add mailboxes at any time, so call this again instead of caching the list."),
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithIdempotentHintAnnotation(true),
