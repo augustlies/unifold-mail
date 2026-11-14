@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
 import { ComposeWindow } from '../components/ComposeWindow'
+import { DraftsSection } from '../components/DraftsSection'
 import { MessageList } from '../components/MessageList'
 import { MobileMailNav, useIsDesktop } from '../components/MobileMailNav'
 import { FolderTabs, folderDisplayNames } from '../components/FolderTabs'
@@ -225,35 +226,22 @@ export function InboxPage({ client }: InboxPageProps) {
   const listControls = (
     <>
       <div className="shrink-0 px-4 pb-3">
-        <SearchBar
-          query={searchQuery}
-          unreadOnly={unreadOnly}
-          remoteSearch={remoteSearch}
-          onQueryChange={(next) => {
-            setSearchQuery(next)
-            setRemoteSearch(false)
-          }}
-          onUnreadOnlyChange={setUnreadOnly}
-          onRemoteSearch={() => setRemoteSearch(true)}
-        />
+        <SearchBar query={searchQuery} unreadOnly={unreadOnly} remoteSearch={remoteSearch}
+          onQueryChange={(next) => { setSearchQuery(next); setRemoteSearch(false) }}
+          onUnreadOnlyChange={setUnreadOnly} onRemoteSearch={() => setRemoteSearch(true)} />
       </div>
-      <ActionToolbar
-        messages={visibleMessages}
-        selectedIds={selectedIds}
-        activeMessageId={activeMessage?.id ?? null}
-        folderRole={selection.folderRole}
-        folders={availableFolders}
-        errorMessage={actionError}
-        onToggleSelectAll={handleToggleSelectAll}
-        onAction={handleAction}
-        onDismissError={() => setActionError(null)}
-      />
+      <ActionToolbar messages={visibleMessages} selectedIds={selectedIds} activeMessageId={activeMessage?.id ?? null}
+        folderRole={selection.folderRole} folders={availableFolders} errorMessage={actionError}
+        onToggleSelectAll={handleToggleSelectAll} onAction={handleAction} onDismissError={() => setActionError(null)} />
+      {selection.accountId === 'all' && selection.folderRole === 'drafts' ? (
+        <DraftsSection client={client} accounts={list} />
+      ) : null}
     </>
   )
 
   const compose = useCompose()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const composeInitial = useMemo(() => (compose.open ? buildComposeInitialState(compose.mode, compose.detail, list, selection.accountId) : null), [compose.seq])
+  const composeInitial = useMemo(() => (compose.open ? (compose.initial ?? buildComposeInitialState(compose.mode, compose.detail, list, selection.accountId)) : null), [compose.seq])
   const composeNode = compose.open && composeInitial ? <ComposeWindow key={compose.seq} initial={composeInitial} accounts={list} onClose={compose.close} suggest={(q) => client.suggestContacts(q)} /> : null
 
   if (!isDesktop) {
