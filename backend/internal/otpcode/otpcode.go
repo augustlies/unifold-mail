@@ -8,9 +8,11 @@ import (
 	"unicode/utf8"
 )
 
+// strongKeywords 是强关键词表，MailKind 判 KindCode 时使用（与 keywords 同包共用，不复制）。
+// 「安全码」与 security code 同义，一并算强关键词。
 var strongKeywords = []string{
-	"verification code", "security code", "one-time", "passcode", "login code",
-	"验证码", "校验码", "otp",
+	"verification code", "security code", "one-time", "otp", "passcode", "login code", "sign-in code",
+	"验证码", "校验码", "动态码", "安全码",
 }
 
 var keywords = []string{
@@ -18,11 +20,6 @@ var keywords = []string{
 	"sign-in code", "login code", "your code", "two-factor", "one-time",
 	"verification", "passcode", "code is", "code:", "otp", "2fa",
 	"验证码", "校验码", "动态码", "确认码", "安全码", "登录码", "动态密码", "认证码", "一次性",
-}
-
-var loginAlertTriggers = []string{
-	"new login", "new sign-in", "sign-in alert", "signed in from",
-	"新登录", "登录提醒", "异地登录",
 }
 
 // 匹配候选：G-123456、分组数字(123 456 / 123-456)、4-8位纯数字、6-8位字母数字混合
@@ -36,41 +33,30 @@ func Extract(subject, text string) (string, bool) {
 }
 
 // ExtractWithHint 提取验证码；aiOTP 为 true 时额外允许主题中的 4-8 位纯数字。
+//
+// 登录/安全提醒（MailKind 为 KindAlert）一律不出码。取码顺序：每处关键词先在其后
+// 60 字里找第一个通过检查的候选；没有再在其前 20 字里从最靠近关键词的候选往前找；
+// 多处关键词按出现顺序取第一个找到的码。
 func ExtractWithHint(subject, text string, aiOTP bool) (string, bool) {
-	combined := subject + "\n" + text
-	loginAlert := isLoginAlert(combined)
-	kws := strongKeywords
-	beforeRunes, afterRunes := 0, 30
-	if !loginAlert {
-		kws = keywords
-		beforeRunes, afterRunes = 20, 60
+	if MailKind(subject, text) == KindAlert {
+		return "", false
 	}
-
-	for _, sp := range findAllKeywords(combined, kws) {
-		winStart := sp.start
-		if beforeRunes > 0 {
-			winStart = rewindRunes(combined, sp.start, beforeRunes)
+	combined := subject + "\n" + text
+	for _, sp := range findAllKeywords(combined, keywords) {
+		afterEnd := advanceRunes(combined, sp.end, 60)
+		if code, ok := findCandidateInRange(combined, sp.end, afterEnd, true); ok {
+			return code, true
 		}
-		winEnd := advanceRunes(combined, sp.end, afterRunes)
-		if code, ok := findCandidateInRange(combined, winStart, winEnd, true); ok {
+		beforeStart := rewindRunes(combined, sp.start, 20)
+		if code, ok := lastCandidateInRange(combined, beforeStart, sp.start); ok {
 			return code, true
 		}
 	}
 
-	if aiOTP && !loginAlert {
+	if aiOTP {
 		return findSubjectDigits(subject)
 	}
 	return "", false
-}
-
-func isLoginAlert(s string) bool {
-	lower := strings.ToLower(s)
-	for _, trig := range loginAlertTriggers {
-		if strings.Contains(lower, trig) {
-			return true
-		}
-	}
-	return false
 }
 
 func findAllKeywords(s string, kws []string) []kwSpan {
@@ -157,39 +143,45 @@ func findSubjectDigits(subject string) (string, bool) {
 }
 
 func findCandidateInRange(s string, winStart, winEnd int, nearKeyword bool) (string, bool) {
+	for _, m := range candidateRe.FindAllStringSubmatchIndex(s[winStart:winEnd], -1) {
+		if code, ok := checkCandidate(s, winStart, m, nearKeyword); ok {
+			return code, true
+		}
+	}
+	return "", false
+}
+
+// lastCandidateInRange 返回窗口内最后一个（即最靠近窗口末尾关键词的）通过检查的候选。
+func lastCandidateInRange(s string, winStart, winEnd int) (string, bool) {
 	matches := candidateRe.FindAllStringSubmatchIndex(s[winStart:winEnd], -1)
-	for _, m := range matches {
-		fullStart, fullEnd := winStart+m[0], winStart+m[1]
-		if hasAlnumBefore(s, fullStart) || hasAlnumAfter(s, fullEnd) {
-			continue
+	for i := len(matches) - 1; i >= 0; i-- {
+		if code, ok := checkCandidate(s, winStart, matches[i], true); ok {
+			return code, true
 		}
-		if m[2] >= 0 {
-			code := s[winStart+m[2] : winStart+m[3]]
-			if !isExcluded(s, fullStart, fullEnd, code, nearKeyword) {
-				return code, true
-			}
-			continue
-		}
-		if m[4] >= 0 {
-			raw := s[winStart+m[4] : winStart+m[5]]
-			code := strings.NewReplacer(" ", "", "-", "").Replace(raw)
-			if len(code) >= 4 && len(code) <= 8 && !isExcluded(s, fullStart, fullEnd, code, nearKeyword) {
-				return code, true
-			}
-			continue
-		}
-		raw := s[fullStart:fullEnd]
-		if isDigits(raw) {
-			if !isExcluded(s, fullStart, fullEnd, raw, nearKeyword) {
-				return raw, true
-			}
-			continue
-		}
-		if len(raw) >= 6 && len(raw) <= 8 && hasLetterAndDigit(raw) && validAlnumMix(raw) {
-			if !isExcluded(s, fullStart, fullEnd, raw, nearKeyword) {
-				return raw, true
-			}
-		}
+	}
+	return "", false
+}
+
+func checkCandidate(s string, winStart int, m []int, nearKeyword bool) (string, bool) {
+	fullStart, fullEnd := winStart+m[0], winStart+m[1]
+	if hasAlnumBefore(s, fullStart) || hasAlnumAfter(s, fullEnd) {
+		return "", false
+	}
+	if m[2] >= 0 {
+		code := s[winStart+m[2] : winStart+m[3]]
+		return code, !isExcluded(s, fullStart, fullEnd, code, nearKeyword)
+	}
+	if m[4] >= 0 {
+		raw := s[winStart+m[4] : winStart+m[5]]
+		code := strings.NewReplacer(" ", "", "-", "").Replace(raw)
+		return code, len(code) >= 4 && len(code) <= 8 && !isExcluded(s, fullStart, fullEnd, code, nearKeyword)
+	}
+	raw := s[fullStart:fullEnd]
+	if isDigits(raw) {
+		return raw, !isExcluded(s, fullStart, fullEnd, raw, nearKeyword)
+	}
+	if len(raw) >= 6 && len(raw) <= 8 && hasLetterAndDigit(raw) && validAlnumMix(raw) {
+		return raw, !isExcluded(s, fullStart, fullEnd, raw, nearKeyword)
 	}
 	return "", false
 }

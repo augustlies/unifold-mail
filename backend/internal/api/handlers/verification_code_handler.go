@@ -101,12 +101,7 @@ func (h *VerificationCodeHandler) List(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		code, ok := otpcode.Extract(c.Subject, text)
-		source := "rule"
-		if !ok && c.AICategory == "otp" {
-			code, ok = otpcode.ExtractWithHint(c.Subject, text, true)
-			source = "ai"
-		}
+		code, source, ok := judgeCode(c.AICategory, c.Subject, text)
 		if !ok {
 			continue
 		}
@@ -130,6 +125,28 @@ func (h *VerificationCodeHandler) List(w http.ResponseWriter, r *http.Request) {
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
 		"codes": codes,
 	})
+}
+
+// judgeCode 按两层判定取码：
+//  1. 先看分类模型的结果 ai_category：otp 是验证码信，按 ExtractWithHint 取码（source=ai）；
+//     important/promo/billing 不是验证码信，直接不出码；
+//  2. 没有可用分类结果（空串或 other）时规则兜底：MailKind 为 KindAlert/KindBulk 不出码，
+//     KindCode/KindUnknown 按收紧规则 Extract 取码（source=rule）。
+func judgeCode(aiCategory, subject, text string) (code, source string, ok bool) {
+	switch aiCategory {
+	case "otp":
+		code, ok = otpcode.ExtractWithHint(subject, text, true)
+		return code, "ai", ok
+	case "", "other":
+		switch otpcode.MailKind(subject, text) {
+		case otpcode.KindAlert, otpcode.KindBulk:
+			return "", "", false
+		}
+		code, ok = otpcode.Extract(subject, text)
+		return code, "rule", ok
+	default:
+		return "", "", false
+	}
 }
 
 func parseBoundedInt(raw string, def, minVal, maxVal int) (int, error) {
