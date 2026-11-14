@@ -2,7 +2,7 @@ import type { AIGroupName, AIProfile, UnifoldClient } from '@unifold/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { t } from '../appI18n'
-import { AIProfileDialog } from './AIProfileDialog'
+import { AIProfileDialog, kindFromProfile } from './AIProfileDialog'
 import { Alert, AlertDescription } from './ui/alert'
 import {
   AlertDialog,
@@ -29,14 +29,18 @@ export function aiProfilesQueryKey(group: AIGroupName) {
 }
 
 function formatKind(profile: AIProfile): string {
-  if (profile.provider === 'jev') return t('ai.profiles.kindDecision', { provider: 'Jev' })
-  if (profile.provider === 'bivia') return t('ai.profiles.kindDecision', { provider: 'Bivia' })
-  if (profile.provider === 'anthropic') return t('ai.profiles.kindAnthropic')
-  if (profile.provider === 'gemini') return t('ai.profiles.kindGemini')
-  if (profile.preset === 'ollama' || profile.base_url.includes('11434')) {
-    return t('ai.profiles.kindOllama')
+  switch (kindFromProfile(profile)) {
+    case 'decision':
+      return t('ai.profiles.kindDecision', { provider: profile.provider === 'bivia' ? 'Bivia' : 'Jev' })
+    case 'anthropic':
+      return t('ai.profiles.kindAnthropic')
+    case 'gemini':
+      return t('ai.profiles.kindGemini')
+    case 'ollama':
+      return t('ai.profiles.kindOllama')
+    case 'openai':
+      return t('ai.profiles.kindOpenai')
   }
-  return t('ai.profiles.kindOpenai')
 }
 
 function formatTestTime(ts?: number): string {
