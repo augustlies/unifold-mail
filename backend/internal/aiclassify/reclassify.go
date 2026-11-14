@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/aiprovider"
-	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
 )
 
@@ -60,7 +59,7 @@ func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aipro
 	used := 0
 	lastAt := job.CursorReceivedAt
 	lastID := job.CursorID
-	failed := false
+	var roundErr error
 
 	for _, msg := range candidates {
 		if ctx.Err() != nil {
@@ -82,17 +81,9 @@ func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aipro
 			if strings.Contains(err.Error(), "rate_limited") {
 				c.setSkip(userID, rateLimitSkips)
 			}
-			fails := c.incReclassifyFail(userID)
-			slog.Warn("ai reclassify: upstream failed", "user_id", userID, "fails", fails)
-			if fails >= maxReclassifyFailures {
-				_ = c.Repo.AdvanceReclassifyJob(ctx, userID, lastAt, lastID, used, "failed", readableError(err), nowMs)
-				failed = true
-			} else if used > 0 {
-				_ = c.Repo.AdvanceReclassifyJob(ctx, userID, lastAt, lastID, used, "running", "", nowMs)
-			}
+			roundErr = err
 			break
 		}
-		c.resetReclassifyFail(userID)
 		if err := c.Repo.SetMessageAICategory(ctx, userID, msg.ID, res.Category); err != nil {
 			continue
 		}
@@ -104,19 +95,32 @@ func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aipro
 		used++
 	}
 
-	if !failed && used > 0 {
+	if roundErr != nil {
+		fails := c.incReclassifyFail(userID)
+		slog.Warn("ai reclassify: upstream failed", "user_id", userID, "fails", fails)
 		nextStatus := "running"
-		if used >= remaining {
-			nextStatus = "waiting_quota"
+		lastErr := ""
+		if fails >= maxReclassifyFailures {
+			nextStatus = "failed"
+			lastErr = aiprovider.ReadableReason(roundErr)
 		}
-		_ = c.Repo.AdvanceReclassifyJob(ctx, userID, lastAt, lastID, used, nextStatus, "", nowMs)
-		if c.Events != nil {
-			c.Events.Publish(events.Event{
-				UserID: userID,
-				Type:   events.TypeMessageUpdated,
-				Data:   map[string]any{"source": "ai_reclassify"},
-			})
+		_ = c.Repo.AdvanceReclassifyJob(ctx, userID, lastAt, lastID, used, nextStatus, lastErr, nowMs)
+	} else {
+		c.resetReclassifyFail(userID)
+		if used > 0 {
+			nextStatus := "running"
+			if used >= remaining {
+				nextStatus = "waiting_quota"
+			}
+			_ = c.Repo.AdvanceReclassifyJob(ctx, userID, lastAt, lastID, used, nextStatus, "", nowMs)
 		}
+	}
+	if used > 0 && c.Events != nil {
+		c.Events.Publish(events.Event{
+			UserID: userID,
+			Type:   events.TypeMessageUpdated,
+			Data:   map[string]any{"source": "ai_reclassify"},
+		})
 	}
 	return used
 }
@@ -136,13 +140,3 @@ func (c *Classifier) resetReclassifyFail(userID string) {
 	defer c.skipMu.Unlock()
 	delete(c.reclassifyFails, userID)
 }
-
-func readableError(err error) string {
-	s := err.Error()
-	if len(s) > 200 {
-		return s[:200]
-	}
-	return s
-}
-
-var _ = repository.AIReclassifyJob{}
