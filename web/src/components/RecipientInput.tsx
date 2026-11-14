@@ -56,7 +56,8 @@ const chipClass = 'max-w-full gap-1 px-2 py-0.5 font-mono text-xs font-normal ho
 /**
  * 收件人（To/Cc/Bcc）复用的多邮箱胶囊标签输入：
  * 回车 / 逗号 / 失焦生成标签，Backspace 删除最后一个标签，点击 × 删除指定标签；
- * 非法邮箱标红且不进入 value，重复邮箱自动去重并提示。组件本身不发任何请求。
+ * 非法邮箱标红且不进入 value，重复邮箱自动去重并提示。组件本身不发请求，建议经可选的 `suggest` 拉取
+ *（聚焦空输入框时拉最近联系人，输入后按关键词拉）。
  */
 export function RecipientInput({
   value,
@@ -85,7 +86,10 @@ export function RecipientInput({
   // 输入 ≥1 字符后防抖拉建议；输入变了就丢弃旧请求的结果。suggest 放 ref，父组件每次渲染传新函数也不重拉。
   const suggestRef = useRef(suggest)
   suggestRef.current = suggest
+  // 每次输入变化、聚焦、失焦都换一个序号，聚焦时发出的「最近联系人」请求回来晚了就丢弃。
+  const requestSeq = useRef(0)
   useEffect(() => {
+    requestSeq.current += 1
     const query = draft.trim()
     const fetchSuggestions = suggestRef.current
     if (!fetchSuggestions || query.length === 0 || disabled) {
@@ -108,6 +112,20 @@ export function RecipientInput({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- known 由 value 派生，value 变化时 draft 已清空
   }, [draft, disabled, Boolean(suggest)])
+
+  /** 聚焦空输入框：立即拉一次最近联系人（`suggest('')`），已填的地址不再出现。 */
+  function showRecentContacts() {
+    const fetchSuggestions = suggestRef.current
+    if (!fetchSuggestions || disabled || draft.trim() !== '') return
+    const seq = ++requestSeq.current
+    fetchSuggestions('')
+      .then((list) => {
+        if (seq !== requestSeq.current) return
+        setOptions(list.filter((item) => !known.has(normalize(item.address))))
+        setActive(-1)
+      })
+      .catch(() => seq === requestSeq.current && setOptions([]))
+  }
 
   /** 选中一条建议：把它的地址变成标签。 */
   function choose(item: ContactSuggestion) {
@@ -240,7 +258,9 @@ export function RecipientInput({
             setNotice(null)
           }}
           onKeyDown={handleKeyDown}
+          onFocus={showRecentContacts}
           onBlur={() => {
+            requestSeq.current += 1
             setOptions([])
             commit(draft)
           }}

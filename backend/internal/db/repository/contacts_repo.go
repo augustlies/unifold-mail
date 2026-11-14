@@ -15,38 +15,30 @@ const (
 type ContactSuggestion struct {
 	Name    string `json:"name"`
 	Address string `json:"address"`
-	Count   int    `json:"-"`
+	Count   int    `json:"-"` // sent + received occurrences
 }
 
-// SuggestContacts returns up to limit (capped at 20) recipient suggestions
-// matching prefix by address prefix or display name substring, ordered by
-// frequency descending and excluding the user's own mailbox addresses.
-func (r *Repository) SuggestContacts(ctx context.Context, userID, prefix string, limit int) ([]ContactSuggestion, error) {
-	if strings.TrimSpace(userID) == "" {
-		return nil, ErrInvalidArgument
-	}
-	q := strings.TrimSpace(prefix)
-	if len([]rune(q)) < 1 {
-		return []ContactSuggestion{}, nil
-	}
-	if limit <= 0 {
-		limit = defaultContactSuggestLimit
-	} else if limit > maxContactSuggestLimit {
-		limit = maxContactSuggestLimit
-	}
+// automatedLocalParts are local-part fragments of notification/bounce senders.
+// Addresses the user never wrote to are hidden when their local part contains one.
+var automatedLocalParts = []string{
+	"noreply", "no-reply", "donotreply", "do-not-reply",
+	"notification", "mailer-daemon", "postmaster", "bounce",
+}
 
-	escaped := escapeLikePattern(strings.ToLower(q))
-	addrPattern := escaped + "%"
-	namePattern := "%" + escaped + "%"
+// likeLiteral escapes LIKE wildcards so user input matches literally (ESCAPE '\').
+var likeLiteral = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-	const query = `
+const contactsBaseQuery = `
 WITH raw_contacts AS (
-	SELECT TRIM(from_name) AS name, LOWER(TRIM(from_address)) AS address
+	SELECT TRIM(from_name) AS name, LOWER(TRIM(from_address)) AS address,
+	       0 AS is_sent, received_at AS at
 	FROM messages
 	WHERE user_id = ? AND TRIM(from_address) != ''
 	UNION ALL
 	SELECT TRIM(COALESCE(json_extract(j.value, '$.name'), '')) AS name,
-	       LOWER(TRIM(COALESCE(json_extract(j.value, '$.address'), ''))) AS address
+	       LOWER(TRIM(COALESCE(json_extract(j.value, '$.address'), ''))) AS address,
+	       1 AS is_sent,
+	       CASE WHEN m.sent_at > 0 THEN m.sent_at ELSE m.received_at END AS at
 	FROM messages m
 	JOIN folders f ON f.id = m.folder_id AND f.user_id = m.user_id
 	JOIN json_each(m.to_json) j
@@ -55,7 +47,9 @@ WITH raw_contacts AS (
 	  AND TRIM(COALESCE(json_extract(j.value, '$.address'), '')) != ''
 	UNION ALL
 	SELECT TRIM(COALESCE(json_extract(j.value, '$.name'), '')) AS name,
-	       LOWER(TRIM(COALESCE(json_extract(j.value, '$.address'), ''))) AS address
+	       LOWER(TRIM(COALESCE(json_extract(j.value, '$.address'), ''))) AS address,
+	       1 AS is_sent,
+	       CASE WHEN m.sent_at > 0 THEN m.sent_at ELSE m.received_at END AS at
 	FROM messages m
 	JOIN folders f ON f.id = m.folder_id AND f.user_id = m.user_id
 	JOIN json_each(m.cc_json) j
@@ -69,21 +63,56 @@ own_addresses AS (
 	WHERE user_id = ?
 ),
 grouped AS (
-	SELECT address, MAX(name) AS name, COUNT(*) AS cnt
+	SELECT address, MAX(name) AS name,
+	       SUM(is_sent) AS sent_cnt, SUM(1 - is_sent) AS recv_cnt, MAX(at) AS last_at,
+	       CASE WHEN instr(address, '@') > 0
+	            THEN substr(address, 1, instr(address, '@') - 1) ELSE address END AS local_part
 	FROM raw_contacts
 	WHERE address NOT IN (SELECT address FROM own_addresses)
 	GROUP BY address
 )
-SELECT name, address, cnt
+SELECT name, address, sent_cnt + recv_cnt
 FROM grouped
-WHERE (LOWER(address) LIKE ? ESCAPE '\' OR LOWER(name) LIKE ? ESCAPE '\')
-ORDER BY cnt DESC, address ASC
+WHERE `
+
+// SuggestContacts returns up to limit (capped at 20) recipient suggestions,
+// excluding the user's own mailbox addresses. People the user has sent mail
+// to rank first (sent count, then most recent exchange, then received count).
+// A non-empty prefix matches address prefix, display-name substring or
+// local-part substring; an empty prefix returns recently written-to contacts.
+// Receive-only notification/bounce addresses are never suggested.
+func (r *Repository) SuggestContacts(ctx context.Context, userID, prefix string, limit int) ([]ContactSuggestion, error) {
+	if strings.TrimSpace(userID) == "" {
+		return nil, ErrInvalidArgument
+	}
+	if limit <= 0 {
+		limit = defaultContactSuggestLimit
+	} else if limit > maxContactSuggestLimit {
+		limit = maxContactSuggestLimit
+	}
+
+	args := []any{userID, userID, userID, userID}
+	automated := make([]string, 0, len(automatedLocalParts))
+	for _, part := range automatedLocalParts {
+		automated = append(automated, "local_part LIKE ?")
+		args = append(args, "%"+part+"%")
+	}
+	where := "(sent_cnt > 0 OR NOT (" + strings.Join(automated, " OR ") + "))"
+
+	q := strings.TrimSpace(prefix)
+	if q == "" {
+		where += " AND sent_cnt > 0"
+	} else {
+		escaped := likeLiteral.Replace(strings.ToLower(q))
+		where += ` AND (address LIKE ? ESCAPE '\' OR LOWER(name) LIKE ? ESCAPE '\' OR local_part LIKE ? ESCAPE '\')`
+		args = append(args, escaped+"%", "%"+escaped+"%", "%"+escaped+"%")
+	}
+	args = append(args, limit)
+	query := contactsBaseQuery + where + `
+ORDER BY sent_cnt DESC, last_at DESC, recv_cnt DESC, address ASC
 LIMIT ?`
 
-	rows, err := r.db.QueryContext(ctx, query,
-		userID, userID, userID, userID,
-		addrPattern, namePattern, limit,
-	)
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("suggest contacts: %w", err)
 	}
