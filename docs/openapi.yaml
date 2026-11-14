@@ -751,10 +751,40 @@ paths:
     get:
       tags: [ai]
       operationId: listAIProviders
-      summary: 已注册的 AI 供应商（来自后端注册表；前端预设清单据此校验与兜底；仅人类会话）
+      summary: 已注册的接口协议（服务商清单见 /api/v1/ai/catalog）
       responses:
         '200': {description: 供应商列表（按名称排序）, content: {application/json: {schema: {$ref: '#/components/schemas/AIProviderListEnvelope'}}}}
         '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/catalog:
+    get:
+      tags: [ai]
+      operationId: getAICatalog
+      summary: 获取 AI 服务商目录（仅人类会话，只读不调上游）
+      parameters:
+        - name: group
+          in: query
+          required: false
+          schema: {type: string, enum: [classify, translate], default: classify}
+      responses:
+        '200': {description: 服务商目录（不含模型列表）, content: {application/json: {schema: {$ref: '#/components/schemas/AICatalogEnvelope'}}}}
+        '400': {description: 非法 group（INVALID_REQUEST）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+  /api/v1/ai/catalog/{id}/models:
+    get:
+      tags: [ai]
+      operationId: getAICatalogModels
+      summary: 获取目录中指定服务商的模型列表（仅人类会话，只读不调上游）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: 模型列表, content: {application/json: {schema: {$ref: '#/components/schemas/AICatalogModelsEnvelope'}}}}
+        '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '404': {description: 未知目录服务商（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '429': {$ref: '#/components/responses/Error'}
   /api/v1/ai/settings:
     get:
@@ -1531,6 +1561,53 @@ components:
       properties:
         providers: {type: array, items: {$ref: '#/components/schemas/AIProvider'}}
     AIProviderListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIProviderList'}, error: {type: "null"}}}
+    AICatalogProvider:
+      type: object
+      additionalProperties: false
+      required: [id, name, protocol, base_url, model_count]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        protocol: {type: string}
+        base_url: {type: string}
+        doc: {type: string}
+        key_optional: {type: boolean}
+        model_optional: {type: boolean}
+        classify_only: {type: boolean}
+        model_count: {type: integer}
+    AICatalogEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [source, generated_at, providers]
+          properties:
+            source: {type: string}
+            generated_at: {type: string}
+            providers: {type: array, items: {$ref: '#/components/schemas/AICatalogProvider'}}
+        error: {type: "null"}
+    AICatalogModel:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        context: {type: integer}
+    AICatalogModelsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [provider_id, models]
+          properties:
+            provider_id: {type: string}
+            models: {type: array, items: {$ref: '#/components/schemas/AICatalogModel'}}
+        error: {type: "null"}
     AIGroupSettings:
       type: object
       additionalProperties: false

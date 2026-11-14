@@ -5,6 +5,8 @@ import {
   deleteAISettings,
   getAISettings,
   listAIProviders,
+  getAICatalog,
+  getAICatalogModels,
   listMessagesPath,
   listVerificationCodes,
   testAISettings,
@@ -103,6 +105,10 @@ describe('listAIProviders & getAISettings', () => {
     expect(get).toHaveBeenCalledWith('/api/v1/ai/settings');
     await listAIProviders(transport);
     expect(get).toHaveBeenCalledWith('/api/v1/ai/providers');
+    await getAICatalog(transport, 'translate');
+    expect(get).toHaveBeenCalledWith('/api/v1/ai/catalog?group=translate');
+    await getAICatalogModels(transport, 'kimi');
+    expect(get).toHaveBeenCalledWith('/api/v1/ai/catalog/kimi/models');
   });
 });
 
