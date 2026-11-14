@@ -160,7 +160,7 @@
 - 侧栏标签分区占位（后端标签接口未做，已不挂载；组件文件与测试保留）→ web/src/components/LabelSection.tsx : `LabelSection`、`LabelChip`（基于 `Badge`，接收 `name` 与可选 `color`）
 - 验证码视图（近 24 小时验证码卡片列表，支持一键复制、AI 识别徽章与跳转原信）→ web/src/components/VerificationCodesView.tsx : `VerificationCodesView`、`VerificationCodesViewProps`
 - 邮件/会话列表（去重摘要、颜色胶囊、会话封数、附件图标与游标分页；右键/长按/Shift+F10 打开改分类菜单；文案走 `t('mail.list.*')`，`ROLE_LABEL_KEYS` 存 key）→ web/src/components/MessageList.tsx : `MessageList`、`MessageListProps`、`relativeTime`（随语言取词）、`toEpochMs`；外观（M6-U02）：行高 ≥68px，未读加粗 + 墨蓝 `--accent` 圆点（`data-testid="unread-dot"`），选中 `bg-selected` + 左侧 2px竖条、悬停 `bg-muted`，时间 `tabular-nums` 右对齐，主题无衬线，邮箱颜色点保留在位置胶囊里；加载用 `Skeleton`（`role=status`），空状态 lucide `Inbox` + 说明
-- 邮件列表右键/长按改分类菜单（可勾选生成发件人规则）→ web/src/components/MessageContextMenu.tsx : `MessageContextMenu`、`MessageContextMenuProps`
+- 邮件列表右键/长按改分类菜单（可勾选生成发件人规则）→ web/src/components/MessageContextMenu.tsx : `MessageContextMenu`、`MessageContextMenuProps`、`MessageContextMenuFeedback`、`isContextMenuAllowed`
 - 发件人规则管理面板（设置 → AI 标签下查看/删除发件人规则）→ web/src/components/SenderRulesPanel.tsx : `SenderRulesPanel`、`SenderRulesPanelProps`
 - 收件箱页（桌面 `useIsDesktop()` 为真时三栏：外壳侧栏 288 · 列表 400 · 阅读区自适应；手机端为假时不 portal 侧栏、改渲染 `MobileMailNav`；列表列 `bg-card`、`font-serif` 20px/700 页面标题「收件箱」、阅读区 `shadow-pane`；邮箱列表加载用 `Skeleton`，未选邮件时空状态 lucide `MailOpen` + 说明；单独渲染时自带 288px `bg-sidebar` 侧栏列）→ web/src/pages/InboxPage.tsx : `InboxPage`、`InboxPageProps`
 - 邮件整理操作栏（全选、标已读/未读、星标、归档、移入废纸篓、移动到文件夹（按邮箱分组、跨邮箱多选禁用并提示原因、同名去重、系统文件夹本地化）、废纸篓/垃圾箱下永久删除二次确认、快捷键 e/#/r/s；整理动作为 shadcn `Button variant="ghost" size="icon"` + `Tooltip`（说明含快捷键，同时保留 `title`）+ `aria-label`，永久删除与确认用 `destructive`，错误提示用 destructive `Alert`）→ web/src/components/ActionToolbar.tsx : `ActionToolbar`、`ActionToolbarProps`、`isEditableElement`
