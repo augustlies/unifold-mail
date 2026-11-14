@@ -1,8 +1,9 @@
 import type { AIGroupName, AIProfile, UnifoldClient } from '@unifold/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { t } from '../appI18n'
-import { AIProfileDialog, kindFromProfile } from './AIProfileDialog'
+import { AIProfileDialog } from './AIProfileDialog'
+import { protocolLabel } from './AIProviderPicker'
 import { Alert, AlertDescription } from './ui/alert'
 import {
   AlertDialog,
@@ -28,19 +29,14 @@ export function aiProfilesQueryKey(group: AIGroupName) {
   return ['ai-profiles', group] as const
 }
 
-function formatKind(profile: AIProfile): string {
-  switch (kindFromProfile(profile)) {
-    case 'decision':
-      return t('ai.profiles.kindDecision', { provider: profile.provider === 'bivia' ? 'Bivia' : 'Jev' })
-    case 'anthropic':
-      return t('ai.profiles.kindAnthropic')
-    case 'gemini':
-      return t('ai.profiles.kindGemini')
-    case 'ollama':
-      return t('ai.profiles.kindOllama')
-    case 'openai':
-      return t('ai.profiles.kindOpenai')
-  }
+function formatProviderProtocol(
+  profile: AIProfile,
+  catalogProviders?: { id: string; name: string }[],
+): string {
+  const matched = profile.preset ? catalogProviders?.find((p) => p.id === profile.preset) : undefined
+  const providerName = matched?.name || profile.preset || profile.name
+  const proto = protocolLabel(profile.provider)
+  return providerName ? `${providerName} · ${proto}` : proto
 }
 
 function formatTestTime(ts?: number): string {
@@ -63,6 +59,19 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
     queryKey: aiProfilesQueryKey(group),
     queryFn: () => client.listAIProfiles(group),
   })
+
+  const { data: catalog } = useQuery({
+    queryKey: ['ai-catalog', group],
+    queryFn: () => client.getAICatalog(group),
+  })
+
+  const recentPresetIds = useMemo(() => {
+    const seen = new Set<string>()
+    for (const p of data?.profiles ?? []) {
+      if (p.preset) seen.add(p.preset)
+    }
+    return [...seen]
+  }, [data?.profiles])
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<AIProfile | null>(null)
@@ -184,7 +193,7 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
                     ) : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    <span>{formatKind(profile)}</span>
+                    <span>{formatProviderProtocol(profile, catalog?.providers)}</span>
                     {profile.model ? <span className="font-mono">{profile.model}</span> : null}
                     {profile.key_hint ? <span className="font-mono">{profile.key_hint}</span> : null}
                     {!lastTest ? (
@@ -263,6 +272,7 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
         client={client}
         group={group}
         profile={editing}
+        recentPresetIds={recentPresetIds}
         onSaved={() => refresh()}
       />
 
