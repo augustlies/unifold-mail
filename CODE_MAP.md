@@ -27,7 +27,7 @@
 - `backend/internal/search/` 双引擎搜索：FTS5 trigram、1-2 字短查询扫描、远端 IMAP SEARCH
 - `backend/internal/smtpengine/` SMTP 发信、限速、回复头、「已发送」副本按服务商去重
 - `backend/pkg/fakemail/` 测试用内存假 IMAP/SMTP 服务器
-- `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名（`UnifoldClient.getSession`；`ai.ts` 含 `getAICatalog`、`getAICatalogModels`、`AICatalog`、`AICatalogProvider`、`AICatalogModel`、`AICatalogModels`、`copyAIProfile(core, id, {group, activate?})`、`CopyAIProfileRequest`；`UnifoldClient.copyAIProfile` 转发）
+- `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名（`UnifoldClient.getSession`；`ai.ts` 含 `getAICatalog`、`getAICatalogModels`、`AICatalog`、`AICatalogProvider`、`AICatalogModel`、`AICatalogModels`、`copyAIProfile(core, id, {group, activate?})`、`CopyAIProfileRequest`；`UnifoldClient.copyAIProfile` 转发；`m3-actions.ts` 含 `recategorizeMessage`、`listSenderRules`、`deleteSenderRule`）
 - `packages/shared/src/i18n/` Web 与 Expo 共用的中英双语词典（`zh-CN.json`、`en-US.json`）与语言解析（无 `i18next` 运行时依赖）
 - `packages/shared/src/types/` 由 `make gen-api` 从 `docs/openapi.yaml` 生成的 `openapi.d.ts`（已 gitignore，不提交）
 - `web/src/`（根文件）`App.tsx` 路由壳与应用外壳（左侧 288px `bg-sidebar` 栏：`BrandLogo withWordmark` + 主导航（lucide 20px + 文字、32px 行、选中 `bg-selected` + 2px `--accent` 竖条）+ 邮箱导航挂载点；右侧顶部栏（通知/安装/语言/用户菜单 `UserMenu`）+ 内容区；`initialViewFromUrl`/`pushViewUrl`/`MainView`；跟随系统深浅色给 `<html>` 加/去 `.dark`，带 `.light` 时不加）、`auth.ts` 登录状态与全局 `api` 实例（启动时 `checkSession()` 调 `GET /api/v1/auth/session` 决定登录态（`checking` → `authenticated`/`anonymous`），不再用 sessionStorage）、`appI18n.ts` 翻译函数
