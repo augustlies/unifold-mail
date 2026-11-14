@@ -22,7 +22,7 @@
 - `backend/internal/db/migrations/` 只加不删的增量 SQL 迁移（`001_init.sql`、`002_...sql`；`004_users_totp_last_step.sql` 给 users 加 `totp_last_step`）
 - `backend/internal/db/repository/` 全部业务表的数据访问层（方法首参为 `ctx, userID`）
 - `backend/internal/events/` SSE 用的进程内按用户分发事件中心
-- `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker）、同步、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测；`sender_rule_apply.go : SyncWorker.applySenderRule`（新信入库后按发件人规则分类或移进/移出 junk，只管 inbox/junk，出错不影响同步）
+- `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker，无 IDLE 时每 `InboxPollInterval`（1 分钟）轮询 INBOX；首次进入 IDLE/轮询各记一条 slog）、同步、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测；`sender_rule_apply.go : SyncWorker.applySenderRule`（新信入库后按发件人规则分类或移进/移出 junk，只管 inbox/junk，出错不影响同步）
 - `backend/internal/sanitizer/` 邮件 HTML 转纯文本、隐藏/欺骗性节点过滤（供 Agent 读取前清洗）
 - `backend/internal/search/` 双引擎搜索：FTS5 trigram、1-2 字短查询扫描、远端 IMAP SEARCH
 - `backend/internal/smtpengine/` SMTP 发信、限速、回复头、「已发送」副本按服务商去重
@@ -196,7 +196,7 @@
 - 真服务器集成测试（可选，需 docker；`make itest` 起 GreenMail 容器，CI job `integration`；默认 `make test` 不跑）→ backend/internal/imapengine/greenmail_integration_test.go（build tag `integration`，`TestGreenMail*`）
 - OAuth2 邮箱 IMAP 登录 → backend/internal/imapengine/conn_pool.go : `AccountConnConfig.AccessToken`（非 nil 即 OAuth2 账号，每次建连接都调用取新令牌，`Credential` 忽略；runtime_mail.go 的 `managerFor` 在 `auth_type == "oauth2"` 时设为调 `mailoauth.Source.AccessToken` 的闭包，`oauth` 为 nil 时回错误）；xoauth2.go : 私有 `authenticateOAuth(client, username, token)`（能力有 `AUTH=XOAUTH2` 用自写 XOAUTH2 `sasl.Client`，否则 `AUTH=OAUTHBEARER` 用 `sasl.NewOAuthBearerClient`，都没有回 `ErrNoOAuthMechanism`；服务端拒绝包成 `ErrAuthFailed`）、私有 `loginAccount`（dialAccount 调用；取令牌回 `mailoauth.ErrInvalidGrant` 时包成 `ErrAuthFailed`，连接管理器据此置 auth_error 且不再重连）
 - 连接探测 → probe.go : `TestAccountConnection`（添加邮箱测试整体限时 `ProbeTotalTimeout`（20 秒，IMAP 与 SMTP 含网易重试共用一个期限，包内变量 `probeTotalTimeout` 供测试调小），复用 `dialRawConn`/`closeOnCancel`，先 `WaitGreeting` 再登录；`Diagnosis.Step` 标失败步骤 `Step*` 常量（dns/connect/tls/greeting/login/smtp_connect/smtp_auth），超时文案写明哪一步，`Result.Detail` 只含「步骤: 错误码」）；退避与鉴权错误 → backoff.go : `NewBackoff`、`IsAuthFailed`
-- 运行时聚合（API 层调用入口）→ backend/internal/api/runtime_mail.go : `runtimeMailServices`（`SyncAccount`、`EnsureMessageBody`、`StreamAttachment`、`SearchRemote` 等）；IDLE 触发的后台同步成功后经私有 `publishNewMail` 发 `message.new`（`data: {"source":"idle"}`，不含邮件内容；`events` 字段由 router.go 设为 `opts.Events`，nil 不发，同步失败不发）
+- 运行时聚合（API 层调用入口）→ backend/internal/api/runtime_mail.go : `runtimeMailServices`（`SyncAccount`、`EnsureMessageBody`、`StreamAttachment`、`SearchRemote` 等）；IDLE 触发的后台同步成功后经私有 `publishNewMail` 发 `message.new`（`data: {"source":"idle"}`，不含邮件内容；`events` 字段由 router.go 设为 `opts.Events`，nil 不发，同步失败不发）；`runtime_mail_autostart.go`：`EnsureWatching`（建/关某邮箱的后台监听，新建时补同步一次）、私有 `startAllAccounts`（`Options.AutoSync` 为真时进程启动即逐个开监听，间隔 2 秒）
 - 改授权码 / 改 IMAP 服务器 / 删邮箱后丢弃旧连接管理器 → backend/internal/api/runtime_mail_invalidate.go : `runtimeMailServices.InvalidateAccount(accountID)`（锁内从 `managers`、`syncLocks` 删掉该项，释放锁后 `AccountConnManager.Close()`；不在缓存里时空操作；下次 `managerFor` 按库里最新凭据重建，`authFail` 随之清掉）；挂钩 → backend/internal/api/handlers/account_handler.go : `AccountHandler.OnAccountChanged`（nil 不通知；`Update` 带非空 `credential` 或带 `imap` 时、`Delete` 删库成功后调用；只改显示名/SMTP/同步天数不调；routes_app.go 设为 `runtime.InvalidateAccount`）
 
 ### SMTP 引擎与搜索

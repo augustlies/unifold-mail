@@ -2,6 +2,7 @@ package imapengine
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -10,14 +11,14 @@ import (
 // IDLE policy (docs/BLUEPRINT.md §2.1). IDLE is re-issued every 14 minutes so
 // NAT sessions and server inactivity timers never drop the connection; when the
 // server has no IDLE extension the watcher closes slot 1 and the worker polls
-// INBOX every 5 minutes instead.
+// INBOX every 1 minute instead.
 // IdleStableWindow is the minimum time an IDLE session must stay alive before
 // the reconnect backoff is reset, so a server that accepts IDLE and immediately
 // drops the connection still triggers exponential backoff.
 const (
 	IdleRestartInterval = 14 * time.Minute
 	IdleStableWindow    = 500 * time.Millisecond
-	InboxPollInterval   = 5 * time.Minute
+	InboxPollInterval   = 1 * time.Minute
 )
 
 // runIdleWatcher owns slot 1 for the lifetime of the manager. The reconnect
@@ -27,16 +28,22 @@ func (m *AccountConnManager) runIdleWatcher() {
 	backoff := NewBackoffWith(m.opts.Backoff.base, m.opts.Backoff.max,
 		m.opts.Backoff.factor, m.opts.Backoff.jitter)
 	reconnect := false // set after the first SELECT INBOX; only this goroutine touches it
+	loggedPoll := false
+	loggedIdle := false
 	for {
 		if m.stopping() || m.AuthFailed() {
 			return
 		}
-		wait, err := m.watchInbox(backoff, &reconnect)
+		wait, err := m.watchInbox(backoff, &reconnect, &loggedIdle)
 		if m.stopping() {
 			return
 		}
 		if err == nil {
 			// The server has no IDLE: slot 1 stays closed and the worker polls.
+			if !loggedPoll {
+				loggedPoll = true
+				slog.Info("imap inbox watcher", "account", m.cfg.AccountID, "host", m.cfg.IMAPHost, "mode", "poll", "interval", m.opts.PollInterval)
+			}
 			m.pollInbox()
 			continue
 		}
@@ -58,7 +65,7 @@ func (m *AccountConnManager) runIdleWatcher() {
 // backoff is reset only after an IDLE cycle completes or survives past
 // IdleStableWindow without dropping. Every successful SELECT after the first
 // one triggers a resync, covering mail delivered while the connection was down.
-func (m *AccountConnManager) watchInbox(backoff *Backoff, reconnect *bool) (time.Duration, error) {
+func (m *AccountConnManager) watchInbox(backoff *Backoff, reconnect *bool, loggedIdle *bool) (time.Duration, error) {
 	ctx, cancel := m.stopContext(m.opts.DialTimeout)
 	client, err := m.dial(ctx)
 	if err != nil {
@@ -83,6 +90,10 @@ func (m *AccountConnManager) watchInbox(backoff *Backoff, reconnect *bool) (time
 		m.notifyNewMail()
 	}
 	*reconnect = true
+	if !*loggedIdle {
+		*loggedIdle = true
+		slog.Info("imap inbox watcher", "account", m.cfg.AccountID, "host", m.cfg.IMAPHost, "mode", "idle")
+	}
 
 	for {
 		if m.stopping() {
