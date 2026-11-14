@@ -15,7 +15,7 @@ type aiReclassifyEstimateView struct {
 	Range          string `json:"range"`
 	Messages       int    `json:"messages"`
 	Calls          int    `json:"calls"`
-	RemainingToday int    `json:"remaining_today"`
+	RemainingToday int    `json:"remaining_today"` // deprecated, = calls
 	DailyLimit     int    `json:"daily_limit"`
 	DaysNeeded     int    `json:"days_needed"`
 }
@@ -34,7 +34,9 @@ type aiReclassifyJobView struct {
 	UpdatedAt int64  `json:"updated_at,omitempty"`
 }
 
-// EstimateReclassify returns message count, remaining daily quota, and estimated days.
+// EstimateReclassify returns the message count and the AI calls needed. AI usage
+// is no longer capped: remaining_today/daily_limit/days_needed are fixed
+// compatibility values (calls, 0, 1) for older clients.
 func (h *AIHandler) EstimateReclassify(w http.ResponseWriter, r *http.Request) *apiError {
 	rng := r.URL.Query().Get("range")
 	sinceMs, ok := reclassifySinceMs(rng, h.Now())
@@ -42,38 +44,18 @@ func (h *AIHandler) EstimateReclassify(w http.ResponseWriter, r *http.Request) *
 		return aiInvalid("range 必须为 7d、30d 或 all")
 	}
 	userID := middleware.UserID(r)
-	s, _, err := h.load(r.Context(), userID)
-	if err != nil {
-		return aiInternal()
-	}
-	dailyLimit := s.DailyLimit
-	if dailyLimit <= 0 {
-		dailyLimit = aiDefaultLimit
-	}
-	usedToday, err := h.Repo.AIUsageToday(r.Context(), userID, h.today())
-	if err != nil {
-		return aiInternal()
-	}
-	remaining := dailyLimit - usedToday
-	if remaining < 0 {
-		remaining = 0
-	}
 	messages, err := h.Repo.CountReclassifyCandidates(r.Context(), userID, sinceMs)
 	if err != nil {
 		return aiInternal()
 	}
 	calls := messages
-	daysNeeded := 1
-	if calls > remaining {
-		daysNeeded = (calls-remaining+dailyLimit-1)/dailyLimit + 1
-	}
 	middleware.WriteJSON(w, http.StatusOK, aiReclassifyEstimateView{
 		Range:          rng,
 		Messages:       messages,
 		Calls:          calls,
-		RemainingToday: remaining,
-		DailyLimit:     dailyLimit,
-		DaysNeeded:     daysNeeded,
+		RemainingToday: calls,
+		DailyLimit:     0,
+		DaysNeeded:     1,
 	})
 	return nil
 }

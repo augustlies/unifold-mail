@@ -132,13 +132,6 @@ func (h *AIHandler) TranslateMessage(w http.ResponseWriter, r *http.Request) *ap
 		return fail(http.StatusConflict, ErrCodeAINotConfigured, "还没有配置翻译服务")
 	}
 	day := h.today()
-	used, err := h.Repo.AIUsageToday(r.Context(), userID, day)
-	if err != nil {
-		return aiInternal()
-	}
-	if used >= s.DailyLimit {
-		return fail(http.StatusTooManyRequests, ErrCodeAIDailyLimit, "今天的 AI 调用次数用完了")
-	}
 	if h.Reader == nil {
 		return fail(http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "mail reading is not configured")
 	}
@@ -161,10 +154,6 @@ func (h *AIHandler) TranslateMessage(w http.ResponseWriter, r *http.Request) *ap
 	segTr, ok := translator.(aiprovider.SegmentTranslator)
 	if !ok {
 		return fail(http.StatusConflict, ErrCodeAINotConfigured, "翻译组的供应商不可用，请重新配置")
-	}
-	planned := estimateTranslateBatches(html, plain, msg.Subject)
-	if used+planned > s.DailyLimit {
-		return fail(http.StatusTooManyRequests, ErrCodeAIDailyLimit, "今天的 AI 调用次数用完了")
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), aiTranslateTimeout)
 	defer cancel()

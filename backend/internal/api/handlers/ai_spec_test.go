@@ -41,7 +41,7 @@ func TestAISpecOperationsMatchRoutes(t *testing.T) {
 			t.Fatalf("%s %s: router pattern %q", tc.method, tc.path, pattern)
 		}
 	}
-	for _, code := range []string{"INVALID_AI_SETTINGS", "AI_UPSTREAM_ERROR", "AI_NOT_CONFIGURED", "AI_DAILY_LIMIT"} {
+	for _, code := range []string{"INVALID_AI_SETTINGS", "AI_UPSTREAM_ERROR", "AI_NOT_CONFIGURED"} {
 		if !strings.Contains(strings.Join(lines, "\n"), code) {
 			t.Fatalf("spec does not document %s", code)
 		}
