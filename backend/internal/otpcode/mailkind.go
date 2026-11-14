@@ -17,6 +17,8 @@ const (
 	KindUnknown Kind = iota
 	// KindCode 强关键词后紧跟通过检查的码。
 	KindCode
+	// KindLink 登录/验证链接短语后紧跟 https 链接。
+	KindLink
 	// KindAlert 登录/安全提醒类，且没有强关键词紧跟码。
 	KindAlert
 	// KindBulk 群发/营销/社交通知类，且没有强关键词紧跟码。
@@ -49,6 +51,9 @@ func MailKind(subject, text string) Kind {
 	}
 	if containsAny(lower, bulkPhrases) {
 		return KindBulk
+	}
+	if _, ok := findMagicLink(combined); ok {
+		return KindLink
 	}
 	return KindUnknown
 }
