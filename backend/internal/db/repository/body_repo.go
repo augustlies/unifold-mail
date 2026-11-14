@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -253,12 +252,4 @@ func recipientText(toJSON string) string {
 		}
 	}
 	return b.String()
-}
-
-// bodyPlainForTest exposes the decompression path to the package tests without
-// widening the public API.
-func bodyPlainForTest(blob []byte) (string, error) {
-	var buf bytes.Buffer
-	buf.Write(blob)
-	return decompressBody(buf.Bytes())
 }
