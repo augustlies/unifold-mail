@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   UnifoldApiError,
   UnifoldClient,
+  copyAIProfile,
   deleteAISettings,
   getAISettings,
   listAIProviders,
@@ -253,5 +254,24 @@ describe('listVerificationCodes & listMessages category query', () => {
     const client = new UnifoldClient({ baseUrl: 'https://mail.example.com', fetch: calls });
     await client.listMessages({ category: 'otp' });
     expect(lastCall(calls).url).toBe('https://mail.example.com/api/v1/messages?category=otp');
+  });
+});
+
+describe('copyAIProfile', () => {
+  it('POSTs /api/v1/ai/profiles/{id}/copy with CSRF and returns the target group list', async () => {
+    const list = { group: 'translate' as const, active_id: '', profiles: [] };
+    const calls = mockFetch({ data: list, error: null });
+    const client = new UnifoldClient({ baseUrl: 'https://mail.example.com', fetch: calls, csrfToken: 'csrf-copy' });
+
+    await expect(client.copyAIProfile('p 1', { group: 'translate', activate: true })).resolves.toEqual(list);
+    const call = lastCall(calls);
+    expect(call.url).toBe('https://mail.example.com/api/v1/ai/profiles/p%201/copy');
+    expect(call.method).toBe('POST');
+    expect(call.body).toEqual({ group: 'translate', activate: true });
+    expect(call.headers['X-CSRF-Token']).toBe('csrf-copy');
+
+    await copyAIProfile(client, 'p2', { group: 'classify' });
+    expect(lastCall(calls).url).toBe('https://mail.example.com/api/v1/ai/profiles/p2/copy');
+    expect(lastCall(calls).body).toEqual({ group: 'classify' });
   });
 });

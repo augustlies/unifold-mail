@@ -25,6 +25,7 @@ func TestAISpecOperationsMatchRoutes(t *testing.T) {
 		{"/api/v1/ai/profiles/{id}", "delete", "deleteAIProfile"},
 		{"/api/v1/ai/profiles/{id}/activate", "post", "activateAIProfile"},
 		{"/api/v1/ai/profiles/{id}/test", "post", "testAIProfile"},
+		{"/api/v1/ai/profiles/{id}/copy", "post", "copyAIProfile"},
 		{"/api/v1/ai/models", "post", "listAIModels"},
 	}
 	for _, tc := range cases {

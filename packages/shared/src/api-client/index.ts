@@ -34,7 +34,7 @@ import {
   type OAuth2AuthorizeRequest, type OAuth2AuthorizeResponse, type OAuth2ProviderList,
 } from './oauth2';
 import {
-  activateAIProfile as postActivateAIProfile, createAIProfile as postCreateAIProfile,
+  activateAIProfile as postActivateAIProfile, copyAIProfile as postCopyAIProfile, createAIProfile as postCreateAIProfile,
   deleteAIProfile as dropAIProfile, deleteAISettings as dropAISettings,
   estimateAIReclassify as fetchAIReclassifyEstimate, getAIReclassify as fetchAIReclassify,
   getAISettings as fetchAISettings, listAIModels as postListAIModels,
@@ -49,7 +49,7 @@ import {
   type AIProviderList, type AIReclassifyEstimate, type AIReclassifyJob,
   type AICatalog, type AICatalogModels,
   type AIReclassifyRange, type AISettings, type AITestResult,
-  type CreateAIProfileRequest, type ListVerificationCodesParams,
+  type CopyAIProfileRequest, type CreateAIProfileRequest, type ListVerificationCodesParams,
   type TestAISettingsRequest, type TranslateMessagePayload, type TranslateMessageRequest,
   type TranslateTargetLocale, type UpdateAIProfileRequest, type UpdateAISettingsRequest,
   type VerificationCodeList,
@@ -320,6 +320,7 @@ export class UnifoldClient extends UnifoldTransport {
   deleteAIProfile(id: string): Promise<void> { return dropAIProfile(this, id); }
   activateAIProfile(id: string): Promise<AIProfileList> { return postActivateAIProfile(this, id); }
   testAIProfile(id: string): Promise<AIProfileTestResult> { return postTestAIProfile(this, id); }
+  copyAIProfile(id: string, input: CopyAIProfileRequest): Promise<AIProfileList> { return postCopyAIProfile(this, id, input); }
   listAIModels(input: AIModelListRequest): Promise<AIModelList> { return postListAIModels(this, input); }
   uploadComposeAttachment(file: File, onProgress?: UploadProgressCallback, signal?: AbortSignal): Promise<ComposeUpload> { return postComposeUpload(this, file, onProgress, signal); }
   deleteComposeUpload(id: string): Promise<void> { return dropComposeUpload(this, id); }
