@@ -68,8 +68,8 @@ func TestExtract(t *testing.T) {
 		// 社交平台陌生人交友/引流类垃圾通知，样例应为「垃圾、无码」
 		{
 			"social_digest_spam",
-			`"Looking for Friends on wechat"`,
-			"(https://click.example.com/CL0/https:%2F%2Fwww.example.com%3F%2524deep_link=true%26correlation_id=acc4d24b%26ref=email_digest) r/Wechat (https://click.example.com/...%3F$deep_link=true...) Your top post today",
+			`"Looking for Friends on Example Chat"`,
+			"(https://click.example.com/CL0/https:%2F%2Fwww.example.com%3F%2524deep_link=true%26correlation_id=acc4d24b%26ref=email_digest) c/Friends (https://click.example.com/...%3F$deep_link=true...) Your top post today",
 			"", false,
 		},
 		{"repeated_digits_4", "验证码", "验证码：0000", "", false},
