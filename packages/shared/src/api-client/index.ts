@@ -1,12 +1,13 @@
 // Types under ../types/openapi.d.ts are generated from docs/openapi.yaml by
 // `make gen-api` (openapi-typescript) and are intentionally not committed.
 import {
-  batchAction as postBatchAction, deleteDraft as removeDraft, listDrafts as fetchDrafts,
+  batchAction as postBatchAction, deleteDraft as removeDraft, deleteSenderRule as dropSenderRule,
+  listDrafts as fetchDrafts, listSenderRules as fetchSenderRules, recategorizeMessage as postRecategorize,
   saveDraft as persistDraft, sendMessage as postMessage, subscribeEvents as openEventStream,
   updateAccountFolder as patchAccountFolder,
   type BatchActionType, type Draft, type DraftList, type DraftRequest,
-  type EventSubscription, type SendMessageRequest, type SendResultPayload,
-  type SubscribeEventsOptions,
+  type EventSubscription, type RecategorizeRequest, type RecategorizeResult,
+  type SendMessageRequest, type SendResultPayload, type SenderRule, type SubscribeEventsOptions,
 } from './m3-actions';
 import {
   attachmentDownloadUrl as buildAttachmentDownloadUrl, getMessage as fetchMessage,
@@ -90,9 +91,11 @@ export type {
 
 export { attachmentDownloadPath, listMessagesPath } from './mail';
 export {
-  parseEventBlock, reconnectDelay, splitEventBlocks, subscribeEvents, type BatchActionPayload,
-  type BatchActionType, type Draft, type DraftList, type DraftRequest, type EventFrame,
-  type EventSubscription, type EventType, type FolderRole, type ParsedEvent,
+  deleteSenderRule, listSenderRules, parseEventBlock, recategorizeMessage, reconnectDelay,
+  splitEventBlocks, subscribeEvents, type BatchActionPayload, type BatchActionType,
+  type Draft, type DraftList, type DraftRequest, type EventFrame, type EventSubscription,
+  type EventType, type FolderRole, type ParsedEvent, type RecategorizeRequest,
+  type RecategorizeResult, type RecategorizeTarget, type SenderRule,
   type SendMessageRequest, type SendResultPayload, type SubscribeEventsOptions,
   updateAccountFolder,
 } from './m3-actions';
@@ -284,6 +287,9 @@ export class UnifoldClient extends UnifoldTransport {
 
   /** Retags one folder or switches its sync; omitted fields stay unchanged. */
   updateAccountFolder(accountId: string, folderId: string, patch: FolderOptionsRequest) { return patchAccountFolder(this, accountId, folderId, patch); }
+  recategorizeMessage(id: string, request: RecategorizeRequest): Promise<RecategorizeResult> { return postRecategorize(this, id, request); }
+  listSenderRules(): Promise<SenderRule[]> { return fetchSenderRules(this); }
+  deleteSenderRule(id: string): Promise<{ deleted: true; id: string }> { return dropSenderRule(this, id); }
 
   /** Opens the SSE stream of this user; the caller closes it on unmount. */
   subscribeEvents(

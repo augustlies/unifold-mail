@@ -133,7 +133,33 @@
     "approvalTitle": "AI email awaiting approval",
     "approvalBody": "An email requested by an AI agent is waiting for your review."
   },
+  "settings": {
+    "senderRules": {
+      "title": "Sender rules",
+      "intro": "Rules are created when you check \"Always do this\" while recategorizing a message (right-click on desktop, long-press on mobile). Rules take priority over AI classification.",
+      "empty": "No rules yet",
+      "address": "Sender",
+      "target": "Category",
+      "delete": "Delete",
+      "deleteConfirm": "New messages from this sender will be classified by AI again. Existing messages stay unchanged.",
+      "deleted": "Deleted"
+    }
+  },
   "mail": {
+    "recategorize": {
+      "menuLabel": "Change category",
+      "important": "Important",
+      "promo": "Promotions",
+      "billing": "Bills & orders",
+      "otp": "Codes",
+      "other": "Other",
+      "junk": "Junk",
+      "remember": "Always do this for mail from {{address}}",
+      "done": "Changed to \"{{target}}\"",
+      "doneWithRule": "Changed to \"{{target}}\"; future mail from {{address}} will follow this rule",
+      "noJunkFolder": "This mailbox has no Junk folder on the server",
+      "failed": "Failed to change category: {{reason}}"
+    },
     "sidebar": {
       "navLabel": "Mailbox navigation",
       "aggregateHeading": "Aggregate views",

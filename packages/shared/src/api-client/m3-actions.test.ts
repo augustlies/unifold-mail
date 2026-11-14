@@ -220,6 +220,38 @@ describe('M3 folder options', () => {
   });
 });
 
+describe('sender rules & recategorize', () => {
+  it('posts recategorize with encoded id and CSRF header', async () => {
+    const result = { message_id: 'm/1', target: 'billing', moved: false };
+    const calls = mockFetch({ body: { data: result, error: null } });
+    const client = new UnifoldClient({ fetch: calls, csrfToken: 'csrf-1' });
+    const got = await client.recategorizeMessage('m/1', { target: 'billing', remember: true });
+    expect(got).toEqual(result);
+    expect(calls.mock.calls[0]![0]).toBe('/api/v1/messages/m%2F1/recategorize');
+    expect(calls.mock.calls[0]![1]?.method).toBe('POST');
+    expect(JSON.parse(String(calls.mock.calls[0]![1]?.body))).toEqual({ target: 'billing', remember: true });
+    expect((calls.mock.calls[0]![1]?.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-1');
+  });
+
+  it('lists sender rules', async () => {
+    const rules = [{ id: 'r-1', from_address: 'a@b.com', target: 'promo', created_at: 1, updated_at: 2 }];
+    const calls = mockFetch({ body: { data: { rules }, error: null } });
+    const client = new UnifoldClient({ fetch: calls });
+    expect(await client.listSenderRules()).toEqual(rules);
+    expect(calls.mock.calls[0]![0]).toBe('/api/v1/sender-rules');
+    expect(calls.mock.calls[0]![1]?.method).toBe('GET');
+  });
+
+  it('deletes a sender rule with encoded id and CSRF header', async () => {
+    const calls = mockFetch({ body: { data: { deleted: true, id: 'r/1' }, error: null } });
+    const client = new UnifoldClient({ fetch: calls, csrfToken: 'csrf-1' });
+    expect(await client.deleteSenderRule('r/1')).toEqual({ deleted: true, id: 'r/1' });
+    expect(calls.mock.calls[0]![0]).toBe('/api/v1/sender-rules/r%2F1');
+    expect(calls.mock.calls[0]![1]?.method).toBe('DELETE');
+    expect((calls.mock.calls[0]![1]?.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-1');
+  });
+});
+
 describe('SSE frame parsing', () => {
   it('parses an event name and its JSON payload', () => {
     const frame: EventFrame = {
