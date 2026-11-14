@@ -69,3 +69,36 @@ func bodySnippet(plain string) string {
 	}
 	return text
 }
+
+// codePrefixes are openings no human-written preview starts with: CSS
+// comments and at-rules, HTML comments, rule bodies and markup.
+var codePrefixes = []string{"/*", "@media", "@font-face", "@import", "<!--", "{", "<"}
+
+// LooksLikeCode reports whether s reads as CSS/HTML source rather than prose:
+// after trimming it starts with one of codePrefixes (case-insensitive), or its
+// first 200 runes hold at least six of '{', '}' and ';' together with a ':'
+// (the shape of CSS rules). Chinese or English sentences and link text such as
+// "(https://...)" are not code.
+func LooksLikeCode(s string) bool {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return false
+	}
+	lower := strings.ToLower(t)
+	for _, p := range codePrefixes {
+		if strings.HasPrefix(lower, p) {
+			return true
+		}
+	}
+	head := t
+	count := 0
+	for idx := range t {
+		if count == 200 {
+			head = t[:idx]
+			break
+		}
+		count++
+	}
+	marks := strings.Count(head, "{") + strings.Count(head, "}") + strings.Count(head, ";")
+	return marks >= 6 && strings.Contains(head, ":")
+}

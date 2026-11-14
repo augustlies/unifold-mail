@@ -33,7 +33,11 @@ type MaintenanceStore interface {
 	DeleteExpiredSessions(ctx context.Context, userID string, nowMs int64) (int64, error)
 	DeleteAuditLogsBefore(ctx context.Context, userID string, cutoffMs int64) (int64, error)
 	DeleteOrphanMessageBodies(ctx context.Context, userID string) (int64, error)
+	RepairEmptySnippets(ctx context.Context, userID string, limit int) (int64, error)
 }
+
+// snippetRepairLimit is how many empty previews one pass rebuilds per user.
+const snippetRepairLimit = 200
 
 // CacheTrimmer shrinks the on-disk attachment cache back under its limit.
 type CacheTrimmer interface {
@@ -48,8 +52,13 @@ type JanitorReport struct {
 	AuditDeleted    int64
 	BodiesDeleted   int64
 	UploadsDeleted  int64
-	CacheTrimmed    bool
-	Optimized       bool
+	// SnippetsRepaired counts empty list previews rebuilt from stored bodies.
+	SnippetsRepaired int64
+	// SnippetRepairErrors counts users whose snippet repair failed; it does
+	// not count towards UserErrors because the deletes still ran.
+	SnippetRepairErrors int
+	CacheTrimmed        bool
+	Optimized           bool
 }
 
 // Janitor runs the periodic maintenance pass. Store is required; Cache and
@@ -99,7 +108,9 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 		}
 	}
 
-	if d, ok := j.Store.(interface{ DeleteComposeUpload(context.Context, string, string) error }); ok && j.DB != nil {
+	if d, ok := j.Store.(interface {
+		DeleteComposeUpload(context.Context, string, string) error
+	}); ok && j.DB != nil {
 		errs = append(errs, j.sweepUploads(ctx, d.DeleteComposeUpload, now.Add(-24*time.Hour).UnixMilli(), &report))
 	}
 	if j.Cache != nil {
@@ -122,7 +133,7 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 	slog.Info("janitor pass finished",
 		"users", report.Users, "user_errors", report.UserErrors,
 		"sessions_deleted", report.SessionsDeleted, "audit_deleted", report.AuditDeleted,
-		"bodies_deleted", report.BodiesDeleted, "uploads_deleted", report.UploadsDeleted)
+		"bodies_deleted", report.BodiesDeleted, "uploads_deleted", report.UploadsDeleted, "snippets_repaired", report.SnippetsRepaired)
 	return report, errors.Join(errs...)
 }
 
@@ -154,7 +165,8 @@ func (j *Janitor) runLogged(ctx context.Context) {
 	}
 }
 
-// cleanUser runs the three per-user deletes and adds their counts.
+// cleanUser runs the three per-user deletes and adds their counts, then
+// repairs empty snippets; a repair failure is only counted and logged.
 func (j *Janitor) cleanUser(ctx context.Context, userID string, nowMs, cutoffMs int64, r *JanitorReport) error {
 	n, err := j.Store.DeleteExpiredSessions(ctx, userID, nowMs)
 	if err != nil {
@@ -169,6 +181,13 @@ func (j *Janitor) cleanUser(ctx context.Context, userID string, nowMs, cutoffMs 
 		return err
 	}
 	r.BodiesDeleted += n
+	n, err = j.Store.RepairEmptySnippets(ctx, userID, snippetRepairLimit)
+	r.SnippetsRepaired += n
+	if err != nil {
+		r.SnippetRepairErrors++
+		// Counts only: the error may carry ids, never log message bodies.
+		slog.Warn("janitor snippet repair failed", "snippet_repair_errors", r.SnippetRepairErrors)
+	}
 	return nil
 }
 
