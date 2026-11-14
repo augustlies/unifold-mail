@@ -39,6 +39,32 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) *apiError {
 	return nil
 }
 
+// Session returns the current authenticated human user's identity and session expiry.
+func (h *AuthHandler) Session(w http.ResponseWriter, r *http.Request) *apiError {
+	userID := middleware.UserID(r)
+	user, err := h.Repo.GetUserByID(r.Context(), userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return fail(http.StatusUnauthorized, "UNAUTHORIZED", "unauthorized")
+		}
+		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not load user")
+	}
+	sid := middleware.SessionID(r)
+	sess, err := h.Repo.SessionByID(r.Context(), userID, sid)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return fail(http.StatusUnauthorized, "UNAUTHORIZED", "session not found")
+		}
+		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not load session")
+	}
+	middleware.WriteJSON(w, http.StatusOK, map[string]any{
+		"username":   user.Username,
+		"role":       user.Role,
+		"expires_at": sess.ExpiresAt,
+	})
+	return nil
+}
+
 // audit records an authentication event; details carry no credentials.
 func (h *AuthHandler) audit(r *http.Request, userID, action string, detail map[string]any) {
 	raw := "{}"
