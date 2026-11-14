@@ -2,6 +2,7 @@ package imapengine
 
 import (
 	"bufio"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -10,10 +11,12 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -219,11 +222,51 @@ func TestReviewSMTPSProbeKeepsTLSAfterStartTLS(t *testing.T) {
 		SMTPUsername: username,
 		Credential:   password,
 	}
-	if err := probeSMTP(cfg); err != nil {
+	if err := probeSMTP(context.Background(), cfg); err != nil {
 		t.Fatalf("probeSMTP over STARTTLS: %v", err)
 	}
 	if !server.authedOverTLS() {
 		t.Fatalf("AUTH PLAIN never reached the server over TLS; plaintext commands: %v",
 			server.plain)
 	}
+}
+
+// TestSMTPProbeGreetingTimeout pins the shared deadline: an SMTP server that
+// accepts the connection but never greets must fail as TIMEOUT at the
+// smtp_connect step once ctx runs out, instead of hanging.
+func TestSMTPProbeGreetingTimeout(t *testing.T) {
+	const secret = "smtp-secret-never-shown"
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _ = io.Copy(io.Discard, conn) // never greets; returns once the probe hangs up
+	}()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	number, _ := strconv.Atoi(port)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err = probeSMTP(ctx, Config{EmailAddress: "bob@example.com", SMTPHost: host,
+		SMTPPort: number, SMTPSecurity: "starttls", Credential: secret})
+	if err == nil {
+		t.Fatal("probeSMTP succeeded against a silent server")
+	}
+	if elapsed := time.Since(start); elapsed > 3*time.Second {
+		t.Fatalf("probeSMTP took %v, want about 300ms", elapsed)
+	}
+	diagnosis := diagnose(ctx, err, "smtp")
+	if diagnosis.Code != CodeTimeout || diagnosis.Step != StepSMTPConnect {
+		t.Fatalf("diagnosis = %+v, want TIMEOUT at smtp_connect", diagnosis)
+	}
+	assertNoProbeSecret(t, secret, err.Error(), detailOf(diagnosis),
+		diagnosis.MessageZh, diagnosis.MessageEn)
 }
