@@ -21,15 +21,7 @@ export interface AIProfileDialogProps {
   onSaved?: (profile: AIProfile) => void
 }
 
-export function AIProfileDialog({
-  open,
-  onOpenChange,
-  client,
-  group,
-  profile,
-  recentPresetIds,
-  onSaved,
-}: AIProfileDialogProps) {
+export function AIProfileDialog({ open, onOpenChange, client, group, profile, recentPresetIds, onSaved }: AIProfileDialogProps) {
   useLocale()
   const isEdit = Boolean(profile)
   const [pickerValue, setPickerValue] = useState('')
@@ -217,12 +209,7 @@ export function AIProfileDialog({
                 onChange={handleProviderChange}
               />
               {docUrl ? (
-                <a
-                  href={docUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="inline-block text-xs text-primary underline"
-                >
+                <a href={docUrl} target="_blank" rel="noreferrer noopener" className="inline-block text-xs text-primary underline">
                   {t('ai.profiles.dialog.docLink')}
                 </a>
               ) : null}
@@ -248,22 +235,12 @@ export function AIProfileDialog({
 
             <div className="space-y-1.5">
               <Label htmlFor="ai-profile-name">{t('ai.profiles.dialog.name')}</Label>
-              <Input
-                id="ai-profile-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('ai.profiles.dialog.namePlaceholder')}
-              />
+              <Input id="ai-profile-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('ai.profiles.dialog.namePlaceholder')} />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="ai-profile-url">{t('ai.profiles.dialog.baseUrl')}</Label>
-              <Input
-                id="ai-profile-url"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://api.openai.com/v1"
-              />
+              <Input id="ai-profile-url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.openai.com/v1" />
             </div>
 
             <div className="space-y-1.5">
@@ -290,12 +267,7 @@ export function AIProfileDialog({
               <div className="space-y-1.5">
                 <Label htmlFor="ai-profile-model">{t('ai.profiles.dialog.model')}</Label>
                 <div className="flex gap-2">
-                  <Input
-                    id="ai-profile-model"
-                    readOnly
-                    value={model}
-                    placeholder={t('ai.profiles.dialog.modelPlaceholder')}
-                  />
+                  <Input id="ai-profile-model" readOnly value={model} placeholder={t('ai.profiles.dialog.modelPlaceholder')} />
                   <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>
                     {t('ai.profiles.dialog.chooseModel')}
                   </Button>
