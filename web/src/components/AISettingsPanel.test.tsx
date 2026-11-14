@@ -198,4 +198,25 @@ describe('AISettingsPanel', () => {
     fireEvent.click(within(dialog2).getByRole('button', { name: '确认关闭' }))
     await waitFor(() => expect(client.updateAISettings).toHaveBeenCalledWith({ classify_enabled: false }))
   })
+
+  it('shows used_today count only and has no daily limit number input', async () => {
+    const client = {
+      getAISettings: vi.fn().mockResolvedValue(makeSettings({ used_today: 42 })),
+      listAIProfiles: vi.fn().mockResolvedValue({ group: 'classify', active_id: '', profiles: [] }),
+      getAIReclassify: vi.fn().mockResolvedValue({ status: 'none' }),
+      estimateAIReclassify: vi.fn().mockResolvedValue({
+        range: '7d',
+        messages: 0,
+        calls: 0,
+        remaining_today: 0,
+        daily_limit: 0,
+        days_needed: 1,
+      }),
+    } as unknown as UnifoldClient
+
+    renderWithQuery(<AISettingsPanel client={client} />)
+
+    expect(await screen.findByText('今天已用 42 次')).toBeTruthy()
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+  })
 })

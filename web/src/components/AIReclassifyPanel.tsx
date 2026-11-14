@@ -35,9 +35,8 @@ function statusText(job: AIReclassifyJob): string {
   const total = job.total ?? 0
   switch (job.status) {
     case 'running':
-      return t('ai.reclassify.statusRunning', { done, total })
     case 'waiting_quota':
-      return t('ai.reclassify.statusWaitingQuota', { done, total })
+      return t('ai.reclassify.statusRunning', { done, total })
     case 'done':
       return t('ai.reclassify.statusDone', { done, total })
     case 'stopped':
@@ -140,8 +139,6 @@ export function AIReclassifyPanel({ client, configured }: AIReclassifyPanelProps
               ? t('ai.reclassify.estimate', {
                   messages: estimateQuery.data.messages,
                   calls: estimateQuery.data.calls,
-                  remaining: estimateQuery.data.remaining_today,
-                  days: estimateQuery.data.days_needed,
                 })
               : null}
         </p>

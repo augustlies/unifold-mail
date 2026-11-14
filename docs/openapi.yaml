@@ -834,7 +834,7 @@ paths:
       tags: [ai]
       operationId: getAISettings
       summary: 读取「分类」「翻译」两组 AI 设置、每日上限与今日用量（从不返回 key，只给 key_hint）
-      description: 尚未配置时 classify.provider=jev、translate.provider=openai、configured=false、daily_limit=500。
+      description: 尚未配置时 classify.provider=jev、translate.provider=openai、configured=false。
       responses:
         '200': {description: 当前 AI 设置, content: {application/json: {schema: {$ref: '#/components/schemas/AISettingsEnvelope'}}}}
         '401': {description: 未登录（UNAUTHORIZED）或使用了 Agent 令牌（AGENT_TOKEN_NOT_ALLOWED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
@@ -1078,7 +1078,7 @@ paths:
         '403': {description: Cookie 会话缺少或错误的 X-CSRF-Token（CSRF_INVALID）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '404': {description: 邮件不存在（NOT_FOUND）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '409': {description: 翻译组未配置（AI_NOT_CONFIGURED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
-        '429': {description: 今日 AI 调用已达 daily_limit（AI_DAILY_LIMIT）或短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+        '429': {description: 短时限流（RATE_LIMITED）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
         '502': {description: AI 服务调用失败（AI_UPSTREAM_ERROR）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
 components:
   securitySchemes:
@@ -1723,7 +1723,7 @@ components:
         classify: {$ref: '#/components/schemas/AIGroupSettings'}
         translate: {$ref: '#/components/schemas/AIGroupSettings'}
         classify_enabled: {type: boolean, description: 是否自动给新邮件分类}
-        daily_limit: {type: integer, minimum: 1, maximum: 5000, description: 每日最多调用次数（分类+翻译合计）}
+        daily_limit: {type: integer, deprecated: true, description: 已不再限制，仅为兼容保留}
         used_today: {type: integer, minimum: 0, description: 今日（北京时间）已用次数}
     AISettingsEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AISettings'}, error: {type: "null"}}}
     UpdateAIGroupSettings:
@@ -1743,7 +1743,7 @@ components:
         classify: {$ref: '#/components/schemas/UpdateAIGroupSettings'}
         translate: {$ref: '#/components/schemas/UpdateAIGroupSettings'}
         classify_enabled: {type: boolean}
-        daily_limit: {type: integer, minimum: 1, maximum: 5000}
+        daily_limit: {type: integer, deprecated: true, description: 已不再限制，仅为兼容保留}
     TestAISettingsRequest:
       type: object
       additionalProperties: false
@@ -1773,9 +1773,9 @@ components:
         range: {type: string, enum: [7d, 30d, all]}
         messages: {type: integer, minimum: 0}
         calls: {type: integer, minimum: 0}
-        remaining_today: {type: integer, minimum: 0}
-        daily_limit: {type: integer, minimum: 1}
-        days_needed: {type: integer, minimum: 1}
+        remaining_today: {type: integer, minimum: 0, deprecated: true, description: 已不再限制，仅为兼容保留}
+        daily_limit: {type: integer, minimum: 1, deprecated: true, description: 已不再限制，仅为兼容保留}
+        days_needed: {type: integer, minimum: 1, deprecated: true, description: 已不再限制，仅为兼容保留}
     AIReclassifyEstimateEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AIReclassifyEstimate'}, error: {type: "null"}}}
     StartAIReclassifyRequest:
       type: object
