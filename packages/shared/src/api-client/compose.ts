@@ -126,7 +126,8 @@ export function deleteComposeUpload(client: ComposeTransport, id: string): Promi
 
 /**
  * Fetches recipient autocomplete suggestions (`GET /api/v1/contacts/suggest?q=&limit=`).
- * Returns the unwrapped `ContactSuggestion[]` array.
+ * `q` may be `''` (still sent as `q=`): the server then returns the contacts the
+ * user most recently wrote to. Returns the unwrapped `ContactSuggestion[]` array.
  */
 export async function suggestContacts(
   client: ComposeTransport,

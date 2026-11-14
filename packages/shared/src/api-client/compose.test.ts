@@ -212,6 +212,11 @@ describe('suggestContacts & SendMessageRequest attachment fields', () => {
     const transport: ComposeTransport = { get: get as ComposeTransport['get'], delete: vi.fn() };
     await expect(suggestContacts(transport, 'al')).resolves.toEqual(contacts);
     expect(get).toHaveBeenCalledWith('/api/v1/contacts/suggest?q=al');
+
+    await expect(suggestContacts(transport, '')).resolves.toEqual(contacts);
+    expect(get).toHaveBeenLastCalledWith('/api/v1/contacts/suggest?q=');
+    await client.suggestContacts('', 5);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('https://mail.example.com/api/v1/contacts/suggest?q=&limit=5');
   });
 
   it('SendMessageRequest accepts attachment_ids, forward_attachment_ids and forward_of_message_id', () => {

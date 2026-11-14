@@ -129,3 +129,131 @@ func TestSuggestContactsLikeEscapeAndUserIsolation(t *testing.T) {
 		t.Fatalf("user B isolation = %+v, err=%v", gotB, err)
 	}
 }
+
+func insertContactMsgs(t *testing.T, repo *Repository, userID string, msgs []MessageHeader) {
+	t.Helper()
+	for i, msg := range msgs {
+		if _, err := repo.InsertMessage(context.Background(), userID, msg); err != nil {
+			t.Fatalf("InsertMessage %d: %v", i, err)
+		}
+	}
+}
+
+func contactAddrs(list []ContactSuggestion) []string {
+	out := make([]string, 0, len(list))
+	for _, c := range list {
+		out = append(out, c.Address)
+	}
+	return out
+}
+
+func sameAddrs(got []ContactSuggestion, want ...string) bool {
+	addrs := contactAddrs(got)
+	if len(addrs) != len(want) {
+		return false
+	}
+	for i := range want {
+		if addrs[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestSuggestContactsSentFirstAndRecent(t *testing.T) {
+	ctx := context.Background()
+	repo, userID, accountID, inboxID, sentID := seedContactsFixture(t)
+
+	var msgs []MessageHeader
+	uid := int64(1)
+	next := func() int64 { uid++; return uid }
+	// notifications@github.com wrote 30 times; it was replied to once, so it stays visible.
+	for i := 0; i < 30; i++ {
+		msgs = append(msgs, MessageHeader{AccountID: accountID, FolderID: inboxID, RemoteUID: next(),
+			ThreadID: "gh", FromName: "GitHub", FromAddress: "notifications@github.com", ReceivedAt: int64(1000 + i)})
+	}
+	// Receive-only automated senders must never show up.
+	for _, addr := range []string{"noreply@shop.com", "no-reply@bank.com", "mailer-daemon@mx.com", "bounces+x@list.com", "notification@app.com"} {
+		msgs = append(msgs, MessageHeader{AccountID: accountID, FolderID: inboxID, RemoteUID: next(),
+			ThreadID: addr, FromAddress: addr, ReceivedAt: 9000})
+	}
+	// Receive-only human sender.
+	msgs = append(msgs, MessageHeader{AccountID: accountID, FolderID: inboxID, RemoteUID: next(),
+		ThreadID: "z", FromName: "Zed", FromAddress: "zed@example.com", ReceivedAt: 9500})
+	// Sent: hark x2 (old), carol x1 (newest), github notifications x1 (oldest).
+	sent := func(to string, at int64) MessageHeader {
+		return MessageHeader{AccountID: accountID, FolderID: sentID, RemoteUID: next(), ThreadID: "s" + to,
+			FromAddress: "owner@example.com", ToJSON: `[{"name":"","address":"` + to + `"}]`, SentAt: at, ReceivedAt: at + 1}
+	}
+	msgs = append(msgs, sent("hark@harkmail.dev", 2000), sent("hark@harkmail.dev", 2100),
+		sent("carol@example.com", 8000), sent("notifications@github.com", 500))
+	insertContactMsgs(t, repo, userID, msgs)
+
+	// ① sent-to beats received-only, even 30 received mails.
+	all, err := repo.SuggestContacts(ctx, userID, "h", 10)
+	if err != nil {
+		t.Fatalf("SuggestContacts: %v", err)
+	}
+	if !sameAddrs(all, "hark@harkmail.dev", "notifications@github.com") {
+		t.Fatalf("h = %v", contactAddrs(all))
+	}
+
+	// ② empty query: only sent-to contacts; same sent_cnt ordered by last exchange.
+	recent, err := repo.SuggestContacts(ctx, userID, "", 10)
+	if err != nil {
+		t.Fatalf("empty query: %v", err)
+	}
+	if !sameAddrs(recent, "hark@harkmail.dev", "carol@example.com", "notifications@github.com") {
+		t.Fatalf("empty = %v", contactAddrs(recent))
+	}
+	limited, err := repo.SuggestContacts(ctx, userID, "  ", 1)
+	if err != nil || !sameAddrs(limited, "hark@harkmail.dev") {
+		t.Fatalf("empty limit 1 = %v, %v", contactAddrs(limited), err)
+	}
+
+	// ③ receive-only automated senders hidden; human receive-only still appears.
+	for _, q := range []string{"noreply", "no-reply", "mailer", "bounce", "notification@"} {
+		got, err := repo.SuggestContacts(ctx, userID, q, 10)
+		if err != nil || len(got) != 0 {
+			t.Fatalf("%q = %v, %v; want none", q, contactAddrs(got), err)
+		}
+	}
+	gh, err := repo.SuggestContacts(ctx, userID, "notifications", 10)
+	if err != nil || !sameAddrs(gh, "notifications@github.com") || gh[0].Count != 31 {
+		t.Fatalf("notifications = %+v, %v", gh, err)
+	}
+	zed, err := repo.SuggestContacts(ctx, userID, "zed", 10)
+	if err != nil || !sameAddrs(zed, "zed@example.com") {
+		t.Fatalf("zed = %v, %v", contactAddrs(zed), err)
+	}
+
+	// ④ local-part substring match.
+	ark, err := repo.SuggestContacts(ctx, userID, "ark", 10)
+	if err != nil || !sameAddrs(ark, "hark@harkmail.dev") {
+		t.Fatalf("ark = %v, %v", contactAddrs(ark), err)
+	}
+	// Domain substring alone (not prefix, not in local part) does not match.
+	dom, err := repo.SuggestContacts(ctx, userID, "harkmail", 10)
+	if err != nil || len(dom) != 0 {
+		t.Fatalf("harkmail = %v, %v", contactAddrs(dom), err)
+	}
+
+	// ⑤ own address excluded, also from the empty-query list.
+	own, err := repo.SuggestContacts(ctx, userID, "owner", 10)
+	if err != nil || len(own) != 0 {
+		t.Fatalf("own = %v, %v", contactAddrs(own), err)
+	}
+}
+
+func TestSuggestContactsEscapesUnderscore(t *testing.T) {
+	ctx := context.Background()
+	repo, userID, accountID, inboxID, _ := seedContactsFixture(t)
+	insertContactMsgs(t, repo, userID, []MessageHeader{
+		{AccountID: accountID, FolderID: inboxID, RemoteUID: 1, ThreadID: "a", FromAddress: "a_b@example.com"},
+		{AccountID: accountID, FolderID: inboxID, RemoteUID: 2, ThreadID: "b", FromAddress: "axb@example.com"},
+	})
+	got, err := repo.SuggestContacts(ctx, userID, "a_", 10)
+	if err != nil || !sameAddrs(got, "a_b@example.com") {
+		t.Fatalf("a_ = %v, %v", contactAddrs(got), err)
+	}
+}
