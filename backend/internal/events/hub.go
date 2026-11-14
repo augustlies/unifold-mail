@@ -267,15 +267,3 @@ func (h *Hub) shutdown(sub *subscription) {
 	close(sub.done)
 	close(sub.frames)
 }
-
-// takeResync reports and clears the resync flag; the handler calls it before
-// writing each frame so the hint rides along with the next event.
-func (h *Hub) takeResync(sub *subscription) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if !sub.resync {
-		return false
-	}
-	sub.resync = false
-	return true
-}
