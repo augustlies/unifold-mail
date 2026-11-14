@@ -73,7 +73,7 @@ describe('ModelPickerDialog', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('上游返回 401')).toBeTruthy()
+      expect(screen.getByText('拉取失败（上游返回 401）')).toBeTruthy()
     })
 
     const manual = screen.getByLabelText('手动填写模型名称')

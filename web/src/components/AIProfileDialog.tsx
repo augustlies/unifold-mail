@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AIGroupName, AIProfile, UnifoldClient } from '@unifold/shared'
+import { t, useLocale } from '../appI18n'
 import { AI_PRESETS } from '../lib/aiPresets'
 import { ModelPickerDialog } from './ModelPickerDialog'
 import { Alert, AlertDescription } from './ui/alert'
@@ -41,6 +42,7 @@ export function AIProfileDialog({
   profile,
   onSaved,
 }: AIProfileDialogProps) {
+  useLocale()
   const isEdit = Boolean(profile)
   const [kind, setKind] = useState<Kind>('openai')
   const [decisionProvider, setDecisionProvider] = useState<'jev' | 'bivia'>('jev')
@@ -106,10 +108,10 @@ export function AIProfileDialog({
         const failMsg =
           'message' in res && typeof (res as { message?: unknown }).message === 'string'
             ? (res as { message: string }).message
-            : '连接失败'
+            : t('ai.profiles.dialog.testFail')
         setTestMsg({
           ok: res.ok,
-          text: res.ok ? `连接成功（${res.latency_ms} 毫秒）` : failMsg,
+          text: res.ok ? t('ai.profiles.dialog.testOk', { ms: res.latency_ms }) : failMsg,
         })
       }
     } catch (err) {
@@ -155,11 +157,11 @@ export function AIProfileDialog({
   }
 
   const kinds: { id: Kind; label: string }[] = [
-    { id: 'openai', label: 'OpenAI 兼容' },
-    { id: 'anthropic', label: 'Anthropic' },
-    { id: 'gemini', label: 'Gemini' },
-    { id: 'ollama', label: 'Ollama 本地' },
-    ...(group === 'classify' ? [{ id: 'decision' as const, label: '决策模型' }] : []),
+    { id: 'openai', label: t('ai.profiles.kindOpenai') },
+    { id: 'anthropic', label: t('ai.profiles.kindAnthropic') },
+    { id: 'gemini', label: t('ai.profiles.kindGemini') },
+    { id: 'ollama', label: t('ai.profiles.kindOllama') },
+    ...(group === 'classify' ? [{ id: 'decision' as const, label: t('ai.profiles.dialog.kindDecision') }] : []),
   ]
 
   return (
@@ -167,13 +169,13 @@ export function AIProfileDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEdit ? '编辑配置' : '新增配置'}</DialogTitle>
+            <DialogTitle>{isEdit ? t('ai.profiles.dialog.editTitle') : t('ai.profiles.dialog.addTitle')}</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>接口类型</Label>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="接口类型">
+              <Label>{t('ai.profiles.dialog.kind')}</Label>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('ai.profiles.dialog.kind')}>
                 {kinds.map((item) => {
                   const active = kind === item.id
                   return (
@@ -214,7 +216,7 @@ export function AIProfileDialog({
 
             {!isDecision && (
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">常用预设</Label>
+                <Label className="text-xs text-muted-foreground">{t('ai.profiles.dialog.presets')}</Label>
                 <div className="flex flex-wrap gap-1.5">
                   {CHAT_PRESETS.map((p) => (
                     <Button
@@ -237,34 +239,34 @@ export function AIProfileDialog({
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="ai-profile-name">名称</Label>
-              <Input id="ai-profile-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：DeepSeek 分类" />
+              <Label htmlFor="ai-profile-name">{t('ai.profiles.dialog.name')}</Label>
+              <Input id="ai-profile-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('ai.profiles.dialog.namePlaceholder')} />
             </div>
 
             {!isDecision && (
               <div className="space-y-1.5">
-                <Label htmlFor="ai-profile-url">接口地址</Label>
+                <Label htmlFor="ai-profile-url">{t('ai.profiles.dialog.baseUrl')}</Label>
                 <Input id="ai-profile-url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.openai.com/v1" />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="ai-profile-key">API key{kind === 'ollama' ? '（可选）' : ''}</Label>
+              <Label htmlFor="ai-profile-key">{t('ai.profiles.dialog.apiKey')}{kind === 'ollama' ? t('ai.profiles.dialog.apiKeyOptional') : ''}</Label>
               <Input
                 id="ai-profile-key"
                 type="password"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
-                placeholder={profile?.key_hint ? `已保存（${profile.key_hint}），留空不改` : kind === 'ollama' ? '本地服务可留空' : '输入 API key'}
+                placeholder={profile?.key_hint ? t('ai.profiles.dialog.apiKeySaved', { hint: profile.key_hint }) : kind === 'ollama' ? t('ai.profiles.dialog.apiKeyLocal') : t('ai.profiles.dialog.apiKeyPlaceholder')}
               />
             </div>
 
             {showModel && (
               <div className="space-y-1.5">
-                <Label htmlFor="ai-profile-model">模型</Label>
+                <Label htmlFor="ai-profile-model">{t('ai.profiles.dialog.model')}</Label>
                 <div className="flex gap-2">
-                  <Input id="ai-profile-model" readOnly value={model} placeholder="点击右侧选择模型" />
-                  <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>选择</Button>
+                  <Input id="ai-profile-model" readOnly value={model} placeholder={t('ai.profiles.dialog.modelPlaceholder')} />
+                  <Button type="button" variant="outline" onClick={() => setPickerOpen(true)}>{t('ai.profiles.dialog.chooseModel')}</Button>
                 </div>
               </div>
             )}
@@ -272,7 +274,7 @@ export function AIProfileDialog({
             {!isEdit && (
               <div className="flex items-center gap-2">
                 <Checkbox id="ai-profile-activate" checked={activate} onCheckedChange={(v) => setActivate(v === true)} />
-                <Label htmlFor="ai-profile-activate" className="text-sm font-normal">保存后设为当前使用</Label>
+                <Label htmlFor="ai-profile-activate" className="text-sm font-normal">{t('ai.profiles.dialog.activateAfterSave')}</Label>
               </div>
             )}
 
@@ -290,10 +292,10 @@ export function AIProfileDialog({
 
           <DialogFooter className="gap-2 sm:justify-between">
             <Button type="button" variant="outline" onClick={handleTest} disabled={testing || saving}>
-              {testing ? '测试中…' : '测试连接'}
+              {testing ? t('ai.profiles.dialog.testing') : t('ai.profiles.dialog.test')}
             </Button>
             <Button type="button" onClick={handleSave} disabled={saving || testing}>
-              {saving ? '保存中…' : '保存'}
+              {saving ? t('ai.profiles.dialog.saving') : t('ai.profiles.dialog.save')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -3,9 +3,13 @@ import '../testing/resizeObserverStub'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { AIProfile, UnifoldClient } from '@unifold/shared'
+import { setLocalePreference } from '../appI18n'
 import { AIProfileDialog } from './AIProfileDialog'
 
-afterEach(cleanup)
+afterEach(() => {
+  setLocalePreference('zh-CN')
+  cleanup()
+})
 
 function makeClient(overrides: Partial<UnifoldClient> = {}): UnifoldClient {
   return {
@@ -212,5 +216,34 @@ describe('AIProfileDialog', () => {
       expect(screen.getByText('密钥无效')).toBeTruthy()
       expect(screen.queryByText(/连接成功/)).toBeNull()
     })
+  })
+
+  it('excludes decision and custom presets from quick presets', () => {
+    render(
+      <AIProfileDialog
+        open
+        onOpenChange={vi.fn()}
+        client={makeClient()}
+        group="classify"
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'TypeSafe Jev' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Articul8 Bivia' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '自定义' })).toBeNull()
+  })
+
+  it('renders English title when locale is en-US', () => {
+    setLocalePreference('en-US')
+    render(
+      <AIProfileDialog
+        open
+        onOpenChange={vi.fn()}
+        client={makeClient()}
+        group="classify"
+      />,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Add configuration' })).toBeTruthy()
   })
 })

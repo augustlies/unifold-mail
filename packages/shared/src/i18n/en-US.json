@@ -844,7 +844,41 @@
       "testFail": "{{reason}} · {{time}}",
       "testUntested": "Not tested",
       "errorGeneric": "Action failed, please try again later",
-      "loading": "Loading configurations…"
+      "loading": "Loading configurations…",
+      "dialog": {
+        "addTitle": "Add configuration",
+        "editTitle": "Edit configuration",
+        "kind": "Provider type",
+        "kindDecision": "Decision model",
+        "presets": "Presets",
+        "name": "Name",
+        "namePlaceholder": "e.g. DeepSeek Classify",
+        "baseUrl": "Base URL",
+        "apiKey": "API key",
+        "apiKeyOptional": " (optional)",
+        "apiKeySaved": "Saved ({{hint}}), leave blank to keep",
+        "apiKeyLocal": "Optional for local service",
+        "apiKeyPlaceholder": "Enter API key",
+        "model": "Model",
+        "modelPlaceholder": "Click Select to choose a model",
+        "chooseModel": "Select",
+        "activateAfterSave": "Set active after saving",
+        "test": "Test connection",
+        "testing": "Testing…",
+        "save": "Save",
+        "saving": "Saving…",
+        "testOk": "Connected ({{ms}} ms)",
+        "testFail": "Connection failed"
+      },
+      "models": {
+        "title": "Select model",
+        "searchPlaceholder": "Search models…",
+        "loading": "Loading models",
+        "empty": "No matching models",
+        "fetchFailed": "Failed to fetch ({{reason}})",
+        "manualPlaceholder": "Enter model name manually",
+        "confirm": "Confirm"
+      }
     },
     "reclassify": {
       "title": "Reclassify existing emails",
