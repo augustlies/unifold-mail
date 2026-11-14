@@ -1,6 +1,7 @@
 package handlers_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -8,8 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/unifold-project/unifold/backend/internal/api/handlers"
+	"time"
 )
 
 type fakeSegmentOpenAI struct {
@@ -165,34 +165,40 @@ func TestAITranslateHTML_PlainTextReturnsText(t *testing.T) {
 	}
 }
 
-func TestAITranslateHTML_DailyLimitCheckedBeforeUpstream(t *testing.T) {
+// recordAIUsage counts n AI calls for today, far above any retired daily limit.
+func recordAIUsage(t *testing.T, f *mailFixture, n int) {
+	t.Helper()
+	day := time.Now().In(time.FixedZone("CST", 8*3600)).Format("2006-01-02")
+	for i := 0; i < n; i++ {
+		if _, err := f.repo.IncrementAIUsage(context.Background(), f.userID, day); err != nil {
+			t.Fatalf("IncrementAIUsage: %v", err)
+		}
+	}
+}
+
+func TestAITranslateHTML_NotBlockedByOldDailyLimit(t *testing.T) {
 	f := newMailFixture(t)
 	srv := newFakeSegmentOpenAI(t)
 	configureTranslateOpenAI(f, srv.srv.URL, 1)
+	recordAIUsage(t, f, 6000)
 
 	f.reader.detail.Message.Subject = "Limit"
 	f.reader.detail.BodyPlain = ""
 	f.reader.detail.BodyHTML = "<p>Hello</p>"
-
-	// First call succeeds and uses 1/1 quota.
-	rec1 := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
-	if rec1.Code != http.StatusOK {
-		t.Fatalf("first call status = %d: %s", rec1.Code, rec1.Body.String())
-	}
-
-	// Second call hits 429 without calling upstream.
-	rec2 := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
-	if rec2.Code != http.StatusTooManyRequests {
-		t.Fatalf("second call status = %d, want 429: %s", rec2.Code, rec2.Body.String())
-	}
-	if !strings.Contains(rec2.Body.String(), handlers.ErrCodeAIDailyLimit) {
-		t.Fatalf("expected %s, got %s", handlers.ErrCodeAIDailyLimit, rec2.Body.String())
+	for i := 1; i <= 2; i++ {
+		rec := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("call %d status = %d: %s", i, rec.Code, rec.Body.String())
+		}
 	}
 	srv.mu.Lock()
 	calls := len(srv.requests)
 	srv.mu.Unlock()
-	if calls != 1 {
-		t.Fatalf("upstream calls = %d, want 1", calls)
+	if calls != 2 {
+		t.Fatalf("upstream calls = %d, want 2", calls)
+	}
+	if used := getAIUsageToday(t, f); used != 6002 {
+		t.Fatalf("used_today = %d, want 6002", used)
 	}
 }
 
@@ -252,34 +258,26 @@ func TestAITranslateHTML_UsageIncrementedByBatchCount(t *testing.T) {
 	}
 }
 
-func TestAITranslateHTML_DailyLimitCheckedByPlannedBatches(t *testing.T) {
+func TestAITranslateHTML_MultiBatchNotBlockedByOldDailyLimit(t *testing.T) {
 	f := newMailFixture(t)
 	srv := newFakeSegmentOpenAI(t)
 	configureTranslateOpenAI(f, srv.srv.URL, 2)
+	recordAIUsage(t, f, 6000)
 
-	// First call: 1 batch, uses 1/2 quota.
-	f.reader.detail.Message.Subject = "One batch"
-	f.reader.detail.BodyPlain = ""
-	f.reader.detail.BodyHTML = "<p>Hello</p>"
-	rec1 := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
-	if rec1.Code != http.StatusOK {
-		t.Fatalf("first call status = %d: %s", rec1.Code, rec1.Body.String())
-	}
-
-	// Second call: 2 batches planned, 1 + 2 > 2 => 429 before calling upstream.
 	f.reader.detail.Message.Subject = "Two batches"
+	f.reader.detail.BodyPlain = ""
 	f.reader.detail.BodyHTML = makeMultiBatchHTML(45)
-	rec2 := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
-	if rec2.Code != http.StatusTooManyRequests {
-		t.Fatalf("second call status = %d, want 429: %s", rec2.Code, rec2.Body.String())
-	}
-	if !strings.Contains(rec2.Body.String(), handlers.ErrCodeAIDailyLimit) {
-		t.Fatalf("expected %s, got %s", handlers.ErrCodeAIDailyLimit, rec2.Body.String())
+	rec := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
 	srv.mu.Lock()
 	calls := len(srv.requests)
 	srv.mu.Unlock()
-	if calls != 1 {
-		t.Fatalf("upstream calls = %d, want 1 (must not call upstream when planned batches exceed limit)", calls)
+	if calls != 2 {
+		t.Fatalf("upstream calls = %d, want 2", calls)
+	}
+	if used := getAIUsageToday(t, f); used != 6002 {
+		t.Fatalf("used_today = %d, want 6002", used)
 	}
 }

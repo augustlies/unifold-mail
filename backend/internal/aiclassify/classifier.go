@@ -124,18 +124,10 @@ func (c *Classifier) processUser(ctx context.Context, userID string, hasReclassi
 
 	now := c.now()
 	day := now.In(beijingZone).Format("2006-01-02")
-	used, err := c.Repo.AIUsageToday(ctx, userID, day)
-	if err != nil {
-		return
-	}
-	remaining := settings.DailyLimit - used
-	if settings.ClassifyEnabled && remaining > 0 {
+	if settings.ClassifyEnabled {
 		batch := c.Batch
 		if batch <= 0 {
 			batch = defaultBatch
-		}
-		if remaining < batch {
-			batch = remaining
 		}
 		window := c.Window
 		if window <= 0 {
@@ -144,12 +136,11 @@ func (c *Classifier) processUser(ctx context.Context, userID string, hasReclassi
 		sinceMs := now.Add(-window).UnixMilli()
 		candidates, err := c.Repo.ListUnclassifiedMessages(ctx, userID, sinceMs, batch)
 		if err == nil && len(candidates) > 0 {
-			classified := c.classifyAuto(ctx, userID, day, clf, candidates)
-			remaining -= classified
+			c.classifyAuto(ctx, userID, day, clf, candidates)
 		}
 	}
 	if hasReclassify {
-		c.runReclassify(ctx, userID, clf, remaining)
+		c.runReclassify(ctx, userID, clf)
 	}
 }
 

@@ -141,7 +141,7 @@ func TestAISettingsDefaultsWithoutRow(t *testing.T) {
 	if aiGroup(data, "classify")["configured"] != false || aiGroup(data, "translate")["configured"] != false {
 		t.Fatalf("default groups are configured: %v", data)
 	}
-	if data["classify_enabled"] != false || data["daily_limit"] != float64(500) || data["used_today"] != float64(0) {
+	if data["classify_enabled"] != false || data["daily_limit"] != float64(0) || data["used_today"] != float64(0) {
 		t.Fatalf("default quota = %v", data)
 	}
 }
@@ -194,7 +194,7 @@ func TestAISettingsPartialUpdateKeepsOtherGroup(t *testing.T) {
 	f := newMailFixture(t)
 	srv := newFakeAIServer(t)
 	configureBoth(f, srv)
-	data := f.data(aiPut(f, `{"translate":{"provider":"openai","model":"qwen-plus"},"daily_limit":42}`), http.StatusOK)
+	data := f.data(aiPut(f, `{"translate":{"provider":"openai","model":"qwen-plus"},"daily_limit":99999}`), http.StatusOK)
 	classify := aiGroup(data, "classify")
 	if classify["provider"] != "jev" || classify["configured"] != true || classify["key_hint"] != "…1111" {
 		t.Fatalf("classify group changed: %v", classify)
@@ -203,8 +203,9 @@ func TestAISettingsPartialUpdateKeepsOtherGroup(t *testing.T) {
 	if translate["model"] != "qwen-plus" || translate["key_hint"] != "…2222" || translate["base_url"] != srv.URL+"/v1" {
 		t.Fatalf("translate group = %v", translate)
 	}
-	if data["daily_limit"] != float64(42) {
-		t.Fatalf("daily_limit = %v", data["daily_limit"])
+	// daily_limit is accepted but ignored: AI usage is no longer capped.
+	if data["daily_limit"] != float64(0) {
+		t.Fatalf("daily_limit = %v, want 0", data["daily_limit"])
 	}
 }
 
@@ -212,13 +213,12 @@ func TestAISettingsRejectsInvalidInput(t *testing.T) {
 	f := newMailFixture(t)
 	srv := newFakeAIServer(t)
 	cases := map[string]string{
-		"translate decision":   `{"translate":{"provider":"jev","api_key":"k-123456789"}}`,
-		"unknown provider":     `{"classify":{"provider":"no-such-ai","api_key":"k-123456789"}}`,
-		"chat model missing":   `{"translate":{"provider":"openai","api_key":"k-123456789"}}`,
-		"bad base url":         `{"classify":{"provider":"jev","base_url":"ftp://x","api_key":"k-123456789"}}`,
-		"enable unconfigured":  `{"classify_enabled":true}`,
-		"daily limit too high": `{"daily_limit":5001}`,
-		"first config no key":  `{"classify":{"provider":"jev"}}`,
+		"translate decision":  `{"translate":{"provider":"jev","api_key":"k-123456789"}}`,
+		"unknown provider":    `{"classify":{"provider":"no-such-ai","api_key":"k-123456789"}}`,
+		"chat model missing":  `{"translate":{"provider":"openai","api_key":"k-123456789"}}`,
+		"bad base url":        `{"classify":{"provider":"jev","base_url":"ftp://x","api_key":"k-123456789"}}`,
+		"enable unconfigured": `{"classify_enabled":true}`,
+		"first config no key": `{"classify":{"provider":"jev"}}`,
 	}
 	for name, body := range cases {
 		if code := f.errorCode(aiPut(f, body), http.StatusBadRequest); code != "INVALID_AI_SETTINGS" {

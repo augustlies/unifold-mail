@@ -3,7 +3,6 @@ package aiclassify
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/aiprovider"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
@@ -12,7 +11,7 @@ import (
 
 const maxReclassifyFailures = 3
 
-func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aiprovider.Classifier, remaining int) int {
+func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aiprovider.Classifier) int {
 	job, err := c.Repo.GetReclassifyJob(ctx, userID)
 	if err != nil {
 		return 0
@@ -21,11 +20,8 @@ func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aipro
 	nowMs := now.UnixMilli()
 	day := now.In(beijingZone).Format("2006-01-02")
 
+	// Jobs left in the retired waiting_quota state by older versions resume.
 	if job.Status == "waiting_quota" {
-		prevDay := time.UnixMilli(job.UpdatedAt).In(beijingZone).Format("2006-01-02")
-		if prevDay == day {
-			return 0
-		}
 		if err := c.Repo.AdvanceReclassifyJob(ctx, userID, job.CursorReceivedAt, job.CursorID, 0, "running", "", nowMs); err != nil {
 			return 0
 		}
@@ -34,17 +30,10 @@ func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aipro
 	if job.Status != "running" {
 		return 0
 	}
-	if remaining <= 0 {
-		_ = c.Repo.AdvanceReclassifyJob(ctx, userID, job.CursorReceivedAt, job.CursorID, 0, "waiting_quota", "", nowMs)
-		return 0
-	}
 
 	limit := c.Batch
 	if limit <= 0 {
 		limit = defaultBatch
-	}
-	if remaining < limit {
-		limit = remaining
 	}
 
 	candidates, err := c.Repo.ListReclassifyCandidates(ctx, userID, job.SinceMs, job.CursorReceivedAt, job.CursorID, limit)
@@ -94,11 +83,7 @@ func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aipro
 	} else {
 		c.resetReclassifyFail(userID)
 		if used > 0 {
-			nextStatus := "running"
-			if used >= remaining {
-				nextStatus = "waiting_quota"
-			}
-			_ = c.Repo.AdvanceReclassifyJob(ctx, userID, lastAt, lastID, used, nextStatus, "", nowMs)
+			_ = c.Repo.AdvanceReclassifyJob(ctx, userID, lastAt, lastID, used, "running", "", nowMs)
 		}
 	}
 	if used > 0 && c.Events != nil {

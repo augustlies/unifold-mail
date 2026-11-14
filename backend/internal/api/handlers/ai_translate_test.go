@@ -123,7 +123,7 @@ func TestAITranslateUsesTranslateGroupOnly(t *testing.T) {
 	}
 }
 
-func TestAITranslateDailyLimitAndUpstreamFailure(t *testing.T) {
+func TestAITranslateNotCappedAndUpstreamFailure(t *testing.T) {
 	f := newMailFixture(t)
 	srv := newFakeAIServer(t)
 	configureBoth(f, srv)
@@ -136,10 +136,9 @@ func TestAITranslateDailyLimitAndUpstreamFailure(t *testing.T) {
 	}
 	srv.fail(0)
 	f.data(aiCall(f, http.MethodPost, path, `{"target_locale":"zh-CN"}`, "", false), http.StatusOK)
-	if code := f.errorCode(aiCall(f, http.MethodPost, path, `{"target_locale":"zh-CN"}`, "", false), http.StatusTooManyRequests); code != "AI_DAILY_LIMIT" {
-		t.Fatalf("limit code = %q", code)
-	}
-	if calls := len(srv.authHeaders()); calls != 2 {
-		t.Fatalf("provider calls = %d, want 2 (the failed one and the counted one)", calls)
+	// The stored daily_limit=1 no longer blocks a second translation.
+	f.data(aiCall(f, http.MethodPost, path, `{"target_locale":"zh-CN"}`, "", false), http.StatusOK)
+	if calls := len(srv.authHeaders()); calls != 3 {
+		t.Fatalf("provider calls = %d, want 3 (the failed one and two counted ones)", calls)
 	}
 }
