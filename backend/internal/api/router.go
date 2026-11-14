@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -42,6 +43,7 @@ type Options struct {
 	BatchActionStore       handlers.BatchActionStore
 	Janitor                bool          // starts the periodic maintenance pass (needs a *db.DB)
 	JanitorInterval        time.Duration // <= 0 uses db.DefaultJanitorInterval
+	AutoSync               bool          // 进程启动即为所有启用的邮箱开 IDLE/轮询（生产为 true；测试默认 false）
 	AICatalogURL           string        // 空表示不自动更新 AI 服务商目录
 	// OAuth2 lists the Gmail / Microsoft clients; nil enables none.
 	OAuth2 *mailoauth.Providers
@@ -83,7 +85,26 @@ func New(opts Options) (http.Handler, error) {
 		stopAIClassify = startAIClassifier(opts)
 		stopAICatalog = startAICatalogRefresh(opts)
 	}
-	closeFn := func() error { stopAICatalog(); stopAIClassify(); stopJanitor(); return runtime.Close() }
+	stopAutoSync := func() {}
+	if opts.AutoSync {
+		autoCtx, cancelAuto := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			runtime.startAllAccounts(autoCtx)
+		}()
+		stopAutoSync = func() {
+			cancelAuto()
+			<-done
+		}
+	}
+	closeFn := func() error {
+		stopAutoSync()
+		stopAICatalog()
+		stopAIClassify()
+		stopJanitor()
+		return runtime.Close()
+	}
 	return &routerWithCloser{Handler: mux, closeFn: closeFn}, nil
 }
 

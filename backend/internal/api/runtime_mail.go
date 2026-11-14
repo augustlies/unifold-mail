@@ -80,14 +80,19 @@ func (r *runtimeMailServices) Close() error {
 }
 
 func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID string) (*imapengine.AccountConnManager, *repository.Account, error) {
+	mgr, acc, _, err := r.managerForWithCreated(ctx, userID, accountID)
+	return mgr, acc, err
+}
+
+func (r *runtimeMailServices) managerForWithCreated(ctx context.Context, userID, accountID string) (*imapengine.AccountConnManager, *repository.Account, bool, error) {
 	acc, err := r.repo.GetAccount(ctx, userID, accountID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, false, err
 	}
 	r.mu.Lock()
 	if mgr, ok := r.managers[acc.ID]; ok {
 		r.mu.Unlock()
-		return mgr, acc, nil
+		return mgr, acc, false, nil
 	}
 	r.mu.Unlock()
 	uid := userID
@@ -95,17 +100,17 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 	var accessToken func(context.Context) (string, error)
 	if acc.AuthType == "oauth2" {
 		if r.oauth == nil {
-			return nil, nil, errors.New("api: OAuth2 token source not configured")
+			return nil, nil, false, errors.New("api: OAuth2 token source not configured")
 		}
 		src, aid := r.oauth, acc.ID
 		accessToken = func(ctx context.Context) (string, error) { return src.AccessToken(ctx, uid, aid) }
 	} else if cred, err = crypto.OpenCredential(r.kek, acc.EncryptedCredential, acc.EncryptedDEK); err != nil {
-		return nil, nil, err
+		return nil, nil, false, err
 	}
 	r.mu.Lock()
 	if mgr, ok := r.managers[acc.ID]; ok {
 		r.mu.Unlock()
-		return mgr, acc, nil
+		return mgr, acc, false, nil
 	}
 	mgr := imapengine.NewAccountConnManager(imapengine.AccountConnConfig{
 		UserID: uid, AccountID: acc.ID, EmailAddress: acc.EmailAddress,
@@ -115,19 +120,21 @@ func (r *runtimeMailServices) managerFor(ctx context.Context, userID, accountID 
 	}, imapengine.ConnManagerOptions{
 		StatusStore: r.repo,
 		OnNewMail: func(aid string) {
-			go func() {
-				bgCtx, cancel := context.WithTimeout(context.Background(), handlers.ManualSyncTimeout)
-				defer cancel()
-				if r.SyncAccount(bgCtx, uid, aid) == nil {
-					r.publishNewMail(uid, aid)
-				}
-			}()
+			go r.syncInBackground(uid, aid)
 		},
 	})
 	mgr.Start()
 	r.managers[acc.ID] = mgr
 	r.mu.Unlock()
-	return mgr, acc, nil
+	return mgr, acc, true, nil
+}
+
+func (r *runtimeMailServices) syncInBackground(userID, accountID string) {
+	bgCtx, cancel := context.WithTimeout(context.Background(), handlers.ManualSyncTimeout)
+	defer cancel()
+	if r.SyncAccount(bgCtx, userID, accountID) == nil {
+		r.publishNewMail(userID, accountID)
+	}
 }
 
 // publishNewMail tells the user's clients that an IDLE-triggered sync stored
