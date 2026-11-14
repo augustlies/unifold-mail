@@ -81,14 +81,15 @@ func waitForVerificationCodeHandler(deps Deps) server.ToolHandlerFunc {
 		sinceMs := normalizeSinceMs(req.GetFloat("since", 0), time.Now())
 		timeoutSec := normalizeWaitTimeoutSeconds(req.GetInt("timeout_seconds", defaultWaitTimeoutSeconds))
 
-		deadline := time.Now().Add(time.Duration(timeoutSec) * time.Second)
+		start := time.Now()
+		deadlineTimer := time.NewTimer(time.Duration(timeoutSec) * time.Second)
+		defer deadlineTimer.Stop()
 		pollTicker := time.NewTicker(codePollInterval)
 		defer pollTicker.Stop()
 		keepAliveTicker := time.NewTicker(codeKeepAliveInterval)
 		defer keepAliveTicker.Stop()
 
 		woken := false
-		start := time.Now()
 		for {
 			res, errMsg, done := pollVerificationCodeOnce(ctx, deps, agent.UserID, emailFilter, senderFilter, sinceMs, !woken)
 			woken = true
@@ -98,13 +99,15 @@ func waitForVerificationCodeHandler(deps Deps) server.ToolHandlerFunc {
 			if done {
 				return jsonToolResult(res), nil
 			}
-			if !time.Now().Before(deadline) {
-				return jsonToolResult(waitCodeNoneResult{Status: "none", WaitedSeconds: timeoutSec}), nil
-			}
 
 			select {
 			case <-ctx.Done():
 				return mcp.NewToolResultError(ctx.Err().Error()), nil
+			case <-deadlineTimer.C:
+				return jsonToolResult(waitCodeNoneResult{
+					Status:        "none",
+					WaitedSeconds: int(time.Since(start).Seconds()),
+				}), nil
 			case <-keepAliveTicker.C:
 				sendWaitKeepAlive(ctx, req, int(time.Since(start).Seconds()), timeoutSec)
 			case <-pollTicker.C:
@@ -187,9 +190,11 @@ func pollVerificationCodeOnce(
 			}
 		} else if deps.Reader != nil && fetched < maxBodyFetchPerRound {
 			fetched++
-			if p, _, err := deps.Reader.EnsureMessageBody(ctx, userID, c.ID); err == nil {
-				plain = p
+			p, _, err := deps.Reader.EnsureMessageBody(ctx, userID, c.ID)
+			if err != nil {
+				continue
 			}
+			plain = p
 		}
 		if plain != "" {
 			text = text + "\n" + truncateCodeRunes(plain, maxCodeBodyRunes)
