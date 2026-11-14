@@ -6,9 +6,11 @@ describe('EmailSandboxFrame sanitizeEmailHtml', () => {
   it('injects default sans-serif font stack and word wrapping in head', () => {
     const { html } = sanitizeEmailHtml('<p>Hello https://example.com/very/long/url</p>')
     expect(html).toContain('sans-serif')
-    expect(html).toContain('overflow-wrap:anywhere')
-    expect(html).toContain('word-break:break-word')
-    expect(html.indexOf('<style>')).toBeLessThan(html.indexOf('<meta charset="utf-8">'))
+    expect(html).toContain('overflow-wrap:break-word')
+    expect(html).toContain('td,th{overflow-wrap:normal}')
+    expect(html).not.toContain('overflow-wrap:anywhere')
+    expect(html).not.toContain('word-break:break-word')
+    expect(html.indexOf('<meta charset="utf-8">')).toBeLessThan(html.indexOf('<style>'))
   })
 
   it('preserves inline font-family on email elements', () => {
