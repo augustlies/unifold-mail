@@ -60,6 +60,9 @@ func (h *ActionHandler) RegisterProtected(mux *http.ServeMux) {
 		return h.Auth.Middleware(h.Limiter.Middleware(handle(fn)))
 	}
 	mux.Handle("POST /api/v1/messages/batch-action", protect(h.BatchAction))
+	mux.Handle("POST /api/v1/messages/{id}/recategorize", protect(h.Recategorize))
+	mux.Handle("GET /api/v1/sender-rules", protect(h.ListSenderRules))
+	mux.Handle("DELETE /api/v1/sender-rules/{id}", protect(h.DeleteSenderRule))
 }
 
 // batchActions is the REST spelling of every action ApplyBatchAction accepts.

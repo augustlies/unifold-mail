@@ -516,6 +516,41 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /api/v1/messages/{id}/recategorize:
+    post:
+      tags: [actions]
+      operationId: recategorizeMessage
+      summary: 右键改单封邮件分类或移进/移出垃圾邮件，并可选记住发件人规则
+      parameters:
+        - {$ref: '#/components/parameters/CSRF'}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/RecategorizeRequest'}}}}
+      responses:
+        '200': {description: 已更新, content: {application/json: {schema: {$ref: '#/components/schemas/RecategorizeEnvelope'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {description: 邮箱缺少垃圾邮件或收件箱文件夹（NO_JUNK_FOLDER / NO_INBOX_FOLDER）, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /api/v1/sender-rules:
+    get:
+      tags: [actions]
+      operationId: listSenderRules
+      summary: 当前用户的发件人规则列表
+      responses:
+        '200': {description: 规则列表, content: {application/json: {schema: {$ref: '#/components/schemas/SenderRuleListEnvelope'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /api/v1/sender-rules/{id}:
+    delete:
+      tags: [actions]
+      operationId: deleteSenderRule
+      summary: 删除一条发件人规则
+      parameters:
+        - {$ref: '#/components/parameters/CSRF'}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: 已删除}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /api/v1/drafts:
     get:
       tags: [drafts]
@@ -1066,6 +1101,36 @@ components:
       content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
   schemas:
     ApiError: {type: object, required: [code, message], properties: {code: {type: string, description: 机器可读错误码}, message: {type: string, description: 人类可读提示，永不含凭据}}}
+    RecategorizeRequest:
+      type: object
+      required: [target]
+      properties:
+        target: {type: string, enum: [important, promo, billing, otp, other, junk]}
+        remember: {type: boolean}
+    RecategorizeResult:
+      type: object
+      required: [message_id, target, moved]
+      properties:
+        message_id: {type: string}
+        target: {type: string, enum: [important, promo, billing, otp, other, junk]}
+        moved: {type: boolean}
+        rule: {nullable: true, $ref: '#/components/schemas/SenderRule'}
+    RecategorizeEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/RecategorizeResult'}, error: {type: "null"}}}
+    SenderRule:
+      type: object
+      required: [id, from_address, target, created_at, updated_at]
+      properties:
+        id: {type: string}
+        from_address: {type: string}
+        target: {type: string, enum: [important, promo, billing, otp, other, junk]}
+        created_at: {type: integer}
+        updated_at: {type: integer}
+    SenderRuleList:
+      type: object
+      required: [rules]
+      properties:
+        rules: {type: array, items: {$ref: '#/components/schemas/SenderRule'}}
+    SenderRuleListEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SenderRuleList'}, error: {type: "null"}}}
     ErrorEnvelope: {type: object, required: [data, error], properties: {data: {type: "null"}, error: {$ref: '#/components/schemas/ApiError'}}}
     SessionEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/SessionPayload'}, error: {type: "null"}}}
     TotpSetupEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpSetupPayload'}, error: {type: "null"}}}

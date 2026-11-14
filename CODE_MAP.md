@@ -107,6 +107,7 @@
 - 按当前用户加载邮箱（handlers 包内私有，账户与附件下载共用：空 id 400 `INVALID_REQUEST`，`GetAccount(ctx, userID, accountID)` 不存在或不属于本人 404 `NOT_FOUND`，其他错误 500）→ backend/internal/api/handlers/account_handler_crud.go : `loadOwnedAccount`（`AttachmentHandler.ownedAccount` 委托它）
 - 匿名存活探针（`GET /api/v1/system/health`，只回 `{status:"ok"}`，数据库不通 503 `DATABASE_UNAVAILABLE`；不含内存/日志模式/主密钥状态）与登录后详细状态（`GET /api/v1/system/status`，`auth.Middleware` 人类会话、不要求管理员，Agent 令牌与匿名均 401；回 `status`/`database`/`alloc_mb`/`sys_mb`/`master_key_unbacked_up`）→ backend/internal/api/handlers/system_handler.go : `SystemHandler.Health`、`SystemHandler.Status`、`NewSystemHandler`、`SystemHandler.RegisterPublic`/`RegisterProtected`
 - 各处理器的领域错误映射 → handlers/message_handler.go : `messageError`；draft_handler.go : `draftError`；action_handler.go : `actionError`；send_handler.go : `sendError`；approval_handler.go : `approvalError`、`queryInt`（可选整数查询参数）
+- 发件人规则与右键改分类 → backend/internal/api/handlers/sender_rules.go : `ActionHandler.Recategorize`（POST /api/v1/messages/{id}/recategorize）、`ListSenderRules`、`DeleteSenderRule`
 
 ### 数据库调用
 - 打开 SQLite / 迁移 → backend/internal/db/db.go : `Open`、`DB.SQLDB`、`DB.Ping`；backend/internal/db/migrate.go : `DB.Migrate`
@@ -133,6 +134,7 @@
 - AI 设置与用量/分类队列 → backend/internal/db/repository/ai_settings_repo.go : `GetAISettings`、`UpsertAISettings`、`DeleteAISettings`、`AIUsageToday`、`IncrementAIUsage`、`ListAIClassifyUsers`（系统级扫描，仅返回 id）、`ListUnclassifiedMessages`、`SetMessageAICategory`、`AISettings`、`AIGroupSettings`、`AIClassifyCandidate`、`ValidAICategories`
 - AI「已保存的配置」（每组 classify/translate 多条、每组最多 `MaxAIProfilesPerGroup`（20）条，迁移 `007_ai_profiles.sql` 把已配置两组各迁成一条并设为当前使用；「当前使用」的那条字段与密文复制进 `ai_settings` 对应组，分类任务与翻译接口照旧读 `ai_settings`）→ backend/internal/db/repository/ai_profile_repo.go : `AIProfile`（密文 `json:"-"`，`KeyLast4` 只存末 4 位）、`ListAIProfiles`、`GetAIProfile`、`CreateAIProfile`（永远新增，不覆盖旧条）、`UpdateAIProfile`（组不可改；是当前使用的同事务同步 `ai_settings`）、`DeleteAIProfile`（删当前使用的同事务清空该组 `ai_settings` 列与 `*_profile_id`、`configured=0`，分类组再 `classify_enabled=0`）、`ActivateAIProfile`（同事务复制进 `ai_settings`，无行先建默认行）、`SetAIProfileTestResult`、`SetAIProfileKeyLast4`、常量 `AIGroupClassify`/`AIGroupTranslate`
 - 定期维护清理（供清理协程用）→ maintenance_repo.go : `ListUserIDs`（系统级枚举用户 id，不带 userID，同 `HasUsers`）、`DeleteExpiredSessions`（expires_at < nowMs）、`DeleteAuditLogsBefore`（created_at < cutoffMs）、`DeleteOrphanMessageBodies`（message_id 不在同用户 messages 里的正文兜底删除）；均回删除行数，空 userID 回 `ErrInvalidArgument`
+- 发件人规则 → sender_rule_repo.go : `UpsertSenderRule`、`ListSenderRules`、`DeleteSenderRule`、`MatchSenderRule`、`FolderByRole`、`NormalizeSenderAddress`、`ValidSenderRuleTarget`
 - 事务：无通用 helper，各方法内直接 `r.db.BeginTx`，示例见 `UpsertFolders`、`SaveMessageBody`、`ApplyBatchAction`、`ClaimPendingActions`、`ReplaceMessageAttachments`
 
 ### 邮件解析与清洗
