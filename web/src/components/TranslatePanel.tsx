@@ -84,15 +84,18 @@ export function TranslateButton({ isPending, hasData, open, onClick }: Translate
       type="button"
       variant="outline"
       size="sm"
+      aria-label={label}
+      title={label}
+      className="h-9 w-9 px-0 sm:w-auto sm:px-3"
       disabled={isPending}
       onClick={onClick}
     >
       {isPending ? (
-        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin sm:mr-1.5" />
       ) : (
-        <Languages className="mr-1.5 h-3.5 w-3.5" />
+        <Languages className="h-3.5 w-3.5 sm:mr-1.5" />
       )}
-      {label}
+      <span className="hidden sm:inline">{label}</span>
     </Button>
   )
 }

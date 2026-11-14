@@ -100,7 +100,7 @@ export function TranslatedView({
             aria-selected={activeTab === 'original'}
             onClick={() => setActiveTab('original')}
             className={cn(
-              'rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
+              'min-h-9 rounded-sm px-3 py-1 text-xs font-medium transition-colors',
               activeTab === 'original'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground',
@@ -114,7 +114,7 @@ export function TranslatedView({
             aria-selected={activeTab === 'translated'}
             onClick={() => setActiveTab('translated')}
             className={cn(
-              'rounded-sm px-2.5 py-1 text-xs font-medium transition-colors',
+              'min-h-9 rounded-sm px-3 py-1 text-xs font-medium transition-colors',
               activeTab === 'translated'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground',
