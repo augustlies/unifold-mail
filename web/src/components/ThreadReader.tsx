@@ -1,12 +1,12 @@
 import type { AttachmentMeta, MessageDetail, ThreadDetail, TranslateMessagePayload, UnifoldClient } from '@unifold/shared'
 import { useQuery } from '@tanstack/react-query'
-import { useCompose } from '../hooks/useCompose'
 import { useMarkThreadRead } from '../hooks/useMarkThreadRead'
-import { Forward, Paperclip, Reply, ReplyAll } from 'lucide-react'
+import { Paperclip } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
+import { ReplyActions } from './ReplyActions'
 import { TranslateButton, TranslateErrorAlert, useMessageTranslation } from './TranslatePanel'
 import { TranslatedView } from './TranslatedView'
 import { Alert, AlertDescription } from './ui/alert'
@@ -124,26 +124,6 @@ function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; 
         </li>
       ))}
     </ul>
-  )
-}
-
-function ReplyActions({ detail, className }: { detail: MessageDetail; className?: string }) {
-  const open = useCompose((s) => s.openCompose)
-  return (
-    <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
-      <Button type="button" variant="outline" size="sm" onClick={() => open('reply', detail)}>
-        <Reply aria-hidden="true" className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} />
-        {t('compose.title.reply')}
-      </Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => open('reply_all', detail)}>
-        <ReplyAll aria-hidden="true" className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} />
-        {t('compose.title.reply_all')}
-      </Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => open('forward', detail)}>
-        <Forward aria-hidden="true" className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} />
-        {t('compose.title.forward')}
-      </Button>
-    </div>
   )
 }
 
@@ -269,30 +249,33 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const showTranslated = Boolean(latestId && translation.open && translation.data)
 
   return (
-    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-col px-10 pb-10 pt-7">
+    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-col px-4 pb-6 pt-4 lg:px-10 lg:pb-10 lg:pt-7">
       <div className={cn('flex w-full max-w-[640px] min-h-0 flex-1 flex-col', showTranslated && 'xl:max-w-[1320px]')}>
-        <header className="mb-4 flex items-baseline gap-3">
-          <h2 className="min-w-0 flex-1 break-words font-serif text-[22px] font-bold leading-8 tracking-[.01em] text-foreground">
+        <header className="mb-4 flex flex-col gap-2">
+          <h2 className="w-full break-words [overflow-wrap:anywhere] font-serif text-lg font-bold leading-7 tracking-[.01em] text-foreground lg:text-[22px] lg:leading-8">
             {messages[0]?.message.subject || t('mail.thread.noSubject')}
           </h2>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {t('mail.reader.messageCount', { count: messages.length })}
-          </span>
-          {latestDetail ? <ReplyActions detail={latestDetail} /> : null}
-          {latestId ? (
-            <TranslateButton
-              isPending={translation.isPending}
-              hasData={Boolean(translation.data)}
-              open={translation.open}
-              onClick={() => {
-                if (translation.data && translation.open) {
-                  translation.setOpen(false)
-                } else {
-                  translation.start()
-                }
-              }}
-            />
-          ) : null}
+          <div data-testid="reader-actions" className="flex flex-nowrap items-center gap-1">
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {t('mail.reader.messageCount', { count: messages.length })}
+            </span>
+            <span className="flex-1" />
+            {latestDetail ? <ReplyActions detail={latestDetail} /> : null}
+            {latestId ? (
+              <TranslateButton
+                isPending={translation.isPending}
+                hasData={Boolean(translation.data)}
+                open={translation.open}
+                onClick={() => {
+                  if (translation.data && translation.open) {
+                    translation.setOpen(false)
+                  } else {
+                    translation.start()
+                  }
+                }}
+              />
+            ) : null}
+          </div>
         </header>
 
         {translation.error && !translation.open ? (

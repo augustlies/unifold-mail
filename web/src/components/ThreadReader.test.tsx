@@ -328,4 +328,19 @@ describe('ThreadReader 对话串阅读器', () => {
     expect(state.mode).toBe('reply')
     expect(state.detail?.message.id).toBe('msg-3')
   })
+
+  it('头部主题独占一行且带 break-words，操作按钮在 reader-actions 内且窄屏只留图标', async () => {
+    renderReader(fakeClient())
+    await screen.findByTitle(/msg-3/)
+    const heading = screen.getByRole('heading', { level: 2 })
+    const actions = screen.getByTestId('reader-actions')
+    expect(actions.contains(heading)).toBe(false)
+    expect(heading.className).toContain('break-words')
+    for (const label of ['回复', '回复全部', '转发', '翻译']) {
+      const btn = within(actions).getByRole('button', { name: label })
+      const span = within(btn).getByText(label)
+      expect(span.className).toContain('hidden')
+      expect(span.className).toContain('sm:inline')
+    }
+  })
 })
