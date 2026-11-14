@@ -69,7 +69,7 @@ func (h *AccountHandler) Update(w http.ResponseWriter, r *http.Request) *apiErro
 		return nil
 	}
 	userID := middleware.UserID(r)
-	account, apiErr := h.load(r, userID, accountID)
+	account, apiErr := loadOwnedAccount(r, h.Repo, userID, accountID)
 	if apiErr != nil {
 		return apiErr
 	}
@@ -146,7 +146,7 @@ func (h *AccountHandler) Update(w http.ResponseWriter, r *http.Request) *apiErro
 func (h *AccountHandler) Delete(w http.ResponseWriter, r *http.Request) *apiError {
 	accountID := r.PathValue("id")
 	userID := middleware.UserID(r)
-	account, apiErr := h.load(r, userID, accountID)
+	account, apiErr := loadOwnedAccount(r, h.Repo, userID, accountID)
 	if apiErr != nil {
 		return apiErr
 	}
@@ -164,12 +164,15 @@ func (h *AccountHandler) Delete(w http.ResponseWriter, r *http.Request) *apiErro
 	return nil
 }
 
-// load resolves a mailbox for the caller; another user's id looks missing.
-func (h *AccountHandler) load(r *http.Request, userID, accountID string) (*repository.Account, *apiError) {
+// loadOwnedAccount resolves a mailbox of the signed-in user. The lookup is
+// always filtered by userID, so another user's id looks missing (404) and the
+// API never confirms that an id exists elsewhere. Shared by the mailbox and
+// attachment handlers.
+func loadOwnedAccount(r *http.Request, repo *repository.Repository, userID, accountID string) (*repository.Account, *apiError) {
 	if strings.TrimSpace(accountID) == "" {
 		return nil, fail(http.StatusBadRequest, "INVALID_REQUEST", "mailbox id is required")
 	}
-	account, err := h.Repo.GetAccount(r.Context(), userID, accountID)
+	account, err := repo.GetAccount(r.Context(), userID, accountID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, fail(http.StatusNotFound, "NOT_FOUND", "mailbox not found")
