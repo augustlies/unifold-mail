@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"mime"
 	"net/http"
@@ -128,20 +127,9 @@ func isSafeInlineType(contentType string) bool {
 	}
 }
 
-// ownedAccount resolves a mailbox of the caller; another user's id looks
-// missing, so the API never confirms that an id exists elsewhere.
+// ownedAccount resolves a mailbox of the caller via loadOwnedAccount.
 func (h *AttachmentHandler) ownedAccount(r *http.Request, userID, accountID string) (*repository.Account, *apiError) {
-	if strings.TrimSpace(accountID) == "" {
-		return nil, fail(http.StatusBadRequest, "INVALID_REQUEST", "mailbox id is required")
-	}
-	account, err := h.Repo.GetAccount(r.Context(), userID, accountID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, fail(http.StatusNotFound, "NOT_FOUND", "mailbox not found")
-		}
-		return nil, fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not load the mailbox")
-	}
-	return account, nil
+	return loadOwnedAccount(r, h.Repo, userID, accountID)
 }
 
 // audit records a manual sync without any credential material.
