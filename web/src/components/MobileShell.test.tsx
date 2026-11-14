@@ -66,4 +66,29 @@ describe('MobileShell', () => {
     expect(requestPermission).toHaveBeenCalledTimes(1)
     expect(screen.getByLabelText('界面语言')).toBeTruthy()
   })
+
+  it('settings 布局在不能安装、通知已授权时，卡片里除语言切换外没有可见的空格子', () => {
+    const qc = new QueryClient()
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <DeviceTools
+          client={makeClient()}
+          notifications={{ permission: 'granted', requestPermission: vi.fn() }}
+          layout="settings"
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByRole('button', { name: '开启新邮件通知' })).toBeNull()
+    const content = container.querySelector('.flex.flex-col.gap-3') as HTMLElement
+    expect(content.className).toContain('py-4')
+    const blocks = Array.from(content.children) as HTMLElement[]
+    // 空格子必须带 empty:hidden（jsdom 不算样式，这里按类名核对）
+    const visible = blocks.filter((el) => el.childElementCount > 0 || !el.className.includes('empty:hidden'))
+    expect(visible).toHaveLength(1)
+    expect(visible[0]?.contains(screen.getByLabelText('界面语言'))).toBe(true)
+    for (const el of blocks) {
+      if (el.className.includes('min-h-10')) expect(el.className).toContain('empty:hidden')
+    }
+  })
 })
