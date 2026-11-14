@@ -39,6 +39,7 @@ import {
   estimateAIReclassify as fetchAIReclassifyEstimate, getAIReclassify as fetchAIReclassify,
   getAISettings as fetchAISettings, listAIModels as postListAIModels,
   listAIProfiles as fetchAIProfiles, listAIProviders as fetchAIProviders,
+  getAICatalog as fetchAICatalog, getAICatalogModels as fetchAICatalogModels,
   listVerificationCodes as fetchVerificationCodes, startAIReclassify as postAIReclassify,
   stopAIReclassify as dropAIReclassify, testAIProfile as postTestAIProfile,
   testAISettings as postTestAISettings, translateMessage as postTranslateMessage,
@@ -46,6 +47,7 @@ import {
   type AIGroupName, type AIModelList, type AIModelListRequest, type AIProfile,
   type AIProfileList, type AIProfileTestResult,
   type AIProviderList, type AIReclassifyEstimate, type AIReclassifyJob,
+  type AICatalog, type AICatalogModels,
   type AIReclassifyRange, type AISettings, type AITestResult,
   type CreateAIProfileRequest, type ListVerificationCodesParams,
   type TestAISettingsRequest, type TranslateMessagePayload, type TranslateMessageRequest,
@@ -300,6 +302,8 @@ export class UnifoldClient extends UnifoldTransport {
   rejectApproval(id: string): Promise<OutboundApproval> { return postReject(this, id); }
   listAuditLogs(params: ListAuditLogsParams = {}): Promise<AuditLogListResult> { return fetchAuditLogs(this, params); }
   listAIProviders(): Promise<AIProviderList> { return fetchAIProviders(this); }
+  getAICatalog(group?: AIGroupName): Promise<AICatalog> { return fetchAICatalog(this, group); }
+  getAICatalogModels(id: string): Promise<AICatalogModels> { return fetchAICatalogModels(this, id); }
   getAISettings(): Promise<AISettings> { return fetchAISettings(this); }
   updateAISettings(input: UpdateAISettingsRequest): Promise<AISettings> { return putAISettings(this, input); }
   deleteAISettings(group?: AIGroupName): Promise<void> { return dropAISettings(this, group); }
@@ -328,3 +332,6 @@ export class UnifoldClient extends UnifoldTransport {
   patch<T>(path: string, body?: unknown): Promise<T> { return this.request<T>(path, 'PATCH', body); }
   delete<T = void>(path: string): Promise<T> { return this.request<T>(path, 'DELETE').catch((e) => { if (e instanceof UnifoldApiError && e.status === 204 && e.code === 'EMPTY_RESPONSE') return undefined as T; throw e; }); }
 }
+
+export { getAICatalog, getAICatalogModels } from './ai';
+export type { AICatalog, AICatalogProvider, AICatalogModel, AICatalogModels } from './ai';
