@@ -179,9 +179,9 @@
 - 测试用 ResizeObserver 替身（jsdom 缺它，shadcn `Checkbox` 的隐藏表单输入要用；只被 *.test.tsx 引入，不进生产构建）→ web/src/testing/resizeObserverStub.ts
 - 界面语言下拉框（主导航右侧与登录页底部；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；`authenticated !== false` 且传 `client` 时挂载后与服务端同步，未登录或 `authenticated={false}` 时只切本地语言不调接口）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
 - 浅色外观主题切换（安全设置页最上方：纯白 `:root` / 米色 `.theme-cream`，存 `unifold.web.theme`、HTML 内联脚本启动即套用）→ web/src/components/ThemePicker.tsx : `ThemePicker`、`readLightTheme`、`applyLightTheme`、`THEME_STORAGE_KEY`、`LightTheme`
-- AI 服务预设与配置面板（分类/翻译两组、测试连接/保存/删除确认、每日上限）→ web/src/lib/aiPresets.ts : `AI_PRESETS`、`AIPreset`；web/src/components/AISettingsPanel.tsx : `AISettingsPanel`、`AISettingsPanelProps`、`AI_SETTINGS_QUERY_KEY`
+- AI 配置面板（分类/翻译两组、测试连接/保存/删除确认、每日上限）→ web/src/components/AISettingsPanel.tsx : `AISettingsPanel`、`AISettingsPanelProps`、`AI_SETTINGS_QUERY_KEY`
 - 设置页「给已有邮件重新分类」面板 → web/src/components/AIReclassifyPanel.tsx : `AIReclassifyPanel`、`AIReclassifyPanelProps`
-- 设置页 AI「已保存的配置」列表 → web/src/components/AIProfileList.tsx : `AIProfileList`、`AIProfileListProps`、`aiProfilesQueryKey`
+- 设置页 AI「已保存的配置」列表（含「同时用于翻译/分类」复制按钮）→ web/src/components/AIProfileList.tsx : `AIProfileList`、`AIProfileListProps`、`aiProfilesQueryKey`
 
 ### IMAP 引擎
 - 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`；重连补同步 + 15 分钟兜底：IDLE 断线重连后（非首次连上）`SELECT INBOX` 成功即调一次 `notifyNewMail`，periodic_resync.go : `PeriodicResyncInterval`（15 分钟）、`ConnManagerOptions.ResyncInterval`（0 取默认、负数关闭），私有 `runPeriodicResync` 定时走同一条 `OnNewMail` 链路，Close 或 auth_error 后退出
@@ -295,7 +295,7 @@
 - 品牌 logo（引用 `web/public/brand/` 正式素材，规范见 `docs/brand/USAGE.md`：`withWordmark` 用 `lockup-horizontal(-ondark).svg`，高度 ≥ 24；无字 ≥ 32 用 `mark-color(-ondark).svg`，< 32 用 `favicon.svg`；深色 `dark:block`、浅色 `dark:hidden`）→ web/src/components/BrandLogo.tsx : `BrandLogo`、`BrandLogoProps`
 - 自己的邮箱的服务商小图标（`--logo-tile` 圆底 + 1px `--border` 内描边，图形照搬 `docs/design/web/html/web_kit.py` 的 `provider_logo()` 内联 SVG，不外链不用位图；未知域名回退首字母圆形头像，`title` 为品牌名或域名；只用于「我的邮箱」，发件人头像仍用字母头像）→ web/src/components/ProviderIcon.tsx : `ProviderIcon`、`ProviderIconProps`（`email`、`size` 24/28/32 → 图形 16/18/20）、`providerForEmail(email)`（按域名不区分大小写回 `'gmail' | 'qq' | '163' | '126' | 'yeah' | 'edu' | null`，`.edu.cn`/`.edu` 结尾为 `edu`）、`MailProvider`、`ProviderIconSize`
 - 设计令牌接入 → web/tailwind.config.ts（`darkMode: 'class'`，颜色全部映射 `hsl(var(--x) / <alpha-value>)`，含 sidebar/faint/selected/accent-soft/success*/warning*/destructive-soft/brand-ink/logo-tile，`rounded-md`/`lg` = `--radius`，`shadow-pane`，字体栈 sans/serif/mono，插件 `tailwindcss-animate`）；CSS 变量数值在 web/vite.config.ts 的私有 `LIGHT_VARS`/`DARK_VARS`（`:root`、`.dark`，未加 `.dark` 时按 `prefers-color-scheme` 跟随系统，`.light` 强制浅色）
-- AI 模型选择弹窗（打开时调 `listAIModels`，支持搜索过滤、键盘上下选择/回车确定、失败显示原因与底部手动填写）→ web/src/components/ModelPickerDialog.tsx : `ModelPickerDialog`、`ModelPickerDialogProps`
+- AI 模型选择弹窗（打开时调 `listAIModels`，失败或无 key 时用 `/api/v1/ai/catalog/{id}/models` 兜底，支持搜索过滤、键盘上下选择/回车确定、失败显示原因与底部手动填写）→ web/src/components/ModelPickerDialog.tsx : `ModelPickerDialog`、`ModelPickerDialogProps`
 - AI 新增/编辑配置弹窗（服务商从 `/api/v1/ai/catalog` 选（`AIProviderPicker`），自定义接口选协议；不再写死厂商）→ web/src/components/AIProfileDialog.tsx : `AIProfileDialog`、`AIProfileDialogProps`；web/src/components/AIProviderPicker.tsx : `AIProviderPicker`、`AIProviderPickerProps`、`protocolLabel`
 
 DONE

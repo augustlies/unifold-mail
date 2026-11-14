@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
-import type { UnifoldClient } from '@unifold/shared'
+import type { AICatalogModel, UnifoldClient } from '@unifold/shared'
 import { t, useLocale } from '../appI18n'
 import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
@@ -24,6 +24,7 @@ export interface ModelPickerDialogProps {
   provider?: string
   baseUrl?: string
   apiKey?: string
+  catalogId?: string
   value: string
   onSelect: (model: string) => void
 }
@@ -36,11 +37,13 @@ export function ModelPickerDialog({
   provider,
   baseUrl,
   apiKey,
+  catalogId,
   value,
   onSelect,
 }: ModelPickerDialogProps) {
   useLocale()
-  const [models, setModels] = useState<string[]>([])
+  const [models, setModels] = useState<AICatalogModel[]>([])
+  const [usingCatalog, setUsingCatalog] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [manual, setManual] = useState('')
@@ -49,13 +52,49 @@ export function ModelPickerDialog({
     if (!open) return
     setManual('')
     setError(null)
+    setUsingCatalog(false)
     const hasKey = Boolean(apiKey?.trim())
-    if (!profileId && !hasKey) {
-      setModels([])
-      setLoading(false)
-      return
-    }
     let cancelled = false
+
+    const loadCatalogFallback = async (fetchErr: string | null) => {
+      if (!catalogId) {
+        if (!cancelled) {
+          setModels([])
+          if (fetchErr) setError(fetchErr)
+          setLoading(false)
+        }
+        return
+      }
+      try {
+        const res = await client.getAICatalogModels(catalogId)
+        if (!cancelled) {
+          setModels(res.models ?? [])
+          setUsingCatalog(true)
+          if (fetchErr) setError(fetchErr)
+        }
+      } catch {
+        if (!cancelled) {
+          setModels([])
+          if (fetchErr) setError(fetchErr)
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    if (!profileId && !hasKey) {
+      if (!catalogId) {
+        setModels([])
+        setLoading(false)
+        return
+      }
+      setLoading(true)
+      void loadCatalogFallback(null)
+      return () => {
+        cancelled = true
+      }
+    }
+
     setLoading(true)
     client
       .listAIModels({
@@ -65,21 +104,20 @@ export function ModelPickerDialog({
         api_key: apiKey?.trim() || undefined,
       })
       .then((res) => {
-        if (!cancelled) setModels(res.models ?? [])
-      })
-      .catch((err) => {
         if (!cancelled) {
-          setModels([])
-          setError(err instanceof Error ? err.message : String(err))
+          setModels((res.models ?? []).map((id) => ({ id, name: id })))
+          setUsingCatalog(false)
+          setLoading(false)
         }
       })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : String(err)
+        void loadCatalogFallback(msg)
       })
     return () => {
       cancelled = true
     }
-  }, [open, client, profileId, provider, baseUrl, apiKey])
+  }, [open, client, profileId, provider, baseUrl, apiKey, catalogId])
 
   function choose(model: string) {
     const trimmed = model.trim()
@@ -95,11 +133,18 @@ export function ModelPickerDialog({
           <DialogTitle>{t('ai.profiles.models.title')}</DialogTitle>
         </DialogHeader>
 
-        {error && (
+        {usingCatalog ? (
+          <Alert>
+            <AlertDescription>
+              {t('ai.profiles.models.catalogFallback')}
+              {error ? ` (${error})` : ''}
+            </AlertDescription>
+          </Alert>
+        ) : error ? (
           <Alert variant="destructive">
             <AlertDescription>{t('ai.profiles.models.fetchFailed', { reason: error })}</AlertDescription>
           </Alert>
-        )}
+        ) : null}
 
         <Command className="rounded-md border border-border">
           <CommandInput placeholder={t('ai.profiles.models.searchPlaceholder')} />
@@ -115,18 +160,22 @@ export function ModelPickerDialog({
                 <CommandEmpty>{t('ai.profiles.models.empty')}</CommandEmpty>
                 <CommandGroup>
                   {models.map((m) => {
-                    const active = m === value
+                    const active = m.id === value
+                    const showName = m.name && m.name !== m.id
                     return (
                       <CommandItem
-                        key={m}
-                        value={m}
-                        onSelect={() => choose(m)}
+                        key={m.id}
+                        value={showName ? `${m.name} ${m.id}` : m.id}
+                        onSelect={() => choose(m.id)}
                         className={active ? 'bg-selected font-medium' : undefined}
                       >
                         <Check
-                          className={`mr-2 h-4 w-4 ${active ? 'opacity-100' : 'opacity-0'}`}
+                          className={`mr-2 h-4 w-4 shrink-0 ${active ? 'opacity-100' : 'opacity-0'}`}
                         />
-                        <span className="truncate font-mono text-xs">{m}</span>
+                        <span className="truncate font-mono text-xs">{m.id}</span>
+                        {showName ? (
+                          <span className="ml-2 truncate text-xs text-muted-foreground">{m.name}</span>
+                        ) : null}
                       </CommandItem>
                     )
                   })}

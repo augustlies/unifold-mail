@@ -858,6 +858,9 @@
       "testing": "测试中…",
       "edit": "编辑",
       "delete": "删除",
+      "copyToTranslate": "同时用于翻译",
+      "copyToClassify": "同时用于分类",
+      "copied": "已复制到{{target}}，可在那边设为当前使用",
       "cancel": "取消",
       "deleteTitle": "删除这条配置？",
       "deleteBody": "确定要删除「{{name}}」吗？删除后无法恢复。",
@@ -915,6 +918,7 @@
         "loading": "加载模型列表",
         "empty": "没有匹配的模型",
         "fetchFailed": "拉取失败（{{reason}}）",
+        "catalogFallback": "接口拉取失败或未填 key，下面是公开目录里的模型，可能不全",
         "manualPlaceholder": "手动填写模型名称",
         "confirm": "确定"
       }
