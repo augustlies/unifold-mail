@@ -1,12 +1,18 @@
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Inbox, Paperclip } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
+import { Alert, AlertDescription } from './ui/alert'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { Skeleton } from './ui/skeleton'
+import {
+  isContextMenuAllowed,
+  MessageContextMenu,
+  type MessageContextMenuFeedback,
+} from './MessageContextMenu'
 import type { MailSelection } from './Sidebar'
 
 export interface MessageListProps {
@@ -90,15 +96,79 @@ interface RowProps {
   accounts: Account[]
   active: boolean
   onSelect: () => void
+  onOpenContextMenu: (message: MessageSummary, point: { x: number; y: number }) => void
 }
 
 /** 列表行：≥68px，未读加粗 + 墨蓝圆点，选中 `--selected` 底 + 左侧 2px 墨蓝竖条，悬停 `--muted` 底。 */
-function MessageRow({ message, accounts, active, onSelect }: RowProps) {
+function MessageRow({ message, accounts, active, onSelect, onOpenContextMenu }: RowProps) {
   const threadCount = message.thread_count ?? 0
   const unread = !message.is_read
+  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const touchOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const longPressedRef = useRef(false)
+
+  const clearTouchTimer = () => {
+    if (touchTimerRef.current !== null) {
+      clearTimeout(touchTimerRef.current)
+      touchTimerRef.current = null
+    }
+  }
+
+  useEffect(() => () => clearTouchTimer(), [])
+
+  const handleContextMenu = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!isContextMenuAllowed(message)) return
+    event.preventDefault()
+    onOpenContextMenu(message, { x: event.clientX, y: event.clientY })
+  }
+
+  const handleTouchStart = (event: TouchEvent<HTMLButtonElement>) => {
+    if (!isContextMenuAllowed(message)) return
+    const touch = event.touches[0]
+    if (!touch) return
+    longPressedRef.current = false
+    const origin = { x: touch.clientX, y: touch.clientY }
+    touchOriginRef.current = origin
+    clearTouchTimer()
+    touchTimerRef.current = setTimeout(() => {
+      touchTimerRef.current = null
+      longPressedRef.current = true
+      onOpenContextMenu(message, origin)
+    }, 500)
+  }
+
+  const handleTouchMove = (event: TouchEvent<HTMLButtonElement>) => {
+    const origin = touchOriginRef.current
+    const touch = event.touches[0]
+    if (!origin || !touch) return
+    if (Math.hypot(touch.clientX - origin.x, touch.clientY - origin.y) > 10) {
+      clearTouchTimer()
+    }
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+      if (!isContextMenuAllowed(message)) return
+      event.preventDefault()
+      const rect = event.currentTarget.getBoundingClientRect()
+      onOpenContextMenu(message, { x: rect.left, y: rect.bottom })
+    }
+  }
+
+  const handleClick = () => {
+    if (longPressedRef.current) {
+      longPressedRef.current = false
+      return
+    }
+    onSelect()
+  }
+
   return (
     <li className="border-b border-border last:border-b-0">
-      <button type="button" onClick={onSelect} aria-pressed={active}
+      <button type="button" onClick={handleClick} onContextMenu={handleContextMenu}
+        onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}
+        onTouchEnd={clearTouchTimer} onTouchCancel={clearTouchTimer}
+        onKeyDown={handleKeyDown} aria-pressed={active}
         className={cn(
           'relative grid min-h-[68px] w-full grid-cols-[16px_minmax(0,1fr)_auto] gap-x-2 px-4 py-2.5 text-left font-sans transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
           active
@@ -190,6 +260,14 @@ export function MessageList({
   const total = query.data?.pages[0]?.total ?? 0
   const engine = query.data?.pages[0]?.engine
   const prevSelectionRef = useRef(selection)
+  const [menuState, setMenuState] = useState<{ message: MessageSummary; point: { x: number; y: number } } | null>(null)
+  const [feedback, setFeedback] = useState<MessageContextMenuFeedback | null>(null)
+
+  useEffect(() => {
+    if (!feedback) return
+    const timer = setTimeout(() => setFeedback(null), 4000)
+    return () => clearTimeout(timer)
+  }, [feedback])
 
   useEffect(() => {
     const prev = prevSelectionRef.current
@@ -214,6 +292,14 @@ export function MessageList({
         {remoteSearch ? <span>{t('mail.list.remote')}</span> : null}
       </header>
 
+      {feedback ? (
+        <div className="px-4 pb-2">
+          <Alert variant={feedback.kind === 'error' ? 'destructive' : 'default'}>
+            <AlertDescription>{feedback.text}</AlertDescription>
+          </Alert>
+        </div>
+      ) : null}
+
       {query.isLoading ? <ListSkeleton /> : null}
       {query.isError ? (
         <p role="alert" className="px-4 py-6 text-sm text-destructive">{t('mail.list.loadFailed')}</p>
@@ -229,9 +315,18 @@ export function MessageList({
         {messages.map((message) => (
           <MessageRow key={message.id} message={message} accounts={accounts}
             active={activeThreadId !== null && message.thread_id === activeThreadId}
-            onSelect={() => onSelectThread(message.thread_id || message.id)} />
+            onSelect={() => onSelectThread(message.thread_id || message.id)}
+            onOpenContextMenu={(msg, point) => setMenuState({ message: msg, point })} />
         ))}
       </ul>
+
+      <MessageContextMenu
+        client={client}
+        message={menuState?.message ?? null}
+        point={menuState?.point ?? null}
+        onClose={() => setMenuState(null)}
+        onFeedback={setFeedback}
+      />
 
       {query.hasNextPage ? (
         <div className="border-t border-border p-2 text-center">
