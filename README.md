@@ -59,6 +59,12 @@ Without an admin password the first start exits with an error and the container 
 详细架构、数据库 DDL、API 规范与开发里程碑请参阅 [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) 与 [`AGENTS.md`](<AGENTS.md>)。  
 See [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) and [`AGENTS.md`](<AGENTS.md>) for the full technical blueprint and milestone guides.
 
+### 环境变量 | Environment Variables
+
+| 变量名 / Variable | 默认值 / Default | 说明 / Description |
+| :--- | :--- | :--- |
+| `UNIFOLD_AI_CATALOG_URL` | `https://models.dev/api.json` | AI 服务商目录自动更新地址。设为 `off` 可关闭自动更新（离线或内网部署将使用内置快照）；自定义地址仅支持 `https://`。<br>AI provider catalog auto-refresh URL. Set to `off` to disable (offline/intranet deployments use the built-in snapshot); custom URLs must use `https://`. |
+
 ---
 
 ## 开源协议与贡献 | License & Contributing
