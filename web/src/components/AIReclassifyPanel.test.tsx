@@ -41,9 +41,9 @@ describe('AIReclassifyPanel', () => {
     const client = makeClient()
     renderWithQuery(<AIReclassifyPanel client={client} configured />)
 
-    expect(await screen.findByText(/约 12 封，约用 12 次额度/)).toBeTruthy()
+    expect(await screen.findByText('约 12 封，需要 12 次调用')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '最近 30 天' }))
-    expect(await screen.findByText(/约 45 封，约用 45 次额度；今天还剩 20 次，预计 3 天跑完/)).toBeTruthy()
+    expect(await screen.findByText('约 45 封，需要 45 次调用')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: '开始重新分类' }))
     const dialog = await screen.findByRole('alertdialog')
@@ -55,7 +55,7 @@ describe('AIReclassifyPanel', () => {
     await waitFor(() => expect(client.stopAIReclassify).toHaveBeenCalledTimes(1))
   })
 
-  it('shows waiting_quota status text', async () => {
+  it('shows waiting_quota status text as running', async () => {
     const client = makeClient({
       getAIReclassify: vi.fn().mockResolvedValue({
         status: 'waiting_quota',
@@ -66,7 +66,7 @@ describe('AIReclassifyPanel', () => {
     })
     renderWithQuery(<AIReclassifyPanel client={client} configured />)
 
-    expect(await screen.findByText('今日额度用完，明天继续（40 / 100）')).toBeTruthy()
+    expect(await screen.findByText('进行中（40 / 100）')).toBeTruthy()
     expect(screen.getByRole('button', { name: '停止' })).toBeTruthy()
   })
 
