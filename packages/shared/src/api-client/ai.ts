@@ -31,6 +31,10 @@ export type UpdateAIProfileRequest = S['UpdateAIProfileRequest'];
 export type AIProfileTestResult = S['AIProfileTestResult'];
 export type AIModelListRequest = S['AIModelListRequest'];
 export type AIModelList = S['AIModelList'];
+export type AICatalogProvider = S['AICatalogProvider'];
+export type AICatalog = S['AICatalogEnvelope']['data'];
+export type AICatalogModel = S['AICatalogModel'];
+export type AICatalogModels = S['AICatalogModelsEnvelope']['data'];
 
 /** Optional query parameters for `GET /api/v1/verification-codes`. */
 export interface ListVerificationCodesParams {
@@ -48,6 +52,7 @@ export interface AITransport {
 }
 
 const AI_PROVIDERS_PATH = '/api/v1/ai/providers';
+const AI_CATALOG_PATH = '/api/v1/ai/catalog';
 const AI_SETTINGS_PATH = '/api/v1/ai/settings';
 const AI_SETTINGS_TEST_PATH = '/api/v1/ai/settings/test';
 const AI_RECLASSIFY_PATH = '/api/v1/ai/reclassify';
@@ -58,6 +63,17 @@ const VERIFICATION_CODES_PATH = '/api/v1/verification-codes';
 /** Lists registered AI providers (`GET /api/v1/ai/providers`). */
 export function listAIProviders(core: AITransport): Promise<AIProviderList> {
   return core.get<AIProviderList>(AI_PROVIDERS_PATH);
+}
+
+/** Reads the AI provider catalog (`GET /api/v1/ai/catalog`). */
+export function getAICatalog(core: AITransport, group?: AIGroupName): Promise<AICatalog> {
+  const path = group ? `${AI_CATALOG_PATH}?group=${encodeURIComponent(group)}` : AI_CATALOG_PATH;
+  return core.get<AICatalog>(path);
+}
+
+/** Reads models for a catalog provider (`GET /api/v1/ai/catalog/{id}/models`). */
+export function getAICatalogModels(core: AITransport, id: string): Promise<AICatalogModels> {
+  return core.get<AICatalogModels>(`${AI_CATALOG_PATH}/${encodeURIComponent(id)}/models`);
 }
 
 /** Reads current AI settings (`GET /api/v1/ai/settings`). Never returns plaintext keys. */

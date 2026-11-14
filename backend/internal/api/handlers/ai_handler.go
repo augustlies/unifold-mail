@@ -66,6 +66,8 @@ func (h *AIHandler) RegisterProtected(mux *http.ServeMux) {
 		return h.Auth.Middleware(h.Limiter.Middleware(handle(fn)))
 	}
 	mux.Handle("GET /api/v1/ai/providers", protect(h.Providers))
+	mux.Handle("GET /api/v1/ai/catalog", protect(h.Catalog))
+	mux.Handle("GET /api/v1/ai/catalog/{id}/models", protect(h.CatalogModels))
 	mux.Handle("GET /api/v1/ai/settings", protect(h.GetSettings))
 	mux.Handle("PUT /api/v1/ai/settings", protect(h.UpdateSettings))
 	mux.Handle("DELETE /api/v1/ai/settings", protect(h.DeleteSettings))
