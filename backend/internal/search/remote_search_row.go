@@ -109,20 +109,9 @@ type remoteThreadRepo struct{ repo *repository.Repository }
 
 func (r remoteThreadRepo) ListThreadCandidates(ctx context.Context, userID, accountID string, limit int) ([]imapengine.ThreadCandidate, error) {
 	rows, err := r.repo.ListThreadCandidates(ctx, userID, accountID, limit)
-	return convertThreadCandidates(rows), err
+	return imapengine.ThreadCandidatesFromRepo(rows), err
 }
 func (r remoteThreadRepo) ListThreadCandidatesByMessageIDs(ctx context.Context, userID string, ids []string) ([]imapengine.ThreadCandidate, error) {
 	rows, err := r.repo.ListThreadCandidatesByMessageIDs(ctx, userID, ids)
-	return convertThreadCandidates(rows), err
-}
-func convertThreadCandidates(rows []repository.ThreadCandidate) []imapengine.ThreadCandidate {
-	out := make([]imapengine.ThreadCandidate, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, imapengine.ThreadCandidate{
-			MessageID: r.MessageID, XGMThrid: r.XGMThrid, ThreadID: r.ThreadID,
-			InReplyTo: r.InReplyTo, ReferencesHeader: r.ReferencesHeader,
-			Subject: r.Subject, ReceivedAt: r.ReceivedAt,
-		})
-	}
-	return out
+	return imapengine.ThreadCandidatesFromRepo(rows), err
 }
