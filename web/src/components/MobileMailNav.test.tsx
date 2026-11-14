@@ -6,6 +6,7 @@ import type {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setLocalePreference } from '../appI18n'
 import { MailNavPanel } from './MailNavPanel'
 import { InboxPage } from '../pages/InboxPage'
 import { DESKTOP_MEDIA_QUERY } from './MobileMailNav'
@@ -276,5 +277,28 @@ describe('MobileMailNav 手机端页面栈与顶部文件夹标签（M6-G03）',
     expect(screen.getByRole('button', { name: '重要' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '订阅推广' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '账单订单' })).toBeTruthy()
+  })
+
+  it('手机端文件夹标题走词典，不显示 INBOX，切到 en-US 显示 Inbox（M6-M02）', async () => {
+    mockViewport(false)
+    const client = fakeClient()
+    client.listAccounts = vi.fn().mockResolvedValue({ accounts: [ACCOUNTS[0]], total: 1 })
+    client.listFolders = vi.fn().mockResolvedValue({
+      folders: [
+        { ...folder('f-1', 'acc-1', 'inbox', 'INBOX', 3), display_name: '' },
+      ],
+      total: 1,
+    })
+
+    renderInbox(client)
+    fireEvent.click(await screen.findByText('me@gmail.com'))
+    fireEvent.click(await screen.findByText('成绩单通知'))
+    expect(await screen.findByTestId('email-sandbox')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: '收件箱' })).toBeTruthy()
+    expect(screen.queryByText('INBOX')).toBeNull()
+
+    act(() => { setLocalePreference('en-US') })
+    expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeTruthy()
+    act(() => { setLocalePreference('zh-CN') })
   })
 })
