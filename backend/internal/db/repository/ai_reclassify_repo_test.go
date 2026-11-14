@@ -150,3 +150,38 @@ func TestReclassifyRepoJobLifecycleAndIsolation(t *testing.T) {
 		t.Fatalf("restart after stop: %v", err)
 	}
 }
+
+func TestReclassifySkipsSenderRules(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	seedReclassifyUserAndFolders(t, repo, "u1")
+
+	seedReclassifyMessage(t, repo, "u1", "f-inbox-u1", "m-ruled", "other", 1000)
+	seedReclassifyMessage(t, repo, "u1", "f-inbox-u1", "m-normal", "other", 2000)
+	if _, err := repo.db.ExecContext(ctx, `UPDATE messages SET from_address = 'ruled@example.com' WHERE id = 'm-ruled'`); err != nil {
+		t.Fatalf("update from_address m-ruled: %v", err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `UPDATE messages SET from_address = 'normal@example.com' WHERE id = 'm-normal'`); err != nil {
+		t.Fatalf("update from_address m-normal: %v", err)
+	}
+
+	if _, err := repo.UpsertSenderRule(ctx, "u1", "Ruled@Example.com", "billing"); err != nil {
+		t.Fatalf("UpsertSenderRule: %v", err)
+	}
+
+	cnt, err := repo.CountReclassifyCandidates(ctx, "u1", 0)
+	if err != nil {
+		t.Fatalf("CountReclassifyCandidates: %v", err)
+	}
+	if cnt != 1 {
+		t.Fatalf("count = %d; want 1", cnt)
+	}
+
+	list, err := repo.ListReclassifyCandidates(ctx, "u1", 0, math.MaxInt64, "", 10)
+	if err != nil {
+		t.Fatalf("ListReclassifyCandidates: %v", err)
+	}
+	if len(list) != 1 || list[0].FromAddress != "normal@example.com" {
+		t.Fatalf("candidates = %+v; want only normal@example.com", list)
+	}
+}

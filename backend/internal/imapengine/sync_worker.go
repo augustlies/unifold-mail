@@ -34,6 +34,10 @@ type SyncRepository interface {
 	ListRecentUnfetchedMessages(ctx context.Context, userID, accountID string, sinceMillis int64, limit int) ([]repository.MessageHeader, error)
 	DeleteMessagesByFolder(ctx context.Context, userID, folderID string) error
 	UpdateMessageFlagsBatch(ctx context.Context, userID, folderID string, changes []repository.UIDFlagUpdate) error
+	MatchSenderRule(ctx context.Context, userID, fromAddress string) (*repository.SenderRule, error)
+	SetMessageAICategory(ctx context.Context, userID, messageID, category string) error
+	FolderByRole(ctx context.Context, userID, accountID, role string) (*repository.Folder, error)
+	ApplyBatchAction(ctx context.Context, userID string, messageIDs []string, actionType string, targetFolderID string) error
 }
 
 // SyncWorker runs the IMAP sync of one mailbox account.
