@@ -1,6 +1,7 @@
 import type { AIGroupName, AIProfile, UnifoldClient } from '@unifold/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { t } from '../appI18n'
 import { AIProfileDialog } from './AIProfileDialog'
 import { protocolLabel } from './AIProviderPicker'
@@ -79,7 +80,6 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
   const [busyId, setBusyId] = useState<string | null>(null)
   const [testingId, setTestingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [noticeMsg, setNoticeMsg] = useState<string | null>(null)
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: aiProfilesQueryKey(group) })
@@ -142,13 +142,12 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
 
   const handleCopy = async (profile: AIProfile) => {
     setErrorMsg(null)
-    setNoticeMsg(null)
     setBusyId(profile.id)
     try {
       await client.copyAIProfile(profile.id, { group: targetGroup, activate: false })
       void queryClient.invalidateQueries({ queryKey: aiProfilesQueryKey(targetGroup) })
       const targetLabel = targetGroup === 'translate' ? t('ai.settings.translateGroup') : t('ai.settings.classifyGroup')
-      setNoticeMsg(t('ai.profiles.copied', { target: targetLabel }))
+      toast.success(t('ai.profiles.copied', { target: targetLabel }))
     } catch (err) {
       setErrorMsg(err instanceof Error && err.message ? err.message : t('ai.profiles.errorGeneric'))
     } finally {
@@ -201,10 +200,7 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
             const catalogEntry = profile.preset
               ? catalog?.providers.find((p) => p.id === profile.preset)
               : undefined
-            const isClassifyOnly =
-              Boolean(catalogEntry?.classify_only) ||
-              profile.provider === 'jev' ||
-              profile.provider === 'bivia'
+            const isClassifyOnly = Boolean(catalogEntry?.classify_only)
 
             return (
               <li
@@ -298,12 +294,6 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
           })}
         </ul>
       )}
-
-      {noticeMsg ? (
-        <Alert>
-          <AlertDescription>{noticeMsg}</AlertDescription>
-        </Alert>
-      ) : null}
 
       {errorMsg ? (
         <Alert variant="destructive">
