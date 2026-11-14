@@ -17,8 +17,6 @@ type identityKey struct{}
 
 func UserID(r *http.Request) string { return identityOf(r).userID }
 
-func Role(r *http.Request) string { return identityOf(r).role }
-
 func SessionID(r *http.Request) string { return identityOf(r).sessionID }
 
 func IsAdmin(r *http.Request) bool { return identityOf(r).role == repository.RoleAdmin }

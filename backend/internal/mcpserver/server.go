@@ -135,9 +135,6 @@ func New(deps Deps) (*Server, error) {
 	return s, nil
 }
 
-// MCP exposes the protocol server so tools can be registered on it.
-func (s *Server) MCP() *server.MCPServer { return s.mcp }
-
 // StreamableHandler serves /mcp (Streamable HTTP).
 func (s *Server) StreamableHandler() http.Handler { return s.requireAgent(s.streamable) }
 
