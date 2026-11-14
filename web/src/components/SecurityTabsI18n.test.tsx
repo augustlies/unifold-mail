@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '../appI18n'
-import { describeError, SECURITY_CHOICES, SOURCE_LABEL_KEYS } from './AddAccountModalForm'
+import { describeError, SECURITY_CHOICES } from './AddAccountModalForm'
 import { ServerFields } from './AddAccountModalServerFields'
 import { SECURITY_TABS, SecuritySettingsTabs } from './SecuritySettingsTabs'
 
@@ -122,18 +122,12 @@ describe('AddAccountModalServerFields 双语化', () => {
 })
 
 describe('AddAccountModalForm 双语化', () => {
-  it('SECURITY_CHOICES 与 SOURCE_LABEL_KEYS 只存词典 key', () => {
+  it('SECURITY_CHOICES 只存词典 key', () => {
     expect(SECURITY_CHOICES.map(([value, key]) => [value, key])).toEqual([
       ['tls', 'accounts.security.tls'],
       ['starttls', 'accounts.security.starttls'],
       ['none', 'accounts.security.none'],
     ])
-    expect(SOURCE_LABEL_KEYS).toEqual({
-      builtin: 'accounts.source.builtin',
-      ispdb: 'accounts.source.ispdb',
-      mx: 'accounts.source.mx',
-      guess: 'accounts.source.guess',
-    })
   })
 
   it('describeError 按错误码取词，未知错误回退后端消息', () => {
