@@ -128,9 +128,6 @@ func IsAuthFailed(err error) bool {
 	return false
 }
 
-// IsAuthError is an alias for IsAuthFailed.
-func IsAuthError(err error) bool { return IsAuthFailed(err) }
-
 // isConnBroken reports whether err means the connection is unusable.
 func isConnBroken(err error) bool {
 	if err == nil {
