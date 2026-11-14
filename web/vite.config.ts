@@ -132,12 +132,6 @@ const CSS_CODE = `@tailwind base;
   :root.light.theme-cream {${CREAM_VARS}
   }
 
-  @media (max-width: 1023.98px) {
-    .font-serif {
-      font-family: theme('fontFamily.sans');
-    }
-  }
-
   * {
     @apply border-border;
     scrollbar-width: thin;
@@ -197,6 +191,14 @@ const CSS_CODE = `@tailwind base;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  @media (max-width: 1023.98px) {
+    .font-serif {
+      font-family: theme('fontFamily.sans');
     }
   }
 }`
