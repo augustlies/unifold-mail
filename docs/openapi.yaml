@@ -104,6 +104,14 @@ paths:
       responses:
         '200': {description: 已退出, content: {application/json: {schema: {$ref: '#/components/schemas/LogoutEnvelope'}}}}
         '401': {$ref: '#/components/responses/Error'}
+  /api/v1/auth/session:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: 获取当前已登录人类用户身份与会话过期时间
+      responses:
+        '200': {description: 当前登录会话信息, content: {application/json: {schema: {$ref: '#/components/schemas/AuthSessionEnvelope'}}}}
+        '401': {description: 未登录或会话已过期/被吊销, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
   /api/v1/auth/password:
     post:
       tags: [auth]
@@ -1064,6 +1072,8 @@ components:
     TotpEnableEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpEnablePayload'}, error: {type: "null"}}}
     TotpStatusEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/TotpStatusPayload'}, error: {type: "null"}}}
     LogoutEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/LogoutPayload'}, error: {type: "null"}}}
+    AuthSessionEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/AuthSession'}, error: {type: "null"}}}
+    AuthSession: {type: object, required: [username, role, expires_at], properties: {username: {type: string}, role: {type: string}, expires_at: {type: integer}}}
     ChangePasswordEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ChangePasswordPayload'}, error: {type: "null"}}}
     ChangeUsernameEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/ChangeUsernamePayload'}, error: {type: "null"}}}
     RevokeSessionsEnvelope: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/RevokeSessionsPayload'}, error: {type: "null"}}}

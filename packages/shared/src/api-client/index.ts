@@ -128,6 +128,7 @@ export type ChangeUsernameRequest = S['ChangeUsernameRequest'];
 export type ChangeUsernamePayload = S['ChangeUsernamePayload'];
 /** Result of POST /api/v1/auth/sessions/revoke-all. */
 export type RevokeSessionsPayload = S['RevokeSessionsPayload'];
+export type AuthSessionPayload = S['AuthSession'];
 
 /** Fallback name when the snapshot response carries no usable Content-Disposition. */
 const SNAPSHOT_FALLBACK_FILENAME = 'unifold-snapshot.db';
@@ -169,6 +170,8 @@ export class UnifoldClient extends UnifoldTransport {
   changeUsername(body: ChangeUsernameRequest): Promise<ChangeUsernamePayload> { return this.request<ChangeUsernamePayload>('/api/v1/auth/username', 'POST', body); }
   /** Revokes every login session of this user, the current one included. */
   revokeAllSessions(): Promise<RevokeSessionsPayload> { return this.request<RevokeSessionsPayload>('/api/v1/auth/sessions/revoke-all', 'POST'); }
+  /** Returns the current authenticated human user's identity and session expiry. */
+  getSession(): Promise<AuthSessionPayload> { return this.request<AuthSessionPayload>('/api/v1/auth/session', 'GET'); }
 
   async logout(): Promise<LogoutPayload> {
     try {

@@ -27,7 +27,7 @@
 - `backend/internal/search/` 双引擎搜索：FTS5 trigram、1-2 字短查询扫描、远端 IMAP SEARCH
 - `backend/internal/smtpengine/` SMTP 发信、限速、回复头、「已发送」副本按服务商去重
 - `backend/pkg/fakemail/` 测试用内存假 IMAP/SMTP 服务器
-- `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名（`ai.ts` 含 `getAICatalog`、`getAICatalogModels`、`AICatalog`、`AICatalogProvider`、`AICatalogModel`、`AICatalogModels`、`copyAIProfile(core, id, {group, activate?})`、`CopyAIProfileRequest`；`UnifoldClient.copyAIProfile` 转发）
+- `packages/shared/src/api-client/` Web 与 Expo 共用的强类型 API 客户端与类型别名（`UnifoldClient.getSession`；`ai.ts` 含 `getAICatalog`、`getAICatalogModels`、`AICatalog`、`AICatalogProvider`、`AICatalogModel`、`AICatalogModels`、`copyAIProfile(core, id, {group, activate?})`、`CopyAIProfileRequest`；`UnifoldClient.copyAIProfile` 转发）
 - `packages/shared/src/i18n/` Web 与 Expo 共用的中英双语词典（`zh-CN.json`、`en-US.json`）与语言解析（无 `i18next` 运行时依赖）
 - `packages/shared/src/types/` 由 `make gen-api` 从 `docs/openapi.yaml` 生成的 `openapi.d.ts`（已 gitignore，不提交）
 - `web/src/`（根文件）`App.tsx` 路由壳与应用外壳（左侧 288px `bg-sidebar` 栏：`BrandLogo withWordmark` + 主导航（lucide 20px + 文字、32px 行、选中 `bg-selected` + 2px `--accent` 竖条）+ 邮箱导航挂载点；右侧顶部栏（通知/安装/语言/用户菜单 `UserMenu`）+ 内容区；`initialViewFromUrl`/`pushViewUrl`/`MainView`；跟随系统深浅色给 `<html>` 加/去 `.dark`，带 `.light` 时不加）、`auth.ts` 登录状态与全局 `api` 实例、`appI18n.ts` 翻译函数
@@ -49,6 +49,7 @@
 - 取当前身份 → backend/internal/api/middleware/identity.go : `UserID`、`SessionID`、`IsAdmin`
 - 会话持久化 → backend/internal/db/repository/user_session_repo.go : `CreateSession`、`SessionByTokenHash`、`SessionByID`（`WHERE user_id = ? AND id = ?`，`Authenticator.Middleware` 的 Bearer 分支用它按 JWT 的 `sid` 确认会话未吊销、未过期，否则 401）、`RevokeSession`、`RevokeAllSessions`
 - 登录接口 → backend/internal/api/handlers/auth_handler.go : `AuthHandler.Login`、`AuthHandler.VerifyTOTP`；会话刷新/登出在 auth_handler_session.go : `Refresh`、`Logout`
+- 当前登录身份接口 → backend/internal/api/handlers/auth_handler_session.go : `AuthHandler.Session`（GET /api/v1/auth/session，只读，回 username/role/expires_at）
 - 关闭两步验证接口（POST /api/v1/auth/totp/disable，`Auth.Middleware` + `TOTPLimiter.Middleware` 与 /auth/totp/verify 共用同一 IP 桶；密码或验证码错记 `TOTPLimiter.Failure` 回 401 `INVALID_CREDENTIALS`/`INVALID_TOTP`，成功记 `Success` 并写 `auth.totp.disabled` 审计）→ backend/internal/api/handlers/auth_handler_totp.go : `AuthHandler.DisableTOTP`
 - 改密码与登出所有设备接口（POST /api/v1/auth/password 与 /api/v1/auth/sessions/revoke-all，仅人类会话 `Auth.Middleware`、Agent 令牌 401；改密码外层套 `LoginLimiter.Middleware`，旧密码错记 `LoginLimiter.Failure` 并回 403 `INVALID_CREDENTIALS`，新密码按 rune 计 < 12 或与旧密码相同回 400 `PASSWORD_TOO_WEAK`，成功后更新 Argon2id 哈希、吊销该用户全部会话、清 Cookie 并写 `auth.password_changed` 审计；登出所有设备吊销全部会话、清 Cookie 并写 `auth.sessions_revoked_all` 审计）→ backend/internal/api/handlers/auth_handler_password.go : `AuthHandler.ChangePassword`、`AuthHandler.RevokeAllSessions`、`MinLoginPasswordLen`（12）
 - 改登录用户名接口（POST /api/v1/auth/username，仅人类会话 `Auth.Middleware`、外层套 `LoginLimiter.Middleware`；复核当前密码，新用户名去首尾空格后按 rune 计 3–64 且无控制字符，重名回 409 `USERNAME_TAKEN`，成功后更新用户名并写 `auth.username_changed` 审计，**不吊销会话、不清 Cookie**）→ backend/internal/api/handlers/auth_handler_username.go : `AuthHandler.ChangeUsername`、`MinUsernameLen`（3）、`MaxUsernameLen`（64）；仓库 → backend/internal/db/repository/user_repo.go : `Repository.UpdateUsername`
