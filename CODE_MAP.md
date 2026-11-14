@@ -291,6 +291,6 @@
 - 自己的邮箱的服务商小图标（`--logo-tile` 圆底 + 1px `--border` 内描边，图形照搬 `docs/design/web/html/web_kit.py` 的 `provider_logo()` 内联 SVG，不外链不用位图；未知域名回退首字母圆形头像，`title` 为品牌名或域名；只用于「我的邮箱」，发件人头像仍用字母头像）→ web/src/components/ProviderIcon.tsx : `ProviderIcon`、`ProviderIconProps`（`email`、`size` 24/28/32 → 图形 16/18/20）、`providerForEmail(email)`（按域名不区分大小写回 `'gmail' | 'qq' | '163' | '126' | 'yeah' | 'edu' | null`，`.edu.cn`/`.edu` 结尾为 `edu`）、`MailProvider`、`ProviderIconSize`
 - 设计令牌接入 → web/tailwind.config.ts（`darkMode: 'class'`，颜色全部映射 `hsl(var(--x) / <alpha-value>)`，含 sidebar/faint/selected/accent-soft/success*/warning*/destructive-soft/brand-ink/logo-tile，`rounded-md`/`lg` = `--radius`，`shadow-pane`，字体栈 sans/serif/mono，插件 `tailwindcss-animate`）；CSS 变量数值在 web/vite.config.ts 的私有 `LIGHT_VARS`/`DARK_VARS`（`:root`、`.dark`，未加 `.dark` 时按 `prefers-color-scheme` 跟随系统，`.light` 强制浅色）
 - AI 模型选择弹窗（打开时调 `listAIModels`，支持搜索过滤、键盘上下选择/回车确定、失败显示原因与底部手动填写）→ web/src/components/ModelPickerDialog.tsx : `ModelPickerDialog`、`ModelPickerDialogProps`
-- AI 新增/编辑配置弹窗（5 种接口类型单选卡片、常用预设、模型选择弹窗、测试连接与保存）→ web/src/components/AIProfileDialog.tsx : `AIProfileDialog`、`AIProfileDialogProps`、`kindFromProfile`（AI 配置类型判定，列表与弹窗共用）
+- AI 新增/编辑配置弹窗（服务商从 `/api/v1/ai/catalog` 选（`AIProviderPicker`），自定义接口选协议；不再写死厂商）→ web/src/components/AIProfileDialog.tsx : `AIProfileDialog`、`AIProfileDialogProps`；web/src/components/AIProviderPicker.tsx : `AIProviderPicker`、`AIProviderPickerProps`
 
 DONE
