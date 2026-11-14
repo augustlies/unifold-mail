@@ -1,6 +1,7 @@
 package imapengine
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/base64"
 	"errors"
@@ -9,7 +10,6 @@ import (
 	"net/textproto"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // errSMTPAuth marks a rejected SMTP credential so the diagnosis can point at
@@ -17,63 +17,79 @@ import (
 var errSMTPAuth = errors.New("imapengine: smtp authentication failed")
 
 // probeSMTP greets the server, optionally upgrades with STARTTLS and
-// authenticates with AUTH PLAIN.
-func probeSMTP(cfg Config) error {
+// authenticates with AUTH PLAIN. The connection lives no longer than ctx; the
+// greeting, EHLO and STARTTLS are the smtp_connect step, AUTH is smtp_auth.
+func probeSMTP(ctx context.Context, cfg Config) error {
 	host := cfg.SMTPHost
 	addr := net.JoinHostPort(host, strconv.Itoa(portOf(cfg.SMTPPort, 465)))
 	security := strings.ToLower(cfg.SMTPSecurity)
 	tlsConfig := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
-	dialer := &net.Dialer{Timeout: ProbeTimeout}
+	dialer := &net.Dialer{}
 
 	var conn net.Conn
 	var err error
 	if security == "tls" || security == "" {
-		conn, err = tls.DialWithDialer(dialer, "tcp", addr, tlsConfig)
+		conn, err = (&tls.Dialer{NetDialer: dialer, Config: tlsConfig}).DialContext(ctx, "tcp", addr)
 	} else {
-		conn, err = dialer.Dial("tcp", addr)
+		conn, err = dialer.DialContext(ctx, "tcp", addr)
 	}
 	if err != nil {
-		return err
+		return atStep(StepSMTPConnect, err)
 	}
+	unhook := closeOnCancel(ctx, conn)
+	defer unhook()
 
 	tp := textproto.NewConn(conn)
 	defer func() { _ = tp.Close() }()
-	_ = conn.SetDeadline(time.Now().Add(ProbeTimeout))
+	setCtxDeadline(ctx, conn)
 	if _, _, err := tp.ReadResponse(220); err != nil {
-		return fmt.Errorf("imapengine: smtp greeting: %w", err)
+		return atStep(StepSMTPConnect, fmt.Errorf("imapengine: smtp greeting: %w", err))
 	}
 	if err := smtpEhlo(tp); err != nil {
-		return err
+		return atStep(StepSMTPConnect, err)
 	}
 	if security == "starttls" {
 		upgraded, err := ttlsUpgrade(tp, conn, tlsConfig)
 		if err != nil {
-			return err
+			return atStep(StepSMTPConnect, err)
 		}
+		// Closing the TLS connection also closes the raw one under it.
+		unhook()
 		conn = upgraded
+		unhook = closeOnCancel(ctx, conn)
 		tp = textproto.NewConn(conn)
-		_ = conn.SetDeadline(time.Now().Add(ProbeTimeout))
+		setCtxDeadline(ctx, conn)
 		if err := smtpEhlo(tp); err != nil {
-			return err
+			return atStep(StepSMTPConnect, err)
 		}
 	}
 
+	// The payload carries the credential: it only goes on the wire, never
+	// into an error or log line.
 	payload := base64.StdEncoding.EncodeToString(
 		[]byte("\x00" + usernameOf(cfg) + "\x00" + cfg.Credential))
 	if err := tp.PrintfLine("AUTH PLAIN %s", payload); err != nil {
-		return err
+		return atStep(StepSMTPAuth, err)
 	}
 	code, message, err := tp.ReadResponse(0)
 	if err != nil {
-		return err
+		return atStep(StepSMTPAuth, err)
 	}
 	switch code {
 	case 235:
-		return tp.PrintfLine("QUIT")
+		_ = tp.PrintfLine("QUIT")
+		return nil
 	case 535, 534:
-		return fmt.Errorf("%w: %d %s", errSMTPAuth, code, message)
+		return atStep(StepSMTPAuth, fmt.Errorf("%w: %d %s", errSMTPAuth, code, message))
 	default:
-		return fmt.Errorf("imapengine: smtp auth: %d %s", code, message)
+		return atStep(StepSMTPAuth, fmt.Errorf("imapengine: smtp auth: %d %s", code, message))
+	}
+}
+
+// setCtxDeadline bounds every read and write on conn by ctx's deadline.
+func setCtxDeadline(ctx context.Context, conn net.Conn) {
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(deadline)
 	}
 }
 

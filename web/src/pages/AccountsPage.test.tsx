@@ -158,7 +158,7 @@ describe('AccountsPage 添加邮箱向导', () => {
     expect(screen.getByLabelText('邮箱地址')).toBeTruthy()
   })
 
-  it('测试成功后再改授权码，必须重新测试才能保存', async () => {
+  it('测试成功后再改授权码，旧测试结果清掉，有授权码仍可保存', async () => {
     const client = fakeClient()
     client.testConnection.mockResolvedValue({
       ok: true, imap_ok: true, smtp_ok: true, send_imap_id: true,
@@ -176,6 +176,9 @@ describe('AccountsPage 添加邮箱向导', () => {
     fireEvent.change(credential, { target: { value: 'second-password' } })
 
     expect(screen.queryByText('连接成功，可以保存了。')).toBeNull()
+    expect((screen.getByRole('button', { name: '保存并加密' }) as HTMLButtonElement).disabled).toBe(false)
+
+    fireEvent.change(credential, { target: { value: '' } })
     expect((screen.getByRole('button', { name: '保存并加密' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

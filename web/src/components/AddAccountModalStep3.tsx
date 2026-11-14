@@ -16,7 +16,7 @@ interface Step3Props {
   onSave: () => void
 }
 
-/** 向导第三步：填写授权码、测试连接并加密保存。 */
+/** 向导第三步：填写授权码、测试连接并加密保存。测试不是保存的前提：有授权码就能保存，测试失败只给诊断提示。 */
 export function AddAccountModalStep3({ credential, onCredentialChange, probe, busy, goBack, onTest, onSave }: Step3Props) {
   const locale = useLocale()
   const smtpState = probe?.smtp_ok === null || probe?.smtp_ok === undefined
@@ -60,7 +60,7 @@ export function AddAccountModalStep3({ credential, onCredentialChange, probe, bu
             {busy === 'test' ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
             {busy === 'test' ? t('accounts.probe.testing') : t('accounts.probe.test')}
           </Button>
-          <Button type="button" disabled={busy !== null || !probe?.ok} onClick={onSave}>
+          <Button type="button" disabled={busy !== null || !credential} onClick={onSave}>
             {busy === 'save' ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
             {busy === 'save' ? t('accounts.probe.saving') : t('accounts.probe.save')}
           </Button>
