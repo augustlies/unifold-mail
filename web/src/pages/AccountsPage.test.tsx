@@ -158,7 +158,7 @@ describe('AccountsPage 添加邮箱向导', () => {
     expect(screen.getByLabelText('邮箱地址')).toBeTruthy()
   })
 
-  it('测试成功后再改授权码，旧测试结果清掉，有授权码仍可保存', async () => {
+  it('测试成功后再改授权码，旧测试结果清空、仍可直接保存', async () => {
     const client = fakeClient()
     client.testConnection.mockResolvedValue({
       ok: true, imap_ok: true, smtp_ok: true, send_imap_id: true,
