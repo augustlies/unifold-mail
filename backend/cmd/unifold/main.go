@@ -98,6 +98,10 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
+	aiCatalogURL, err := config.AICatalogURLFromEnv()
+	if err != nil {
+		return err
+	}
 	if network.CookieSecure == config.CookieSecureOff {
 		fmt.Fprintln(stdout, "unifold: 警告：Secure Cookie 已关闭，只应在纯 HTTP 局域网测试时使用")
 	}
@@ -129,6 +133,7 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		SecureCookiesAuto:      network.CookieSecure == config.CookieSecureAuto,
 		TrustedProxies:         network.TrustedProxies,
 		Janitor:                true,
+		AICatalogURL:           aiCatalogURL,
 		OAuth2:                 mailoauth.LoadProvidersFromEnv(os.Getenv),
 	})
 	if err != nil {

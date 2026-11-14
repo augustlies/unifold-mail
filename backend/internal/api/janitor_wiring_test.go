@@ -159,3 +159,31 @@ func TestJanitorWiringDefaultIsOff(t *testing.T) {
 		t.Fatal("expired session was deleted with default Options (Janitor should be off)")
 	}
 }
+
+func TestAICatalogRefreshWiring(t *testing.T) {
+	env := newJanitorWiringEnv(t)
+
+	// Empty URL: does not start refresher, Close returns cleanly.
+	hEmpty, err := api.New(api.Options{
+		Repo: env.repo, KEK: randomKey(t), SigningKey: randomKey(t), Database: env.database,
+		Janitor: true, JanitorInterval: time.Hour, AICatalogURL: "",
+	})
+	if err != nil {
+		t.Fatalf("api.New empty AICatalogURL: %v", err)
+	}
+	if err := hEmpty.(io.Closer).Close(); err != nil {
+		t.Fatalf("Close empty AICatalogURL: %v", err)
+	}
+
+	// Non-empty URL: starts refresher and Close cancels/waits without leak.
+	hSet, err := api.New(api.Options{
+		Repo: env.repo, KEK: randomKey(t), SigningKey: randomKey(t), Database: env.database,
+		Janitor: true, JanitorInterval: time.Hour, AICatalogURL: "https://models.dev/api.json",
+	})
+	if err != nil {
+		t.Fatalf("api.New with AICatalogURL: %v", err)
+	}
+	if err := hSet.(io.Closer).Close(); err != nil {
+		t.Fatalf("Close with AICatalogURL: %v", err)
+	}
+}
