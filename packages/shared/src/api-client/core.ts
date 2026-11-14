@@ -91,6 +91,15 @@ export async function readEnvelope<T>(res: Response): Promise<Envelope<T>> {
   }
 }
 
+/** Copies only the fields the caller set, so omitted ones keep server defaults. */
+export function definedFields<T extends object>(input: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined) out[key] = value;
+  }
+  return out as T;
+}
+
 /**
  * Transport base of UnifoldClient: base URL, fetcher, token bookkeeping, CSRF
  * header injection and the single-flight 401 refresh. The public API methods
