@@ -19,6 +19,7 @@ import (
 // (AGENTS.md 铁律 3).
 type MessageReader interface {
 	ListMessages(ctx context.Context, userID string, filter repository.MessageFilter) (*repository.MessageListResult, error)
+	CountMessages(ctx context.Context, userID string, filter repository.MessageFilter) (int, error)
 	GetMessage(ctx context.Context, userID, messageID string) (*repository.MessageHeader, error)
 	ListAttachmentsByMessage(ctx context.Context, userID, messageID string) ([]repository.AttachmentRecord, error)
 	EnsureMessageBody(ctx context.Context, userID, messageID string) (plainUTF8, htmlUTF8 string, err error)
@@ -108,11 +109,19 @@ func (h *MessageHandler) List(w http.ResponseWriter, r *http.Request) *apiError 
 		return messageError(err, "could not list messages")
 	}
 	messages := scope.filterSummaries(result.Messages)
+	total := len(messages)
+	if !scope.agent {
+		count, err := h.Reader.CountMessages(r.Context(), userID, filter)
+		if err != nil {
+			return messageError(err, "could not count messages")
+		}
+		total = count
+	}
 	scope.audit(agentAuditListMessages, "messages", filter.AccountID, map[string]any{
 		"folder_role": filter.FolderRole, "returned": len(messages)})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
 		"messages": messages, "next_cursor": result.NextCursor,
-		"total": len(messages)})
+		"total": total})
 	return nil
 }
 
