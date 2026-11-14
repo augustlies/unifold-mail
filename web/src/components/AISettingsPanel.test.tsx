@@ -5,6 +5,17 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AISettingsPanel } from './AISettingsPanel'
 
+if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {}
+}
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
+
 afterEach(cleanup)
 
 function renderWithQuery(ui: React.ReactElement) {
@@ -91,6 +102,27 @@ describe('AISettingsPanel', () => {
         if (idx >= 0) classifyProfiles.splice(idx, 1)
         if (classifyActiveId === id) classifyActiveId = ''
       }),
+      getAICatalog: vi.fn().mockResolvedValue({
+        source: 'models.dev',
+        license: 'MIT',
+        generated_at: '2026-11-14T00:00:00Z',
+        providers: [
+          {
+            id: 'deepseek',
+            name: 'DeepSeek',
+            protocol: 'openai',
+            base_url: 'https://api.deepseek.com/v1',
+            doc: '',
+            key_optional: false,
+            model_optional: false,
+            classify_only: false,
+            models: [],
+          },
+        ],
+      }),
+      listAIProviders: vi.fn().mockResolvedValue({
+        providers: [{ name: 'openai', kind: 'chat' }],
+      }),
     } as unknown as UnifoldClient
 
     renderWithQuery(<AISettingsPanel client={client} />)
@@ -108,7 +140,8 @@ describe('AISettingsPanel', () => {
     fireEvent.click(addButtons[0]!)
 
     const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'DeepSeek' }))
+    fireEvent.click(within(dialog).getByRole('combobox'))
+    fireEvent.click(await screen.findByText('DeepSeek'))
     fireEvent.change(within(dialog).getByLabelText('API key'), { target: { value: 'sk-test-4321' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '保存' }))
 
