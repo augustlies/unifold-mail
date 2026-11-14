@@ -209,9 +209,6 @@ func statusToKind(status int) string {
 }
 
 func postJSON(ctx context.Context, hc *http.Client, endpoint string, headers map[string]string, body any, out any) error {
-	if hc == nil {
-		hc = &http.Client{Timeout: defaultHTTPTimeout}
-	}
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return err
@@ -223,6 +220,13 @@ func postJSON(ctx context.Context, hc *http.Client, endpoint string, headers map
 	req.Header.Set("Content-Type", "application/json")
 	for k, v := range headers {
 		req.Header.Set(k, v)
+	}
+	return doJSON(hc, req, out)
+}
+
+func doJSON(hc *http.Client, req *http.Request, out any) error {
+	if hc == nil {
+		hc = &http.Client{Timeout: defaultHTTPTimeout}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

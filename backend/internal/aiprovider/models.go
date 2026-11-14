@@ -2,10 +2,6 @@ package aiprovider
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
-	"io"
-	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -114,9 +110,6 @@ func cleanModelList(names []string) []string {
 // getJSON is the GET counterpart of postJSON: same 1MB response cap and the
 // same UpstreamError kinds; the response body is never put into the error.
 func getJSON(ctx context.Context, hc *http.Client, endpoint string, headers map[string]string, out any) error {
-	if hc == nil {
-		hc = &http.Client{Timeout: defaultHTTPTimeout}
-	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return &UpstreamError{Kind: "network"}
@@ -125,24 +118,5 @@ func getJSON(ctx context.Context, hc *http.Client, endpoint string, headers map[
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := hc.Do(req)
-	if err != nil {
-		var netErr net.Error
-		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()) {
-			return &UpstreamError{Kind: "timeout"}
-		}
-		return &UpstreamError{Kind: "network"}
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return &UpstreamError{Kind: "network"}
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return &UpstreamError{Status: resp.StatusCode, Kind: statusToKind(resp.StatusCode)}
-	}
-	if err := json.Unmarshal(raw, out); err != nil {
-		return &UpstreamError{Status: resp.StatusCode, Kind: "bad_response"}
-	}
-	return nil
+	return doJSON(hc, req, out)
 }
