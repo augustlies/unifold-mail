@@ -6,6 +6,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
+import { toEpochMs } from './MessageList'
 import { ReplyActions } from './ReplyActions'
 import { TranslateButton, TranslateErrorAlert, useMessageTranslation } from './TranslatePanel'
 import { TranslatedView } from './TranslatedView'
@@ -25,11 +26,6 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-/** 后端时间戳可能是秒或毫秒（`UnixMilli`），统一归一化为毫秒。 */
-export function toEpochMs(value: number): number {
-  return value > 1e11 ? value : value * 1000
 }
 
 /** 邮件时间：YYYY-MM-DD HH:mm（本地时区）。 */

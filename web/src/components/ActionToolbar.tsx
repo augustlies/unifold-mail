@@ -2,20 +2,11 @@ import type { Account, BatchActionType, Folder, MessageSummary } from '@unifold/
 import { useEffect, useState } from 'react'
 import { Archive, ChevronDown, MailCheck, MailOpen, Star, StarOff, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
+import { folderLabel } from './FolderTabs'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
-
-const FOLDER_ROLE_KEYS: Record<string, string> = {
-  inbox: 'mail.list.roleInbox', starred: 'mail.list.roleStarred', sent: 'mail.list.roleSent',
-  drafts: 'mail.list.roleDrafts', archive: 'mail.list.roleArchive', trash: 'mail.list.roleTrash', junk: 'mail.list.roleJunk',
-}
-
-function localizedFolderName(folder: Folder): string {
-  const key = FOLDER_ROLE_KEYS[folder.role]
-  return key ? t(key) : (folder.display_name || folder.remote_name)
-}
 
 export interface ActionToolbarProps {
   /** 当前列表或上下文中可见的邮件摘要（用于全选与智能判断已读/星标切换方向）。 */
@@ -157,7 +148,7 @@ export function ActionToolbar({
     : ''
   const dedupedMoveFolders = moveAccountId
     ? folders.filter((f) => f.account_id === moveAccountId).reduce<Array<{ folder: Folder; label: string }>>((acc, f) => {
-        const label = localizedFolderName(f)
+        const label = folderLabel(f)
         if (!acc.some((item) => item.label === label)) acc.push({ folder: f, label })
         return acc
       }, [])
