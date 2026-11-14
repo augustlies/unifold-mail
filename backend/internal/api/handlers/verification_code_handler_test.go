@@ -66,18 +66,18 @@ func TestVerificationCodes_ListAndFilters(t *testing.T) {
 		t.Fatalf("set ai category: %v", err)
 	}
 
-	// 2b. 登录提醒误判防护：ai_category='otp' 但正文是 grok_new_login，接口返回里不应出现
+	// 2b. 登录提醒误判防护：ai_category='otp' 但正文是登录提醒，接口返回里不应出现
 	_, err = f.repo.InsertMessage(ctx, f.userID, repository.MessageHeader{
-		ID: "m_grok_login", AccountID: f.account.ID, FolderID: f.inbox.ID, ThreadID: "t_2b",
-		RemoteUID: 1020, Subject: "New login to your Grok Account", FromName: "Grok", FromAddress: "noreply@example.com",
+		ID: "m_login_alert", AccountID: f.account.ID, FolderID: f.inbox.ID, ThreadID: "t_2b",
+		RemoteUID: 1020, Subject: "New login to your Example AI Account", FromName: "Example AI", FromAddress: "noreply@example.com",
 		Snippet:    "Time: Sat, 14 Nov 2026 04:40:47 +0000 IP address: 192.0.2.10 please change your password (https://accounts.example.com/change-password) and enable two-factor authentication. © 2026 Example LLC 800 Example St., Austin, TX 78701, USA",
 		ReceivedAt: now.Add(-3 * time.Minute).UnixMilli(),
 	})
 	if err != nil {
-		t.Fatalf("insert m_grok_login: %v", err)
+		t.Fatalf("insert m_login_alert: %v", err)
 	}
-	if err := f.repo.SetMessageAICategory(ctx, f.userID, "m_grok_login", "otp"); err != nil {
-		t.Fatalf("set ai category m_grok_login: %v", err)
+	if err := f.repo.SetMessageAICategory(ctx, f.userID, "m_login_alert", "otp"); err != nil {
+		t.Fatalf("set ai category m_login_alert: %v", err)
 	}
 
 	// 3. 超出 within_minutes=60 的邮件（90 分钟前）
@@ -196,6 +196,75 @@ func TestVerificationCodes_AgentForbiddenAndBadParams(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("GET %s status = %d, want 400", u, rec.Code)
+		}
+	}
+}
+
+func TestVerificationCodes_ClassifyFirstThenRuleFallback(t *testing.T) {
+	f := newMailFixture(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+
+	mails := []struct {
+		id, category, subject, snippet string
+	}{
+		{"m_cat_otp", "otp", "账号验证", "您的验证码：482913，5分钟内有效"},
+		{"m_cat_promo", "promo", "会员福利", "领取福利请输入验证码：482914，退订回 T"},
+		{"m_cat_important", "important", "账号通知", "您的验证码：482915，请勿泄露"},
+		{"m_rule_code", "", "Example 登录", "您的验证码：482916，5分钟内有效"},
+		{"m_rule_alert", "", "异地登录提醒", "您的账号于 2026-11-14 12:40 在 192.0.2.10 登录。安全编号 482917，切勿透露验证码。"},
+	}
+	for i, m := range mails {
+		if _, err := f.repo.InsertMessage(ctx, f.userID, repository.MessageHeader{
+			ID: m.id, AccountID: f.account.ID, FolderID: f.inbox.ID, ThreadID: "t_" + m.id,
+			RemoteUID: int64(200 + i), Subject: m.subject, FromName: "Example", FromAddress: "noreply@example.com",
+			Snippet: m.snippet, ReceivedAt: now.Add(-time.Duration(10-i) * time.Minute).UnixMilli(),
+		}); err != nil {
+			t.Fatalf("insert %s: %v", m.id, err)
+		}
+		if m.category != "" {
+			if err := f.repo.SetMessageAICategory(ctx, f.userID, m.id, m.category); err != nil {
+				t.Fatalf("set ai category %s: %v", m.id, err)
+			}
+		}
+	}
+
+	h := handlers.NewVerificationCodeHandler(f.repo, f.auth)
+	h.Now = func() time.Time { return now }
+	mux := http.NewServeMux()
+	h.RegisterProtected(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, authRequestWithCookies(http.MethodGet, "/api/v1/verification-codes?within_minutes=60", f.cookies))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Data struct {
+			Codes []struct {
+				MessageID string `json:"message_id"`
+				Code      string `json:"code"`
+				Source    string `json:"source"`
+			} `json:"codes"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	got := map[string]string{}
+	for _, c := range resp.Data.Codes {
+		got[c.MessageID] = c.Code + "/" + c.Source
+	}
+	want := map[string]string{
+		"m_cat_otp":   "482913/ai",
+		"m_rule_code": "482916/rule",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("codes = %v, want %v (body=%s)", got, want, rec.Body.String())
+	}
+	for id, w := range want {
+		if got[id] != w {
+			t.Fatalf("codes[%s] = %q, want %q (all=%v)", id, got[id], w, got)
 		}
 	}
 }

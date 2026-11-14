@@ -34,9 +34,10 @@ func TestExtract(t *testing.T) {
 		{"grouped_dash", "Verification code", "Use 123-456 to verify.", "123456", true},
 		{"alnum_6", "Verification code", "Your code is A7K9Q2.", "A7K9Q2", true},
 		{"alnum_8", "Passcode", "Enter passcode X9B2M4K1 now.", "X9B2M4K1", true},
-		// 同一窗口内按出现顺序取第一个有效候选（含关键词前 20 字至关键词后 60 字）
-		{"first_in_window_before_kw", "482913 your code 123456", "", "482913", true},
-		{"prefer_after_keyword", "Order 998877", "您的订单 112233 已发货，验证码：654321。", "112233", true},
+		// 关键词后 60 字优先，其次关键词前 20 字（取最靠近关键词的）
+		{"after_keyword_wins", "482913 your code 123456", "", "123456", true},
+		{"before_keyword_only", "482913 is your code", "", "482913", true},
+		{"prefer_after_keyword", "Order 998877", "您的订单 112233 已发货，验证码：654321。", "654321", true},
 		// 年份紧挨关键词时允许
 		{"year_adjacent_keyword", "验证码", "验证码：2026", "2026", true},
 		// 反例
@@ -53,20 +54,20 @@ func TestExtract(t *testing.T) {
 		{"pure_letters_6", "Verification code", "Please verifyABCDEF", "", false},
 		// M6-M05 新增反例与正例
 		{
-			"grok_new_login",
-			"New login to your Grok Account",
+			"login_alert_new_login",
+			"New login to your Example AI Account",
 			"Time: Sat, 14 Nov 2026 04:40:47 +0000\nIP address: 192.0.2.10\nplease change your password (https://accounts.example.com/change-password) and enable two-factor authentication.\n© 2026 Example LLC\n800 Example St., Austin, TX 78701, USA",
 			"", false,
 		},
 		{
-			"grok_new_login_forwarded",
-			"Fwd: New login to your Grok Account",
-			"测试转发，请忽略\n---------- 转发的邮件 ----------\n发件人：Example <noreply@example.com>\n时间：2026/11/14 12:40:47\n主题：New login to your Grok Account\nTime: Sat, 14 Nov 2026 04:40:47 +0000\nIP address: 192.0.2.10\nplease change your password (https://accounts.example.com/change-password) and enable two-factor authentication.\n© 2026 Example LLC\n800 Example St., Austin, TX 78701, USA",
+			"login_alert_forwarded",
+			"Fwd: New login to your Example AI Account",
+			"测试转发，请忽略\n---------- 转发的邮件 ----------\n发件人：Example <noreply@example.com>\n时间：2026/11/14 12:40:47\n主题：New login to your Example AI Account\nTime: Sat, 14 Nov 2026 04:40:47 +0000\nIP address: 192.0.2.10\nplease change your password (https://accounts.example.com/change-password) and enable two-factor authentication.\n© 2026 Example LLC\n800 Example St., Austin, TX 78701, USA",
 			"", false,
 		},
 		// 社交平台陌生人交友/引流类垃圾通知，样例应为「垃圾、无码」
 		{
-			"reddit_social_spam",
+			"social_digest_spam",
 			`"Looking for Friends on wechat"`,
 			"(https://click.example.com/CL0/https:%2F%2Fwww.example.com%3F%2524deep_link=true%26correlation_id=acc4d24b%26ref=email_digest) r/Wechat (https://click.example.com/...%3F$deep_link=true...) Your top post today",
 			"", false,
