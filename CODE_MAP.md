@@ -8,7 +8,7 @@
 
 - `backend/cmd/unifold/` 唯一入口：`serve` 与 `rotate-master-key` 子命令、首个管理员引导
 - `backend/internal/aiclassify/` AI 自动分类后台任务（`Classifier.Run`/`RunOnce`，只读不改 IMAP；按分类组解密 key、北京时间日配额、rate_limited 跳 5 轮、发 `message.updated`；`janitor_wiring.go` 的 `startAIClassifier` 随 `router.go` 启停；`reclassify.go` 跑已有邮件重新分类任务；单封处理（取正文 → 调 AI 分类 → 存分类 → 记用量）为 classifier.go 私有 `classifyOne`，自动分类与重新分类共用）
-- `backend/internal/db/repository/ai_reclassify_repo.go` 已有邮件重新分类任务：`CountReclassifyCandidates`、`StartReclassifyJob`、`GetReclassifyJob`、`ListReclassifyCandidates`、`AdvanceReclassifyJob`、`StopReclassifyJob`、`ListActiveReclassifyUsers`（系统级）；类型 `AIReclassifyJob`、`AIReclassifyCandidate`
+- `backend/internal/db/repository/ai_reclassify_repo.go` 已有邮件重新分类任务：`CountReclassifyCandidates`、`StartReclassifyJob`、`GetReclassifyJob`、`ListReclassifyCandidates`、`AdvanceReclassifyJob`、`StopReclassifyJob`、`ListActiveReclassifyUsers`（系统级，跳过有发件人规则的信）；类型 `AIReclassifyJob`、`AIReclassifyCandidate`
 - `backend/internal/aiprovider/` AI 供应商框架（统一 Classifier/Translator/`SegmentTranslator`（`segments.go`：`TranslateSegments`、`SegmentBatch`）/Completer 接口、注册表、聊天模型通用分类/翻译、OpenAI 兼容 / Anthropic Messages / Gemini 原生适配器、TypeSafe Jev (`jev.go`) / Articul8 Bivia (`bivia.go`) 决策模型适配器；GET/POST 共用一个请求执行函数 `doJSON`；拉取模型列表 `models.go`：`ListModels(ctx, cfg, hc)`（openai 兼容/anthropic 读 `GET <BaseURL>/models` 的 `data[].id`，gemini 只留支持 generateContent 的、key 只放 `x-goog-api-key` 头，jev 固定 `jev-latest`，bivia 空列表；去重排序最多 `MaxModels`（500）条，读响应 ≤1MB，错误为 `UpstreamError`）；`reason.go`：`ReadableReason(err)`（上游错误 → 可读原因，供 handlers 与 aiclassify 共用）；服务商目录 `catalog.go`：models.dev 快照（`catalog/models-dev.json`，`make ai-catalog` 重新生成）+ 补充表 `catalog/extra.json`；`ConvertModelsDev`、`CatalogProviders(group)`、`CatalogModels(id)`、`ResolvePresetID`、`SetCatalog`、`CatalogInfo`；`catalog_refresh.go`：`CatalogRefresher` 每日自动更新；新增服务商只改数据，不写前端预设；新增**协议**才加适配器文件）
 - `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`、Agent 可达路由 `routes_agent.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入与 PWA 静态文件头（`spa_embed.go`）、E2E 测试
 - `backend/internal/api/handlers/` 各 REST 处理器：认证/TOTP、账号、文件夹/附件、消息/线程、草稿、批量动作、发信、SSE、健康检查
@@ -22,7 +22,7 @@
 - `backend/internal/db/migrations/` 只加不删的增量 SQL 迁移（`001_init.sql`、`002_...sql`；`004_users_totp_last_step.sql` 给 users 加 `totp_last_step`）
 - `backend/internal/db/repository/` 全部业务表的数据访问层（方法首参为 `ctx, userID`）
 - `backend/internal/events/` SSE 用的进程内按用户分发事件中心
-- `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker）、同步、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测
+- `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker）、同步、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测；`sender_rule_apply.go : SyncWorker.applySenderRule`（新信入库后按发件人规则分类或移进/移出 junk，只管 inbox/junk，出错不影响同步）
 - `backend/internal/sanitizer/` 邮件 HTML 转纯文本、隐藏/欺骗性节点过滤（供 Agent 读取前清洗）
 - `backend/internal/search/` 双引擎搜索：FTS5 trigram、1-2 字短查询扫描、远端 IMAP SEARCH
 - `backend/internal/smtpengine/` SMTP 发信、限速、回复头、「已发送」副本按服务商去重
