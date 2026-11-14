@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import type { UnifoldClient } from '@unifold/shared'
+import { t, useLocale } from '../appI18n'
 import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
 import {
@@ -38,6 +39,7 @@ export function ModelPickerDialog({
   value,
   onSelect,
 }: ModelPickerDialogProps) {
+  useLocale()
   const [models, setModels] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,27 +92,27 @@ export function ModelPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>选择模型</DialogTitle>
+          <DialogTitle>{t('ai.profiles.models.title')}</DialogTitle>
         </DialogHeader>
 
         {error && (
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{t('ai.profiles.models.fetchFailed', { reason: error })}</AlertDescription>
           </Alert>
         )}
 
         <Command className="rounded-md border border-border">
-          <CommandInput placeholder="搜索模型名称…" />
+          <CommandInput placeholder={t('ai.profiles.models.searchPlaceholder')} />
           <CommandList className="max-h-60">
             {loading ? (
-              <div className="space-y-2 p-2" role="status" aria-label="加载模型列表">
+              <div className="space-y-2 p-2" role="status" aria-label={t('ai.profiles.models.loading')}>
                 <Skeleton className="h-7 w-full" />
                 <Skeleton className="h-7 w-full" />
                 <Skeleton className="h-7 w-3/4" />
               </div>
             ) : (
               <>
-                <CommandEmpty>没有匹配的模型</CommandEmpty>
+                <CommandEmpty>{t('ai.profiles.models.empty')}</CommandEmpty>
                 <CommandGroup>
                   {models.map((m) => {
                     const active = m === value
@@ -144,11 +146,11 @@ export function ModelPickerDialog({
           <Input
             value={manual}
             onChange={(e) => setManual(e.target.value)}
-            placeholder="手动填写模型名称"
-            aria-label="手动填写模型名称"
+            placeholder={t('ai.profiles.models.manualPlaceholder')}
+            aria-label={t('ai.profiles.models.manualPlaceholder')}
           />
           <Button type="submit" variant="outline" disabled={!manual.trim()}>
-            确定
+            {t('ai.profiles.models.confirm')}
           </Button>
         </form>
       </DialogContent>

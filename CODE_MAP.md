@@ -169,7 +169,7 @@
 - 测试用 ResizeObserver 替身（jsdom 缺它，shadcn `Checkbox` 的隐藏表单输入要用；只被 *.test.tsx 引入，不进生产构建）→ web/src/testing/resizeObserverStub.ts
 - 界面语言下拉框（主导航右侧与登录页底部；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；`authenticated !== false` 且传 `client` 时挂载后与服务端同步，未登录或 `authenticated={false}` 时只切本地语言不调接口）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
 - 浅色外观主题切换（安全设置页最上方：纯白 `:root` / 米色 `.theme-cream`，存 `unifold.web.theme`、HTML 内联脚本启动即套用）→ web/src/components/ThemePicker.tsx : `ThemePicker`、`readLightTheme`、`applyLightTheme`、`THEME_STORAGE_KEY`、`LightTheme`
-- AI 服务预设与配置面板（分类/翻译两组、决策模型只进分类、测试连接/保存/删除确认、每日上限）→ web/src/lib/aiPresets.ts : `AI_PRESETS`、`presetsFor`、`findPreset`、`AIPreset`；web/src/components/AIServiceGroup.tsx : `AIServiceGroup`、`AIServiceGroupProps`；web/src/components/AISettingsPanel.tsx : `AISettingsPanel`、`AISettingsPanelProps`、`AI_SETTINGS_QUERY_KEY`
+- AI 服务预设与配置面板（分类/翻译两组、测试连接/保存/删除确认、每日上限）→ web/src/lib/aiPresets.ts : `AI_PRESETS`、`AIPreset`；web/src/components/AISettingsPanel.tsx : `AISettingsPanel`、`AISettingsPanelProps`、`AI_SETTINGS_QUERY_KEY`
 
 ### IMAP 引擎
 - 双连接管理 → backend/internal/imapengine/conn_pool.go : `NewAccountConnManager`、`AccountConnManager.Start/Close/WithWorker/Do`；状态在 conn_pool_worker.go : `Status`、`AuthFailed`；IDLE 通知在 idle_watcher.go : `NewMail`；重连补同步 + 15 分钟兜底：IDLE 断线重连后（非首次连上）`SELECT INBOX` 成功即调一次 `notifyNewMail`，periodic_resync.go : `PeriodicResyncInterval`（15 分钟）、`ConnManagerOptions.ResyncInterval`（0 取默认、负数关闭），私有 `runPeriodicResync` 定时走同一条 `OnNewMail` 链路，Close 或 auth_error 后退出
