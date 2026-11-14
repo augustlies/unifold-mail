@@ -19,6 +19,10 @@ export type EventType = EventFrame['type'];
 export type Folder = S['Folder'];
 export type FolderRole = Folder['role'];
 export type FolderOptionsRequest = S['FolderOptionsRequest'];
+export type RecategorizeRequest = S['RecategorizeRequest'];
+export type RecategorizeTarget = RecategorizeRequest['target'];
+export type RecategorizeResult = S['RecategorizeResult'];
+export type SenderRule = S['SenderRule'];
 
 /** The slice of the client the M3 helpers need. */
 export interface M3Transport {
@@ -84,6 +88,26 @@ export async function updateAccountFolder(
     patch,
   );
   return payload.folder;
+}
+
+/** Recategorizes one message and optionally remembers a sender rule. */
+export function recategorizeMessage(
+  client: M3Transport,
+  id: string,
+  request: RecategorizeRequest,
+): Promise<RecategorizeResult> {
+  return client.post<RecategorizeResult>(`/api/v1/messages/${encode(id)}/recategorize`, request);
+}
+
+/** Lists all sender rules for the caller. */
+export async function listSenderRules(client: M3Transport): Promise<SenderRule[]> {
+  const payload = await client.get<{ rules: SenderRule[] }>('/api/v1/sender-rules');
+  return payload.rules;
+}
+
+/** Deletes one sender rule by id. */
+export function deleteSenderRule(client: M3Transport, id: string): Promise<{ deleted: true; id: string }> {
+  return client.delete<{ deleted: true; id: string }>(`/api/v1/sender-rules/${encode(id)}`);
 }
 
 /** Options of the SSE subscription. */

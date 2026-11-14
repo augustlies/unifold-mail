@@ -133,7 +133,33 @@
     "approvalTitle": "AI 发信待确认",
     "approvalBody": "有一封 AI 请求发送的邮件等待你的审批。"
   },
+  "settings": {
+    "senderRules": {
+      "title": "发件人规则",
+      "intro": "在邮件上右键（手机上长按）改分类时勾选「以后都这样分」会生成规则。规则优先于 AI 分类。",
+      "empty": "还没有规则",
+      "address": "发件人",
+      "target": "分到",
+      "delete": "删除",
+      "deleteConfirm": "删除后这个发件人的新信重新交给 AI 分类，已分好的信不变。",
+      "deleted": "已删除"
+    }
+  },
   "mail": {
+    "recategorize": {
+      "menuLabel": "改分类",
+      "important": "重要",
+      "promo": "订阅推广",
+      "billing": "账单订单",
+      "otp": "验证码",
+      "other": "其他",
+      "junk": "垃圾邮件",
+      "remember": "以后 {{address}} 的来信都这样分",
+      "done": "已改为「{{target}}」",
+      "doneWithRule": "已改为「{{target}}」，以后 {{address}} 的来信都会这样分",
+      "noJunkFolder": "这个邮箱在服务器上没有垃圾邮件文件夹",
+      "failed": "改分类失败：{{reason}}"
+    },
     "sidebar": {
       "navLabel": "邮箱导航",
       "aggregateHeading": "聚合视图",
