@@ -207,7 +207,7 @@ func TestClassifierOpenAIAndEvents(t *testing.T) {
 	}
 }
 
-func TestClassifierJevAndQuotaAndErrors(t *testing.T) {
+func TestClassifierJevIgnoresOldLimitAndErrors(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
 	u1, acc1, inbox1 := env.seedUserAndFolder(t, "u1", "inbox")
@@ -241,29 +241,30 @@ func TestClassifierJevAndQuotaAndErrors(t *testing.T) {
 		ClassifyEnabled: false,
 		DailyLimit:      10,
 	})
+	day := env.now.In(beijingZone).Format("2006-01-02")
+	if _, err := env.sqlDB.ExecContext(ctx, `INSERT INTO ai_usage (user_id, day, calls) VALUES (?, ?, 6000)`, u1, day); err != nil {
+		t.Fatalf("seed ai_usage: %v", err)
+	}
 
 	clf := &Classifier{Repo: env.repo, KEK: env.kek, Now: func() time.Time { return env.now }}
 	clf.RunOnce(ctx)
 
-	if got := env.aiCategory(t, m1ID); got != "otp" {
-		t.Fatalf("m1 AICategory = %q, want otp", got)
-	}
-	if got := env.aiCategory(t, m2ID); got != "" {
-		t.Fatalf("m2 should stop at daily_limit=1, got %q", got)
+	// The stored daily_limit=1 and 6000 calls used today no longer stop classification.
+	if got1, got2 := env.aiCategory(t, m1ID), env.aiCategory(t, m2ID); got1 != "otp" || got2 != "otp" {
+		t.Fatalf("m1=%q m2=%q, want both otp", got1, got2)
 	}
 	if got := env.aiCategory(t, m3ID); got != "" {
 		t.Fatalf("u2 disabled should not be classified, got %q", got)
 	}
+	if used, _ := env.repo.AIUsageToday(ctx, u1, day); used != 6002 {
+		t.Fatalf("used today = %d, want 6002", used)
+	}
 
-	// Raise limit and trigger 500 -> should not write m2.
-	_ = env.repo.UpsertAISettings(ctx, u1, &repository.AISettings{
-		Classify:        repository.AIGroupSettings{Provider: "jev", BaseURL: srv.URL, EncryptedKey: ck, EncryptedDEK: cdek, Configured: true},
-		ClassifyEnabled: true,
-		DailyLimit:      10,
-	})
+	// Upstream 500 -> a new message stays unclassified.
+	m4ID := env.addMessage(t, u1, acc1, inbox1, "Third mail", 3)
 	failNext = true
 	clf.RunOnce(ctx)
-	if got := env.aiCategory(t, m2ID); got != "" {
-		t.Fatalf("m2 should remain empty on upstream 500, got %q", got)
+	if got := env.aiCategory(t, m4ID); got != "" {
+		t.Fatalf("m4 should remain empty on upstream 500, got %q", got)
 	}
 }

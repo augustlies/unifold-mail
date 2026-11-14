@@ -56,7 +56,18 @@ func seedReclassifyMsg(t *testing.T, env *testEnv, userID, accID, folderID, msgI
 	}
 }
 
-func TestReclassifyMultiDayQuotaAndOverwrite(t *testing.T) {
+// seedUsageToday records calls far above the retired daily limit.
+func seedUsageToday(t *testing.T, env *testEnv, userID string, calls int) string {
+	t.Helper()
+	day := env.now.In(beijingZone).Format("2006-01-02")
+	if _, err := env.sqlDB.ExecContext(context.Background(),
+		`INSERT INTO ai_usage (user_id, day, calls) VALUES (?, ?, ?)`, userID, day, calls); err != nil {
+		t.Fatalf("seed ai_usage: %v", err)
+	}
+	return day
+}
+
+func TestReclassifyIgnoresOldDailyLimitAndOverwrites(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
 	uid, accID, folderID := env.seedUserAndFolder(t, "reclass-u1", "inbox")
@@ -70,8 +81,10 @@ func TestReclassifyMultiDayQuotaAndOverwrite(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// ClassifyEnabled=false: reclassify must still run
+	// ClassifyEnabled=false: reclassify must still run; the stored limit of 5
+	// and 6000 calls already used today no longer stop it.
 	seedReclassifySettings(t, env, uid, srv.URL, false, 5)
+	day := seedUsageToday(t, env, uid, 6000)
 	for i := 1; i <= 12; i++ {
 		seedReclassifyMsg(t, env, uid, accID, folderID, fmt.Sprintf("m-%02d", i), "spam", int64(1000+i))
 	}
@@ -79,38 +92,22 @@ func TestReclassifyMultiDayQuotaAndOverwrite(t *testing.T) {
 		t.Fatalf("StartReclassifyJob: %v", err)
 	}
 
-	clf := &Classifier{
-		Repo:  env.repo,
-		KEK:   env.kek,
-		Batch: 20,
-		Now:   func() time.Time { return env.now },
-	}
-
-	// Day 1: 5 messages -> waiting_quota
+	clf := &Classifier{Repo: env.repo, KEK: env.kek, Batch: 20, Now: func() time.Time { return env.now }}
 	clf.RunOnce(ctx)
 	job, _ := env.repo.GetReclassifyJob(ctx, uid)
-	if job.Done != 5 || job.Status != "waiting_quota" {
-		t.Fatalf("day 1 job = %+v; want done=5 waiting_quota", job)
+	if job.Done != 12 || job.Status != "running" {
+		t.Fatalf("first round job = %+v; want done=12 running", job)
 	}
-
-	// Day 2: 5 more -> waiting_quota
-	env.now = env.now.Add(24 * time.Hour)
-	clf.RunOnce(ctx)
-	job, _ = env.repo.GetReclassifyJob(ctx, uid)
-	if job.Done != 10 || job.Status != "waiting_quota" {
-		t.Fatalf("day 2 job = %+v; want done=10 waiting_quota", job)
-	}
-
-	// Day 3: 2 remaining -> running, next RunOnce -> done
-	env.now = env.now.Add(24 * time.Hour)
-	clf.RunOnce(ctx)
 	clf.RunOnce(ctx)
 	job, _ = env.repo.GetReclassifyJob(ctx, uid)
 	if job.Done != 12 || job.Status != "done" {
-		t.Fatalf("day 3 job = %+v; want done=12 done", job)
+		t.Fatalf("second round job = %+v; want done=12 done", job)
 	}
 	if calls.Load() != 12 {
 		t.Fatalf("total calls = %d; want 12", calls.Load())
+	}
+	if used, _ := env.repo.AIUsageToday(ctx, uid, day); used != 6012 {
+		t.Fatalf("used today = %d; want 6012", used)
 	}
 }
 
@@ -156,7 +153,7 @@ func TestReclassifyStopAndUpstreamError(t *testing.T) {
 	}
 }
 
-func TestReclassifySharesDailyQuotaWithAutoClassify(t *testing.T) {
+func TestReclassifyAndAutoClassifyNotCapped(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
 	uid, accID, folderID := env.seedUserAndFolder(t, "reclass-u3", "inbox")
@@ -169,6 +166,7 @@ func TestReclassifySharesDailyQuotaWithAutoClassify(t *testing.T) {
 	defer srv.Close()
 
 	seedReclassifySettings(t, env, uid, srv.URL, true, 5)
+	day := seedUsageToday(t, env, uid, 6000)
 	// 2 unclassified (picked up by auto-classify) + 4 already classified (only reclassify)
 	seedReclassifyMsg(t, env, uid, accID, folderID, "m-u1", "", env.now.UnixMilli()-1000)
 	seedReclassifyMsg(t, env, uid, accID, folderID, "m-u2", "", env.now.UnixMilli()-2000)
@@ -182,10 +180,16 @@ func TestReclassifySharesDailyQuotaWithAutoClassify(t *testing.T) {
 	clf := &Classifier{Repo: env.repo, KEK: env.kek, Batch: 20, Now: func() time.Time { return env.now }}
 	clf.RunOnce(ctx)
 
+	if got := env.aiCategory(t, "m-u1"); got == "" {
+		t.Fatal("m-u1 should be classified")
+	}
 	job, _ := env.repo.GetReclassifyJob(ctx, uid)
-	// Auto-classify used 2, reclassify used remaining 3 -> waiting_quota
-	if job.Done != 3 || job.Status != "waiting_quota" {
-		t.Fatalf("job = %+v; want done=3 waiting_quota", job)
+	if job.Done != 6 || job.Status != "running" {
+		t.Fatalf("job = %+v; want done=6 running", job)
+	}
+	// 2 auto-classify calls + 6 reclassify calls are still counted.
+	if used, _ := env.repo.AIUsageToday(ctx, uid, day); used != 6008 {
+		t.Fatalf("used today = %d; want 6008", used)
 	}
 }
 

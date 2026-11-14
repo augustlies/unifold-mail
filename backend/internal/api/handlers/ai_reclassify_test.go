@@ -22,21 +22,24 @@ func seedReclassifyMessage(t *testing.T, f *mailFixture, id, subject string, rec
 	}
 }
 
-func TestAIReclassifyEstimateAndDays(t *testing.T) {
+func TestAIReclassifyEstimateNotCapped(t *testing.T) {
 	f := newMailFixture(t)
 	now := time.Now().UnixMilli()
 	seedReclassifyMessage(t, f, "m1", "Recent", now-2*24*3600*1000)
 	seedReclassifyMessage(t, f, "m2", "Old", now-40*24*3600*1000)
 
 	f.data(aiCall(f, http.MethodPut, "/api/v1/ai/settings", `{"daily_limit":1}`, "", false), http.StatusOK)
+	recordAIUsage(t, f, 6000)
 
 	data7d := f.data(aiCall(f, http.MethodGet, "/api/v1/ai/reclassify/estimate?range=7d", "", "", false), http.StatusOK)
-	if data7d["messages"] != float64(1) || data7d["calls"] != float64(1) || data7d["days_needed"] != float64(1) || data7d["daily_limit"] != float64(1) {
+	if data7d["messages"] != float64(1) || data7d["calls"] != float64(1) || data7d["days_needed"] != float64(1) ||
+		data7d["daily_limit"] != float64(0) || data7d["remaining_today"] != float64(1) {
 		t.Fatalf("unexpected 7d estimate: %v", data7d)
 	}
 
 	dataAll := f.data(aiCall(f, http.MethodGet, "/api/v1/ai/reclassify/estimate?range=all", "", "", false), http.StatusOK)
-	if dataAll["messages"] != float64(2) || dataAll["days_needed"] != float64(2) {
+	if dataAll["messages"] != float64(2) || dataAll["calls"] != float64(2) || dataAll["days_needed"] != float64(1) ||
+		dataAll["daily_limit"] != float64(0) || dataAll["remaining_today"] != float64(2) {
 		t.Fatalf("unexpected all estimate: %v", dataAll)
 	}
 }

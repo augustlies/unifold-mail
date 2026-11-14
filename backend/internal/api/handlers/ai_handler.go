@@ -19,7 +19,6 @@ const (
 	ErrCodeInvalidAISettings = "INVALID_AI_SETTINGS"
 	ErrCodeAIUpstream        = "AI_UPSTREAM_ERROR"
 	ErrCodeAINotConfigured   = "AI_NOT_CONFIGURED"
-	ErrCodeAIDailyLimit      = "AI_DAILY_LIMIT"
 )
 
 const (
@@ -31,8 +30,6 @@ const (
 	aiMaxModelRunes          = 128
 	aiMaxKeyRunes            = 512
 	aiMaxPresetRunes         = 64
-	aiMaxDailyLimit          = 5000
-	aiDefaultLimit           = 500
 	aiKeyHintMinLength       = 8 // shorter keys get a bare "…" so the hint never shows most of a key
 )
 
@@ -93,7 +90,7 @@ type aiSettingsView struct {
 	Classify        aiGroupView `json:"classify"`
 	Translate       aiGroupView `json:"translate"`
 	ClassifyEnabled bool        `json:"classify_enabled"`
-	DailyLimit      int         `json:"daily_limit"`
+	DailyLimit      int         `json:"daily_limit"` // always 0: AI usage is no longer capped
 	UsedToday       int         `json:"used_today"`
 }
 
@@ -109,7 +106,7 @@ type aiSettingsUpdate struct {
 	Classify        *aiGroupUpdate `json:"classify"`
 	Translate       *aiGroupUpdate `json:"translate"`
 	ClassifyEnabled *bool          `json:"classify_enabled"`
-	DailyLimit      *int           `json:"daily_limit"`
+	DailyLimit      *int           `json:"daily_limit"` // accepted for old clients, ignored
 }
 
 // GetSettings returns both groups without any key material.
@@ -142,12 +139,6 @@ func (h *AIHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) *apiE
 	if apiErr != nil {
 		return apiErr
 	}
-	if req.DailyLimit != nil {
-		if *req.DailyLimit < 1 || *req.DailyLimit > aiMaxDailyLimit {
-			return aiInvalid("daily_limit 必须在 1 到 5000 之间")
-		}
-		s.DailyLimit = *req.DailyLimit
-	}
 	if req.ClassifyEnabled != nil {
 		if *req.ClassifyEnabled && !s.Classify.Configured {
 			return aiInvalid("classify_enabled：先配置并保存「分类」组才能开启自动分类")
@@ -162,7 +153,7 @@ func (h *AIHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) *apiE
 	}
 	h.audit(r, "ai.settings_updated", map[string]any{
 		"classify": groupAudit(s.Classify), "translate": groupAudit(s.Translate),
-		"classify_enabled": s.ClassifyEnabled, "daily_limit": s.DailyLimit,
+		"classify_enabled":     s.ClassifyEnabled,
 		"classify_key_changed": classifyChanged, "translate_key_changed": translateChanged})
 	return h.writeSettings(w, r, s)
 }
@@ -206,9 +197,8 @@ func (h *AIHandler) load(ctx context.Context, userID string) (*repository.AISett
 	s, err := h.Repo.GetAISettings(ctx, userID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return &repository.AISettings{UserID: userID, KeyVersion: crypto.DefaultKeyVersion,
-			DailyLimit: aiDefaultLimit,
-			Classify:   repository.AIGroupSettings{Provider: defaultClassifyProvider},
-			Translate:  repository.AIGroupSettings{Provider: defaultTranslateProvider}}, false, nil
+			Classify:  repository.AIGroupSettings{Provider: defaultClassifyProvider},
+			Translate: repository.AIGroupSettings{Provider: defaultTranslateProvider}}, false, nil
 	}
 	return s, err == nil, err
 }
@@ -296,6 +286,6 @@ func (h *AIHandler) writeSettings(w http.ResponseWriter, r *http.Request, s *rep
 	}
 	middleware.WriteJSON(w, http.StatusOK, aiSettingsView{
 		Classify: h.groupView(s.Classify), Translate: h.groupView(s.Translate),
-		ClassifyEnabled: s.ClassifyEnabled, DailyLimit: s.DailyLimit, UsedToday: used})
+		ClassifyEnabled: s.ClassifyEnabled, UsedToday: used})
 	return nil
 }
