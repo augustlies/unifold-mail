@@ -79,6 +79,7 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
   const [busyId, setBusyId] = useState<string | null>(null)
   const [testingId, setTestingId] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null)
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: aiProfilesQueryKey(group) })
@@ -137,6 +138,24 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
     }
   }
 
+  const targetGroup: AIGroupName = group === 'classify' ? 'translate' : 'classify'
+
+  const handleCopy = async (profile: AIProfile) => {
+    setErrorMsg(null)
+    setNoticeMsg(null)
+    setBusyId(profile.id)
+    try {
+      await client.copyAIProfile(profile.id, { group: targetGroup, activate: false })
+      void queryClient.invalidateQueries({ queryKey: aiProfilesQueryKey(targetGroup) })
+      const targetLabel = targetGroup === 'translate' ? t('ai.settings.translateGroup') : t('ai.settings.classifyGroup')
+      setNoticeMsg(t('ai.profiles.copied', { target: targetLabel }))
+    } catch (err) {
+      setErrorMsg(err instanceof Error && err.message ? err.message : t('ai.profiles.errorGeneric'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-2" role="status" aria-label={t('ai.profiles.loading')}>
@@ -179,6 +198,13 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
             const isTesting = testingId === profile.id
             const lastTest = profile.last_test
             const timeStr = formatTestTime(lastTest?.at)
+            const catalogEntry = profile.preset
+              ? catalog?.providers.find((p) => p.id === profile.preset)
+              : undefined
+            const isClassifyOnly =
+              Boolean(catalogEntry?.classify_only) ||
+              profile.provider === 'jev' ||
+              profile.provider === 'bivia'
 
             return (
               <li
@@ -234,6 +260,19 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
                   >
                     {isTesting ? t('ai.profiles.testing') : t('ai.profiles.test')}
                   </Button>
+                  {!(group === 'classify' && isClassifyOnly) ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={isBusy}
+                      onClick={() => void handleCopy(profile)}
+                    >
+                      {group === 'classify'
+                        ? t('ai.profiles.copyToTranslate')
+                        : t('ai.profiles.copyToClassify')}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     size="sm"
@@ -259,6 +298,12 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
           })}
         </ul>
       )}
+
+      {noticeMsg ? (
+        <Alert>
+          <AlertDescription>{noticeMsg}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {errorMsg ? (
         <Alert variant="destructive">

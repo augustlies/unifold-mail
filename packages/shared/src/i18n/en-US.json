@@ -858,6 +858,9 @@
       "testing": "Testing…",
       "edit": "Edit",
       "delete": "Delete",
+      "copyToTranslate": "Also use for translate",
+      "copyToClassify": "Also use for classify",
+      "copied": "Copied to {{target}}; you can set it active there",
       "cancel": "Cancel",
       "deleteTitle": "Delete this configuration?",
       "deleteBody": "Delete \"{{name}}\"? This cannot be undone.",
@@ -915,6 +918,7 @@
         "loading": "Loading models",
         "empty": "No matching models",
         "fetchFailed": "Failed to fetch ({{reason}})",
+        "catalogFallback": "Failed to fetch or no API key; showing public catalog models (may be incomplete)",
         "manualPlaceholder": "Enter model name manually",
         "confirm": "Confirm"
       }
