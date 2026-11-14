@@ -3,11 +3,13 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/imapengine"
 )
 
 func seedCodeMailbox(t *testing.T, env *mcpTestEnv, email string) (string, string) {
@@ -191,5 +193,50 @@ func TestWaitForVerificationCode_SenderSinceAndNewest(t *testing.T) {
 	}
 	if found.Code != "472915" {
 		t.Fatalf("expected newest alpha code 472915, got %+v", found)
+	}
+}
+
+type failingCodeReader struct{}
+
+func (failingCodeReader) EnsureMessageBody(_ context.Context, _, _ string) (string, string, error) {
+	return "", "", errors.New("imap fetch failed")
+}
+
+func (failingCodeReader) EnsureThreadBodies(_ context.Context, _, _ string) ([]imapengine.ThreadMessageDetail, error) {
+	return nil, errors.New("imap fetch failed")
+}
+
+func TestWaitForVerificationCode_SkipsBodyFetchErrorAndRespectsDeadline(t *testing.T) {
+	// Keep default 3s codePollInterval to verify timeout_seconds=1 does not wait 3s.
+	env := newMCPTestEnv(t)
+	s, err := New(Deps{Repo: env.repo, Auth: env.auth, Searcher: env.search, Reader: failingCodeReader{}})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	env.srv.Config.Handler = s.StreamableHandler()
+	tok := env.token(repository.NewAgentToken{AllowedAccountIDs: []string{"*"}})
+	session, _ := env.initialize(tok.Plaintext)
+	acc, fld := seedCodeMailbox(t, env, "user@example.com")
+
+	// Snippet has a code, but BodyFetched is false and Reader fails -> must be skipped.
+	seedCodeMessage(t, env, acc, fld, "fail1", "Acme", "noreply@acme.com", "Code", "Your code is 654321", "otp", time.Now().UnixMilli())
+
+	start := time.Now()
+	isErr, text := callWaitTool(t, env, tok.Plaintext, session, map[string]any{
+		"timeout_seconds": 1,
+	})
+	elapsed := time.Since(start)
+	if isErr {
+		t.Fatalf("unexpected error: %s", text)
+	}
+	var none waitCodeNoneResult
+	if err := json.Unmarshal([]byte(text), &none); err != nil {
+		t.Fatalf("unmarshal none: %v", err)
+	}
+	if none.Status != "none" || none.WaitedSeconds < 1 {
+		t.Fatalf("expected none with waited_seconds>=1, got %+v", none)
+	}
+	if elapsed >= 2*time.Second {
+		t.Fatalf("expected timeout around 1s even with 3s poll interval, took %v", elapsed)
 	}
 }
