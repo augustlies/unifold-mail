@@ -1,8 +1,8 @@
-import { UnifoldApiError } from '@unifold/shared'
+import { UnifoldApiError, type DiscoveryConfig } from '@unifold/shared'
 import { t } from '../appI18n'
 
-export type Security = 'tls' | 'starttls' | 'none'
-export type ServerWire = { host: string; port?: number; security?: Security; username?: string }
+export type ServerWire = DiscoveryConfig['imap']
+export type Security = NonNullable<ServerWire['security']>
 
 export interface ServerForm { host: string; port: string; security: Security; username: string }
 
