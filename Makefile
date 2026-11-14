@@ -10,7 +10,7 @@ PNPM        ?= pnpm
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-backend itest license-check lint build gen-api dev dev-backend dev-web clean
+.PHONY: help test test-backend itest license-check lint build gen-api ai-catalog dev dev-backend dev-web clean
 
 help: ## 显示可用命令
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -45,6 +45,9 @@ lint: license-check ## 协议与行数检查 + 后端 go vet + 前端类型检�
 
 gen-api: ## 由 docs/openapi.yaml 生成共享 TypeScript 类型
 	$(PNPM) --filter @unifold/shared gen-api
+
+ai-catalog: ## 从 models.dev 重新生成 AI 服务商目录快照
+	cd $(BACKEND_DIR) && $(GO) run ./cmd/gen-ai-catalog -o internal/aiprovider/catalog/models-dev.json
 
 build: ## 编译单二进制（前端产物经 go:embed 打包）
 	@if [ -f $(WEB_DIR)/package.json ]; then \
