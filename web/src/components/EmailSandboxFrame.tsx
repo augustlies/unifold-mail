@@ -89,7 +89,8 @@ export function sanitizeEmailHtml(
   }
 
   const body = doc.body.innerHTML
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"></head><body>${body}</body></html>`
+  const defaultStyle = '<style>html,body{margin:0}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6;color:#171717;overflow-wrap:anywhere;word-break:break-word}img{max-width:100%;height:auto}pre{white-space:pre-wrap}</style>'
+  const html = `<!doctype html><html><head>${defaultStyle}<meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"></head><body>${body}</body></html>`
   return { html }
 }
 
