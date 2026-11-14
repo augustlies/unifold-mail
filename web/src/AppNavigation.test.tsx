@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { UnifoldApiError } from '@unifold/shared'
 import { api, useAuthStore } from './auth'
 import { setLocalePreference } from './appI18n'
 import { AppShell, initialViewFromUrl, pushViewUrl, UserMenu } from './App'
@@ -205,5 +206,27 @@ describe('AppShell 响应式布局与导航集成测试 (M6-F19)', () => {
     const input = screen.getByLabelText('测试输入框')
     expect(input.className).toContain('border-faint/60')
     expect(input.className).toContain('bg-card')
+  })
+})
+
+describe('启动时确认登录态 (M7-B02)', () => {
+  it('checking 时只显示占位：没有密码输入框也没有收件箱', () => {
+    mockViewportWidth(1280)
+    useAuthStore.setState({ phase: 'checking', username: null })
+    const { container } = renderAppShell()
+    expect(screen.getByRole('status').textContent).toContain('正在确认登录状态…')
+    expect(container.querySelector('input[type="password"]')).toBeNull()
+    expect(screen.queryByTestId('inbox-page')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('getSession 返回 401 后显示登录页', async () => {
+    mockViewportWidth(1280)
+    useAuthStore.setState({ phase: 'checking', username: null })
+    vi.spyOn(api, 'getSession').mockRejectedValue(new UnifoldApiError('UNAUTHORIZED', 'no session', 401))
+    const { container } = renderAppShell()
+    await useAuthStore.getState().checkSession()
+    await waitFor(() => expect(container.querySelector('input[type="password"]')).not.toBeNull())
+    expect(screen.queryByTestId('inbox-page')).toBeNull()
   })
 })

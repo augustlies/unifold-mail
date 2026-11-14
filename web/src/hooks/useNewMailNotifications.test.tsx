@@ -178,7 +178,9 @@ describe('通知点击直达', () => {
         systemStatus: vi.fn().mockResolvedValue({ master_key_unbacked_up: false }),
         subscribeEvents: vi.fn(() => ({ close: vi.fn() })),
       },
-      useAuthStore: () => ({ phase: 'authenticated', username: 'admin', signOut: vi.fn() }),
+      useAuthStore: Object.assign(() => ({ phase: 'authenticated', username: 'admin', signOut: vi.fn() }), {
+        getState: () => ({ checkSession: vi.fn().mockResolvedValue(undefined) }),
+      }),
     }))
     vi.doMock('../pages/InboxPage', () => ({ InboxPage: () => <p>inbox-page</p> }))
     vi.doMock('../pages/AccountsPage', () => ({ AccountsPage: () => <p>accounts-page</p> }))
