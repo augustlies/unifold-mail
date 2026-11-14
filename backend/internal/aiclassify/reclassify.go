@@ -3,10 +3,10 @@ package aiclassify
 import (
 	"context"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/aiprovider"
+	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
 )
 
@@ -65,30 +65,16 @@ func (c *Classifier) runReclassify(ctx context.Context, userID string, clf aipro
 		if ctx.Err() != nil {
 			break
 		}
-		body := msg.Snippet
-		if msg.BodyFetched {
-			if plain, _, _, bodyErr := c.Repo.GetMessageBody(ctx, userID, msg.ID); bodyErr == nil && plain != "" {
-				body = plain
-			}
-		}
-		res, err := clf.Classify(ctx, aiprovider.Mail{
-			FromName:    msg.FromName,
-			FromAddress: msg.FromAddress,
-			Subject:     msg.Subject,
-			Body:        body,
+		saved, err := c.classifyOne(ctx, userID, day, clf, repository.AIClassifyCandidate{
+			ID: msg.ID, Subject: msg.Subject, FromName: msg.FromName,
+			FromAddress: msg.FromAddress, Snippet: msg.Snippet, BodyFetched: msg.BodyFetched,
 		})
 		if err != nil {
-			if strings.Contains(err.Error(), "rate_limited") {
-				c.setSkip(userID, rateLimitSkips)
-			}
 			roundErr = err
 			break
 		}
-		if err := c.Repo.SetMessageAICategory(ctx, userID, msg.ID, res.Category); err != nil {
+		if !saved {
 			continue
-		}
-		if _, err := c.Repo.IncrementAIUsage(ctx, userID, day); err != nil {
-			slog.Warn("ai reclassify: increment usage failed", "user_id", userID)
 		}
 		lastAt = msg.ReceivedAt
 		lastID = msg.ID

@@ -7,7 +7,7 @@
 ## 一、目录职责
 
 - `backend/cmd/unifold/` 唯一入口：`serve` 与 `rotate-master-key` 子命令、首个管理员引导
-- `backend/internal/aiclassify/` AI 自动分类后台任务（`Classifier.Run`/`RunOnce`，只读不改 IMAP；按分类组解密 key、北京时间日配额、rate_limited 跳 5 轮、发 `message.updated`；`janitor_wiring.go` 的 `startAIClassifier` 随 `router.go` 启停；`reclassify.go` 跑已有邮件重新分类任务）
+- `backend/internal/aiclassify/` AI 自动分类后台任务（`Classifier.Run`/`RunOnce`，只读不改 IMAP；按分类组解密 key、北京时间日配额、rate_limited 跳 5 轮、发 `message.updated`；`janitor_wiring.go` 的 `startAIClassifier` 随 `router.go` 启停；`reclassify.go` 跑已有邮件重新分类任务；单封处理（取正文 → 调 AI 分类 → 存分类 → 记用量）为 classifier.go 私有 `classifyOne`，自动分类与重新分类共用）
 - `backend/internal/db/repository/ai_reclassify_repo.go` 已有邮件重新分类任务：`CountReclassifyCandidates`、`StartReclassifyJob`、`GetReclassifyJob`、`ListReclassifyCandidates`、`AdvanceReclassifyJob`、`StopReclassifyJob`、`ListActiveReclassifyUsers`（系统级）；类型 `AIReclassifyJob`、`AIReclassifyCandidate`
 - `backend/internal/aiprovider/` AI 供应商框架（统一 Classifier/Translator/`SegmentTranslator`（`segments.go`：`TranslateSegments`、`SegmentBatch`）/Completer 接口、注册表、聊天模型通用分类/翻译、OpenAI 兼容 / Anthropic Messages / Gemini 原生适配器、TypeSafe Jev (`jev.go`) / Articul8 Bivia (`bivia.go`) 决策模型适配器；GET/POST 共用一个请求执行函数 `doJSON`；拉取模型列表 `models.go`：`ListModels(ctx, cfg, hc)`（openai 兼容/anthropic 读 `GET <BaseURL>/models` 的 `data[].id`，gemini 只留支持 generateContent 的、key 只放 `x-goog-api-key` 头，jev 固定 `jev-latest`，bivia 空列表；去重排序最多 `MaxModels`（500）条，读响应 ≤1MB，错误为 `UpstreamError`）；`reason.go`：`ReadableReason(err)`（上游错误 → 可读原因，供 handlers 与 aiclassify 共用）；新增供应商只加一个适配器文件 + 前端预设一行）
 - `backend/internal/api/` 路由组装（`router.go`、`routes_app.go`、Agent 可达路由 `routes_agent.go`）、邮件运行时服务（`runtime_mail.go`）、SPA 嵌入与 PWA 静态文件头（`spa_embed.go`）、E2E 测试

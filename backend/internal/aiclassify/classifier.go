@@ -154,38 +154,19 @@ func (c *Classifier) processUser(ctx context.Context, userID string, hasReclassi
 }
 
 func (c *Classifier) classifyAuto(ctx context.Context, userID, day string, clf aiprovider.Classifier, candidates []repository.AIClassifyCandidate) int {
-
 	classified := 0
 	for _, msg := range candidates {
 		if ctx.Err() != nil {
 			break
 		}
-		body := msg.Snippet
-		if msg.BodyFetched {
-			if plain, _, _, bodyErr := c.Repo.GetMessageBody(ctx, userID, msg.ID); bodyErr == nil && plain != "" {
-				body = plain
-			}
-		}
-		res, err := clf.Classify(ctx, aiprovider.Mail{
-			FromName:    msg.FromName,
-			FromAddress: msg.FromAddress,
-			Subject:     msg.Subject,
-			Body:        body,
-		})
+		saved, err := c.classifyOne(ctx, userID, day, clf, msg)
 		if err != nil {
-			if strings.Contains(err.Error(), "rate_limited") {
-				c.setSkip(userID, rateLimitSkips)
-			}
 			slog.Warn("ai classify: upstream failed", "user_id", userID, "classified", classified)
 			break
 		}
-		if err := c.Repo.SetMessageAICategory(ctx, userID, msg.ID, res.Category); err != nil {
-			continue
+		if saved {
+			classified++
 		}
-		if _, err := c.Repo.IncrementAIUsage(ctx, userID, day); err != nil {
-			slog.Warn("ai classify: increment usage failed", "user_id", userID)
-		}
-		classified++
 	}
 
 	if classified > 0 && c.Events != nil {
@@ -196,6 +177,36 @@ func (c *Classifier) classifyAuto(ctx context.Context, userID, day string, clf a
 		})
 	}
 	return classified
+}
+
+// classifyOne (auto classify + reclassify): body → AI → store category → count usage.
+// err != nil: upstream failed (rate limits pause the user); !saved: store failed, skip.
+func (c *Classifier) classifyOne(ctx context.Context, userID, day string, clf aiprovider.Classifier, msg repository.AIClassifyCandidate) (saved bool, err error) {
+	body := msg.Snippet
+	if msg.BodyFetched {
+		if plain, _, _, bodyErr := c.Repo.GetMessageBody(ctx, userID, msg.ID); bodyErr == nil && plain != "" {
+			body = plain
+		}
+	}
+	res, err := clf.Classify(ctx, aiprovider.Mail{
+		FromName:    msg.FromName,
+		FromAddress: msg.FromAddress,
+		Subject:     msg.Subject,
+		Body:        body,
+	})
+	if err != nil {
+		if strings.Contains(err.Error(), "rate_limited") {
+			c.setSkip(userID, rateLimitSkips)
+		}
+		return false, err
+	}
+	if err := c.Repo.SetMessageAICategory(ctx, userID, msg.ID, res.Category); err != nil {
+		return false, nil
+	}
+	if _, err := c.Repo.IncrementAIUsage(ctx, userID, day); err != nil {
+		slog.Warn("ai classify: increment usage failed", "user_id", userID)
+	}
+	return true, nil
 }
 
 func (c *Classifier) now() time.Time {
