@@ -133,6 +133,7 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		SecureCookiesAuto:      network.CookieSecure == config.CookieSecureAuto,
 		TrustedProxies:         network.TrustedProxies,
 		Janitor:                true,
+		AutoSync:               true,
 		AICatalogURL:           aiCatalogURL,
 		OAuth2:                 mailoauth.LoadProvidersFromEnv(os.Getenv),
 	})
