@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
 import { useCompose } from '../hooks/useCompose'
 import { applyOrder, useSidebarOrder } from '../hooks/useSidebarOrder'
-import { FolderTabs } from './FolderTabs'
+import { FolderTabs, folderLabel } from './FolderTabs'
 import { MessageList } from './MessageList'
 import { AGGREGATE_VIEWS, AccountHeader, SMART_CATEGORIES, type MailSelection } from './Sidebar'
 import { SortableList } from './SortableList'
@@ -118,7 +118,7 @@ export function MobileMailNav({
     const inbox = folders.find((f) => f.role === 'inbox') ?? folders[0]
     if (!inbox) return
     const next: MailSelection = { accountId, folderRole: inbox.role, folderId: inbox.id }
-    setActiveSel(next); onSelect(next); setFolderTitle(inbox.display_name || inbox.remote_name)
+    setActiveSel(next); onSelect(next); setFolderTitle(folderLabel(inbox))
     window.history.replaceState({ m: 'folder', id: inbox.id, ...(threadId ? { t: threadId } : {}) }, '', buildMobileUrl('folder', inbox.id, threadId))
     lastSearchRef.current = window.location.search
   }, [step, accountId, activeSel.folderId, folders, onSelect, threadId])
@@ -176,7 +176,7 @@ export function MobileMailNav({
   })
 
   const matchedFolder = folders.find((f) => f.id === activeSel.folderId)
-  const resolvedFolderTitle = folderTitle || matchedFolder?.display_name || matchedFolder?.remote_name
+  const resolvedFolderTitle = (matchedFolder ? folderLabel(matchedFolder) : '') || folderTitle
     || (activeSel.category ? t(`mail.smart.${activeSel.category}`) : '')
     || t(AGGREGATE_VIEWS.find((v) => v.role === activeSel.folderRole)?.labelKey ?? 'nav.inbox')
   const slideClass = 'flex min-h-0 flex-1 flex-col bg-card animate-in slide-in-from-right-2 duration-150 ease-out motion-reduce:animate-none motion-reduce:transition-none'
@@ -190,7 +190,7 @@ export function MobileMailNav({
   function switchFolder(next: MailSelection) {
     const target = folders.find((f) => f.id === next.folderId)
     setActiveSel(next); onSelect(next); setThreadId(null)
-    if (target) setFolderTitle(target.display_name || target.remote_name)
+    if (target) setFolderTitle(folderLabel(target))
     const urlId = next.folderId || next.folderRole
     window.history.replaceState({ m: 'folder', id: urlId }, '', buildMobileUrl('folder', urlId))
     lastSearchRef.current = window.location.search
@@ -267,7 +267,7 @@ export function MobileMailNav({
                       onOpen={(a, inbox) => {
                         const fid = inbox?.id ?? ''
                         const role = inbox?.role ?? 'inbox'
-                        const title = inbox ? (inbox.display_name || inbox.remote_name) : t('nav.inbox')
+                        const title = inbox ? folderLabel(inbox) : t('nav.inbox')
                         selectAndOpenFolder({ accountId: a.id, folderRole: role, folderId: fid }, a.id, title, fid || 'inbox')
                       }}
                     />

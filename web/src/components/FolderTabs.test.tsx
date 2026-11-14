@@ -3,7 +3,7 @@ import type { Folder } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FolderTabs, folderDisplayNames, splitFolderTabs } from './FolderTabs'
+import { FolderTabs, folderDisplayNames, folderLabel, splitFolderTabs } from './FolderTabs'
 import type { MailSelection } from './Sidebar'
 
 function makeFolder(overrides: Partial<Folder> & { id: string; role: Folder['role']; remote_name: string }): Folder {
@@ -114,5 +114,11 @@ describe('FolderTabs', () => {
       </QueryClientProvider>,
     )
     expect(screen.getByRole('button', { name: '更多 · 病毒文件夹' })).toBeTruthy()
+  })
+
+  it('folderLabel translates known roles and falls back to display_name/remote_name for custom', () => {
+    expect(folderLabel(makeFolder({ id: 'f-1', role: 'inbox', remote_name: 'INBOX', display_name: '' }))).toBe('收件箱')
+    expect(folderLabel(makeFolder({ id: 'f-2', role: 'custom', remote_name: 'ArchiveOld', display_name: '旧归档' }))).toBe('旧归档')
+    expect(folderLabel(makeFolder({ id: 'f-3', role: 'custom', remote_name: 'ArchiveOld', display_name: '' }))).toBe('ArchiveOld')
   })
 })
