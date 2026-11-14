@@ -1,4 +1,4 @@
-import type { MessageSummary, UnifoldClient } from '@unifold/shared'
+import type { MessageSummary, RecategorizeTarget, UnifoldClient } from '@unifold/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -12,8 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-
-export type RecategorizeTarget = 'important' | 'promo' | 'billing' | 'otp' | 'other' | 'junk'
 
 export interface MessageContextMenuFeedback {
   kind: 'success' | 'error'
