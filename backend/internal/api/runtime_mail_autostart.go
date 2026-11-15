@@ -12,6 +12,13 @@ import (
 
 const autostartGap = 2 * time.Second
 
+// codeSnippetGap spaces the body fetches of one repairCodeSnippets pass;
+// codeSnippetLimit caps how many previews one pass rebuilds per account.
+const (
+	codeSnippetGap   = 200 * time.Millisecond
+	codeSnippetLimit = 500
+)
+
 // EnsureWatching starts background IDLE/polling for an enabled account, or
 // tears down any existing connection manager if the account is missing,
 // disabled or in auth-error state.
@@ -34,7 +41,10 @@ func (r *runtimeMailServices) EnsureWatching(ctx context.Context, userID, accoun
 		return
 	}
 	if created {
-		go r.syncInBackground(userID, accountID)
+		go func() {
+			r.syncInBackground(userID, accountID)
+			r.repairCodeSnippets(userID, accountID)
+		}()
 	}
 }
 
@@ -75,4 +85,52 @@ func (r *runtimeMailServices) startAllAccounts(ctx context.Context) {
 			r.EnsureWatching(ctx, userID, acc.ID)
 		}
 	}
+}
+
+// repairCodeSnippets rebuilds the list previews of one account that read as
+// CSS/HTML source, left by older snippet code. A message whose body was never
+// stored is fetched first through the on-demand reader (BODY.PEEK, so the
+// server's \Seen flag is untouched); RebuildSnippet then recomputes the
+// preview from the body, or clears it when there is still nothing readable.
+// Only counts are logged, never previews, subjects or bodies.
+func (r *runtimeMailServices) repairCodeSnippets(userID, accountID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	ids, err := r.repo.ListCodeSnippetMessages(ctx, userID, accountID, codeSnippetLimit)
+	if err != nil {
+		slog.Warn("code snippet repair: list failed", "account_id", accountID, "error", err)
+		return
+	}
+	if len(ids) == 0 {
+		return
+	}
+	var rebuilt, cleared, fetchErrors int
+	for i, id := range ids {
+		if ctx.Err() != nil {
+			break
+		}
+		if i > 0 {
+			time.Sleep(codeSnippetGap)
+		}
+		msg, err := r.repo.GetMessage(ctx, userID, id)
+		if err != nil {
+			continue
+		}
+		if !msg.BodyFetched {
+			if _, _, err := r.EnsureMessageBody(ctx, userID, id); err != nil {
+				fetchErrors++
+			}
+		}
+		s, err := r.repo.RebuildSnippet(ctx, userID, id)
+		if err != nil {
+			continue
+		}
+		if s == "" {
+			cleared++
+		} else {
+			rebuilt++
+		}
+	}
+	slog.Info("code snippets repaired", "account_id", accountID, "checked", len(ids),
+		"rebuilt", rebuilt, "cleared", cleared, "fetch_errors", fetchErrors)
 }

@@ -96,7 +96,7 @@ func (r *Repository) RepairEmptySnippets(ctx context.Context, userID string, lim
 		if err != nil {
 			return repaired, err
 		}
-		snippet := bodySnippet(plainOrDerived(plain, html))
+		snippet := snippetFromBody(plain, html)
 		if !found || snippet == "" || LooksLikeCode(snippet) {
 			continue
 		}
@@ -127,4 +127,76 @@ func (r *Repository) maintenanceDelete(ctx context.Context, userID, what, query 
 		return 0, fmt.Errorf("repository: %s: %w", what, err)
 	}
 	return n, nil
+}
+
+// defaultCodeSnippetLimit caps one ListCodeSnippetMessages call.
+const defaultCodeSnippetLimit = 500
+
+// ListCodeSnippetMessages returns the ids of one account's messages whose list
+// preview reads as CSS/HTML source (LooksLikeCode), newest first, at most
+// limit (500 when limit <= 0). SQL only pre-filters on characters every code
+// preview carries; LooksLikeCode decides.
+func (r *Repository) ListCodeSnippetMessages(ctx context.Context, userID, accountID string, limit int) ([]string, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
+		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
+	}
+	if limit <= 0 {
+		limit = defaultCodeSnippetLimit
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT id, snippet FROM messages
+		WHERE user_id = ? AND account_id = ? AND snippet <> ''
+		  AND (instr(snippet, '{') > 0 OR instr(snippet, ';') > 0
+		       OR snippet LIKE '<%' OR snippet LIKE '/*%' OR snippet LIKE '@%')
+		ORDER BY received_at DESC`, userID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("repository: list code snippets: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id, snippet string
+		if err := rows.Scan(&id, &snippet); err != nil {
+			return nil, fmt.Errorf("repository: scan code snippet: %w", err)
+		}
+		if LooksLikeCode(snippet) {
+			ids = append(ids, id)
+			if len(ids) == limit {
+				break
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("repository: list code snippets: %w", err)
+	}
+	return ids, nil
+}
+
+// RebuildSnippet recomputes one message's list preview. With a stored body it
+// writes snippetFromBody (empty when the body is code too); without one it
+// only clears a preview that LooksLikeCode. It returns the preview now stored.
+func (r *Repository) RebuildSnippet(ctx context.Context, userID, messageID string) (string, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(messageID) == "" {
+		return "", fmt.Errorf("%w: user id and message id are required", ErrInvalidArgument)
+	}
+	plain, html, found, err := r.GetMessageBody(ctx, userID, messageID)
+	if err != nil {
+		return "", err
+	}
+	snippet := ""
+	if found {
+		snippet = snippetFromBody(plain, html)
+	} else {
+		msg, err := r.GetMessage(ctx, userID, messageID)
+		if err != nil {
+			return "", err
+		}
+		if !LooksLikeCode(msg.Snippet) {
+			return msg.Snippet, nil
+		}
+	}
+	if _, err := r.db.ExecContext(ctx, `UPDATE messages SET snippet = ?
+		WHERE user_id = ? AND id = ?`, snippet, userID, messageID); err != nil {
+		return "", fmt.Errorf("repository: rebuild snippet: %w", err)
+	}
+	return snippet, nil
 }

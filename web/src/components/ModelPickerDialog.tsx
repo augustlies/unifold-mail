@@ -12,6 +12,7 @@ import {
   CommandItem,
   CommandList,
 } from './ui/command'
+import { containsFilter } from '../lib/commandFilter'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { Skeleton } from './ui/skeleton'
@@ -146,7 +147,7 @@ export function ModelPickerDialog({
           </Alert>
         ) : null}
 
-        <Command className="rounded-md border border-border">
+        <Command className="rounded-md border border-border" filter={containsFilter}>
           <CommandInput placeholder={t('ai.profiles.models.searchPlaceholder')} />
           <CommandList className="max-h-60">
             {loading ? (
