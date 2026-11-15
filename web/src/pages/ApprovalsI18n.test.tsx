@@ -253,11 +253,12 @@ describe('McpConfigSnippetModal 双语化', () => {
     render(<McpConfigSnippetModal created={makeCreated()} onClose={() => {}} />)
 
     expect(screen.getByRole('heading', { name: '接入 AI 助手' })).toBeTruthy()
-    expect(screen.getByText('关闭后无法再次查看，请立即复制保存')).toBeTruthy()
+    expect(screen.getByText('只显示一次：关闭后无法再次查看，请立即复制保存')).toBeTruthy()
     expect(screen.getByText(/令牌「Inbox assistant」的完整明文只显示这一次/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: '复制钥匙' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '复制 Claude Desktop 配置' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '复制令牌' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '复制说明' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '我已保存，关闭' })).toBeTruthy()
+    expect(screen.queryByRole('tablist')).toBeNull()
   })
 
   it('en-US 下弹窗显示英文且不再出现中文', () => {
@@ -265,12 +266,15 @@ describe('McpConfigSnippetModal 双语化', () => {
     const page = render(<McpConfigSnippetModal created={makeCreated()} onClose={() => {}} />)
 
     expect(screen.getByRole('heading', { name: 'Connect an AI assistant' })).toBeTruthy()
-    expect(screen.getByText('You cannot view this again after closing. Copy and save it now.')).toBeTruthy()
-    expect(screen.getByText(/The full key for “Inbox assistant” is shown only this once/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Copy key' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Copy Claude Desktop config' })).toBeTruthy()
+    expect(
+      screen.getByText('Shown only once: you cannot view this again after closing. Copy and save it now.'),
+    ).toBeTruthy()
+    expect(screen.getByText(/The full token for “Inbox assistant” is shown only this once/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy token' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy instructions' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'I saved it, close' })).toBeTruthy()
-    expect(screen.getByRole('tablist').getAttribute('aria-label')).toBe('Client configuration')
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.getByTestId('mcp-setup-instructions').textContent).toContain('${UNIFOLD_TOKEN}')
     expect(page.container.textContent).not.toMatch(CJK)
   })
 
@@ -281,10 +285,10 @@ describe('McpConfigSnippetModal 双语化', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(confirm).toHaveBeenCalledWith(
-      'After closing you cannot see this key again and would have to create a new token. Close anyway?',
+      'After closing you cannot see this token again and would have to create a new one. Close anyway?',
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Copy key' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Copy token' }))
     expect(await screen.findByText('Copy failed. Select the text and copy it manually.')).toBeTruthy()
   })
 })

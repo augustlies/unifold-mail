@@ -5,20 +5,12 @@ import { t } from '../appI18n'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 import { Button } from './ui/button'
 
-/** 三种 AI 客户端的配置外壳；每种一个 tab 与独立「复制」按钮。 */
-export type McpClientId = 'claude' | 'cursor' | 'hark'
-
-export const MCP_CLIENT_TABS: Array<[McpClientId, string]> = [
-  ['claude', 'Claude Desktop'],
-  ['cursor', 'Cursor'],
-  ['hark', 'Hark'],
-]
-
 /** 后端 mcpserver 的两个端点（backend/internal/mcpserver/server.go 的 PathStreamable / PathSSE）。 */
 export const MCP_STREAMABLE_PATH = '/mcp'
 export const MCP_SSE_PATH = '/mcp/sse'
 
 const SERVER_NAME = 'unifold'
+const TOKEN_PLACEHOLDER = '${UNIFOLD_TOKEN}'
 
 /** 站点根地址：去掉末尾斜杠，空串（同源部署）时用当前页面 origin。 */
 export function mcpBaseUrl(origin?: string): string {
@@ -26,54 +18,46 @@ export function mcpBaseUrl(origin?: string): string {
   return raw.replace(/\/+$/, '')
 }
 
-function authHeaders(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}` }
-}
-
 /**
- * 生成可直接粘贴的 mcpServers JSON：Claude Desktop 与 Cursor 用 mcpServers 外壳，
- * Hark 用远端 MCP 的 mcpServers 外壳（url + headers）。全部由对象序列化而来，
- * 因此一定是合法 JSON，不含注释。
+ * 生成通用 MCP 接入说明（纯函数，不接收 token 明文）。
+ * 令牌占位符统一使用字面量 `${UNIFOLD_TOKEN}`，由 Agent 通过安全输入方式向用户索取。
  */
-export function buildMcpConfig(client: McpClientId, token: string, origin?: string): string {
+export function buildMcpInstructions(origin?: string): string {
   const base = mcpBaseUrl(origin)
   const streamable = `${base}${MCP_STREAMABLE_PATH}`
   const sse = `${base}${MCP_SSE_PATH}`
-  const headers = authHeaders(token)
-  const config =
-    client === 'hark'
-      ? {
-          mcpServers: {
-            [SERVER_NAME]: {
-              type: 'remote',
-              transport: 'streamable-http',
-              url: streamable,
-              headers,
-              fallback: { transport: 'sse', url: sse, headers },
+  const example = JSON.stringify(
+    {
+      mcpServers: {
+        [SERVER_NAME]: {
+          type: 'streamable-http',
+          url: streamable,
+          headers: {
+            Authorization: `Bearer ${TOKEN_PLACEHOLDER}`,
+          },
+          fallback: {
+            type: 'sse',
+            url: sse,
+            headers: {
+              Authorization: `Bearer ${TOKEN_PLACEHOLDER}`,
             },
           },
-        }
-      : {
-          mcpServers: {
-            [SERVER_NAME]: {
-              type: client === 'cursor' ? 'streamable-http' : 'http',
-              url: streamable,
-              headers,
-              fallback: { type: 'sse', url: sse, headers },
-            },
-          },
-        }
-  return JSON.stringify(config, null, 2)
-}
+        },
+      },
+    },
+    null,
+    2,
+  )
 
-/** 生成结果自检：解析失败说明模板被改坏，宁可显示错误也不输出伪 JSON。 */
-export function isParsableJson(text: string): boolean {
-  try {
-    JSON.parse(text)
-    return true
-  } catch {
-    return false
-  }
+  return [
+    t('tokens.mcp.instructionsNote'),
+    '',
+    `Streamable HTTP: ${streamable}`,
+    `SSE (fallback): ${sse}`,
+    `Header: Authorization: Bearer ${TOKEN_PLACEHOLDER}`,
+    '',
+    example,
+  ].join('\n')
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -93,20 +77,18 @@ export interface McpConfigSnippetModalProps {
 }
 
 /**
- * 创建成功后的接入弹窗：一次性明文 gy_pat_ 钥匙 + 三种客户端的 mcpServers 片段。
+ * 创建成功后的接入弹窗：一次性明文 gy_pat_ 令牌 + 通用 MCP 接入说明。
  * 明文只在这里显示一次，关闭需二次确认（关闭后只能重新创建）。
  */
 export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModalProps) {
-  const [tab, setTab] = useState<McpClientId>('claude')
-  const [copied, setCopied] = useState<'token' | McpClientId | null>(null)
+  const [copied, setCopied] = useState<'token' | 'instructions' | null>(null)
   const [copyError, setCopyError] = useState(false)
 
   if (!created) return null
 
-  const snippet = buildMcpConfig(tab, created.token)
-  const snippetValid = isParsableJson(snippet)
+  const instructions = buildMcpInstructions()
 
-  async function copy(kind: 'token' | McpClientId, text: string) {
+  async function copy(kind: 'token' | 'instructions', text: string) {
     const ok = await copyText(text)
     setCopyError(!ok)
     setCopied(ok ? kind : null)
@@ -169,63 +151,29 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
             </AlertDescription>
           </Alert>
 
-          <section>
-            <div role="tablist" aria-label={t('tokens.mcp.tabsLabel')} className="flex flex-wrap gap-1 rounded-lg border border-border bg-muted p-1">
-              {MCP_CLIENT_TABS.map(([id, title]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === id}
-                  className={
-                    tab === id
-                      ? 'rounded-md bg-card px-3 py-1.5 text-sm font-medium text-foreground shadow-sm'
-                      : 'rounded-md px-3 py-1.5 text-sm text-muted-foreground transition hover:text-foreground'
-                  }
-                  onClick={() => {
-                    setTab(id)
-                    setCopied(null)
-                    setCopyError(false)
-                  }}
-                >
-                  {title}
-                </button>
-              ))}
-            </div>
-
-            <div role="tabpanel" aria-label={tab} className="mt-3">
-              <p className="text-xs text-muted-foreground">{t('tokens.mcp.endpointsHint')}</p>
-              {snippetValid ? (
-                <pre
-                  data-testid="mcp-config-snippet"
-                  className="mt-2 max-h-64 overflow-auto rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs leading-relaxed text-foreground"
-                >
-                  {snippet}
-                </pre>
-              ) : (
-                <Alert variant="destructive" role="alert" className="mt-2">
-                  <AlertDescription>{t('tokens.mcp.snippetFailed')}</AlertDescription>
-                </Alert>
-              )}
-              <div className="mt-2 flex items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!snippetValid}
-                  onClick={() => void copy(tab, snippet)}
-                >
-                  {copied === tab ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {t('tokens.mcp.copyConfig', {
-                    client: MCP_CLIENT_TABS.find(([id]) => id === tab)?.[1] ?? '',
-                  })}
-                </Button>
-                {copied === tab ? (
-                  <span role="status" className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    {t('tokens.mcp.copied')}
-                  </span>
-                ) : null}
-              </div>
+          <section className="space-y-2">
+            <h3 className="text-sm font-medium text-foreground">{t('tokens.mcp.instructionsLabel')}</h3>
+            <pre
+              data-testid="mcp-setup-instructions"
+              className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs leading-relaxed text-foreground"
+            >
+              {instructions}
+            </pre>
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void copy('instructions', instructions)}
+              >
+                {copied === 'instructions' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {t('tokens.mcp.copyInstructions')}
+              </Button>
+              {copied === 'instructions' ? (
+                <span role="status" className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  {t('tokens.mcp.copied')}
+                </span>
+              ) : null}
             </div>
           </section>
 
