@@ -25,6 +25,8 @@ type AccountHandler struct {
 	Probe     func(context.Context, imapengine.Config) *imapengine.Result
 	// OnAccountChanged drops cached IMAP connections after a credential/IMAP change or delete; nil = no-op.
 	OnAccountChanged func(accountID string)
+	// OnAccountReady is called after an account is created or updated to start/stop background sync; nil = no-op.
+	OnAccountReady func(userID, accountID string)
 }
 
 // NewAccountHandler wires the production defaults; tests may replace Probe.
