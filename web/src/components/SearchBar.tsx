@@ -56,12 +56,12 @@ export function SearchBar({
         onQueryChange(trimmed)
       }}>
       <div className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
+        <div className="v7-search-field relative min-w-0 flex-1 lg:flex lg:items-center">
           <Search aria-hidden="true" strokeWidth={1.75}
             className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" aria-label={t('mail.search.inputLabel')} placeholder={t('mail.search.placeholder')}
             value={draft} onChange={(event) => setDraft(event.target.value)}
-            className="h-8 border-transparent bg-background pl-8 pr-7 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:border-input" />
+            className="h-8 border-transparent bg-background pl-8 pr-7 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:border-input lg:h-full lg:border-0 lg:bg-transparent lg:focus-visible:ring-0" />
           {draft ? (
             <button type="button" aria-label={t('mail.search.clear')}
               onClick={() => { setDraft(''); onQueryChange('') }}
@@ -70,7 +70,7 @@ export function SearchBar({
             </button>
           ) : null}
         </div>
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="outline" size="sm" className="lg:h-[34px] lg:rounded-[10px] lg:px-3 lg:text-xs">
           {t('mail.search.submit')}
         </Button>
       </div>

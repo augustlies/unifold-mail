@@ -18,6 +18,10 @@ export interface ApprovalToastBannerProps {
   client: UnifoldClient
   /** 在审批页（view=approvals）时隐藏弹窗，只保留后台 SSE 刷新角标。 */
   hidden?: boolean
+  /** `toast` 为右下角浮层（移动端默认），`dock` 为桌面端工作区底部停靠条（不遮挡阅读正文与操作按钮）。 */
+  layout?: 'toast' | 'dock'
+  /** 挂载时立即拉取一次 pending 审批列表（AppShell 启用，避免仅依赖 SSE 握手才显示）。 */
+  preloadOnMount?: boolean
 }
 
 /** 横幅队列里的一条待批请求：取自 approval.pending 事件负载或 pending 列表。 */
@@ -72,7 +76,7 @@ function describeError(error: unknown): string {
  * 全局「AI 发信待确认」提醒横幅：自带 SSE 订阅（复用 client.subscribeEvents）与右上角定位，
  * 宿主页面一行挂载即可。每次（重）连上后补拉 pending 列表，补齐断线期间错过的请求。
  */
-export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBannerProps) {
+export function ApprovalToastBanner({ client, hidden = false, layout = 'toast', preloadOnMount = false }: ApprovalToastBannerProps) {
   const queryClient = useQueryClient()
   const [queue, setQueue] = useState<BannerItem[]>([])
   const [expanded, setExpanded] = useState(false)
@@ -118,6 +122,7 @@ export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBan
 
   useEffect(() => {
     alive.current = true
+    if (preloadOnMount) void loadPending()
     const subscription = client.subscribeEvents(
       (event) => {
         const type = event.data.type ?? event.type
@@ -138,7 +143,7 @@ export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBan
       if (noticeTimer.current !== undefined) clearTimeout(noticeTimer.current)
       if (leaveTimer.current !== undefined) clearTimeout(leaveTimer.current)
     }
-  }, [client, enqueue, loadPending, queryClient, remove])
+  }, [client, enqueue, loadPending, preloadOnMount, queryClient, remove])
 
   /** 短暂提示操作结果，定时消失（同时清掉残留的失败提示）。 */
   const flash = (message: string) => {
@@ -205,45 +210,48 @@ export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBan
     ? [...head.to, ...head.cc].join('、') || t('approvals.banner.noRecipients')
     : ''
 
+  const isDock = layout === 'dock'
+
   return (
-    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 space-y-2 sm:left-auto sm:w-[min(26rem,calc(100vw-2rem))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]">
+    <div className={isDock
+      ? 'v7-approval-dock shrink-0 space-y-2 border-t border-border bg-card px-5 py-2.5'
+      : 'fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 space-y-2 sm:left-auto sm:w-[min(26rem,calc(100vw-2rem))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]'}>
       {head ? (
         <Alert
           data-testid="approval-toast"
-          className={`border-warning/40 bg-card p-4 shadow-lg transition-opacity duration-200 motion-reduce:transition-none ${
+          className={`${isDock ? 'border-0 bg-transparent p-0 shadow-none' : 'border-warning/40 bg-card p-4 shadow-lg'} transition-opacity duration-200 motion-reduce:transition-none ${
             leaving ? 'opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="flex items-start justify-between gap-2">
-            <AlertTitle className="text-sm font-semibold text-foreground">{t('approvals.banner.title')}</AlertTitle>
-            {queue.length > 1 ? (
-              <Badge data-testid="approval-toast-count" variant="warning" className="shrink-0 tabular-nums">
-                {t('banner.queueCount', { count: queue.length })}
-              </Badge>
-            ) : null}
-          </div>
-          <AlertDescription>
-            <p className="mt-2 break-all text-sm text-foreground">
-              {t('approvals.banner.request', {
-                from: head.from || t('approvals.banner.unknownMailbox'),
-                recipients,
-                subject: head.subject || t('approvals.banner.noSubject'),
-              })}
-            </p>
-            <Button type="button" variant="link" size="sm" className="mt-1 h-auto px-0 text-xs text-accent" onClick={toggleExpand}>
-              {expanded ? t('approvals.banner.collapsePreview') : t('approvals.banner.preview')}
-            </Button>
-            {expanded ? (
-              <p data-testid="approval-toast-preview" className="mt-2 line-clamp-6 whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-                {head.preview === undefined
-                  ? t('approvals.banner.loadingBody')
-                  : head.preview || t('approvals.banner.noBody')}
-              </p>
-            ) : null}
-            <div className="mt-3 flex justify-end gap-3">
+          <div className={isDock ? 'flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-4' : ''}>
+            <div className={isDock ? 'min-w-0 flex-1' : ''}>
+              <div className="flex items-center justify-between gap-2 lg:justify-start">
+                <AlertTitle className="mb-0 text-sm font-semibold text-foreground">{t('approvals.banner.title')}</AlertTitle>
+                {queue.length > 1 ? (
+                  <Badge data-testid="approval-toast-count" variant="warning" className="shrink-0 tabular-nums">
+                    {t('banner.queueCount', { count: queue.length })}
+                  </Badge>
+                ) : null}
+              </div>
+              <AlertDescription className={isDock ? 'mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5' : ''}>
+                <p className={isDock ? 'min-w-0 text-xs leading-5 text-foreground' : 'mt-2 break-all text-sm text-foreground'}>
+                  {t('approvals.banner.request', {
+                    from: head.from || t('approvals.banner.unknownMailbox'),
+                    recipients,
+                    subject: head.subject || t('approvals.banner.noSubject'),
+                  })}
+                </p>
+                <Button type="button" variant="link" size="sm"
+                  className={isDock ? 'h-auto shrink-0 px-0 text-xs text-foreground underline underline-offset-2' : 'mt-1 h-auto px-0 text-xs text-accent'}
+                  onClick={toggleExpand}>
+                  {expanded ? t('approvals.banner.collapsePreview') : t('approvals.banner.preview')}
+                </Button>
+              </AlertDescription>
+            </div>
+            <div className={isDock ? 'flex shrink-0 items-center justify-end gap-2' : 'mt-3 flex justify-end gap-3'}>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button type="button" variant="outline" className="h-10" disabled={busy || leaving}>
+                  <Button type="button" variant="outline" size={isDock ? 'sm' : 'default'} className={isDock ? 'h-8' : 'h-10'} disabled={busy || leaving}>
                     {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
                     {busy ? t('approvals.banner.rejecting') : t('approvals.banner.reject')}
                   </Button>
@@ -267,7 +275,8 @@ export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBan
               {/* 横幅不提供批准：批准只能在审批页读完全文后进行。 */}
               <Button
                 type="button"
-                className="h-10"
+                size={isDock ? 'sm' : 'default'}
+                className={isDock ? 'h-8' : 'h-10'}
                 disabled={busy || leaving}
                 onClick={() => {
                   const id = head.id
@@ -278,16 +287,26 @@ export function ApprovalToastBanner({ client, hidden = false }: ApprovalToastBan
                 {t('approvals.banner.review')}
               </Button>
             </div>
-          </AlertDescription>
+          </div>
+          {expanded ? (
+            <p data-testid="approval-toast-preview"
+              className={isDock
+                ? 'mt-2 max-h-28 overflow-y-auto whitespace-pre-line rounded-md bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground'
+                : 'mt-2 line-clamp-6 whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'}>
+              {head.preview === undefined
+                ? t('approvals.banner.loadingBody')
+                : head.preview || t('approvals.banner.noBody')}
+            </p>
+          ) : null}
         </Alert>
       ) : null}
       {notice ? (
-        <Alert role="status" className="border-success/40 bg-success-soft text-success shadow-lg">
+        <Alert role="status" className={isDock ? 'border-success/40 bg-success-soft py-2 text-success' : 'border-success/40 bg-success-soft text-success shadow-lg'}>
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       ) : null}
       {error ? (
-        <Alert variant="destructive" data-testid="approval-toast-error" className="bg-card shadow-lg">
+        <Alert variant="destructive" data-testid="approval-toast-error" className={isDock ? 'bg-card py-2' : 'bg-card shadow-lg'}>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
