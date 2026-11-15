@@ -39,6 +39,8 @@ type OAuth2Handler struct {
 	Limiter    *middleware.Limiter
 	// OnAccountChanged drops cached IMAP connections after re-authorization; nil = no-op.
 	OnAccountChanged func(accountID string)
+	// OnAccountReady is called after an account is created or re-authorized to start background sync; nil = no-op.
+	OnAccountReady func(userID, accountID string)
 
 	mu     sync.Mutex
 	states map[string]oauth2State
@@ -178,6 +180,9 @@ func (h *OAuth2Handler) store(ctx context.Context, st oauth2State, tok *oauth2.T
 		if h.OnAccountChanged != nil {
 			h.OnAccountChanged(acc.ID)
 		}
+		if h.OnAccountReady != nil {
+			h.OnAccountReady(st.userID, acc.ID)
+		}
 		h.audit(ctx, st.userID, "account.oauth2_rebound", acc.ID, st.provider)
 		return acc.ID, nil
 	}
@@ -197,6 +202,9 @@ func (h *OAuth2Handler) store(ctx context.Context, st oauth2State, tok *oauth2.T
 	})
 	if err != nil {
 		return "", err
+	}
+	if h.OnAccountReady != nil {
+		h.OnAccountReady(st.userID, acc.ID)
 	}
 	h.audit(ctx, st.userID, "account.created", acc.ID, st.provider)
 	return acc.ID, nil

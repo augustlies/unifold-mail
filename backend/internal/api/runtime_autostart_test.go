@@ -139,3 +139,93 @@ func TestRuntimeAutoStartWatchesEnabledAndSkipsDisabled(t *testing.T) {
 		return enabledBox.Server.IMAPStats().Open == 0
 	})
 }
+
+func TestRuntimeAccountReadyOnCreateAndPatch(t *testing.T) {
+	base := newM2Env(t)
+	kek := bytes.Repeat([]byte{0x42}, crypto.KeySize)
+	signKey := bytes.Repeat([]byte{0x24}, 32)
+	handler, err := api.New(api.Options{
+		Repo:       base.repo,
+		KEK:        kek,
+		SigningKey: signKey,
+		Database:   autostartHealthDB{base.sqlDB},
+		AutoSync:   true,
+	})
+	if err != nil {
+		t.Fatalf("api.New(AutoSync:true): %v", err)
+	}
+	t.Cleanup(func() {
+		if closer, ok := handler.(io.Closer); ok {
+			_ = closer.Close()
+		}
+	})
+
+	env := &e2eEnv{t: t, handler: handler, repo: base.repo, cookies: map[string]string{}}
+	loginRec := env.call("POST", "/api/v1/auth/login", map[string]any{"username": "admin", "password": "correct-horse-battery-staple"}, nil)
+	if loginRec.Code != 200 {
+		t.Fatalf("login status = %d: %s", loginRec.Code, loginRec.Body.String())
+	}
+	env.cookies = map[string]string{}
+	for _, c := range loginRec.Result().Cookies() {
+		env.cookies[c.Name] = c.Value
+	}
+
+	box := m3StartMailbox(t, "ready@example.com", "custom", fakemail.Config{})
+	box.Server.AddMailbox("INBOX", nil, 1)
+	box.Server.AddMessage("INBOX", fakemail.Message{
+		Raw:     []byte("Message-ID: <ready-1@example.com>\r\nSubject: Ready\r\n\r\n"),
+		Subject: "Ready", From: "Bob <bob@example.com>", To: "ready@example.com",
+	})
+	imapHost, imapPort := splitAddr(t, box.Server.IMAPAddr())
+	smtpHost, smtpPort := splitAddr(t, box.Server.SMTPAddr())
+
+	// 1. POST /api/v1/accounts starts IDLE and syncs pre-existing mail without calling /sync.
+	created := env.data(env.call("POST", "/api/v1/accounts", map[string]any{
+		"email_address": "ready@example.com",
+		"provider_code": "custom",
+		"credential":    box.Password(),
+		"imap":          map[string]any{"host": imapHost, "port": imapPort, "security": "none", "username": "ready@example.com"},
+		"smtp":          map[string]any{"host": smtpHost, "port": smtpPort, "security": "none", "username": "ready@example.com"},
+	}, nil), 201)
+	accountID := created["account"].(map[string]any)["id"].(string)
+
+	if !box.Server.WaitIMAPIdle(1, 10*time.Second) {
+		t.Fatal("newly created account did not enter IDLE within 10s")
+	}
+	m3WaitFor(t, "newly created account synced", 10*time.Second, func() bool {
+		msgs, err := base.repo.ListMessages(context.Background(), base.userID, repository.MessageFilter{Limit: 10})
+		return err == nil && len(msgs.Messages) >= 1
+	})
+
+	// 2. PATCH display_name only does not open new IMAP connections.
+	beforeDisplayStats := box.Server.IMAPStats()
+	env.data(env.call("PATCH", "/api/v1/accounts/"+accountID, map[string]any{
+		"display_name": "Renamed",
+	}, nil), 200)
+	time.Sleep(150 * time.Millisecond)
+	afterDisplayStats := box.Server.IMAPStats()
+	if afterDisplayStats.Total != beforeDisplayStats.Total {
+		t.Fatalf("display_name PATCH changed total connections: before=%+v after=%+v", beforeDisplayStats, afterDisplayStats)
+	}
+
+	// 3. PATCH credential closes old connection and enters IDLE with new credential within 10s.
+	env.data(env.call("PATCH", "/api/v1/accounts/"+accountID, map[string]any{
+		"credential": box.Password(),
+	}, nil), 200)
+	if !box.Server.WaitIMAPIdle(2, 10*time.Second) {
+		t.Fatal("account did not re-enter IDLE after credential PATCH within 10s")
+	}
+
+	// 4. PATCH sync_enabled=false closes connections and does not reconnect.
+	env.data(env.call("PATCH", "/api/v1/accounts/"+accountID, map[string]any{
+		"sync_enabled": false,
+	}, nil), 200)
+	m3WaitFor(t, "connections closed after sync_enabled=false", 5*time.Second, func() bool {
+		return box.Server.IMAPStats().Open == 0
+	})
+	closedTotal := box.Server.IMAPStats().Total
+	time.Sleep(200 * time.Millisecond)
+	if box.Server.IMAPStats().Open != 0 || box.Server.IMAPStats().Total != closedTotal {
+		t.Fatalf("sync_enabled=false reconnected: %+v", box.Server.IMAPStats())
+	}
+}
