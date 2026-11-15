@@ -2,6 +2,7 @@ package imapengine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -100,10 +101,25 @@ func (w *SyncWorker) validate(userID, accountID string) error {
 	return nil
 }
 
+func listOptions(client *imapclient.Client) *imap.ListOptions {
+	caps := client.Caps()
+	if caps.Has(imap.CapListExtended) || caps.Has(imap.CapIMAP4rev2) {
+		return &imap.ListOptions{ReturnSpecialUse: true}
+	}
+	return nil
+}
+
 func (w *SyncWorker) discoverFolders(ctx context.Context, userID, accountID string) ([]repository.Folder, error) {
 	var list []imap.ListData
 	err := w.manager.WithWorker(ctx, func(client *imapclient.Client) error {
-		items, err := client.List("", "*", &imap.ListOptions{ReturnSpecialUse: true}).Collect()
+		opts := listOptions(client)
+		items, err := client.List("", "*", opts).Collect()
+		if err != nil && opts != nil {
+			var imapErr *imap.Error
+			if errors.As(err, &imapErr) {
+				items, err = client.List("", "*", nil).Collect()
+			}
+		}
 		if err != nil {
 			return err
 		}

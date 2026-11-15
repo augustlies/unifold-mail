@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"sync"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
@@ -161,10 +162,15 @@ func (r *runtimeMailServices) SyncAccount(ctx context.Context, userID, accountID
 	defer lk.Unlock()
 	mgr, acc, err := r.managerFor(ctx, userID, accountID)
 	if err != nil {
+		slog.Warn("mail sync failed", "account", accountID, "err", err)
 		return err
 	}
 	_, _ = imapengine.NewActionExecutor(r.repo, mgr, acc).RunPendingActions(ctx, userID, accountID)
-	return imapengine.NewSyncWorker(r.repo, mgr, acc).SyncAccount(ctx, userID, accountID)
+	if err := imapengine.NewSyncWorker(r.repo, mgr, acc).SyncAccount(ctx, userID, accountID); err != nil {
+		slog.Warn("mail sync failed", "account", accountID, "err", err)
+		return err
+	}
+	return nil
 }
 
 func (r *runtimeMailServices) wakeWorker(userID, accountID string) {
