@@ -52,7 +52,7 @@ export function PendingCountBadge({ count }: { count: number }) {
   return (
     <Badge
       aria-label={t('nav.pendingCount', { count })}
-      className="ml-auto h-5 min-w-5 justify-center border-transparent bg-accent px-1.5 py-0 text-[11px] font-semibold tabular-nums text-accent-foreground hover:bg-accent"
+      className="v7-approval-badge ml-auto h-5 min-w-5 justify-center border-transparent bg-accent px-1.5 py-0 text-[11px] font-semibold tabular-nums text-accent-foreground hover:bg-accent"
     >
       {label}
     </Badge>

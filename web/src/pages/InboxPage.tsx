@@ -50,9 +50,11 @@ function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: st
   if (threadId) return <ThreadReader client={client} threadId={threadId} />
   return (
     <aside aria-label={t('mail.reader.regionLabel')}
-      className="flex flex-col items-center justify-center gap-2 px-10 py-16 text-center">
-      <MailOpen aria-hidden="true" className="h-6 w-6 text-muted-foreground" strokeWidth={1.75} />
-      <p className="max-w-xs text-sm text-muted-foreground">{t('mail.inbox.selectPrompt')}</p>
+      className="flex min-h-full flex-col items-center justify-center gap-3 px-10 py-16 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
+        <MailOpen aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
+      </span>
+      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t('mail.inbox.selectPrompt')}</p>
     </aside>
   )
 }
@@ -171,6 +173,10 @@ export function InboxPage({ client }: InboxPageProps) {
     })
   }, [visibleMessages])
 
+  const handleToggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
+  }, [])
+
   const handleAction = useCallback(
     (action: BatchActionType, targetFolderId?: string, targetIds?: string[]) => {
       const ids =
@@ -224,8 +230,8 @@ export function InboxPage({ client }: InboxPageProps) {
   }
 
   const listControls = (
-    <>
-      <div className="shrink-0 px-4 pb-3">
+    <div className="v7-list-controls flex shrink-0 flex-col gap-2.5 lg:gap-2">
+      <div className="shrink-0 px-4 lg:px-0">
         <SearchBar query={searchQuery} unreadOnly={unreadOnly} remoteSearch={remoteSearch}
           onQueryChange={(next) => { setSearchQuery(next); setRemoteSearch(false) }}
           onUnreadOnlyChange={setUnreadOnly} onRemoteSearch={() => setRemoteSearch(true)} />
@@ -236,7 +242,7 @@ export function InboxPage({ client }: InboxPageProps) {
       {selection.accountId === 'all' && selection.folderRole === 'drafts' ? (
         <DraftsSection client={client} accounts={list} />
       ) : null}
-    </>
+    </div>
   )
 
   const compose = useCompose()
@@ -258,7 +264,7 @@ export function InboxPage({ client }: InboxPageProps) {
   return (
     <>
       {selection.folderRole === 'codes' ? (
-        <div className="flex min-h-0 flex-1 flex-col border-l border-border bg-card lg:h-full">
+        <div className="desktop-inbox-frame v7-inbox-frame flex min-h-0 flex-1 flex-col bg-card lg:h-full">
           <VerificationCodesView
             client={client}
             accounts={accounts.data?.accounts ?? []}
@@ -269,21 +275,21 @@ export function InboxPage({ client }: InboxPageProps) {
           />
         </div>
       ) : (
-        <div className="grid min-h-0 bg-background lg:h-full lg:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="desktop-inbox-frame v7-inbox-frame grid min-h-0 bg-background lg:h-full lg:grid-cols-[336px_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)] min-[1440px]:grid-cols-[396px_minmax(0,1fr)] 2xl:grid-cols-[424px_minmax(0,1fr)]">
 
-      <div className="flex min-h-0 min-w-0 flex-col border-l border-border bg-card">
-        <div className="flex h-[52px] shrink-0 items-baseline gap-2 px-4 pt-3">
+      <div className="desktop-list-surface v7-list-lane flex min-h-0 min-w-0 flex-col bg-card">
+        <div className="v7-list-topbar flex shrink-0 items-baseline justify-between gap-2 px-4 pb-2 pt-3.5 lg:items-center lg:pb-0 lg:pt-0">
           {selectedAccount ? (
             <>
-              <h1 className="truncate font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+              <h1 className="v7-list-title truncate font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
                 {activeFolderName}
               </h1>
-              <span className="truncate font-mono text-sm text-muted-foreground">
+              <span className="truncate font-mono text-xs text-muted-foreground">
                 {selectedAccount.email_address}
               </span>
             </>
           ) : (
-            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+            <h1 className="v7-list-title font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
               {selection.category ? t(`mail.smart.${selection.category}`) : t('nav.inbox')}
             </h1>
           )}
@@ -314,11 +320,13 @@ export function InboxPage({ client }: InboxPageProps) {
           remoteSearch={remoteSearch}
           unreadOnly={unreadOnly}
           activeThreadId={activeThreadId}
+          selectedIds={selectedIds}
           onSelectThread={setActiveThreadId}
+          onToggleSelect={handleToggleSelect}
         />
       </div>
 
-      <div className="relative z-[1] min-h-0 min-w-0 overflow-y-auto bg-card shadow-pane">
+      <div className="v7-reading-pane relative z-[1] flex min-h-0 min-w-0 flex-col overflow-y-auto bg-card shadow-pane lg:overflow-hidden">
         <ThreadPanel client={client} threadId={activeThreadId} />
       </div>
         </div>

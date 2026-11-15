@@ -52,6 +52,7 @@ function IconAction({ label, hint, icon: Icon, disabled, onClick }: {
     <Tooltip>
       <TooltipTrigger asChild>
         <Button type="button" variant="ghost" size="icon" aria-label={label} title={hint}
+          className="lg:h-7 lg:w-7 lg:rounded-[7px] lg:text-muted-foreground lg:hover:text-foreground"
           disabled={disabled} onClick={onClick}>
           <Icon aria-hidden="true" strokeWidth={1.75} />
         </Button>
@@ -167,9 +168,10 @@ export function ActionToolbar({
   return (
     <TooltipProvider delayDuration={300}>
       <div role="toolbar" aria-label={t('mail.toolbar.regionLabel')}
-        className="flex flex-col gap-2 border-b border-border bg-card px-4 py-2">
-        <div className="flex flex-wrap items-center gap-1">
+        className="v7-batch-bar flex flex-col gap-2 border-b border-border bg-card px-4 py-2">
+        <div className="flex flex-wrap items-center gap-1 lg:gap-0.5">
           <Button type="button" variant="ghost" size="sm" onClick={onToggleSelectAll}
+            className="lg:h-7 lg:rounded-[7px] lg:px-2 lg:text-xs"
             disabled={visibleIds.length === 0 || disabled} aria-pressed={allSelected}>
             {allSelected ? t('mail.toolbar.deselectAll') : t('mail.toolbar.selectAll')}
           </Button>
@@ -188,7 +190,8 @@ export function ActionToolbar({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="outline" size="sm" aria-label={t('mail.toolbar.moveToFolder')}
-                disabled={blocked || folders.length === 0} className="h-8 gap-1 px-2 text-xs font-normal">
+                disabled={blocked || folders.length === 0}
+                className="h-8 gap-1 px-2 text-xs font-normal lg:ml-auto lg:h-[26px] lg:rounded-[8px] lg:px-2.5">
                 <span>{t('mail.toolbar.moveToFolderPlaceholder')}</span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
               </Button>

@@ -89,7 +89,7 @@ function renderPlainTextWithLinks(text: string) {
       {text.split(HTTP_URL_RE).map((part, index) => (
         index % 2 === 1 && /^https?:\/\//i.test(part) ? (
           <a key={`${index}-${part}`} href={part} target="_blank" rel="noopener noreferrer nofollow"
-            className="text-primary underline underline-offset-2 hover:opacity-80">{part}</a>
+            className="text-accent underline underline-offset-2 hover:opacity-80">{part}</a>
         ) : <Fragment key={index}>{part}</Fragment>
       ))}
     </pre>
@@ -103,7 +103,7 @@ function AttachmentCards({ attachments, url }: { attachments: AttachmentMeta[]; 
       {attachments.map((attachment) => (
         <li key={attachment.id} className="min-w-0 max-w-xs">
           <Button asChild variant="outline"
-            className="h-auto w-full justify-start gap-2 bg-card px-3 py-2 text-left font-normal">
+            className="v7-att-chip h-auto w-full justify-start gap-2 border-border/80 bg-muted/40 px-3 py-2 text-left font-normal hover:bg-muted">
             <a href={url(attachment)} download={attachment.filename || undefined} data-testid="attachment-card">
               <Paperclip aria-hidden="true" strokeWidth={1.75} className="text-muted-foreground" />
               <span className="min-w-0">
@@ -144,18 +144,18 @@ function ThreadEntry({ client, detail, expanded, onToggle, translated }: EntryPr
   const showAddress = Boolean(message.from_name && message.from_address)
 
   return (
-    <li data-testid="thread-entry" className="border-b border-border py-3 last:border-b-0">
+    <li data-testid="thread-entry" className="border-b border-border/75 py-3.5 last:border-b-0 lg:py-4">
       <button type="button" onClick={onToggle} aria-expanded={expanded}
-        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Avatar aria-hidden="true" className="h-8 w-8">
-          <AvatarFallback className="bg-selected text-[13px] font-bold text-foreground">
+        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-md px-2 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Avatar aria-hidden="true" className="h-8 w-8 lg:h-[34px] lg:w-[34px]">
+          <AvatarFallback className="bg-muted text-[13px] font-semibold text-foreground/85 lg:border lg:border-input lg:bg-selected lg:text-[12.5px] lg:text-foreground">
             {senderInitial(message)}
           </AvatarFallback>
         </Avatar>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-bold leading-5 text-foreground">{senderLabel(message)}</span>
+          <span className="block truncate text-sm font-bold leading-5 text-foreground lg:text-[13.5px] lg:font-semibold">{senderLabel(message)}</span>
           {showAddress ? (
-            <span className="block truncate font-mono text-[13px] leading-5 text-muted-foreground">{message.from_address}</span>
+            <span className="block truncate font-mono text-[13px] leading-5 text-muted-foreground lg:text-xs">{message.from_address}</span>
           ) : null}
         </span>
         <span className="shrink-0 text-xs leading-5 tabular-nums text-muted-foreground">
@@ -165,7 +165,7 @@ function ThreadEntry({ client, detail, expanded, onToggle, translated }: EntryPr
 
       {expanded ? (
         <div className="pt-3">
-          <p className="text-xs leading-4 text-muted-foreground">
+          <p className="rounded-md bg-muted/45 px-3 py-1.5 text-xs leading-4 text-muted-foreground lg:rounded-none lg:bg-transparent lg:px-0 lg:py-0">
             {t('mail.reader.to', { recipients: formatRecipients(message.to_json) })}
             {message.cc_json && message.cc_json !== '[]'
               ? ` · ${t('mail.reader.cc', { recipients: formatRecipients(message.cc_json) })}`
@@ -186,10 +186,10 @@ function ThreadEntry({ client, detail, expanded, onToggle, translated }: EntryPr
             ) : renderPlainTextWithLinks(detail.body_plain)}
           </div>
           <AttachmentCards attachments={detail.attachments} url={attachmentUrl} />
-          <ReplyActions detail={detail} className="mt-4" />
+          <ReplyActions detail={detail} className="mt-5" />
         </div>
       ) : (
-        <p className="truncate pb-1 pl-11 text-[13px] text-muted-foreground">{message.snippet || t('mail.reader.noSnippet')}</p>
+        <p className="truncate pb-1 pl-11 text-[13px] text-muted-foreground/90">{message.snippet || t('mail.reader.noSnippet')}</p>
       )}
     </li>
   )
@@ -245,70 +245,80 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const showTranslated = Boolean(latestId && translation.open && translation.data)
 
   return (
-    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-col px-4 pb-6 pt-4 lg:px-10 lg:pb-10 lg:pt-7">
-      <div className={cn('flex w-full max-w-[640px] min-h-0 flex-1 flex-col', showTranslated && 'xl:max-w-[1320px]')}>
-        <header className="mb-4 flex flex-col gap-2">
-          <h2 className="w-full break-words [overflow-wrap:anywhere] font-serif text-lg font-bold leading-7 tracking-[.01em] text-foreground lg:text-[22px] lg:leading-8">
+    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-1 flex-col px-4 pb-6 pt-4 lg:h-full lg:px-0 lg:pb-0 lg:pt-0">
+      <header className={cn('v7-reading-topbar mb-3 flex flex-wrap items-center justify-between gap-2 pb-3 lg:mb-0 lg:h-[54px] lg:shrink-0 lg:flex-nowrap lg:border-b lg:border-border lg:px-7 lg:pb-0', messages.length > 0 && 'border-b border-border/75')}>
+        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground lg:text-[12.5px]">
+          <span className="shrink-0 tabular-nums">{t('mail.reader.messageCount', { count: messages.length })}</span>
+          {latestDetail && (latestDetail.message.from_name || latestDetail.message.from_address) ? (
+            <>
+              <span aria-hidden="true" className="hidden lg:inline">·</span>
+              <span className="hidden truncate font-semibold text-foreground lg:inline">
+                {latestDetail.message.from_name || latestDetail.message.from_address}
+              </span>
+            </>
+          ) : null}
+        </div>
+        <div data-testid="reader-actions" className="v7-shared-controls flex flex-nowrap items-center gap-1.5">
+          {latestDetail ? <ReplyActions detail={latestDetail} /> : null}
+          {latestId ? (
+            <TranslateButton
+              isPending={translation.isPending}
+              hasData={Boolean(translation.data)}
+              open={translation.open}
+              onClick={() => {
+                if (translation.data && translation.open) {
+                  translation.setOpen(false)
+                } else {
+                  translation.start()
+                }
+              }}
+            />
+          ) : null}
+        </div>
+      </header>
+
+      <div className="v7-reading-scroll flex min-h-0 flex-1 flex-col pb-10 lg:overflow-y-auto lg:pb-12">
+        <div className={cn('flex w-full max-w-[680px] min-h-0 flex-1 flex-col min-[1440px]:mx-auto min-[1440px]:max-w-[760px] 2xl:max-w-[820px]', showTranslated && 'xl:max-w-[1320px]')}>
+          <h2 className="v7-mail-subject mb-3 w-full break-words [overflow-wrap:anywhere] text-lg font-semibold leading-7 text-foreground lg:mb-4 lg:text-[20px] lg:leading-[1.38] lg:tracking-[-0.015em]">
             {messages[0]?.message.subject || t('mail.thread.noSubject')}
           </h2>
-          <div data-testid="reader-actions" className="flex flex-nowrap items-center gap-1">
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {t('mail.reader.messageCount', { count: messages.length })}
-            </span>
-            <span className="flex-1" />
-            {latestDetail ? <ReplyActions detail={latestDetail} /> : null}
-            {latestId ? (
-              <TranslateButton
-                isPending={translation.isPending}
-                hasData={Boolean(translation.data)}
-                open={translation.open}
-                onClick={() => {
-                  if (translation.data && translation.open) {
-                    translation.setOpen(false)
-                  } else {
-                    translation.start()
-                  }
-                }}
-              />
-            ) : null}
-          </div>
-        </header>
 
-        {translation.error && !translation.open ? (
-          <div className="mb-4">
-            <TranslateErrorAlert error={translation.error} onRetry={translation.start} />
-          </div>
-        ) : null}
+          {translation.error && !translation.open ? (
+            <div className="mb-4">
+              <TranslateErrorAlert error={translation.error} onRetry={translation.start} />
+            </div>
+          ) : null}
 
-        {query.isLoading ? (
-          <>
-            <ThreadSkeleton />
-            {slowLoading ? (
-              <Alert className="mb-4 flex items-center justify-between gap-3">
-                <AlertDescription>{t('mail.thread.slow')}</AlertDescription>
-                <Button type="button" variant="outline" size="sm" onClick={() => setRetryTick((n) => n + 1)}>{t('mail.thread.retry')}</Button>
-              </Alert>
-            ) : null}
-          </>
-        ) : null}
-        {query.isError ? (
-          <Alert variant="destructive" className="mb-4 flex items-center justify-between gap-3">
-            <AlertDescription>{t('mail.thread.loadFailed')}</AlertDescription>
-            <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>{t('mail.thread.retry')}</Button>
-          </Alert>
-        ) : null}
+          {query.isLoading ? (
+            <>
+              <ThreadSkeleton />
+              {slowLoading ? (
+                <Alert className="mb-4 flex items-center justify-between gap-3">
+                  <AlertDescription>{t('mail.thread.slow')}</AlertDescription>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setRetryTick((n) => n + 1)}>{t('mail.thread.retry')}</Button>
+                </Alert>
+              ) : null}
+            </>
+          ) : null}
+          {query.isError ? (
+            <Alert variant="destructive" className="mb-4 flex items-center justify-between gap-3">
+              <AlertDescription>{t('mail.thread.loadFailed')}</AlertDescription>
+              <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>{t('mail.thread.retry')}</Button>
+            </Alert>
+          ) : null}
 
-        <ol className={cn('flex min-h-0 flex-1 flex-col', messages.length > 0 && 'border-t border-border')}>
-          {messages.map((detail) => {
-            const id = detail.message.id
-            const expanded = collapsed[id] ?? id === latestId
-            return (
-              <ThreadEntry key={id} client={client} detail={detail} expanded={expanded}
-                translated={id === latestId && showTranslated ? translation.data : undefined}
-                onToggle={() => setCollapsed((current) => ({ ...current, [id]: !expanded }))} />
-            )
-          })}
-        </ol>
+          <ol className="flex min-h-0 flex-1 flex-col">
+            {messages.map((detail) => {
+              const id = detail.message.id
+              const expanded = collapsed[id] ?? id === latestId
+              return (
+                <ThreadEntry key={id} client={client} detail={detail} expanded={expanded}
+                  translated={id === latestId && showTranslated ? translation.data : undefined}
+                  onToggle={() => setCollapsed((current) => ({ ...current, [id]: !expanded }))} />
+              )
+            })}
+          </ol>
+        </div>
       </div>
     </aside>
   )

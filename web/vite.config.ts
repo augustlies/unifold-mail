@@ -3,13 +3,8 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from 'tailwindcss'
 import { defineConfig, type Plugin } from 'vite'
 
-// 前端只有一个入口 App.tsx：HTML 外壳与 Tailwind 入口样式都由本插件在内存中提供，
-// 因此 web/ 下不再需要 index.html / index.css / tsconfig.json 等额外文件
-// （M1.md 要求单个小任务改动文件数 ≤ 5，详见本次提交说明）。
 const CSS_ID = 'virtual:unifold.css'
 
-// 设计令牌（仓库根 DESIGN.md，来源 docs/design/web/TOKENS.md）：浅色 :root、深色 .dark；
-// 未手动加 .dark 时由 prefers-color-scheme 跟随系统（.light 可强制浅色）。
 const LIGHT_VARS = `
     --background: 0 0% 100%;
     --foreground: 0 0% 9%;
@@ -27,12 +22,14 @@ const LIGHT_VARS = `
     --selected: 0 0% 92.2%;
     --primary: 0 0% 9%;
     --primary-foreground: 0 0% 100%;
-    --accent: 245.2 41.4% 27.5%;
+    --accent: 217.2 75.2% 41.2%;
     --accent-foreground: 0 0% 100%;
-    --accent-soft: 253.3 27.3% 93.5%;
+    --accent-soft: 215.3 74% 95.5%;
+    --compose: hsl(217.2 75.2% 41.2%);
+    --compose-foreground: hsl(0 0% 100%);
     --border: 0 0% 89.8%;
     --input: 0 0% 83.1%;
-    --ring: 245.2 41.4% 27.5%;
+    --ring: 217.2 75.2% 41.2%;
     --destructive: 11.9 60% 41.2%;
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 17.1 53.8% 92.4%;
@@ -46,6 +43,33 @@ const LIGHT_VARS = `
     --logo-tile: 0 0% 100%;
     --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(26, 24, 22, 0.08);
     color-scheme: light;`
+
+const DESKTOP_LIGHT_VARS = `
+    --background: 0 0% 100%;
+    --foreground: 0 0% 12.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 12.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 12.2%;
+    --sidebar: 0 0% 100%;
+    --sidebar-foreground: 0 0% 12.2%;
+    --muted: 0 0% 95.7%;
+    --muted-foreground: 0 0% 34.9%;
+    --secondary: 0 0% 95.7%;
+    --secondary-foreground: 0 0% 12.2%;
+    --faint: 0 0% 42%;
+    --selected: 0 0% 93.7%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 100%;
+    --accent: 0 0% 9%;
+    --accent-foreground: 0 0% 100%;
+    --accent-soft: 0 0% 93.7%;
+    --compose: hsl(0 0% 9%);
+    --compose-foreground: hsl(0 0% 100%);
+    --border: 0 0% 91.8%;
+    --input: 0 0% 86.3%;
+    --ring: 0 0% 13.3%;
+    --pane-shadow: none;`
 
 const CREAM_VARS = `
     --background: 40 25% 95.3%;
@@ -87,6 +111,8 @@ const DARK_VARS = `
     --selected: 30 4.8% 16.5%;
     --primary: 0 0% 92.9%;
     --primary-foreground: 30 5.9% 6.7%;
+    --compose: hsl(0 0% 92.9%);
+    --compose-foreground: hsl(30 5.9% 6.7%);
     --accent: 245.9 49.6% 75.9%;
     --accent-foreground: 30 5.9% 6.7%;
     --accent-soft: 247.2 27.5% 17.8%;
@@ -115,35 +141,32 @@ const CSS_CODE = `@tailwind base;
   :root {${LIGHT_VARS}
     --radius: 0.375rem;
   }
-
+  @media (min-width: 1024px) {
+    :root.light:not(.theme-cream) {${DESKTOP_LIGHT_VARS}
+    }
+    @media (prefers-color-scheme: light) {
+      :root:not(.dark):not(.theme-cream) {${DESKTOP_LIGHT_VARS}
+      }
+    }
+  }
   .dark {${DARK_VARS}
   }
-
   @media (prefers-color-scheme: dark) {
     :root:not(.light) {${DARK_VARS}
     }
   }
-
   @media (prefers-color-scheme: light) {
     :root.theme-cream:not(.dark) {${CREAM_VARS}
     }
   }
-
   :root.light.theme-cream {${CREAM_VARS}
   }
-
   * {
     @apply border-border;
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--input)) transparent;
   }
-
-  html,
-  body,
-  #root {
-    min-height: 100%;
-  }
-
+  html, body, #root { min-height: 100%; }
   body {
     @apply m-0 bg-background text-foreground font-sans;
     font-size: 14px;
@@ -152,41 +175,19 @@ const CSS_CODE = `@tailwind base;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-
-  ::selection {
-    background-color: hsl(var(--accent-soft));
-    color: hsl(var(--foreground));
-  }
-
-  :focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
+  ::selection { background-color: hsl(var(--accent-soft)); color: hsl(var(--foreground)); }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb {
     background-color: hsl(var(--input));
     border: 2px solid transparent;
     border-radius: 9999px;
     background-clip: content-box;
   }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--faint));
-  }
-
+  ::-webkit-scrollbar-thumb:hover { background-color: hsl(var(--faint)); }
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    *, *::before, *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -197,8 +198,36 @@ const CSS_CODE = `@tailwind base;
 
 @layer utilities {
   @media (max-width: 1023.98px) {
-    .font-serif {
-      font-family: theme('fontFamily.sans');
+    .font-serif { font-family: theme('fontFamily.sans'); }
+  }
+  @media (min-width: 1024px) {
+    :root:not(.dark):not(.theme-cream) .font-serif { font-family: theme('fontFamily.sans'); }
+    .desktop-inbox-frame {
+      border: 1px solid hsl(var(--border));
+      border-radius: 0.625rem;
+      overflow: hidden;
+    }
+    .desktop-list-surface { background-color: hsl(var(--card)); }
+    .desktop-list-surface [role="toolbar"] {
+      background-color: transparent;
+      border-bottom-color: hsl(var(--border) / 0.75);
+    }
+    .dark .desktop-list-surface,
+    .theme-cream .desktop-list-surface { background-color: hsl(var(--card)); }
+    .desktop-compose-btn {
+      background: #171717;
+      color: #FFFFFF;
+      border: 1px solid #171717;
+      box-shadow: none;
+    }
+    .desktop-compose-btn:hover { background: #2B2B2B; border-color: #2B2B2B; }
+    .desktop-compose-btn:active { background: #0F0F0F; box-shadow: none; }
+    .dark .desktop-compose-btn,
+    .theme-cream .desktop-compose-btn {
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      border-color: transparent;
+      box-shadow: none;
     }
   }
 }`
@@ -209,7 +238,7 @@ function shell(body: string): string {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F6F4F0" />
+    <meta name="theme-color" content="#F4F5F7" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
@@ -218,10 +247,7 @@ function shell(body: string): string {
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="归一" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta
-      name="description"
-      content="归一 Unifold —— 自托管多邮箱聚合与 AI Agent 安全网关"
-    />
+    <meta name="description" content="归一 Unifold —— 自托管多邮箱聚合与 AI Agent 安全网关" />
     <title>归一 Unifold</title>
     <script>try { if (localStorage.getItem('unifold.web.theme') === 'cream') document.documentElement.classList.add('theme-cream') } catch (e) {}</script>
   </head>
@@ -244,8 +270,6 @@ function appShell(): Plugin {
       return id === `\0${CSS_ID}` ? CSS_CODE : null
     },
     configureServer(server) {
-      // 交给 transformIndexHtml 走一遍插件管线，React Refresh 的 preamble 与
-      // /@vite/client 才会被注入（否则开发模式下 App.tsx 不会挂载）。
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? '/'
         const wantsHtml = (req.headers.accept ?? '').includes('text/html')
@@ -280,9 +304,6 @@ function appShell(): Plugin {
   }
 }
 
-// 生产环境由 Go 二进制托管静态资源；开发时把 /api 代理到本地后端，Cookie 保持同源。
-// Tailwind 3 通过 Vite 内联 PostCSS 配置接入，构建链只有 MIT 依赖
-// （Tailwind 4 会引入白名单外的 MPL-2.0 lightningcss）。
 export default defineConfig({
   plugins: [react(), appShell()],
   css: {
@@ -290,7 +311,6 @@ export default defineConfig({
       plugins: [tailwindcss({ config: fileURLToPath(new URL('./tailwind.config.ts', import.meta.url)) })],
     },
   },
-  // shadcn/ui 的 @/ 别名（vitest 共用本配置）；与 tsconfig.json 的 paths 保持一致。
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
@@ -300,6 +320,14 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:8080',
         changeOrigin: false,
+        configure: (proxy) => {
+          proxy.on('proxyRes', (proxyRes, _req, res) => {
+            if (String(proxyRes.headers['content-type'] ?? '').includes('text/event-stream') && !res.headersSent) {
+              res.writeHead(proxyRes.statusCode ?? 200, proxyRes.headers)
+              res.flushHeaders()
+            }
+          })
+        },
       },
     },
   },
