@@ -48,6 +48,12 @@ type Config struct {
 	DropOnIdle int
 	// SilentGreeting accepts TCP connections without sending a greeting.
 	SilentGreeting bool
+	// NoListExtended omits LIST-EXTENDED and SPECIAL-USE from CAPABILITY and
+	// rejects LIST ... RETURN (...) with BAD (simulating QQ / Exmail).
+	NoListExtended bool
+	// RejectListReturn keeps LIST-EXTENDED in CAPABILITY but rejects
+	// LIST ... RETURN (...) with BAD to test the plain-LIST retry.
+	RejectListReturn bool
 }
 
 // IMAPStats is a snapshot of the IMAP connection accounting.

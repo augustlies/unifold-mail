@@ -14,12 +14,17 @@ import (
 // handleList answers LIST "" "*" with the registered mailboxes and their
 // SPECIAL-USE attributes.
 func (c *imapConn) handleList(tag, rest string) {
-	if strings.Contains(strings.ToUpper(rest), "SPECIAL-USE") {
+	upper := strings.ToUpper(rest)
+	if strings.Contains(upper, "RETURN") && (c.srv.cfg.NoListExtended || c.srv.cfg.RejectListReturn) {
+		c.reply(tag + " BAD LIST RETURN not supported")
+		return
+	}
+	if strings.Contains(upper, "SPECIAL-USE") {
 		c.reply(`* LIST (\Subscribed) "/" "INBOX"`)
 	}
 	for _, box := range c.srv.boxes.list() {
 		attrs := box.Attrs
-		if len(attrs) == 0 {
+		if c.srv.cfg.NoListExtended || len(attrs) == 0 {
 			attrs = []string{`\HasNoChildren`}
 		}
 		c.reply(fmt.Sprintf(`* LIST (%s) "/" %s`, strings.Join(attrs, " "), quoteMailbox(box.Name)))

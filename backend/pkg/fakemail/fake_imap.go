@@ -26,6 +26,9 @@ type imapConn struct {
 // capabilities is the CAPABILITY list this server advertises.
 func (s *Server) capabilities() string {
 	caps := []string{"IMAP4rev1", "ID"}
+	if !s.cfg.NoListExtended {
+		caps = append(caps, "LIST-EXTENDED", "SPECIAL-USE")
+	}
 	if !s.cfg.NoIDLE {
 		caps = append(caps, "IDLE")
 	}
