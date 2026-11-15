@@ -81,20 +81,20 @@ describe('AgentTokensPage 创建后接入流程', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('接入 AI 助手')).toBeTruthy()
     expect(within(dialog).getByTestId('mcp-token-plaintext').textContent).toBe(PLAINTEXT)
-    expect(within(dialog).getByText('关闭后无法再次查看，请立即复制保存')).toBeTruthy()
+    expect(within(dialog).getByText('只显示一次：关闭后无法再次查看，请立即复制保存')).toBeTruthy()
 
-    const snippet = within(dialog).getByTestId('mcp-config-snippet').textContent ?? ''
-    expect(() => JSON.parse(snippet)).not.toThrow()
-    expect(snippet).toContain('/mcp')
-    expect(snippet).toContain('/mcp/sse')
-    expect(snippet).toContain(`Bearer ${PLAINTEXT}`)
+    const instructions = within(dialog).getByTestId('mcp-setup-instructions').textContent ?? ''
+    expect(instructions).toContain('/mcp')
+    expect(instructions).toContain('/mcp/sse')
+    expect(instructions).toContain('Authorization: Bearer ${UNIFOLD_TOKEN}')
+    expect(instructions).not.toContain(PLAINTEXT)
 
     // 创建表单已关闭，列表已刷新。
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     await waitFor(() => expect(client.listAgentTokens).toHaveBeenCalledTimes(2))
   })
 
-  it('弹窗内可复制钥匙，关闭二次确认后弹窗消失且明文不再出现', async () => {
+  it('弹窗内可复制令牌，关闭二次确认后弹窗消失且明文不再出现', async () => {
     const writeText = stubClipboard()
     const client = fakeClient()
     client.createAgentToken.mockResolvedValue({ ...makeToken({ id: 'tok-new' }), token: PLAINTEXT })
@@ -106,7 +106,7 @@ describe('AgentTokensPage 创建后接入流程', () => {
     // 创建表单先关闭，接入弹窗随后挂载，故等明文出现后再取弹窗。
     await screen.findByTestId('mcp-token-plaintext')
     const dialog = screen.getByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: '复制钥匙' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '复制令牌' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(PLAINTEXT))
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)

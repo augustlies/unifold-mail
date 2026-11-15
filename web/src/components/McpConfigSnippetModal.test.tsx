@@ -3,7 +3,10 @@ import type { CreateAgentTokenResult } from '@unifold/shared'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  MCP_CLIENT_TABS, MCP_SSE_PATH, MCP_STREAMABLE_PATH, McpConfigSnippetModal, buildMcpConfig,
+  MCP_SSE_PATH,
+  MCP_STREAMABLE_PATH,
+  McpConfigSnippetModal,
+  buildMcpInstructions,
 } from './McpConfigSnippetModal'
 
 const PLAINTEXT = 'gy_pat_ab12cdefghijklmnopqrstuvwxyz012345'
@@ -52,18 +55,18 @@ describe('McpConfigSnippetModal 一次性明文', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('展示一次性明文与醒目警示文案', () => {
+  it('展示一次性明文与醒目「只显示一次」警示文案', () => {
     renderModal()
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('关闭后无法再次查看，请立即复制保存')).toBeTruthy()
+    expect(within(dialog).getByText('只显示一次：关闭后无法再次查看，请立即复制保存')).toBeTruthy()
     expect(within(dialog).getByTestId('mcp-token-plaintext').textContent).toBe(PLAINTEXT)
     expect(within(dialog).getByText(/令牌「收件箱助手」的完整明文只显示这一次/)).toBeTruthy()
   })
 
-  it('点击复制钥匙写入剪贴板并给出成功反馈', async () => {
+  it('点击复制令牌写入剪贴板并给出成功反馈', async () => {
     const writeText = stubClipboard()
     renderModal()
-    fireEvent.click(screen.getByRole('button', { name: '复制钥匙' }))
+    fireEvent.click(screen.getByRole('button', { name: '复制令牌' }))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(PLAINTEXT))
     expect(await screen.findByText('已复制到剪贴板')).toBeTruthy()
@@ -71,7 +74,7 @@ describe('McpConfigSnippetModal 一次性明文', () => {
 
   it('剪贴板不可用时提示手动复制', async () => {
     renderModal()
-    fireEvent.click(screen.getByRole('button', { name: '复制钥匙' }))
+    fireEvent.click(screen.getByRole('button', { name: '复制令牌' }))
     expect(await screen.findByText('复制失败，请手动选中文本复制。')).toBeTruthy()
   })
 
@@ -90,56 +93,38 @@ describe('McpConfigSnippetModal 一次性明文', () => {
   })
 })
 
-describe('McpConfigSnippetModal 三种客户端片段', () => {
-  it('每个 tab 的片段都是合法 JSON，含两种端点与 Bearer 头', () => {
-    for (const [id] of MCP_CLIENT_TABS) {
-      const text = buildMcpConfig(id, PLAINTEXT, ORIGIN)
-      const parsed = JSON.parse(text) as { mcpServers: Record<string, unknown> }
-      expect(Object.keys(parsed.mcpServers)).toEqual(['unifold'])
-      expect(text).toContain(`${ORIGIN}${MCP_STREAMABLE_PATH}`)
-      expect(text).toContain(`${ORIGIN}${MCP_SSE_PATH}`)
-      expect(text).toContain(`Bearer ${PLAINTEXT}`)
-      // 合法 JSON 不含注释：去掉 URL 里的协议双斜杠后不应再出现 //。
-      expect(text.replace(/https?:\/\//g, '')).not.toContain('//')
-    }
+describe('McpConfigSnippetModal 通用接入说明', () => {
+  it('无标签页，仅展示通用接入说明块与复制说明按钮', () => {
+    renderModal()
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+
+    const instructions = screen.getByTestId('mcp-setup-instructions').textContent ?? ''
+    expect(instructions).toContain(MCP_STREAMABLE_PATH)
+    expect(instructions).toContain(MCP_SSE_PATH)
+    expect(instructions).toContain('Authorization: Bearer ${UNIFOLD_TOKEN}')
+    expect(instructions).not.toContain(PLAINTEXT)
+    expect(screen.getByRole('button', { name: '复制说明' })).toBeTruthy()
   })
 
-  it('Claude Desktop 与 Cursor 用 mcpServers 外壳，Hark 用远端 MCP 结构', () => {
-    const claude = JSON.parse(buildMcpConfig('claude', PLAINTEXT, ORIGIN)) as {
-      mcpServers: { unifold: { url: string; headers: Record<string, string> } }
-    }
-    expect(claude.mcpServers.unifold.url).toBe(`${ORIGIN}/mcp`)
-    expect(claude.mcpServers.unifold.headers.Authorization).toBe(`Bearer ${PLAINTEXT}`)
-
-    const cursor = JSON.parse(buildMcpConfig('cursor', PLAINTEXT, ORIGIN)) as {
-      mcpServers: { unifold: { type: string } }
-    }
-    expect(cursor.mcpServers.unifold.type).toBe('streamable-http')
-
-    const hark = JSON.parse(buildMcpConfig('hark', PLAINTEXT, ORIGIN)) as {
-      mcpServers: { unifold: { type: string; url: string; fallback: { url: string } } }
-    }
-    expect(hark.mcpServers.unifold.type).toBe('remote')
-    expect(hark.mcpServers.unifold.url).toBe(`${ORIGIN}/mcp`)
-    expect(hark.mcpServers.unifold.fallback.url).toBe(`${ORIGIN}/mcp/sse`)
+  it('buildMcpInstructions 纯函数含端点、占位符、示例配置与安全提示，且不含令牌明文', () => {
+    const text = buildMcpInstructions(ORIGIN)
+    expect(text).toContain(`${ORIGIN}${MCP_STREAMABLE_PATH}`)
+    expect(text).toContain(`${ORIGIN}${MCP_SSE_PATH}`)
+    expect(text).toContain('Authorization: Bearer ${UNIFOLD_TOKEN}')
+    expect(text).toContain('"mcpServers"')
+    expect(text).toContain('不要把令牌贴进聊天或配置文件')
+    expect(text).not.toContain(PLAINTEXT)
   })
 
-  it('切换 tab 展示对应片段，并可独立复制', async () => {
+  it('点击复制说明写入剪贴板并给出成功反馈', async () => {
     const writeText = stubClipboard()
     renderModal()
 
-    expect(screen.getByRole('tab', { name: 'Claude Desktop' }).getAttribute('aria-selected')).toBe('true')
-    const first = screen.getByTestId('mcp-config-snippet').textContent ?? ''
-    expect(() => JSON.parse(first)).not.toThrow()
+    const instructions = screen.getByTestId('mcp-setup-instructions').textContent ?? ''
+    fireEvent.click(screen.getByRole('button', { name: '复制说明' }))
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Hark' }))
-    expect(screen.getByRole('tab', { name: 'Hark' }).getAttribute('aria-selected')).toBe('true')
-    const hark = screen.getByTestId('mcp-config-snippet').textContent ?? ''
-    expect(() => JSON.parse(hark)).not.toThrow()
-    expect(hark).toContain('"remote"')
-
-    fireEvent.click(screen.getByRole('button', { name: '复制 Hark 配置' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(hark))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(instructions))
     expect(await screen.findByText('已复制到剪贴板')).toBeTruthy()
   })
 })
