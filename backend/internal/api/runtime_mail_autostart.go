@@ -88,19 +88,26 @@ func (r *runtimeMailServices) startAllAccounts(ctx context.Context) {
 }
 
 // repairCodeSnippets rebuilds the list previews of one account that read as
-// CSS/HTML source, left by older snippet code. A message whose body was never
+// CSS/HTML source, left by older snippet code, and the empty previews of
+// messages whose body was never stored (a plain-text part that was all CSS
+// used to leave the preview empty). A message whose body was never
 // stored is fetched first through the on-demand reader (BODY.PEEK, so the
 // server's \Seen flag is untouched); RebuildSnippet then recomputes the
 // preview from the body, or clears it when there is still nothing readable.
 // Only counts are logged, never previews, subjects or bodies.
 func (r *runtimeMailServices) repairCodeSnippets(userID, accountID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
 	ids, err := r.repo.ListCodeSnippetMessages(ctx, userID, accountID, codeSnippetLimit)
 	if err != nil {
 		slog.Warn("code snippet repair: list failed", "account_id", accountID, "error", err)
 		return
 	}
+	empty, err := r.repo.ListEmptySnippetMessages(ctx, userID, accountID, codeSnippetLimit)
+	if err != nil {
+		slog.Warn("code snippet repair: list empty failed", "account_id", accountID, "error", err)
+	}
+	ids = append(ids, empty...)
 	if len(ids) == 0 {
 		return
 	}
@@ -131,6 +138,6 @@ func (r *runtimeMailServices) repairCodeSnippets(userID, accountID string) {
 			rebuilt++
 		}
 	}
-	slog.Info("code snippets repaired", "account_id", accountID, "checked", len(ids),
+	slog.Info("code snippets repaired", "account_id", accountID, "checked", len(ids), "empty", len(empty),
 		"rebuilt", rebuilt, "cleared", cleared, "fetch_errors", fetchErrors)
 }

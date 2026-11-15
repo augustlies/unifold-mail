@@ -89,6 +89,7 @@ func (w *SyncWorker) attachSnippets(client *imapclient.Client, buffers []*imapcl
 	defer unhook()
 
 	byUID := make(map[imap.UID][]byte, len(uids))
+	sections := make(map[imap.UID]int, len(uids))
 	for _, path := range paths {
 		section := &imap.FetchItemBodySection{
 			Part:    partPath(parts[groups[path][0]].PartID),
@@ -113,10 +114,86 @@ func (w *SyncWorker) attachSnippets(client *imapclient.Client, buffers []*imapcl
 			continue
 		}
 		part := parts[buf.UID]
+		sections[buf.UID] = len(buf.BodySection)
 		buf.BodySection = append(buf.BodySection, imapclient.FetchBodySectionBuffer{
 			Section: &imap.FetchItemBodySection{Part: partPath(part.PartID), Peek: true},
 			Bytes:   decodeBodySection(part, raw, SnippetPartBytes),
 		})
+	}
+	attachHTMLSnippets(client, buffers, parts, sections)
+}
+
+// snippetHTMLFallbackBytes is how much of the HTML part the second preview
+// round reads. Marketing mail often spends its first kilobytes on <style>, and
+// its text/plain part is sometimes nothing but CSS.
+const snippetHTMLFallbackBytes = 64 << 10
+
+// attachHTMLSnippets is the second preview round: a message whose first-round
+// section gives no preview (a text/plain part that is all CSS, or an HTML part
+// still inside <style> after SnippetPartBytes) and that has a text/html part
+// gets the first snippetHTMLFallbackBytes of that part (BODY.PEEK, so \Seen is
+// untouched), which replaces its preview section. Best effort like round one.
+func attachHTMLSnippets(client *imapclient.Client, buffers []*imapclient.FetchMessageBuffer, parts map[imap.UID]BodyPart, sections map[imap.UID]int) {
+	htmlParts := make(map[imap.UID]BodyPart)
+	groups := make(map[string][]imap.UID, 2)
+	paths := make([]string, 0, 2)
+	for _, buf := range buffers {
+		idx, ok := sections[buf.UID]
+		if !ok {
+			continue
+		}
+		raw := string(buf.BodySection[idx].Bytes)
+		if parts[buf.UID].ContentType == "text/html" {
+			raw = ExtractSnippet("", raw)
+		} else {
+			raw = ExtractSnippet(raw, "")
+		}
+		html, ok := htmlBodyPart(buf.BodyStructure)
+		if raw != "" || !ok {
+			continue
+		}
+		htmlParts[buf.UID] = html
+		path := joinPartPath(partPath(html.PartID))
+		if _, ok := groups[path]; !ok {
+			paths = append(paths, path)
+		}
+		groups[path] = append(groups[path], buf.UID)
+	}
+	if len(paths) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), SnippetFetchTimeout)
+	defer cancel()
+	unhook := closeOnCancel(ctx, client)
+	defer unhook()
+	byUID := make(map[imap.UID][]byte, len(htmlParts))
+	for _, path := range paths {
+		section := &imap.FetchItemBodySection{
+			Part:    partPath(htmlParts[groups[path][0]].PartID),
+			Partial: &imap.SectionPartial{Offset: 0, Size: snippetHTMLFallbackBytes},
+			Peek:    true,
+		}
+		fetched, err := client.Fetch(imap.UIDSetNum(groups[path]...),
+			&imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{section}}).Collect()
+		if err != nil {
+			continue
+		}
+		for _, f := range fetched {
+			if f != nil && len(f.BodySection) > 0 {
+				byUID[f.UID] = f.BodySection[0].Bytes
+			}
+		}
+	}
+	for _, buf := range buffers {
+		raw, ok := byUID[buf.UID]
+		if !ok {
+			continue
+		}
+		html := htmlParts[buf.UID]
+		buf.BodySection[sections[buf.UID]] = imapclient.FetchBodySectionBuffer{
+			Section: &imap.FetchItemBodySection{Part: partPath(html.PartID), Peek: true},
+			Bytes:   decodeBodySection(html, raw, snippetHTMLFallbackBytes),
+		}
 	}
 }
 
