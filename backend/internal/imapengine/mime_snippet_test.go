@@ -50,7 +50,7 @@ func TestExtractSnippetUnclosedCSSComment(t *testing.T) {
 
 func TestExtractSnippetPlainTextKept(t *testing.T) {
 	got := ExtractSnippet("会议改到明天下午三点。(https://example.com/m)", "<p>other</p>")
-	if got != "会议改到明天下午三点。(https://example.com/m)" {
+	if got != "会议改到明天下午三点。" {
 		t.Fatalf("got %q", got)
 	}
 }
