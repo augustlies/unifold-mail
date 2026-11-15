@@ -211,6 +211,7 @@ func TestSyncInitialHeaderBodySplit(t *testing.T) {
 func TestSyncInitialBackfillFetchesRecentBodies(t *testing.T) {
 	ctx := context.Background()
 	f := newSyncFixture(t)
+	f.worker.Now = func() time.Time { return time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC) }
 	if err := f.worker.SyncAccount(ctx, f.userID, f.accountID); err != nil {
 		t.Fatalf("SyncAccount: %v", err)
 	}
