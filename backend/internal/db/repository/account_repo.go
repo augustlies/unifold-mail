@@ -225,7 +225,10 @@ func (r *Repository) UpdateAccountCredential(ctx context.Context, userID, accoun
 	}
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE email_accounts SET encrypted_credential = ?, encrypted_dek = ?,
-			key_version = ?, updated_at = ?
+			key_version = ?,
+			status = CASE WHEN status = 'auth_error' THEN 'active' ELSE status END,
+			last_error = CASE WHEN status = 'auth_error' THEN '' ELSE last_error END,
+			updated_at = ?
 		WHERE user_id = ? AND id = ?`,
 		encryptedCredential, encryptedDEK, keyVersion, nowMillis(), userID, accountID)
 	if err != nil {

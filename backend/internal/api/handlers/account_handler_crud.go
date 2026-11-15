@@ -55,6 +55,9 @@ func (h *AccountHandler) Create(w http.ResponseWriter, r *http.Request) *apiErro
 		}
 		return fail(http.StatusInternalServerError, "INTERNAL_ERROR", "could not save the mailbox")
 	}
+	if h.OnAccountReady != nil {
+		h.OnAccountReady(userID, account.ID)
+	}
 	h.audit(r, "account.created", account)
 	middleware.WriteJSON(w, http.StatusCreated, map[string]any{"account": account})
 	return nil
@@ -136,6 +139,9 @@ func (h *AccountHandler) Update(w http.ResponseWriter, r *http.Request) *apiErro
 	}
 	if h.OnAccountChanged != nil && (req.IMAP != nil || (req.Credential != nil && *req.Credential != "")) {
 		h.OnAccountChanged(accountID)
+	}
+	if h.OnAccountReady != nil {
+		h.OnAccountReady(userID, accountID)
 	}
 	h.audit(r, "account.updated", updated)
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{"account": updated})
