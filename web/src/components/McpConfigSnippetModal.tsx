@@ -155,7 +155,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
             <h3 className="text-sm font-medium text-foreground">{t('tokens.mcp.instructionsLabel')}</h3>
             <pre
               data-testid="mcp-setup-instructions"
-              className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs leading-relaxed text-foreground"
+              className="overflow-x-auto whitespace-pre-wrap rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs leading-relaxed text-foreground"
             >
               {instructions}
             </pre>
