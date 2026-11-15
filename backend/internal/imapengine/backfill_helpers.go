@@ -103,6 +103,31 @@ func plainTextPart(bs imap.BodyStructure) (BodyPart, bool) {
 	return BodyPart{}, false
 }
 
+// htmlBodyPart is the first text/html part of a message.
+func htmlBodyPart(bs imap.BodyStructure) (BodyPart, bool) {
+	for _, part := range ParseBodyParts(bs) {
+		if part.ContentType == "text/html" {
+			return part, true
+		}
+	}
+	return BodyPart{}, false
+}
+
+// sectionContentType is the content type of the part a preview section was
+// fetched from: the part whose path matches, else the snippetPart choice.
+func sectionContentType(bs imap.BodyStructure, path []int) string {
+	want := joinPartPath(path)
+	for _, part := range ParseBodyParts(bs) {
+		if joinPartPath(partPath(part.PartID)) == want {
+			return part.ContentType
+		}
+	}
+	if part, ok := snippetPart(bs); ok {
+		return part.ContentType
+	}
+	return ""
+}
+
 // snippetPart is the part the list preview is cut from: the text/plain part, or
 // the text/html part of a message that has no plain-text alternative.
 func snippetPart(bs imap.BodyStructure) (BodyPart, bool) {
@@ -195,9 +220,10 @@ func (w *SyncWorker) messageHeader(buf *imapclient.FetchMessageBuffer) fetchedHe
 		if section.Section == nil || len(section.Section.Part) == 0 {
 			continue
 		}
-		// The preview is cut from the plain-text part, or from the HTML part of
-		// an HTML-only message, which ExtractSnippet strips to text.
-		if part, ok := snippetPart(buf.BodyStructure); ok && part.ContentType == "text/html" {
+		// The preview is cut from the part the section was fetched from: the
+		// plain-text part, or the HTML part (of an HTML-only message, or the
+		// second round of attachSnippets), which ExtractSnippet strips to text.
+		if sectionContentType(buf.BodyStructure, section.Section.Part) == "text/html" {
 			header.Snippet = ExtractSnippet("", string(section.Bytes))
 		} else {
 			header.Snippet = ExtractSnippet(string(section.Bytes), "")

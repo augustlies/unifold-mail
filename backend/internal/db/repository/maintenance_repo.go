@@ -171,6 +171,41 @@ func (r *Repository) ListCodeSnippetMessages(ctx context.Context, userID, accoun
 	return ids, nil
 }
 
+// ListEmptySnippetMessages returns the ids of one account's messages that
+// have no list preview and no stored body (body_fetched = 0), newest first, at
+// most limit (500 when limit <= 0). Their preview can only be rebuilt once the
+// body is fetched; RepairEmptySnippets covers the ones whose body is stored.
+// Moved placeholders (negative remote_uid) have nothing to fetch and are
+// skipped.
+func (r *Repository) ListEmptySnippetMessages(ctx context.Context, userID, accountID string, limit int) ([]string, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
+		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
+	}
+	if limit <= 0 {
+		limit = defaultCodeSnippetLimit
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT id FROM messages
+		WHERE user_id = ? AND account_id = ? AND snippet = '' AND body_fetched = 0
+		  AND remote_uid > 0
+		ORDER BY received_at DESC LIMIT ?`, userID, accountID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("repository: list empty snippets: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("repository: scan empty snippet: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("repository: list empty snippets: %w", err)
+	}
+	return ids, nil
+}
+
 // RebuildSnippet recomputes one message's list preview. With a stored body it
 // writes snippetFromBody (empty when the body is code too); without one it
 // only clears a preview that LooksLikeCode. It returns the preview now stored.
