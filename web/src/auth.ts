@@ -1,4 +1,4 @@
-import { UnifoldApiError, UnifoldClient } from '@unifold/shared'
+import { UnifoldApiError, UnifoldClient, type EventSubscription, type ParsedEvent } from '@unifold/shared'
 import { create } from 'zustand'
 
 /** `checking`：页面刚打开，正在向服务器确认会话 Cookie 是否仍有效。 */
@@ -76,3 +76,91 @@ export const api = new UnifoldClient({
     if (state.phase === 'authenticated') state.reset()
   },
 })
+
+/**
+ * 复用单条 `/api/v1/events` SSE 长连接（浏览器端 HTTP/1.1 同源并发上限为 6）：
+ * AppShell 与 InboxPage 内多处订阅共享一条底层流，避免占满连接池导致线程详情等请求排队超时。
+ */
+type EventListener = Parameters<UnifoldClient['subscribeEvents']>[0]
+type EventOptions = Parameters<UnifoldClient['subscribeEvents']>[1]
+interface SharedSubscriber {
+  onEvent: EventListener
+  options?: EventOptions
+  closed: boolean
+}
+
+const sharedSubscribers = new Set<SharedSubscriber>()
+let sharedStream: EventSubscription | null = null
+let sharedStreamOpen = false
+let closeScheduled = false
+
+function closeSharedIfIdle() {
+  closeScheduled = false
+  if (sharedSubscribers.size === 0 && sharedStream) {
+    sharedStream.close()
+    sharedStream = null
+    sharedStreamOpen = false
+  }
+}
+
+function ensureSharedStream() {
+  if (sharedStream?.active) return
+  sharedStreamOpen = false
+  sharedStream = UnifoldClient.prototype.subscribeEvents.call(
+    api,
+    (event: ParsedEvent) => {
+      for (const sub of sharedSubscribers) {
+        if (!sub.closed) sub.onEvent(event)
+      }
+    },
+    {
+      onOpen: () => {
+        sharedStreamOpen = true
+        for (const sub of sharedSubscribers) {
+          if (!sub.closed) sub.options?.onOpen?.()
+        }
+      },
+      onError: (err) => {
+        sharedStreamOpen = false
+        for (const sub of sharedSubscribers) {
+          if (!sub.closed) sub.options?.onError?.(err)
+        }
+      },
+      onReconnect: (delay, attempt) => {
+        for (const sub of sharedSubscribers) {
+          if (!sub.closed) sub.options?.onReconnect?.(delay, attempt)
+        }
+      },
+    },
+  )
+}
+
+api.subscribeEvents = (onEvent, options) => {
+  const custom = Boolean(
+    options?.initialRetryDelayMs || options?.maxRetryDelayMs || options?.setTimeout || options?.clearTimeout,
+  )
+  if (custom) return UnifoldClient.prototype.subscribeEvents.call(api, onEvent, options)
+
+  const sub: SharedSubscriber = { onEvent, options, closed: false }
+  sharedSubscribers.add(sub)
+  ensureSharedStream()
+  if (sharedStreamOpen && options?.onOpen) {
+    queueMicrotask(() => {
+      if (!sub.closed && sharedStreamOpen) sub.options?.onOpen?.()
+    })
+  }
+  return {
+    close: () => {
+      if (sub.closed) return
+      sub.closed = true
+      sharedSubscribers.delete(sub)
+      if (sharedSubscribers.size === 0 && !closeScheduled) {
+        closeScheduled = true
+        queueMicrotask(closeSharedIfIdle)
+      }
+    },
+    get active() {
+      return !sub.closed
+    },
+  }
+}

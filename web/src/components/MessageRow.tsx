@@ -1,0 +1,214 @@
+import type { Account, MessageSummary } from '@unifold/shared'
+import { Paperclip, Star } from 'lucide-react'
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react'
+import { t } from '../appI18n'
+import { cn } from '../lib/utils'
+import { isContextMenuAllowed } from './MessageContextMenu'
+import { accountDotColor } from './Sidebar'
+import { Badge } from './ui/badge'
+import { Checkbox } from './ui/checkbox'
+
+const ROLE_LABEL_KEYS: Record<string, string> = {
+  inbox: 'mail.list.roleInbox', sent: 'mail.list.roleSent', drafts: 'mail.list.roleDrafts',
+  trash: 'mail.list.roleTrash', junk: 'mail.list.roleJunk', archive: 'mail.list.roleArchive',
+  all: 'mail.list.roleAll', important: 'mail.list.roleImportant', starred: 'mail.list.roleStarred',
+  custom: 'mail.list.roleCustom',
+}
+
+/** 后端时间戳可能是秒或毫秒（`UnixMilli`），统一归一化为毫秒。 */
+export function toEpochMs(value: number): number {
+  return value > 1e11 ? value : value * 1000
+}
+
+/** 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 日期。 */
+export function relativeTime(epochMsOrSeconds: number, now: number = Date.now()): string {
+  if (!epochMsOrSeconds) return ''
+  const ms = toEpochMs(epochMsOrSeconds)
+  const diff = Math.max(0, Math.floor((now - ms) / 1000))
+  if (diff < 60) return t('mail.list.justNow')
+  if (diff < 3600) return t('mail.list.minutesAgo', { count: Math.floor(diff / 60) })
+  if (diff < 86_400) return t('mail.list.hoursAgo', { count: Math.floor(diff / 3600) })
+  if (diff < 7 * 86_400) return t('mail.list.daysAgo', { count: Math.floor(diff / 86_400) })
+  const date = new Date(ms)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function roleLabel(role: string): string {
+  const key = ROLE_LABEL_KEYS[role]
+  return key ? t(key) : role
+}
+
+export function senderName(message: MessageSummary): string {
+  return message.from_name || message.from_address || t('mail.list.unknownSender')
+}
+
+/** 去重后的邮件可能同时出现在多个邮箱/文件夹，用颜色胶囊逐条标出（邮箱颜色点保留）。 */
+function LocationPills({ message, accounts }: { message: MessageSummary; accounts: Account[] }) {
+  const locations = message.locations ?? []
+  if (locations.length === 0) return null
+  return (
+    <span className="flex flex-wrap items-center gap-1 lg:flex-nowrap lg:justify-end lg:gap-2">
+      {locations.map((location) => {
+        const account = accounts.find((item) => item.id === location.account_id)
+        const label = account?.display_name || account?.email_address || location.account_id
+        return (
+          <span key={`${location.account_id}:${location.folder_id}`} data-testid="location-pill"
+            className="v7-source-pill inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full lg:h-[5px] lg:w-[5px]"
+              style={{ backgroundColor: accountDotColor(location.account_id) }} />
+            <span className="truncate">{label} · {roleLabel(location.folder_role)}</span>
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+export interface MessageRowProps {
+  message: MessageSummary
+  accounts: Account[]
+  active: boolean
+  selected?: boolean
+  selectionActive?: boolean
+  onSelect: () => void
+  onToggleSelect?: () => void
+  onOpenContextMenu: (message: MessageSummary, point: { x: number; y: number }) => void
+}
+
+/** 列表行：支持悬停/多选复选框（独立兄弟控件）、未读圆点、选中胶囊底、标星与来源点。 */
+export function MessageRow({
+  message, accounts, active, selected = false, selectionActive = false, onSelect, onToggleSelect, onOpenContextMenu,
+}: MessageRowProps) {
+  const threadCount = message.thread_count ?? 0
+  const unread = !message.is_read
+  const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const touchOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const longPressedRef = useRef(false)
+
+  const clearTouchTimer = () => {
+    if (touchTimerRef.current !== null) {
+      clearTimeout(touchTimerRef.current)
+      touchTimerRef.current = null
+    }
+  }
+
+  useEffect(() => () => clearTouchTimer(), [])
+
+  const handleContextMenu = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!isContextMenuAllowed(message)) return
+    event.preventDefault()
+    onOpenContextMenu(message, { x: event.clientX, y: event.clientY })
+  }
+
+  const handleTouchStart = (event: TouchEvent<HTMLButtonElement>) => {
+    if (!isContextMenuAllowed(message)) return
+    const touch = event.touches[0]
+    if (!touch) return
+    longPressedRef.current = false
+    const origin = { x: touch.clientX, y: touch.clientY }
+    touchOriginRef.current = origin
+    clearTouchTimer()
+    touchTimerRef.current = setTimeout(() => {
+      touchTimerRef.current = null
+      longPressedRef.current = true
+      onOpenContextMenu(message, origin)
+    }, 500)
+  }
+
+  const handleTouchMove = (event: TouchEvent<HTMLButtonElement>) => {
+    const origin = touchOriginRef.current
+    const touch = event.touches[0]
+    if (!origin || !touch) return
+    if (Math.hypot(touch.clientX - origin.x, touch.clientY - origin.y) > 10) {
+      clearTouchTimer()
+    }
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+      if (!isContextMenuAllowed(message)) return
+      event.preventDefault()
+      const rect = event.currentTarget.getBoundingClientRect()
+      onOpenContextMenu(message, { x: rect.left, y: rect.bottom })
+    }
+  }
+
+  const handleClick = () => {
+    if (longPressedRef.current) {
+      longPressedRef.current = false
+      return
+    }
+    onSelect()
+  }
+
+  return (
+    <li className="group/row relative border-b border-border last:border-b-0 lg:border-b-0">
+      {onToggleSelect ? (
+        <Checkbox
+          checked={selected}
+          onCheckedChange={() => onToggleSelect()}
+          aria-label={`${senderName(message)} — ${message.subject || t('mail.list.noSubject')}`}
+          data-testid="message-select-checkbox"
+          className={cn(
+            'v7-row-checkbox absolute left-3 top-[13px] z-10 h-4 w-4 bg-card transition-opacity duration-150 focus-visible:opacity-100 group-hover/row:opacity-100 lg:left-[6px] lg:top-[15px]',
+            selected || selectionActive ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      ) : null}
+      <button type="button" onClick={handleClick} onContextMenu={handleContextMenu}
+        onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}
+        onTouchEnd={clearTouchTimer} onTouchCancel={clearTouchTimer}
+        onKeyDown={handleKeyDown} aria-pressed={active}
+        className={cn(
+          'v7-msg-row relative grid min-h-[68px] w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 px-4 py-2.5 text-left font-sans transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:block',
+          active
+            ? 'bg-selected before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:rounded-r-sm before:bg-accent'
+            : selected
+              ? 'bg-muted/70'
+              : 'hover:bg-muted lg:hover:bg-muted/70',
+        )}>
+        <span
+          role={unread ? 'img' : undefined}
+          aria-hidden={unread ? undefined : true}
+          aria-label={unread ? t('mail.list.unreadDot') : undefined}
+          title={unread ? t('mail.list.unreadDot') : undefined}
+          data-testid={unread ? 'unread-dot' : undefined}
+          className={cn('mt-[7px] h-1.5 w-1.5 rounded-full lg:absolute lg:left-2.5 lg:top-[19px] lg:mt-0', unread ? 'v7-unread-dot bg-accent' : 'bg-transparent')} />
+        <span className="min-w-0 lg:block">
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className={cn('truncate text-[13px] leading-5 lg:text-[13.5px]',
+                unread ? 'font-bold text-foreground' : active ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground lg:text-foreground')}>
+                {senderName(message)}
+              </span>
+              {threadCount > 1 ? (
+                <Badge variant="secondary" className="shrink-0 rounded-sm px-1 py-0 text-[11px] font-medium tabular-nums lg:bg-transparent lg:px-0 lg:text-muted-foreground">
+                  [{threadCount}]
+                </Badge>
+              ) : null}
+              {message.has_attachments ? (
+                <span title={t('mail.list.hasAttachments')} aria-label={t('mail.list.hasAttachments')}
+                  role="img" className="shrink-0 text-muted-foreground">
+                  <Paperclip aria-hidden="true" className="h-3.5 w-3.5 lg:h-3 lg:w-3" strokeWidth={1.75} />
+                </span>
+              ) : null}
+              {message.is_starred ? (
+                <Star aria-hidden="true" className="v7-msg-star h-3 w-3 shrink-0" strokeWidth={1.5} />
+              ) : null}
+            </span>
+            <span className={cn('whitespace-nowrap text-right text-xs leading-4 tabular-nums lg:text-[11.5px]', unread ? 'font-medium text-foreground lg:font-semibold' : 'text-muted-foreground')}>
+              {relativeTime(message.received_at || message.sent_at)}
+            </span>
+          </span>
+          <span className={cn('mt-px block truncate text-sm leading-5 lg:mt-[5px] lg:text-[13px] lg:leading-[1.4]', unread ? 'font-bold text-foreground' : active ? 'font-semibold text-foreground' : 'text-foreground/90 lg:text-muted-foreground')}>
+            {message.subject || t('mail.list.noSubject')}
+          </span>
+          <span className="mt-px flex items-center justify-between gap-2 lg:mt-[5px]">
+            <span className={cn('min-w-0 flex-1 truncate text-[13px] leading-5 text-muted-foreground lg:text-[12px] lg:leading-[1.4]', unread && 'lg:text-foreground/80')}>{message.snippet}</span>
+            <span className="shrink-0"><LocationPills message={message} accounts={accounts} /></span>
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}

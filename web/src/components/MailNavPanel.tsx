@@ -8,6 +8,8 @@ import { Skeleton } from './ui/skeleton'
 export interface MailNavPanelProps {
   client: UnifoldClient
   highlight: boolean
+  hideCompose?: boolean
+  inlineScroll?: boolean
   onPicked?: () => void
 }
 
@@ -32,7 +34,7 @@ function SidebarSkeleton() {
 }
 
 /** 桌面左栏常驻的邮箱导航块（聚合视图 + 我的邮箱）。 */
-export function MailNavPanel({ client, highlight, onPicked }: MailNavPanelProps) {
+export function MailNavPanel({ client, highlight, hideCompose = false, inlineScroll = false, onPicked }: MailNavPanelProps) {
   const [selection, setSelection] = useMailSelection()
   const accounts = useQuery({
     queryKey: ['accounts'],
@@ -46,7 +48,7 @@ export function MailNavPanel({ client, highlight, onPicked }: MailNavPanelProps)
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={inlineScroll ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}>
       {accounts.isError ? (
         <p role="alert" className="px-2 py-1 text-xs text-destructive">
           {t('mail.inbox.accountsLoadFailed')}
@@ -57,6 +59,8 @@ export function MailNavPanel({ client, highlight, onPicked }: MailNavPanelProps)
         client={client}
         accounts={accounts.data?.accounts ?? []}
         selection={highlight ? selection : INACTIVE_SELECTION}
+        hideCompose={hideCompose}
+        inlineScroll={inlineScroll}
         onSelect={handleSelect}
       />
     </div>
