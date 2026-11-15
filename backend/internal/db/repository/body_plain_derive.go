@@ -57,10 +57,11 @@ func isInvisibleRune(r rune) bool {
 	}
 }
 
-// bodySnippet cuts the list preview from a plain-text body: whitespace folded
-// into single spaces, cut at a rune boundary after bodySnippetRunes runes.
+// bodySnippet cuts the list preview from a plain-text body: links and
+// link-only lines dropped (StripLinkNoise), whitespace folded into single
+// spaces, cut at a rune boundary after bodySnippetRunes runes.
 func bodySnippet(plain string) string {
-	text := CleanSnippetText(plain)
+	text := CleanSnippetText(StripLinkNoise(plain))
 	count := 0
 	for idx := range text {
 		if count == bodySnippetRunes {

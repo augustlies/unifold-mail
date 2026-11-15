@@ -133,9 +133,10 @@ func (r *Repository) maintenanceDelete(ctx context.Context, userID, what, query 
 const defaultCodeSnippetLimit = 500
 
 // ListCodeSnippetMessages returns the ids of one account's messages whose list
-// preview reads as CSS/HTML source (LooksLikeCode), newest first, at most
-// limit (500 when limit <= 0). SQL only pre-filters on characters every code
-// preview carries; LooksLikeCode decides.
+// preview reads as CSS/HTML source (LooksLikeCode) or opens with a link
+// ("(https://…", "[http…", bare URL; cut before StripLinkNoise existed),
+// newest first, at most limit (500 when limit <= 0). SQL only pre-filters;
+// LooksLikeCode / startsWithLink decide.
 func (r *Repository) ListCodeSnippetMessages(ctx context.Context, userID, accountID string, limit int) ([]string, error) {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" {
 		return nil, fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
@@ -146,7 +147,8 @@ func (r *Repository) ListCodeSnippetMessages(ctx context.Context, userID, accoun
 	rows, err := r.db.QueryContext(ctx, `SELECT id, snippet FROM messages
 		WHERE user_id = ? AND account_id = ? AND snippet <> ''
 		  AND (instr(snippet, '{') > 0 OR instr(snippet, ';') > 0
-		       OR snippet LIKE '<%' OR snippet LIKE '/*%' OR snippet LIKE '@%')
+		       OR snippet LIKE '<%' OR snippet LIKE '/*%' OR snippet LIKE '@%'
+		       OR snippet LIKE '(%' OR snippet LIKE '[%' OR snippet LIKE 'http%' OR snippet LIKE 'www.%')
 		ORDER BY received_at DESC`, userID, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("repository: list code snippets: %w", err)
@@ -158,7 +160,7 @@ func (r *Repository) ListCodeSnippetMessages(ctx context.Context, userID, accoun
 		if err := rows.Scan(&id, &snippet); err != nil {
 			return nil, fmt.Errorf("repository: scan code snippet: %w", err)
 		}
-		if LooksLikeCode(snippet) {
+		if LooksLikeCode(snippet) || startsWithLink(snippet) {
 			ids = append(ids, id)
 			if len(ids) == limit {
 				break
@@ -208,7 +210,8 @@ func (r *Repository) ListEmptySnippetMessages(ctx context.Context, userID, accou
 
 // RebuildSnippet recomputes one message's list preview. With a stored body it
 // writes snippetFromBody (empty when the body is code too); without one it
-// only clears a preview that LooksLikeCode. It returns the preview now stored.
+// clears a preview that LooksLikeCode and strips the links off one that opens
+// with a link (startsWithLink). It returns the preview now stored.
 func (r *Repository) RebuildSnippet(ctx context.Context, userID, messageID string) (string, error) {
 	if strings.TrimSpace(userID) == "" || strings.TrimSpace(messageID) == "" {
 		return "", fmt.Errorf("%w: user id and message id are required", ErrInvalidArgument)
@@ -225,7 +228,11 @@ func (r *Repository) RebuildSnippet(ctx context.Context, userID, messageID strin
 		if err != nil {
 			return "", err
 		}
-		if !LooksLikeCode(msg.Snippet) {
+		switch {
+		case LooksLikeCode(msg.Snippet):
+		case startsWithLink(msg.Snippet):
+			snippet = bodySnippet(msg.Snippet)
+		default:
 			return msg.Snippet, nil
 		}
 	}
