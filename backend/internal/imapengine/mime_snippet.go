@@ -28,10 +28,13 @@ var (
 // A plain-text part that looks like CSS/HTML source is replaced by the text
 // stripped from the HTML part; if that still looks like code there is no
 // snippet at all, since an empty preview beats one full of style rules.
+// Links ("(URL)", "[URL]", bare URLs) and lines holding nothing but links or
+// separators are dropped first (repository.StripLinkNoise), so the preview
+// starts at the first real text.
 func ExtractSnippet(plainText, htmlText string) string {
-	text := repository.CleanSnippetText(plainText)
+	text := repository.CleanSnippetText(repository.StripLinkNoise(plainText))
 	if text == "" || repository.LooksLikeCode(text) {
-		text = repository.CleanSnippetText(stripHTML(htmlText))
+		text = repository.CleanSnippetText(repository.StripLinkNoise(stripHTML(htmlText)))
 		if repository.LooksLikeCode(text) {
 			return ""
 		}
