@@ -357,3 +357,35 @@ func TestMaintenanceCodeSnippetsListAndRebuild(t *testing.T) {
 	_, err = repo.ListCodeSnippetMessages(ctx, alice.ID, " ", 1)
 	wantErr(t, err, ErrInvalidArgument)
 }
+
+func TestMaintenanceListEmptySnippetMessages(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	alice := mustUser(t, repo, "alice")
+	bob := mustUser(t, repo, "bob")
+	id := mustMessageWithBody(t, repo, alice.ID, "alice@163.com")
+	msg, err := repo.GetMessage(ctx, alice.ID, id)
+	if err != nil {
+		t.Fatalf("GetMessage: %v", err)
+	}
+	acct := msg.AccountID
+	bobMsg := mustMessageWithBody(t, repo, bob.ID, "bob@163.com")
+	dropBody(t, repo, bob.ID, bobMsg)
+	blankSnippet(t, repo, bob.ID, bobMsg)
+
+	// body stored: RepairEmptySnippets' job, not listed here
+	blankSnippet(t, repo, alice.ID, id)
+	if ids, err := repo.ListEmptySnippetMessages(ctx, alice.ID, acct, 0); err != nil || len(ids) != 0 {
+		t.Fatalf("stored body listed: %v, %v", ids, err)
+	}
+	dropBody(t, repo, alice.ID, id)
+	if ids, err := repo.ListEmptySnippetMessages(ctx, alice.ID, acct, 0); err != nil || len(ids) != 1 || ids[0] != id {
+		t.Fatalf("ListEmptySnippetMessages = %v, %v; want [%s]", ids, err, id)
+	}
+	setSnippet(t, repo, alice.ID, id, "正常摘要")
+	if ids, _ := repo.ListEmptySnippetMessages(ctx, alice.ID, acct, 0); len(ids) != 0 {
+		t.Fatalf("non-empty snippet listed: %v", ids)
+	}
+	_, err = repo.ListEmptySnippetMessages(ctx, " ", acct, 1)
+	wantErr(t, err, ErrInvalidArgument)
+}
