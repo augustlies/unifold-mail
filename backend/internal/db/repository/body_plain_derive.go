@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -90,6 +91,9 @@ func LooksLikeCode(s string) bool {
 			return true
 		}
 	}
+	if cssRuleStartRe.MatchString(t) {
+		return true
+	}
 	head := t
 	count := 0
 	for idx := range t {
@@ -101,4 +105,30 @@ func LooksLikeCode(s string) bool {
 	}
 	marks := strings.Count(head, "{") + strings.Count(head, "}") + strings.Count(head, ";")
 	return marks >= 6 && strings.Contains(head, ":")
+}
+
+// cssRuleStartRe matches text that opens like a CSS rule: a selector of up to
+// 120 non-Han characters without {}<>; ("body", "* ", ".qmbox body#message",
+// "a[x-apple-data-detectors]") followed by "{", a property name and ":". Long
+// declarations keep the brace/semicolon count of a 150-rune preview low, so
+// the count rule alone misses them.
+var cssRuleStartRe = regexp.MustCompile(`^[^{}<>;\p{Han}]{1,120}?\{\s*-?[A-Za-z][-A-Za-z]*\s*:`)
+
+// snippetFromBody cuts the list preview from a stored body: the plain text,
+// or when that is empty or reads as CSS/HTML source, the sanitized visible
+// text of the HTML part. A result that still looks like code is dropped, since
+// an empty preview beats one full of style rules.
+func snippetFromBody(plain, html string) string {
+	s := bodySnippet(plain)
+	if s == "" || LooksLikeCode(s) {
+		s = ""
+		if strings.TrimSpace(html) != "" {
+			text, _ := sanitizer.SanitizeHTMLToText(html)
+			s = bodySnippet(text)
+		}
+	}
+	if LooksLikeCode(s) {
+		return ""
+	}
+	return s
 }
