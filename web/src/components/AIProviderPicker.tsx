@@ -14,6 +14,7 @@ import {
   CommandList,
 } from './ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover'
+import { containsFilter } from '../lib/commandFilter'
 
 export interface AIProviderPickerProps {
   client: UnifoldClient
@@ -89,7 +90,7 @@ export function AIProviderPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-        <Command>
+        <Command filter={containsFilter}>
           <CommandInput placeholder={t('ai.profiles.dialog.providerSearch')} />
           <CommandList>
             {isError ? (

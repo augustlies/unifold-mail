@@ -135,7 +135,7 @@ func (r *Repository) SaveMessageBody(ctx context.Context, userID, messageID, pla
 	// The sync-time preview fetch is best effort, so a message can reach this
 	// point with an empty snippet; fill it from the stored body. A non-empty
 	// snippet is never overwritten.
-	if preview := bodySnippet(plainUTF8); preview != "" {
+	if preview := snippetFromBody(plainUTF8, htmlUTF8); preview != "" {
 		if _, err := tx.ExecContext(ctx,
 			`UPDATE messages SET snippet = ?
 			 WHERE user_id = ? AND id = ? AND TRIM(snippet) = ''`,

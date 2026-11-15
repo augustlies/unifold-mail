@@ -114,4 +114,24 @@ describe('AIProviderPicker', () => {
     fireEvent.click(screen.getByText('自定义接口…'))
     expect(onChange).toHaveBeenCalledWith('custom')
   })
+  it('search "deep" hides providers that only fuzzy-match (BytePlus, ModelScope)', async () => {
+    const mk = (id: string, name: string): AICatalogProvider => ({
+      id, name, protocol: 'openai', base_url: '', doc: '', key_optional: false,
+      model_optional: false, classify_only: false, model_count: 0,
+    })
+    const catalog: AICatalog = {
+      ...CATALOG,
+      providers: [mk('deepseek', 'DeepSeek'), mk('deepinfra', 'Deep Infra'),
+        mk('byteplus-modelark', 'BytePlus ModelArk'), mk('modelscope', 'ModelScope')],
+    }
+    renderPicker({ getAICatalog: vi.fn().mockResolvedValue(catalog) })
+    fireEvent.click(screen.getByRole('combobox'))
+    await screen.findByText('BytePlus ModelArk')
+    fireEvent.change(screen.getByPlaceholderText('搜索服务商…'), { target: { value: 'deep' } })
+    await waitFor(() => {
+      const opts = screen.getAllByRole('option').map((o) => o.textContent ?? '')
+      expect(opts.length).toBe(2)
+      expect(opts.every((t) => /deep/i.test(t))).toBe(true)
+    })
+  })
 })
