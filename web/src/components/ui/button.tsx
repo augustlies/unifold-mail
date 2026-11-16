@@ -4,21 +4,30 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// 白瓷/墨釉按钮（DESIGN.md「按钮」）：深钴蓝釉只给当前区域唯一确认动作，
+// 其余操作走白瓷厚边次级按钮；高度只声明一次（阴影内含釉面顶光与瓷边，不叠裸边框）。
+// 按下 scale(0.985) 110ms，减少动效时只保留明暗反馈。
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[transform,background-color,color,box-shadow] duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.985] motion-reduce:active:scale-100 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-cobalt hover:bg-primary-hover active:bg-primary-active disabled:bg-primary-disabled disabled:text-primary-disabled-foreground disabled:shadow-none",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:bg-destructive-soft disabled:text-destructive disabled:shadow-none",
         outline:
-          "border border-input bg-background hover:bg-muted hover:text-foreground",
+          "border border-input bg-card text-foreground shadow-porcelain-btn hover:bg-muted hover:text-foreground disabled:border-input/60 disabled:bg-muted disabled:text-faint disabled:shadow-none",
+        // DESIGN.md 把 outline 与 secondary 定为同一种「白瓷厚边次级按钮」，两者刻意保持同款。
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-muted hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-input bg-card text-foreground shadow-porcelain-btn hover:bg-muted hover:text-foreground disabled:border-input/60 disabled:bg-muted disabled:text-faint disabled:shadow-none",
+        ghost: "hover:bg-muted hover:text-foreground disabled:text-faint",
+        link: "text-primary underline-offset-4 hover:underline disabled:text-faint",
+      },
+      // 胶囊按钮复用（审批卡「批准/驳回」、复制按钮等），默认仍是 10px 控件圆角。
+      shape: {
+        default: "",
+        pill: "rounded-full",
       },
       size: {
         default: "h-9 px-4 py-2",
@@ -41,11 +50,11 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, shape, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : "button"
     return (
       <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(buttonVariants({ variant, size, shape, className }))}
         ref={ref}
         {...props}
       />
