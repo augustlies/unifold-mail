@@ -1003,6 +1003,10 @@
       "hidePassword": "Hide password",
       "account": "Account",
       "backToAccount": "Back to account"
+    },
+    "nav": {
+      "gateway": "Console",
+      "placeholder": "This screen is still being built."
     }
   }
 }

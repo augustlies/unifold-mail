@@ -1,0 +1,139 @@
+/**
+ * 归一（Unifold）安卓根导航。
+ *
+ * 登录状态机（`auth/authStore.ts`）驱动三种画面：`checking` 启动校验页、
+ * `anonymous` / `totp_required` 登录页、`authenticated` 主壳。主壳是一层原生堆栈
+ * （`Main`）+ `AdaptiveScaffold`：深链 `unifold://<目的地>` 由 `linkingConfig` 带进
+ * `Main.tab`，非法值退回收件箱；后续功能页往这层堆栈里注册即可（底部导航不压栈，
+ * 系统返回键的「先回收件箱、根页退出」由 `AdaptiveScaffold` 负责）。
+ * 导航主题跟随 `useTheme()`，深浅色与 App 其余部分一致。
+ */
+import { NavigationContainer, type Theme } from '@react-navigation/native';
+import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useAuthStore, type AuthStore } from '../auth/authStore';
+import { BrandMark } from '../components/BrandMark';
+import { t } from '../i18n/mobileI18n';
+import { LoginScreen } from '../screens/LoginScreen';
+import { useTheme } from '../theme/ThemeProvider';
+import { space } from '../theme/tokens';
+import { fontFamily, typeScale } from '../theme/typography';
+import { AdaptiveScaffold, MAIN_TAB_ITEMS, useWideLayout } from './AdaptiveScaffold';
+import { isMainTabId, linkingConfig, type MainTabId, type RootStackParamList } from './types';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+/** 启动校验：品牌 + 转圈，避免登录页闪一下再跳走。 */
+function StartupSplash() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View testID="startup-splash" style={[styles.splash, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <BrandMark size={64} />
+      <Text style={[typeScale.titleMedium, { color: colors.text, marginTop: space.md }]}>{t('app.brand')}</Text>
+      <ActivityIndicator color={colors.accent} style={styles.spinner} />
+      <Text style={[typeScale.bodySmall, { color: colors.textMuted, marginTop: space.sm }]}>{t('login.checking')}</Text>
+    </View>
+  );
+}
+
+/** 主目的地内容占位：后续卡把真实页面填进对应槽位。 */
+function TabPlaceholder({ tab }: { tab: MainTabId }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const wide = useWideLayout();
+  const item = MAIN_TAB_ITEMS.find((entry) => entry.id === tab) ?? MAIN_TAB_ITEMS[0];
+  const Icon = item.icon;
+  return (
+    <View
+      testID={`tab-screen-${tab}`}
+      style={[styles.screen, { paddingTop: insets.top + space.md, paddingLeft: insets.left + space.lg, paddingRight: insets.right + space.lg }]}
+    >
+      <View style={styles.header}>
+        {wide ? null : <BrandMark size={24} />}
+        <Text accessibilityRole="header" style={[typeScale.headlineSmall, { color: colors.text }]}>
+          {t(item.labelKey)}
+        </Text>
+      </View>
+      <View style={styles.placeholder}>
+        <Icon size={28} strokeWidth={1.5} color={colors.textFaint} />
+        <Text style={[typeScale.bodyMedium, { color: colors.textMuted, marginTop: space.sm, textAlign: 'center' }]}>
+          {t('mobile.nav.placeholder')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** 主壳：持有当前目的地，深链参数变化时跟过去。 */
+function MainShell({ route }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
+  const requested = route.params?.tab;
+  const [tab, setTab] = useState<MainTabId>(isMainTabId(requested) ? requested : 'inbox');
+  useEffect(() => {
+    if (isMainTabId(requested)) setTab(requested);
+  }, [requested]);
+  return (
+    <AdaptiveScaffold activeTab={tab} onSelectTab={setTab}>
+      <TabPlaceholder tab={tab} />
+    </AdaptiveScaffold>
+  );
+}
+
+/** 导航容器主题：颜色取语义令牌，字族取主题字阶（M3 的 regular/medium/bold/heavy）。 */
+function useNavigationTheme(): Theme {
+  const { colors, scheme } = useTheme();
+  return useMemo<Theme>(
+    () => ({
+      dark: scheme === 'dark',
+      colors: {
+        primary: colors.accent,
+        background: colors.background,
+        card: colors.surface,
+        text: colors.text,
+        border: colors.outline,
+        notification: colors.accent,
+      },
+      fonts: {
+        regular: { fontFamily: fontFamily.sans, fontWeight: '400' },
+        medium: { fontFamily: fontFamily.sans, fontWeight: '500' },
+        bold: { fontFamily: fontFamily.sans, fontWeight: '600' },
+        heavy: { fontFamily: fontFamily.serif, fontWeight: '700' },
+      },
+    }),
+    [colors, scheme],
+  );
+}
+
+export interface RootNavigatorProps {
+  /** 登录状态机；缺省用 App 全局那一个（测试与预览可注入）。 */
+  store?: AuthStore;
+}
+
+export function RootNavigator({ store }: RootNavigatorProps) {
+  // 无条件调用同一个 hook：注入的 store 只决定读哪一份状态，不改变 hook 顺序。
+  const activeStore = store ?? useAuthStore;
+  const phase = activeStore((state) => state.phase);
+  const { colors } = useTheme();
+  const theme = useNavigationTheme();
+
+  if (phase === 'checking') return <StartupSplash />;
+  if (phase !== 'authenticated') return <LoginScreen store={activeStore} />;
+  return (
+    <NavigationContainer theme={theme} linking={linkingConfig}>
+      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Screen name="Main" component={MainShell} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  splash: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
+  spinner: { marginTop: space.lg },
+  screen: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: space.xxl },
+});

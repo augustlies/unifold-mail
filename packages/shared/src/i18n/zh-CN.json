@@ -1003,6 +1003,10 @@
       "hidePassword": "隐藏密码",
       "account": "账号",
       "backToAccount": "返回重填账号"
+    },
+    "nav": {
+      "gateway": "控制台",
+      "placeholder": "界面正在建设中，后续版本接入。"
     }
   }
 }

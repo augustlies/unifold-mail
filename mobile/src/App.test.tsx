@@ -6,11 +6,19 @@ import { App } from './App';
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+// lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，换成空组件。
+jest.mock('lucide-react-native', () => {
+  const { View } = jest.requireActual('react-native');
+  const Icon = () => <View />;
+  return { Eye: Icon, EyeOff: Icon, Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon };
+});
 
 describe('App 根组件', () => {
-  it('渲染占位首页且不报错', async () => {
-    const { getByText } = await render(<App />);
-    expect(getByText('归一')).toBeTruthy();
-    expect(getByText('安卓客户端骨架已就位')).toBeTruthy();
+  it('启动校验后落到登录页（未登录时）', async () => {
+    const { findByTestId, getAllByText } = await render(<App />);
+    // checkSession 读不到会话 → anonymous → 登录页；不再停在启动校验页。
+    expect(await findByTestId('login-submit')).toBeTruthy();
+    // 品牌名两种语言都含 “Unifold”（中文词典是「归一 Unifold」）。
+    expect(getAllByText(/Unifold/).length).toBeGreaterThan(0);
   });
 });

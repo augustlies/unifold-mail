@@ -300,7 +300,7 @@
 - AI 新增/编辑配置弹窗（服务商从 `/api/v1/ai/catalog` 选（`AIProviderPicker`），自定义接口选协议；不再写死厂商）→ web/src/components/AIProfileDialog.tsx : `AIProfileDialog`、`AIProfileDialogProps`；web/src/components/AIProviderPicker.tsx（搜索用 `containsFilter`）: `AIProviderPicker`、`AIProviderPickerProps`、`protocolLabel`
 
 DONE
-- 安卓根组件与唯一入口（M9-T01b）→ mobile/src/App.tsx : `App`（`GestureHandlerRootView` + `SafeAreaProvider` 包裹的占位首页，后续卡在此挂主题与路由）；mobile/index.ts : `registerRootComponent(App)`
+- 安卓根组件与唯一入口（M9-T01b 起，M9-T04 接入缓存/主题/导航）→ mobile/src/App.tsx : `App`（`GestureHandlerRootView` + `SafeAreaProvider` + `QueryClientProvider`（重试 1 次、`staleTime` 30 秒、关掉 `refetchOnWindowFocus`）+ `ThemeProvider` + `RootNavigator`，挂载即 `checkSession()`）；mobile/index.ts : `registerRootComponent(App)`
 - cmdk 搜索过滤（包含匹配，替代默认模糊匹配）→ web/src/lib/commandFilter.ts : `containsFilter`
 - 启动时修旧坏摘要 → backend/internal/api/runtime_mail_autostart.go : 私有 `repairCodeSnippets`（新建管理器补同步后，把像代码的旧摘要、以及空摘要且没存正文的信按正文重算，没正文先 BODY.PEEK 取回；两类各最多 500 条、间隔 200ms、整轮 20 分钟上限，只记计数）
 - 安卓设计令牌（M9-T02，hex 逐项照抄根 DESIGN.md 的浅色/深色两列，米色取网页 `.theme-cream`）→ mobile/src/theme/tokens.ts : `MIN_TOUCH_SIZE`（48dp）、`RADIUS`（6）、`SPACING`（4dp 网格）、`space`、`ThemeMode`（`system | light | cream | dark`）、`ResolvedScheme`、`ThemeColors`（24 个语义角色）、`light`、`cream`、`dark`、`palettes`、`THEME_MODES`、`resolveScheme(mode, system)`
@@ -312,3 +312,6 @@ DONE
 - 安卓登录状态机（`checking | anonymous | totp_required | authenticated`；启动读安全存储调 `GET /api/v1/auth/session`，短令牌过期由 `UnifoldTransport` 自动 refresh 并经 `onSessionUpdate` 回写 SecureStore，401/403 清凭据回登录页，断网重试 1 次后保留离线已登录态；登录带 `client_type: 'mobile'`，支持两步验证与恢复码）→ mobile/src/auth/authStore.ts : `createAuthStore`、`useAuthStore`、`AuthPhase`、`AuthErrorKey`、`AuthDeps`、`AuthState`、`AuthStore`
 - 安卓 i18n（复用 `@unifold/shared/i18n` 的中英词典，启动按系统语言初始化 i18next，`t` 的键名受词典类型约束）→ mobile/src/i18n/mobileI18n.ts : `mobileI18n`、`t`、`currentMobileLocale`、`setMobileLocale`、`MobileTranslationKey`
 - 安卓登录页（品牌 + 服务器地址/用户名/密码，地址去末尾斜杠并校验 http/https，密码显隐开关；`totp_required` 阶段等宽 6 位动态码 / 8 位恢复码切换与「返回重填账号」；错误文案走词典键，触控 ≥48dp、随系统深浅色与字体缩放）→ mobile/src/screens/LoginScreen.tsx : `LoginScreen`、`LoginScreenProps`
+- 安卓导航参数表与深链（`Main` 单壳屏 + 四个主目的地；`unifold://<目的地>` 经 `:tab` 路径参数进 `Main.tab`，非法值退回收件箱）→ mobile/src/navigation/types.ts : `MainTabId`、`MAIN_TAB_IDS`、`RootStackParamList`、`isMainTabId`、`linkingConfig`
+- 安卓自适应导航外壳（<600dp 底部 Navigation Bar / ≥600dp 左侧 Navigation Rail；选中项 `selected` 胶囊底 + 加粗文字 + `accessibilityState.selected`，条目 ≥48dp、图标 20dp；「待审批」角标 0 隐藏 / >99 显示 `99+` / 30 秒轮询兜底；系统返回键先回收件箱、收件箱根页放行给系统）→ mobile/src/navigation/AdaptiveScaffold.tsx : `AdaptiveScaffold`、`AdaptiveScaffoldProps`、`MAIN_TAB_ITEMS`、`MainTabItem`、`useWideLayout`、`usePendingApprovalCount`、`formatPendingBadge`、`RAIL_MIN_WIDTH`、`PENDING_POLL_MS`
+- 安卓根导航（`checking` 启动校验页 / `anonymous` 与 `totp_required` 登录页 / `authenticated` 原生堆栈主壳；导航主题跟随 `useTheme()`）→ mobile/src/navigation/RootNavigator.tsx : `RootNavigator`、`RootNavigatorProps`
