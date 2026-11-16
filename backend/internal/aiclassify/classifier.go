@@ -12,6 +12,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
+	"github.com/unifold-project/unifold/backend/internal/otpcode"
 )
 
 const (
@@ -190,6 +191,12 @@ func (c *Classifier) classifyOne(ctx context.Context, userID, day string, clf ai
 			c.setSkip(userID, rateLimitSkips)
 		}
 		return false, err
+	}
+	// 明显的验证码信以规则为准：AI 误判成 important/promo/billing 时也改存 otp。
+	if res.Category != repository.AICategoryOTP {
+		if hit, ok := otpcode.JudgeByRule(msg.Subject, body); ok && hit.Code != "" {
+			res.Category = repository.AICategoryOTP
+		}
 	}
 	if err := c.Repo.SetMessageAICategory(ctx, userID, msg.ID, res.Category); err != nil {
 		return false, nil

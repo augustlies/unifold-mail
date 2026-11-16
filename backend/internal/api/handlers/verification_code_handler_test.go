@@ -211,6 +211,7 @@ func TestVerificationCodes_ClassifyFirstThenRuleFallback(t *testing.T) {
 		{"m_cat_otp", "otp", "账号验证", "您的验证码：482913，5分钟内有效"},
 		{"m_cat_promo", "promo", "会员福利", "领取福利请输入验证码：482914，退订回 T"},
 		{"m_cat_important", "important", "账号通知", "您的验证码：482915，请勿泄露"},
+		{"m_cat_important_obvious", "important", "934509 — your weeny code", "Your code: 934509 Expires in 10 minutes"},
 		{"m_rule_code", "", "Example 登录", "您的验证码：482916，5分钟内有效"},
 		{"m_rule_alert", "", "异地登录提醒", "您的账号于 2026-11-14 12:40 在 192.0.2.10 登录。安全编号 482917，切勿透露验证码。"},
 	}
@@ -256,8 +257,11 @@ func TestVerificationCodes_ClassifyFirstThenRuleFallback(t *testing.T) {
 		got[c.MessageID] = c.Code + "/" + c.Source
 	}
 	want := map[string]string{
-		"m_cat_otp":   "482913/ai",
-		"m_rule_code": "482916/rule",
+		"m_cat_otp":               "482913/ai",
+		"m_cat_promo":             "482914/rule",
+		"m_cat_important":         "482915/rule",
+		"m_cat_important_obvious": "934509/rule",
+		"m_rule_code":             "482916/rule",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("codes = %v, want %v (body=%s)", got, want, rec.Body.String())
