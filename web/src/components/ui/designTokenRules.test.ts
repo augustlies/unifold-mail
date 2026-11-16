@@ -4,12 +4,22 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { createElement as h } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -113,7 +123,7 @@ describe('阴影只留给浮层与白瓷令牌', () => {
     expectNoShadow(screen.getByText('主'))
   })
 
-  it('Input、Textarea、Switch、Tabs 渲染后不带阴影', () => {
+  it('Input、Textarea、Tabs 渲染后不带阴影；开关只有圆珠挂 shadow-porcelain-btn 令牌阴影', () => {
     render(
       h('div', null,
         h(Input, { 'aria-label': '输入' }),
@@ -126,8 +136,38 @@ describe('阴影只留给浮层与白瓷令牌', () => {
     expectNoShadow(screen.getByLabelText('多行'))
     const sw = screen.getByRole('switch', { name: '开关' })
     expectNoShadow(sw)
-    for (const thumb of Array.from(sw.children)) expectNoShadow(thumb)
+    const thumbs = Array.from(sw.children)
+    expect(thumbs).toHaveLength(1)
+    expect(shadowsOf(thumbs[0]!)).toEqual(['shadow-porcelain-btn'])
     expectNoShadow(screen.getByRole('tab', { name: '甲' }))
+  })
+})
+
+describe('勾选框、骨架、提示框与表格', () => {
+  it('Checkbox 只有内凹釉影（任意值属性），不挂 shadow 令牌或裸阴影', () => {
+    render(h(Checkbox, { 'aria-label': '已读', defaultChecked: true }))
+    const box = screen.getByRole('checkbox', { name: '已读' })
+    expect(shadowsOf(box)).toEqual([])
+    expect(box.className).toContain('[box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.1)]')
+  })
+
+  it('Skeleton、Alert、Table 渲染后不带阴影：高度只声明一次，不叠鬼影', () => {
+    render(
+      h('div', null,
+        h(Skeleton, { id: 'skeleton' }),
+        h(Alert, null, '提示'),
+        h(Table, null,
+          h(TableHeader, null, h(TableRow, null, h(TableHead, null, '列'))),
+          h(TableBody, null, h(TableRow, null, h(TableCell, null, '值'))),
+        ),
+      ),
+    )
+    expectNoShadow(document.getElementById('skeleton')!)
+    expectNoShadow(screen.getByRole('alert'))
+    expectNoShadow(screen.getByRole('table'))
+    for (const row of screen.getAllByRole('row')) expectNoShadow(row)
+    expectNoShadow(screen.getByRole('columnheader', { name: '列' }))
+    expectNoShadow(screen.getByRole('cell', { name: '值' }))
   })
 })
 
