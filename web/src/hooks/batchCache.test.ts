@@ -59,4 +59,22 @@ describe('applyBatchActionToCache', () => {
     expect(updatedFolders?.folders[0]?.total_count).toBe(0)
     expect(updatedFolders?.folders[0]?.unread_count).toBe(0)
   })
+
+  it('混入非分页缓存时跳过，不崩且正常分页缓存仍更新', () => {
+    const qc = new QueryClient()
+    const msg = makeMessage({ id: 'msg-1', is_read: false })
+    qc.setQueryData(['messages', { folderRole: 'inbox' }], {
+      pages: [{ messages: [msg], total: 1, next_cursor: '' }],
+      pageParams: [''],
+    })
+    qc.setQueryData(['messages', 'verification-codes'], { codes: [{ code: '934509' }] })
+    qc.setQueryData(['messages', 'malformed-pages'], { pages: { 0: { messages: [] } } })
+    qc.setQueryData(['messages', 'malformed-messages'], { pages: [{ messages: undefined }] })
+
+    expect(() => applyBatchActionToCache(qc, ['msg-1'], 'mark_read')).not.toThrow()
+
+    const updated = qc.getQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }])
+    expect(updated?.pages[0]?.messages[0]?.is_read).toBe(true)
+    expect(qc.getQueryData(['messages', 'verification-codes'])).toEqual({ codes: [{ code: '934509' }] })
+  })
 })

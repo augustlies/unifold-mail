@@ -268,3 +268,38 @@ func TestClassifierJevIgnoresOldLimitAndErrors(t *testing.T) {
 		t.Fatalf("m4 should remain empty on upstream 500, got %q", got)
 	}
 }
+
+func TestClassifierRuleOverridesAIMisclassification(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	u1, acc1, inboxID := env.seedUserAndFolder(t, "u1", "inbox")
+	mID := env.addMessage(t, u1, acc1, inboxID, "934509 — your weeny code", 1)
+	if _, err := env.sqlDB.ExecContext(ctx, `UPDATE messages SET snippet = ? WHERE id = ?`,
+		"Your code: 934509 Expires in 10 minutes", mID); err != nil {
+		t.Fatalf("update snippet: %v", err)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]any{
+				"content": `{"category":"important","confidence":0.9}`,
+			}}},
+		})
+	}))
+	defer srv.Close()
+
+	ck, cdek := env.sealKey(t, "classify-key")
+	if err := env.repo.UpsertAISettings(ctx, u1, &repository.AISettings{
+		Classify:        repository.AIGroupSettings{Provider: "openai", BaseURL: srv.URL, Model: "gpt-4o-mini", EncryptedKey: ck, EncryptedDEK: cdek, Configured: true},
+		ClassifyEnabled: true,
+	}); err != nil {
+		t.Fatalf("UpsertAISettings: %v", err)
+	}
+
+	clf := &Classifier{Repo: env.repo, KEK: env.kek, Now: func() time.Time { return env.now }}
+	clf.RunOnce(ctx)
+
+	if got := env.aiCategory(t, mID); got != "otp" {
+		t.Fatalf("AICategory = %q, want otp (rule override)", got)
+	}
+}

@@ -8,9 +8,27 @@ func TestJudge_AICategory(t *testing.T) {
 		t.Fatalf("expected ai code 482913, got %+v ok=%v", hit, ok)
 	}
 
+	// AI 分类不是 otp 时，规则仍能纠正明显的验证码信（D-23 规则为主）。
 	for _, cat := range []string{"promo", "important", "billing"} {
-		if hit, ok := Judge(cat, "Promo", "验证码：482913"); ok {
-			t.Fatalf("category %q should not yield hit, got %+v", cat, hit)
+		hit, ok := Judge(cat, "Promo", "验证码：482913")
+		if !ok || hit.Code != "482913" || hit.Source != "rule" {
+			t.Fatalf("category %q should be overridden by rule, got %+v ok=%v", cat, hit, ok)
+		}
+	}
+
+	// 没有码的普通分类信仍不出码。
+	if hit, ok := Judge("important", "Promo", "Save 20% this weekend"); ok {
+		t.Fatalf("non-code mail should not yield hit, got %+v", hit)
+	}
+}
+
+func TestJudge_ObviousCodeOverridesAICategory(t *testing.T) {
+	subject := "934509 — your weeny code"
+	text := "Your code: 934509 Expires in 10 minutes"
+	for _, cat := range []string{"important", "promo", "billing"} {
+		hit, ok := Judge(cat, subject, text)
+		if !ok || hit.Code != "934509" || hit.Source != "rule" {
+			t.Fatalf("Judge(%q) = %+v ok=%v, want rule code 934509", cat, hit, ok)
 		}
 	}
 }

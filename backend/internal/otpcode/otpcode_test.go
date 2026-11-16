@@ -80,6 +80,7 @@ func TestExtract(t *testing.T) {
 		{"otp_inside_word", "Footprint report", "copyright 482913", "", false},
 		{"two_factor_reminder", "Security", "Please enable two-factor authentication. Ref 735190", "", false},
 		{"login_alert_with_code", "New sign-in", "Your verification code is 482913.", "482913", true},
+		{"weeny_code_subject_body", "934509 — your weeny code", "Your code: 934509 Expires in 10 minutes", "934509", true},
 	}
 
 	for _, tc := range cases {

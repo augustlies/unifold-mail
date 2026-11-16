@@ -112,9 +112,27 @@ var linkSkipSubstrings = []string{
 	"support",
 }
 
+// JudgeByRule 只用通用规则判断是否为验证码信并取码/链接，不依赖 AI 分类结果。
+// 登录/安全提醒与群发/营销信不出码；其余信件按收紧规则取码，取不到再找魔法登录链接。
+func JudgeByRule(subject, text string) (Hit, bool) {
+	switch MailKind(subject, text) {
+	case KindAlert, KindBulk:
+		return Hit{}, false
+	}
+	if code, ok := Extract(subject, text); ok {
+		return Hit{Code: code, Source: "rule"}, true
+	}
+	if link, ok := findMagicLink(subject + "\n" + text); ok {
+		return Hit{Link: link, Source: "rule"}, true
+	}
+	return Hit{}, false
+}
+
 // Judge 按两层判定提取验证码或魔法登录链接：
-//  1. 先看分类模型结果 aiCategory：otp 才取（source="ai"），important/promo/billing 不取；
-//  2. 空串或 other 时用 MailKind 兜底：KindAlert/KindBulk 不出，其余按收紧规则 Extract 或找登录链接（source="rule"）。
+//  1. 先看分类模型结果 aiCategory：otp 才取（source="ai"）；
+//  2. 空串或 other 时用 MailKind 兜底（source="rule"）；
+//  3. 分类模型判为 important/promo/billing 时，规则仍可纠正明显的验证码信：
+//     主题或正文有验证码关键词且紧邻 4–8 位码时以规则为准（D-23 规则为主）。
 func Judge(aiCategory, subject, text string) (Hit, bool) {
 	switch aiCategory {
 	case "otp":
@@ -126,18 +144,11 @@ func Judge(aiCategory, subject, text string) (Hit, bool) {
 		}
 		return Hit{}, false
 	case "", "other":
-		switch MailKind(subject, text) {
-		case KindAlert, KindBulk:
-			return Hit{}, false
-		}
-		if code, ok := Extract(subject, text); ok {
-			return Hit{Code: code, Source: "rule"}, true
-		}
-		if link, ok := findMagicLink(subject + "\n" + text); ok {
-			return Hit{Link: link, Source: "rule"}, true
-		}
-		return Hit{}, false
+		return JudgeByRule(subject, text)
 	default:
+		if hit, ok := JudgeByRule(subject, text); ok && hit.Code != "" {
+			return hit, true
+		}
 		return Hit{}, false
 	}
 }
