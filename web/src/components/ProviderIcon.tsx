@@ -147,7 +147,8 @@ export interface ProviderIconProps {
 }
 
 /**
- * 自己的邮箱的服务商小图标：`--logo-tile` 圆形底 + 1px `--border` 内描边；
+ * 自己的邮箱的服务商小图标：`--logo-tile` 白瓷圆底 + 1px `--border` 暖石细描边，
+ * 顶部柔和釉光、底沿一道暖灰瓷厚（inset 阴影，不叠第二层边框）；
  * 未知域名回退首字母圆形头像。只用于「我的邮箱」，发件人头像仍用字母头像。
  */
 export function ProviderIcon({ email, size = 28, className }: ProviderIconProps) {
@@ -160,6 +161,7 @@ export function ProviderIcon({ email, size = 28, className }: ProviderIconProps)
       title={title}
       className={cn(
         'inline-flex shrink-0 items-center justify-center rounded-full bg-logo-tile ring-1 ring-inset ring-border',
+        'shadow-[inset_0_1px_0_0_var(--porcelain-highlight),inset_0_-1px_0_0_var(--porcelain-bevel)]',
         className,
       )}
       style={{ width: size, height: size }}

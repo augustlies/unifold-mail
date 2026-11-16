@@ -4,84 +4,42 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MAIL_SELECTION, setMailSelection, useMailSelection } from '../hooks/useMailSelection'
-import { Sidebar } from './Sidebar'
+import { Sidebar, type MailSelection } from './Sidebar'
 
 const ACCOUNT = {
-  id: 'acc-1',
-  user_id: 'user-1',
-  email_address: 'alice@gmail.com',
-  display_name: 'Alice',
-  color: '#3b82f6',
-  status: 'active',
-  auth_type: 'password',
+  id: 'acc-1', user_id: 'user-1', email_address: 'alice@gmail.com', display_name: 'Alice',
+  color: '#3b82f6', status: 'active', auth_type: 'password',
 } as unknown as Account
 
 const FOLDERS = [
-  {
-    id: 'f-inbox',
-    account_id: 'acc-1',
-    remote_name: 'INBOX',
-    display_name: '收件箱',
-    role: 'inbox',
-    sync_enabled: true,
-    unread_count: 2,
-    total_count: 10,
-  },
-  {
-    id: 'f-all',
-    account_id: 'acc-1',
-    remote_name: '[Gmail]/All Mail',
-    display_name: '所有邮件',
-    role: 'all',
-    sync_enabled: false,
-    unread_count: 0,
-    total_count: 0,
-  },
-  {
-    id: 'f-important',
-    account_id: 'acc-1',
-    remote_name: '[Gmail]/Important',
-    display_name: '重要',
-    role: 'important',
-    sync_enabled: false,
-    unread_count: 0,
-    total_count: 0,
-  },
-  {
-    id: 'f-custom',
-    account_id: 'acc-1',
-    remote_name: 'ArchiveOld',
-    display_name: '旧归档',
-    role: 'custom',
-    sync_enabled: false,
-    unread_count: 0,
-    total_count: 0,
-  },
+  { id: 'f-inbox', account_id: 'acc-1', remote_name: 'INBOX', display_name: '收件箱', role: 'inbox', sync_enabled: true, unread_count: 2, total_count: 10 },
+  { id: 'f-all', account_id: 'acc-1', remote_name: '[Gmail]/All Mail', display_name: '所有邮件', role: 'all', sync_enabled: false, unread_count: 0, total_count: 0 },
+  { id: 'f-important', account_id: 'acc-1', remote_name: '[Gmail]/Important', display_name: '重要', role: 'important', sync_enabled: false, unread_count: 0, total_count: 0 },
+  { id: 'f-custom', account_id: 'acc-1', remote_name: 'ArchiveOld', display_name: '旧归档', role: 'custom', sync_enabled: false, unread_count: 0, total_count: 0 },
 ] as unknown as Folder[]
 
-function renderSidebar(overrides: Partial<UnifoldClient> = {}, onSelect = vi.fn()) {
-  const client = {
+const ALL_INBOX: MailSelection = { accountId: 'all', folderRole: 'inbox', folderId: '' }
+
+function fakeClient(overrides: Partial<UnifoldClient> = {}): UnifoldClient {
+  return {
     listFolders: vi.fn().mockResolvedValue({ folders: FOLDERS }),
     syncAccount: vi.fn().mockResolvedValue({ status: 'ok', message: 'the mailbox is up to date' }),
     ...overrides,
   } as unknown as UnifoldClient
+}
 
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
+function newQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+}
 
-  render(
-    <QueryClientProvider client={queryClient}>
-      <Sidebar
-        client={client}
-        accounts={[ACCOUNT]}
-        selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
-        onSelect={onSelect}
-      />
+function renderSidebar(overrides: Partial<UnifoldClient> = {}, onSelect = vi.fn()) {
+  const client = fakeClient(overrides)
+  const utils = render(
+    <QueryClientProvider client={newQueryClient()}>
+      <Sidebar client={client} accounts={[ACCOUNT]} selection={ALL_INBOX} onSelect={onSelect} />
     </QueryClientProvider>,
   )
-
-  return { client }
+  return { ...utils, client }
 }
 
 afterEach(() => {
@@ -92,26 +50,19 @@ afterEach(() => {
 describe('Sidebar', () => {
   it('手动同步成功后固定显示中文「同步完成」，不再显示后端英文 message', async () => {
     renderSidebar()
-
-    const refreshBtn = await screen.findByRole('button', { name: /刷新.*Alice/i })
-    fireEvent.click(refreshBtn)
-
-    await waitFor(() => {
-      expect(screen.getByText('同步完成')).toBeTruthy()
-    })
+    fireEvent.click(await screen.findByRole('button', { name: /刷新.*Alice/i }))
+    await waitFor(() => expect(screen.getByText('同步完成')).toBeTruthy())
     expect(screen.queryByText(/the mailbox is up to date/i)).toBeNull()
   })
 
   it('每个邮箱只占一行且不渲染文件夹树与「不单独同步」徽章', async () => {
     const onSelect = vi.fn()
     const { client } = renderSidebar({}, onSelect)
-
     const accountBtn = await screen.findByRole('button', { name: 'alice@gmail.com' })
     await waitFor(() => expect(client.listFolders).toHaveBeenCalled())
     expect(screen.queryByText('不单独同步')).toBeNull()
     expect(screen.queryByText('未同步')).toBeNull()
     expect(screen.queryByText('收件箱')).toBeNull()
-
     fireEvent.click(accountBtn)
     await waitFor(() => {
       expect(onSelect).toHaveBeenCalledWith({ accountId: 'acc-1', folderRole: 'inbox', folderId: 'f-inbox' })
@@ -124,19 +75,40 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('heading', { name: '标签' })).toBeNull()
   })
 
-  it('点击「聚合视图」与「我的邮箱」收起/展开按钮可独立折叠并持久化到 localStorage', async () => {
+  it('激活行是 10px 圆角内凹暖釉槽（无左侧竖条、无 v7 类），邮箱瓷行显示未读计数', async () => {
     renderSidebar()
+    const active = screen.getByRole('button', { name: '所有收件箱' })
+    expect(active.getAttribute('aria-pressed')).toBe('true')
+    expect(active.className).toContain('rounded-md')
+    expect(active.className).toContain('bg-selected')
+    expect(active.className).toContain('shadow-[inset_0_1px_2px_0_rgba(var(--porcelain-shadow-rgb)/0.14)]')
+    expect(active.className).not.toContain('before:')
+    expect(active.className).not.toContain('v7-')
+    // 钴蓝只留给批准/发送/登录，激活图标走墨色而非 accent。
+    expect(active.querySelector('svg')?.getAttribute('class')).not.toContain('text-accent')
+
+    const accountRow = (await screen.findByRole('button', { name: 'alice@gmail.com' })).closest('.group\\/account') as HTMLElement
+    expect(accountRow.className).not.toContain('v7-')
+    await waitFor(() => expect(within(accountRow).getByText('2')).toBeTruthy())
+    expect(document.querySelector('[class*="v7-"]')).toBeNull()
+  })
+
+  it('点击「聚合视图」与「我的邮箱」收起/展开按钮可独立折叠并持久化到 localStorage', async () => {
+    const { container } = renderSidebar()
     expect(screen.getByRole('button', { name: '所有收件箱' })).toBeTruthy()
     expect(screen.getByText('alice@gmail.com')).toBeTruthy()
+    // 滚动槽强制块级布局防止横向溢出；三个分组收起按钮初始均展开。
+    expect((container.querySelector('nav > div') as HTMLElement).className)
+      .toContain('[&_[data-radix-scroll-area-viewport]>div]:!block')
+    for (const name of ['收起聚合视图', '收起智能分类', '收起我的邮箱']) {
+      expect(screen.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('true')
+    }
 
     const collapseAggregate = screen.getByRole('button', { name: '收起聚合视图' })
-    expect(collapseAggregate.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(collapseAggregate)
-
     expect(screen.queryByRole('button', { name: '所有收件箱' })).toBeNull()
     expect(screen.getByText('alice@gmail.com')).toBeTruthy()
-    const expandAggregate = screen.getByRole('button', { name: '展开聚合视图' })
-    expect(expandAggregate.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('button', { name: '展开聚合视图' }).getAttribute('aria-expanded')).toBe('false')
     expect(window.localStorage.getItem('unifold.web.sidebar.collapsed')).toBe('{"aggregate":true}')
 
     // 重新挂载后仍保持收起
@@ -159,66 +131,26 @@ describe('Sidebar', () => {
   it('聚合视图不再含验证码；智能分类五项顺序与卡片菜单一致，验证码仍打开取码页', async () => {
     const onSelect = vi.fn()
     renderSidebar({}, onSelect)
-
     const aggregate = document.getElementById('sidebar-section-aggregate')!
     expect(within(aggregate).queryByRole('button', { name: '验证码' })).toBeNull()
 
     const smart = document.getElementById('sidebar-section-smart')!
-    const labels = Array.from(smart.querySelectorAll('button')).map((b) => b.textContent?.trim())
-    expect(labels).toEqual(['重要', '订阅推广', '账单订单', '验证码', '其他'])
+    expect(Array.from(smart.querySelectorAll('button')).map((b) => b.textContent?.trim()))
+      .toEqual(['重要', '订阅推广', '账单订单', '验证码', '其他'])
 
     fireEvent.click(within(smart).getByRole('button', { name: '验证码' }))
     expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: 'codes', folderId: '' })
-
     fireEvent.click(within(smart).getByRole('button', { name: '重要' }))
     expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: '', folderId: '', category: 'important' })
-
     fireEvent.click(within(smart).getByRole('button', { name: '其他' }))
     expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: '', folderId: '', category: 'other' })
-  })
-
-  it('ScrollArea 强制块级布局防止横向溢出，三个分组收起按钮均存在且 aria-expanded 正确', () => {
-    const { container } = (() => {
-      const client = {
-        listFolders: vi.fn().mockResolvedValue({ folders: FOLDERS }),
-        syncAccount: vi.fn().mockResolvedValue({ status: 'ok' }),
-      } as unknown as UnifoldClient
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-      })
-      return render(
-        <QueryClientProvider client={queryClient}>
-          <Sidebar
-            client={client}
-            accounts={[ACCOUNT]}
-            selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
-            onSelect={vi.fn()}
-          />
-        </QueryClientProvider>,
-      )
-    })()
-
-    const scrollAreaRoot = container.querySelector('nav > div')
-    expect(scrollAreaRoot?.className).toContain('[&_[data-radix-scroll-area-viewport]>div]:!block')
-
-    for (const name of ['收起聚合视图', '收起智能分类', '收起我的邮箱']) {
-      const btn = screen.getByRole('button', { name })
-      expect(btn).toBeTruthy()
-      expect(btn.getAttribute('aria-expanded')).toBe('true')
-    }
   })
 
   it('配合真实 useMailSelection 依次点击智能分类，aria-pressed 跟随切换', () => {
     window.history.replaceState({}, '', '/')
     setMailSelection(DEFAULT_MAIL_SELECTION)
-
-    const client = {
-      listFolders: vi.fn().mockResolvedValue({ folders: FOLDERS }),
-      syncAccount: vi.fn().mockResolvedValue({ status: 'ok' }),
-    } as unknown as UnifoldClient
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    })
+    const client = fakeClient()
+    const queryClient = newQueryClient()
 
     function Harness() {
       const [selection, setSelection] = useMailSelection()
@@ -230,7 +162,6 @@ describe('Sidebar', () => {
     }
 
     render(<Harness />)
-
     const importantBtn = screen.getByRole('button', { name: '重要' })
     const promoBtn = screen.getByRole('button', { name: '订阅推广' })
     const billingBtn = screen.getByRole('button', { name: '账单订单' })
@@ -258,14 +189,9 @@ describe('Sidebar', () => {
 
   it('按保存的 sidebar_order 顺序渲染聚合视图与我的邮箱', async () => {
     const getPreferences = vi.fn().mockResolvedValue({
-      locale: 'zh-CN',
-      sidebar_order: {
-        aggregate: ['sent', 'inbox'],
-        accounts: ['acc-2', 'acc-1'],
-      },
+      locale: 'zh-CN', sidebar_order: { aggregate: ['sent', 'inbox'], accounts: ['acc-2', 'acc-1'] },
     })
     renderSidebar({ getPreferences })
-
     await waitFor(() => {
       const aggSection = document.getElementById('sidebar-section-aggregate')!
       const aggButtons = Array.from(aggSection.querySelectorAll('button[aria-pressed]')).map((b) => b.textContent?.trim())

@@ -51,14 +51,15 @@ function SortableRow({ id, name, children }: SortableRowProps) {
       ref={setNodeRef}
       style={style}
       className={cn(
-        'group/sortable relative flex items-center gap-0.5',
-        isDragging && 'z-10 opacity-50',
+        'group/sortable relative flex items-center gap-0.5 rounded-md',
+        // 拿起时呈半透明凸起白瓷砖：顶光厚边 + 暖灰褐落影（阴影只声明在激活项上）。
+        isDragging && 'z-10 bg-porcelain-raised opacity-90 shadow-porcelain-raised',
       )}
     >
       <button
         type="button"
         aria-label={t('mail.sidebar.dragHandle', { name })}
-        className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/sortable:opacity-100 active:cursor-grabbing"
+        className="flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover/sortable:opacity-100 active:cursor-grabbing"
         {...attributes}
         {...listeners}
       >
