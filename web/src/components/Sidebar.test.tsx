@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MAIL_SELECTION, setMailSelection, useMailSelection } from '../hooks/useMailSelection'
 import { Sidebar } from './Sidebar'
@@ -156,15 +156,25 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: '展开我的邮箱' }).getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('渲染「验证码」入口与「智能分类」三项，点击智能分类带上 category', () => {
+  it('聚合视图不再含验证码；智能分类五项顺序与卡片菜单一致，验证码仍打开取码页', async () => {
     const onSelect = vi.fn()
     renderSidebar({}, onSelect)
 
-    fireEvent.click(screen.getByRole('button', { name: '验证码' }))
+    const aggregate = document.getElementById('sidebar-section-aggregate')!
+    expect(within(aggregate).queryByRole('button', { name: '验证码' })).toBeNull()
+
+    const smart = document.getElementById('sidebar-section-smart')!
+    const labels = Array.from(smart.querySelectorAll('button')).map((b) => b.textContent?.trim())
+    expect(labels).toEqual(['重要', '订阅推广', '账单订单', '验证码', '其他'])
+
+    fireEvent.click(within(smart).getByRole('button', { name: '验证码' }))
     expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: 'codes', folderId: '' })
 
-    fireEvent.click(screen.getByRole('button', { name: '重要' }))
+    fireEvent.click(within(smart).getByRole('button', { name: '重要' }))
     expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: '', folderId: '', category: 'important' })
+
+    fireEvent.click(within(smart).getByRole('button', { name: '其他' }))
+    expect(onSelect).toHaveBeenCalledWith({ accountId: 'all', folderRole: '', folderId: '', category: 'other' })
   })
 
   it('ScrollArea 强制块级布局防止横向溢出，三个分组收起按钮均存在且 aria-expanded 正确', () => {
@@ -198,7 +208,7 @@ describe('Sidebar', () => {
     }
   })
 
-  it('配合真实 useMailSelection 依次点击三个智能分类，aria-pressed 跟随切换', () => {
+  it('配合真实 useMailSelection 依次点击智能分类，aria-pressed 跟随切换', () => {
     window.history.replaceState({}, '', '/')
     setMailSelection(DEFAULT_MAIL_SELECTION)
 
@@ -224,6 +234,7 @@ describe('Sidebar', () => {
     const importantBtn = screen.getByRole('button', { name: '重要' })
     const promoBtn = screen.getByRole('button', { name: '订阅推广' })
     const billingBtn = screen.getByRole('button', { name: '账单订单' })
+    const otherBtn = screen.getByRole('button', { name: '其他' })
 
     fireEvent.click(importantBtn)
     expect(importantBtn.getAttribute('aria-pressed')).toBe('true')
@@ -239,6 +250,10 @@ describe('Sidebar', () => {
     expect(importantBtn.getAttribute('aria-pressed')).toBe('false')
     expect(promoBtn.getAttribute('aria-pressed')).toBe('false')
     expect(billingBtn.getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(otherBtn)
+    expect(billingBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(otherBtn.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('按保存的 sidebar_order 顺序渲染聚合视图与我的邮箱', async () => {
@@ -270,11 +285,11 @@ describe('Sidebar', () => {
     })
     const getPreferences = vi.fn().mockResolvedValue({
       locale: 'zh-CN',
-      sidebar_order: { aggregate: ['inbox', 'starred', 'sent', 'drafts', 'archive', 'junk', 'trash', 'codes'], accounts: ['acc-1'] },
+      sidebar_order: { aggregate: ['inbox', 'starred', 'sent', 'drafts', 'archive', 'junk', 'trash'], accounts: ['acc-1'] },
     })
     const updatePreferences = vi.fn().mockResolvedValue({
       locale: 'zh-CN',
-      sidebar_order: { aggregate: ['starred', 'inbox', 'sent', 'drafts', 'archive', 'junk', 'trash', 'codes'], accounts: ['acc-1'] },
+      sidebar_order: { aggregate: ['starred', 'inbox', 'sent', 'drafts', 'archive', 'junk', 'trash'], accounts: ['acc-1'] },
     })
     renderSidebar({ getPreferences, updatePreferences })
 
@@ -290,7 +305,7 @@ describe('Sidebar', () => {
     await waitFor(() => {
       expect(updatePreferences).toHaveBeenCalledWith({
         sidebar_order: expect.objectContaining({
-          aggregate: ['starred', 'inbox', 'sent', 'drafts', 'archive', 'junk', 'trash', 'codes'],
+          aggregate: ['starred', 'inbox', 'sent', 'drafts', 'archive', 'junk', 'trash'],
         }),
       })
     })

@@ -268,15 +268,14 @@ describe('MobileMailNav 手机端页面栈与顶部文件夹标签（M6-G03）',
     expect(window.location.search).not.toContain('t=')
   })
 
-  it('手机端聚合视图显示「验证码」入口与「智能分类」三项', async () => {
+  it('手机端聚合视图不再含验证码，智能分类五项与卡片菜单一致', async () => {
     mockViewport(false)
     renderInbox()
 
     expect(await screen.findByTestId('mobile-mail-nav')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '验证码' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '重要' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '订阅推广' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '账单订单' })).toBeTruthy()
+    const smart = screen.getByText('智能分类').parentElement!
+    const labels = Array.from(smart.querySelectorAll('button')).map((b) => b.textContent?.trim())
+    expect(labels).toEqual(['重要', '订阅推广', '账单订单', '验证码', '其他'])
   })
 
   it('手机端文件夹标题走词典，不显示 INBOX，切到 en-US 显示 Inbox（M6-M02）', async () => {

@@ -73,8 +73,15 @@ func TestListMessagesCategoryFilter(t *testing.T) {
 		t.Fatalf("got %v, want [%s]", res.Messages, mImp)
 	}
 
-	if _, err := repo.ListMessages(ctx, user.ID, MessageFilter{Category: "other"}); !errors.Is(err, ErrInvalidArgument) {
-		t.Fatalf("category=other: got err=%v, want ErrInvalidArgument", err)
+	otherRes, err := repo.ListMessages(ctx, user.ID, MessageFilter{Category: "other"})
+	if err != nil {
+		t.Fatalf("ListMessages(other): %v", err)
+	}
+	if len(otherRes.Messages) != 1 || otherRes.Messages[0].ID != mOther {
+		t.Fatalf("category=other got %v, want [%s]", otherRes.Messages, mOther)
+	}
+	if otherRes.Messages[0].AICategory != AICategoryOther {
+		t.Fatalf("category=other returned ai_category=%q, want %q", otherRes.Messages[0].AICategory, AICategoryOther)
 	}
 	if _, err := repo.ListMessages(ctx, user.ID, MessageFilter{Category: "bogus"}); !errors.Is(err, ErrInvalidArgument) {
 		t.Fatalf("category=bogus: got err=%v, want ErrInvalidArgument", err)

@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MailNavPanel } from '../components/MailNavPanel'
 import { InboxPage } from './InboxPage'
+import { DEFAULT_MAIL_SELECTION, readMailSelectionFromUrl, setMailSelection } from '../hooks/useMailSelection'
 import { relativeTime } from '../components/MessageList'
 
 const NOW = Math.floor(Date.now() / 1000)
@@ -152,6 +153,40 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
       accountId: 'acc-1', folderRole: 'sent', folderId: 'f-2',
     }))
     expect(sentTab.getAttribute('aria-current')).toBe('page')
+  })
+
+  it('单邮箱视图分类筛选写入 URL，刷新后仍按该分类查询当前文件夹', async () => {
+    window.history.replaceState({}, '', '/')
+    setMailSelection(DEFAULT_MAIL_SELECTION)
+    const client = fakeClient()
+    renderPage(client)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'me@gmail.com' }))
+    const inboxTab = await screen.findByRole('tab', { name: /^收件箱/ })
+    fireEvent.mouseDown(inboxTab, { button: 0 })
+    await waitFor(() => expect(lastParams(client).folderId).toBe('f-1'))
+    const filter = await screen.findByTestId('category-filter')
+    fireEvent.click(within(filter).getByRole('button', { name: '验证码' }))
+
+    await waitFor(() => expect(lastParams(client)).toMatchObject({
+      accountId: 'acc-1', folderRole: 'inbox', folderId: 'f-1', category: 'otp',
+    }))
+    expect(window.location.search).toContain('cat=otp')
+    expect(within(filter).getByRole('button', { name: '验证码' }).getAttribute('aria-pressed')).toBe('true')
+
+    cleanup()
+    setMailSelection(readMailSelectionFromUrl(window.location.search))
+    const refreshed = fakeClient()
+    renderPage(refreshed)
+    await waitFor(() => expect(lastParams(refreshed)).toMatchObject({
+      accountId: 'acc-1', folderRole: 'inbox', folderId: 'f-1', category: 'otp',
+    }))
+    const refreshedFilter = await screen.findByTestId('category-filter')
+    expect(within(refreshedFilter).getByRole('button', { name: '验证码' }).getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(within(refreshedFilter).getByRole('button', { name: '全部' }))
+    await waitFor(() => expect(lastParams(refreshed).category).toBeUndefined())
+    expect(window.location.search).not.toContain('cat=')
   })
 
   it('点击聚合视图「星标邮件」切回跨邮箱视图', async () => {

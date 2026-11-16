@@ -67,7 +67,7 @@ describe('MobileShell', () => {
     expect(screen.getByLabelText('界面语言')).toBeTruthy()
   })
 
-  it('settings 布局在不能安装、通知已授权时，卡片里除语言切换外没有可见的空格子', () => {
+  it('settings 布局在通知已授权时，卡片里除语言切换外没有可见的空格子', () => {
     const qc = new QueryClient()
     const { container } = render(
       <QueryClientProvider client={qc}>

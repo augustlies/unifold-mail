@@ -25,7 +25,7 @@ func scanMessageRow(row rowScanner) (messageQueryRow, error) {
 		&out.header.ThreadID, &out.header.InReplyTo, &out.header.ReferencesHeader,
 		&out.header.Subject, &out.header.FromName, &out.header.FromAddress,
 		&out.header.ToJSON, &out.header.CcJSON, &out.header.BccJSON,
-		&out.header.ReplyToJSON, &out.header.Snippet, &bodyFetched,
+		&out.header.ReplyToJSON, &out.header.Snippet, &out.header.AICategory, &bodyFetched,
 		&isRead, &isStarred, &isAnswered, &isDraft, &hasAttachments,
 		&out.header.AttachmentNames, &out.header.SizeBytes, &out.header.SentAt,
 		&out.header.ReceivedAt, &out.header.CreatedAt, &out.header.UpdatedAt,

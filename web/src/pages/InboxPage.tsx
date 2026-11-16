@@ -12,6 +12,7 @@ import { MailOpen } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../appI18n'
 import { ActionToolbar } from '../components/ActionToolbar'
+import { CategoryFilter } from '../components/CategoryFilter'
 import { ComposeWindow } from '../components/ComposeWindow'
 import { DraftsSection } from '../components/DraftsSection'
 import { MessageList } from '../components/MessageList'
@@ -209,7 +210,7 @@ export function InboxPage({ client }: InboxPageProps) {
   const aiSettings = useQuery({
     queryKey: ['ai-settings'],
     queryFn: () => client.getAISettings(),
-    enabled: Boolean(selection.category),
+    enabled: selection.accountId === 'all' && Boolean(selection.category),
     staleTime: 60_000,
   })
 
@@ -290,11 +291,11 @@ export function InboxPage({ client }: InboxPageProps) {
             </>
           ) : (
             <h1 className="v7-list-title font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
-              {selection.category ? t(`mail.smart.${selection.category}`) : t('nav.inbox')}
+              {selection.accountId === 'all' && selection.category ? t(`mail.smart.${selection.category}`) : t('nav.inbox')}
             </h1>
           )}
         </div>
-        {selection.category && aiSettings.data && !aiSettings.data.classify.configured ? (
+        {selection.accountId === 'all' && selection.category && aiSettings.data && !aiSettings.data.classify.configured ? (
           <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
             <span>{t('mail.smart.needsAi')}</span>
             <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
@@ -304,12 +305,17 @@ export function InboxPage({ client }: InboxPageProps) {
           </div>
         ) : null}
         {selection.accountId !== 'all' ? (
-          <FolderTabs
-            folders={accountFolders}
-            selection={selection}
-            onSelect={select}
-            accountLabel={selectedAccount?.email_address}
-          />
+          <>
+            <FolderTabs
+              folders={accountFolders}
+              selection={selection}
+              onSelect={select}
+              accountLabel={selectedAccount?.email_address}
+            />
+            <CategoryFilter value={selection.category} onChange={(category) => select(category
+              ? { ...selection, category }
+              : { accountId: selection.accountId, folderRole: selection.folderRole, folderId: selection.folderId })} />
+          </>
         ) : null}
         {listControls}
         <MessageList
