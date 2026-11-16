@@ -31,8 +31,8 @@ const OVERLAY_FILES = new Set([
   './sonner.tsx',
 ])
 
-// select.tsx 里只有 SelectContent（浮层）可带阴影。
-const SELECT_OVERLAY_MARK = 'bg-popover'
+// select.tsx 的浮层高度由 .porcelain-glass 声明，用该类名当浮层标记。
+const SELECT_OVERLAY_MARK = 'porcelain-glass'
 
 // M8-P02 白瓷阴影：非浮层组件只允许令牌阴影类（DESIGN.md「层级与阴影」）。
 const TOKEN_SHADOWS = new Set([
@@ -82,12 +82,16 @@ describe('阴影只留给浮层与白瓷令牌', () => {
     expect(offenders).toEqual([])
   })
 
-  it('select.tsx 只有下拉内容（bg-popover）带阴影，触发器不带', () => {
-    const lines = (sources['./select.tsx'] ?? '')
+  it('select.tsx 只有下拉内容（.porcelain-glass 磨砂浮层）带浮层高度，触发器不带阴影', () => {
+    const src = sources['./select.tsx'] ?? ''
+    expect(src).toContain(SELECT_OVERLAY_MARK)
+    const lines = src
       .split('\n')
       .filter((line) => shadowClassTokens(line).length > 0)
-    expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) expect(line).toContain(SELECT_OVERLAY_MARK)
+    // 触发器段（SelectTrigger 到 SelectScrollUpButton 之间）不得出现阴影类。
+    const trigger = src.slice(src.indexOf('const SelectTrigger'), src.indexOf('const SelectScrollUpButton'))
+    expect(shadowClassTokens(trigger)).toEqual([])
   })
 
   it.each([
