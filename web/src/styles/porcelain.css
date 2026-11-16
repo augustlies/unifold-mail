@@ -37,13 +37,15 @@
   --porcelain-shadow-rgb: 88 76 60;
   --foreground: 36 9.8% 10%;
   --muted-foreground: 35 7.4% 31.8%;
-  --faint: 36 7.3% 40.2%;
+  /* 最弱文字层：压在 --selected 上时 L=40.2% 只有 4.23:1，收到 38% 后 4.63:1。 */
+  --faint: 36 7.3% 38%;
   --primary: 222.9 67.5% 32.5%;
   --primary-foreground: 45 40% 98%;
   --primary-hover: 222.6 65.2% 40%;
   --primary-active: 223.1 67.9% 25.7%;
   --primary-disabled: 220.9 42.3% 89%;
-  --primary-disabled-foreground: 222.3 19% 45.5%;
+  /* 禁用态实底按钮：45.5% 只有 3.98:1，压到 40% 后 4.84:1（仍是灰蓝，不抢主按钮）。 */
+  --primary-disabled-foreground: 222.3 19% 40%;
   --accent: 221.8 64.7% 40%;
   --accent-foreground: 45 40% 98%;
   --accent-soft: 218.2 73.3% 93.7%;
@@ -98,19 +100,22 @@
   --porcelain-shadow-rgb: 4 3 2;
   --foreground: 40 27.3% 91.8%;
   --muted-foreground: 36.7 10.5% 65.5%;
-  --faint: 35.3 7.4% 51.6%;
+  /* 墨釉最弱文字层：51.6% 在 --selected 上只有 4.02:1，提到 56% 后 4.63:1。 */
+  --faint: 35.3 7.4% 56%;
   --primary: 222.6 62% 44.5%;
   --primary-foreground: 40 42.9% 96.9%;
   --primary-hover: 222.1 59.5% 50.6%;
   --primary-active: 223 64.5% 36.5%;
   --primary-disabled: 222.5 25.5% 18.4%;
-  --primary-disabled-foreground: 221.9 18.1% 51.6%;
+  /* 墨釉禁用态实底按钮：51.6% 只有 3.38:1，提到 60.5% 后 4.66:1。 */
+  --primary-disabled-foreground: 221.9 18.1% 60.5%;
   --accent: 221.8 100% 75.5%;
   --accent-foreground: 40 8.1% 7.3%;
   --accent-soft: 221.7 37.5% 18.8%;
   --ring: 221.4 100% 71.6%;
   --destructive: 9 78.6% 69.4%;
-  --destructive-foreground: 40 42.9% 96.9%;
+  /* 墨釉实底钧红按钮是浅钧红底（#EE8674），文字必须走深墨色，白字只有 2.4:1。 */
+  --destructive-foreground: 40 8.1% 7.3%;
   --destructive-soft: 10 32.5% 15.1%;
   --warning: 37 71.1% 65.1%;
   --warning-soft: 36.9 39.4% 12.9%;
@@ -168,42 +173,16 @@ body::before {
 .porcelain-btn-cobalt { background-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-radius: var(--radius); box-shadow: var(--shadow-cobalt); }
 .porcelain-btn-secondary { background-color: hsl(var(--card)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--input)); border-radius: var(--radius); box-shadow: var(--shadow-porcelain-btn); }
 
-/* 过渡期桌面桥接：旧 desktop-v7 的布局类先保留，颜色换成白瓷令牌（M8-P18 删除旧样式表时一并移除）。 */
+/* 桌面外壳桥接：侧栏「写邮件」与收件箱外框的桌面专属细节（Q-P-03 白瓷浮雕按钮）。 */
 @media (min-width: 1024px) {
   .desktop-inbox-frame { border: 1px solid hsl(var(--border)); border-radius: var(--radius); overflow: hidden; }
   .desktop-list-surface { background-color: hsl(var(--card)); }
   .desktop-list-surface [role="toolbar"] { background-color: transparent; border-bottom-color: hsl(var(--border) / 0.75); }
-  :root:not(.dark):not(.theme-cream) .desktop-compose-btn {
+  :root:not(.dark) .desktop-compose-btn {
     background: hsl(var(--card));
     border-color: hsl(var(--input));
     color: hsl(var(--foreground));
     box-shadow: var(--shadow-porcelain-btn);
   }
-  :root:not(.dark):not(.theme-cream) .desktop-compose-btn:hover { background: hsl(var(--porcelain-raised)); border-color: hsl(var(--input)); opacity: 1; }
-}
-
-/* 过渡期 .v7-* 变量桥接：只换色值，不动旧布局；M8-P18 清零 v7 类后删除。 */
-@media (min-width: 1024px) {
-  :root:not(.dark):not(.theme-cream) {
-    --v7-bg-canvas: #f2efe9;
-    --v7-bg-control: #faf8f4;
-    --v7-bg-subtle: #ece8e0;
-    --v7-bg-selected: #e6e1d7;
-    --v7-ink-strong: #1c1a17;
-    --v7-ink-primary: #26231f;
-    --v7-ink-secondary: #57524b;
-    --v7-ink-muted: #6e685f;
-    --v7-line-subtle: #e5e0d6;
-    --v7-line-control: #ddd7cb;
-    --v7-line-strong: #cfc8ba;
-    --v7-terracotta: #244ca8;
-    --v7-terracotta-ink: #1b3b8b;
-    --v7-terracotta-soft: #e4ecfa;
-  }
-  :root:not(.dark):not(.theme-cream) .v7-msg-star { color: hsl(var(--warning-dot)); fill: hsl(var(--warning-dot)); }
-  :root:not(.dark):not(.theme-cream) .v7-nav-primary-row[data-nav='approvals'] .v7-approval-badge,
-  :root:not(.dark):not(.theme-cream) .v7-nav-primary-row[data-nav='approvals'] .v7-approval-badge:hover {
-    background: hsl(var(--warning-soft));
-    color: hsl(var(--warning));
-  }
+  :root:not(.dark) .desktop-compose-btn:hover { background: hsl(var(--porcelain-raised)); border-color: hsl(var(--input)); opacity: 1; }
 }
