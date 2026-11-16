@@ -1,0 +1,283 @@
+/**
+ * 归一（Unifold）安卓统一收件箱（Material 3）。
+ *
+ * 顶部 App Bar 只放两件事：当前邮箱/文件夹的切换触发器（点开底部面板）与搜索按钮；下一行
+ * 是智能分类 Chip（全部/重要/推广/账单/验证码）。分类是「标签」，与面板里的「位置」（邮箱 +
+ * 文件夹）正交，切换位置时清掉分类，避免筛出空列表。
+ *
+ * 列表是虚拟化的 `FlatList`：游标分页到底自动续拉，下拉刷新重取第一页；行用 `React.memo`
+ * 包裹、回调用 `useCallback` 固定引用。归档与已读切换先改本地状态（乐观更新）再发
+ * `batchAction`，失败回滚并弹 Snackbar；归档成功给带「撤销」的 Snackbar，撤销移回原文件夹。
+ * 窗口 ≥840dp 切左右双栏（左列 400dp 列表 + 右侧阅读位）；阅读器、写邮件与搜索界面在后续
+ * 卡接入，本卡只给入口（点按弹 Snackbar 说明），不预埋半成品页面。
+ */
+import { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { ChevronDown, Inbox, MailOpen, Pencil, Search } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Account, ListMessagesParams, MessageSummary, UnifoldClient } from '@unifold/shared';
+
+import { useAuthStore } from '../auth/authStore';
+import { AccountFolderSheet, type InboxSelection, type SmartCategory } from '../components/AccountFolderSheet';
+import { MessageRow } from '../components/MessageRow';
+import { showSnackbar } from '../components/SnackbarHost';
+import { AppButton, FilterChip } from '../components/ui/Primitives';
+import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
+import { useTheme } from '../theme/ThemeProvider';
+import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
+import { typeScale } from '../theme/typography';
+
+/** 双栏（列表 + 阅读位）的最小窗口宽度；左列宽度；每页条数；FAB 圆角（M3 取 16dp）。 */
+export const TWO_PANE_MIN_WIDTH = 840;
+const LIST_PANE_WIDTH = 400;
+const PAGE_SIZE = 30;
+const FAB_RADIUS = 16;
+const EMPTY_IDS: ReadonlySet<string> = new Set();
+
+const CATEGORY_FILTERS: { category?: SmartCategory; labelKey: MobileTranslationKey }[] = [
+  { labelKey: 'mobile.inbox.categoryAll' },
+  { category: 'important', labelKey: 'mail.smart.important' },
+  { category: 'promo', labelKey: 'mail.smart.promo' },
+  { category: 'billing', labelKey: 'mail.smart.billing' },
+  { category: 'otp', labelKey: 'mail.smart.otp' },
+];
+
+const ROLE_LABELS: Record<string, MobileTranslationKey> = {
+  inbox: 'mail.list.roleInbox', sent: 'mail.list.roleSent', drafts: 'mail.list.roleDrafts',
+  starred: 'mail.list.roleStarred', archive: 'mail.list.roleArchive', junk: 'mail.list.roleJunk',
+  trash: 'mail.list.roleTrash', all: 'mail.list.roleAll', important: 'mail.list.roleImportant',
+};
+
+/** 文件夹角色 → 名称（自定义文件夹用后端给的名字）。 */
+function roleLabel(role: string): string {
+  return t(ROLE_LABELS[role] ?? 'mail.list.roleInbox');
+}
+
+/** App Bar 标题：聚合视图显示「所有收件箱」，单邮箱显示邮箱名（非收件箱再带上文件夹）。 */
+export function selectionTitle(selection: InboxSelection, accounts: Account[]): string {
+  const account = accounts.find((item) => item.id === selection.accountId);
+  if (!account) return t('mail.sidebar.viewInbox');
+  const name = account.display_name || account.email_address;
+  return selection.folderRole === 'inbox' ? name : `${name} · ${selection.folderName || roleLabel(selection.folderRole)}`;
+}
+
+export interface InboxScreenProps {
+  /** 缺省用登录状态机里的客户端（测试与预览可注入）。 */
+  client?: UnifoldClient | null;
+  /** 首屏分类筛选（深链 `unifold://inbox?category=` 与预览用），缺省「全部」。 */
+  initialCategory?: SmartCategory;
+}
+
+/** 统一收件箱主屏。 */
+export function InboxScreen({ client: injected, initialCategory }: InboxScreenProps) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const storeClient = useAuthStore((state) => state.client);
+  const client = injected === undefined ? storeClient : injected;
+  const wide = width >= TWO_PANE_MIN_WIDTH;
+
+  const [selection, setSelection] = useState<InboxSelection>({ accountId: null, folderRole: 'inbox', category: initialCategory });
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(EMPTY_IDS);
+  const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
+
+  const accountsQuery = useQuery({
+    queryKey: ['accounts'],
+    queryFn: async (): Promise<Account[]> => (client ? (await client.listAccounts()).accounts : []),
+    enabled: client !== null,
+  });
+  const accounts = accountsQuery.data ?? [];
+
+  const params = useMemo<ListMessagesParams>(
+    () => ({
+      ...(selection.accountId ? { accountId: selection.accountId } : {}),
+      folderRole: selection.folderRole,
+      ...(selection.folderId ? { folderId: selection.folderId } : {}),
+      ...(selection.category ? { category: selection.category } : {}),
+      limit: PAGE_SIZE,
+    }),
+    [selection],
+  );
+
+  const messagesQuery = useInfiniteQuery({
+    queryKey: ['messages', params],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => {
+      if (!client) throw new Error('client unavailable');
+      return client.listMessages({ ...params, cursor: pageParam || undefined });
+    },
+    getNextPageParam: (last) => last.next_cursor || undefined,
+    enabled: client !== null,
+  });
+
+  const rows = useMemo(() => {
+    const all = messagesQuery.data?.pages.flatMap((page) => page.messages) ?? [];
+    return all
+      .filter((message) => !archivedIds.has(message.id))
+      .map((message) => {
+        const override = readOverrides[message.id];
+        return override === undefined ? message : { ...message, is_read: override };
+      });
+  }, [messagesQuery.data, archivedIds, readOverrides]);
+
+  const unarchive = useCallback((id: string) => {
+    setArchivedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+
+  const undoArchive = useCallback(
+    (message: MessageSummary) => {
+      unarchive(message.id);
+      if (!client || !message.folder_id) return;
+      void client.batchAction([message.id], 'move', message.folder_id).catch(() => showSnackbar({ message: t('mail.inbox.actionFailed') }));
+    },
+    [client, unarchive],
+  );
+
+  const archive = useCallback(
+    (message: MessageSummary) => {
+      if (!client) return;
+      setArchivedIds((prev) => new Set(prev).add(message.id));
+      const undo = { message: t('mobile.inbox.archived'), actionLabel: t('mobile.inbox.undo'), onAction: () => undoArchive(message) };
+      void client
+        .batchAction([message.id], 'archive')
+        .then(() => showSnackbar(undo))
+        .catch(() => {
+          unarchive(message.id);
+          showSnackbar({ message: t('mail.inbox.actionFailed') });
+        });
+    },
+    [client, undoArchive, unarchive],
+  );
+
+  const toggleRead = useCallback(
+    (message: MessageSummary) => {
+      const next = !message.is_read;
+      setReadOverrides((prev) => ({ ...prev, [message.id]: next }));
+      if (!client) return;
+      void client.batchAction([message.id], next ? 'mark_read' : 'mark_unread').catch(() => {
+        setReadOverrides((prev) => {
+          const copy = { ...prev };
+          delete copy[message.id];
+          return copy;
+        });
+        showSnackbar({ message: t('mail.inbox.actionFailed') });
+      });
+    },
+    [client],
+  );
+
+  const openMessage = useCallback(() => showSnackbar({ message: t('mobile.inbox.readComingSoon') }), []);
+  const title = selectionTitle(selection, accounts);
+  const categoryLabel = selection.category ? t(`mail.smart.${selection.category}` as MobileTranslationKey) : undefined;
+  const showAccountLabel = selection.accountId === null && accounts.length > 1;
+  const accountOf = (id: string) => (showAccountLabel ? accounts.find((account) => account.id === id) : undefined);
+  const emptyKey = messagesQuery.isPending ? 'mail.list.loading' : messagesQuery.isError ? 'mail.list.loadFailed' : selection.category ? 'mail.smart.empty' : 'mail.list.empty';
+  const emptyText = t(emptyKey);
+
+  const list = (
+    <FlatList
+      testID="inbox-list"
+      data={rows}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => (
+        <MessageRow
+          message={item}
+          accountLabel={accountOf(item.account_id)?.display_name}
+          accountColor={accountOf(item.account_id)?.color}
+          categoryLabel={categoryLabel}
+          onPress={openMessage}
+          onArchive={archive}
+          onToggleRead={toggleRead}
+        />
+      )}
+      refreshControl={
+        <RefreshControl refreshing={messagesQuery.isRefetching && !messagesQuery.isFetchingNextPage} onRefresh={() => void messagesQuery.refetch()} colors={[colors.accent]} tintColor={colors.accent} progressBackgroundColor={colors.surface} />
+      }
+      onEndReachedThreshold={0.4}
+      onEndReached={() => {
+        if (messagesQuery.hasNextPage && !messagesQuery.isFetchingNextPage) void messagesQuery.fetchNextPage();
+      }}
+      ListEmptyComponent={
+        <View style={styles.state}>
+          {messagesQuery.isPending ? <ActivityIndicator color={colors.accent} /> : <Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />}
+          <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{emptyText}</Text>
+          {messagesQuery.isError ? <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void messagesQuery.refetch()} /> : null}
+        </View>
+      }
+      ListFooterComponent={
+        messagesQuery.isFetchingNextPage ? (
+          <View style={styles.footer}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('mail.list.loadingMore')}</Text>
+          </View>
+        ) : undefined
+      }
+      contentContainerStyle={rows.length === 0 ? styles.emptyContent : styles.listContent}
+      initialNumToRender={12}
+      maxToRenderPerBatch={12}
+      windowSize={7}
+    />
+  );
+
+  return (
+    <View testID="inbox-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
+      <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top, paddingLeft: insets.left + space.sm, paddingRight: insets.right + space.sm }]}>
+        <Pressable testID="inbox-switch" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.switchMailbox', { name: title })} onPress={() => setSheetOpen(true)} style={({ pressed }) => [styles.titleButton, { opacity: pressed ? 0.7 : 1 }]}>
+          <Text numberOfLines={1} style={[typeScale.headlineSmall, styles.title, { color: colors.text }]}>{title}</Text>
+          <ChevronDown size={20} color={colors.textMuted} />
+        </Pressable>
+        <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={() => showSnackbar({ message: t('mobile.inbox.searchComingSoon') })} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
+          <Search size={20} color={colors.text} />
+        </Pressable>
+      </View>
+      <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {CATEGORY_FILTERS.map(({ category, labelKey }) => (
+            <FilterChip key={category ?? 'all'} testID={`inbox-filter-${category ?? 'all'}`} label={t(labelKey)} selected={(selection.category ?? null) === (category ?? null)} onPress={() => setSelection((prev) => ({ ...prev, category }))} />
+          ))}
+        </ScrollView>
+      </View>
+      <View style={styles.body}>
+        <View style={wide ? styles.listPane : styles.listFill}>{list}</View>
+        {wide ? (
+          <View testID="inbox-reading-pane" style={[styles.readingPane, { borderLeftColor: colors.outline }]}>
+            <MailOpen size={28} strokeWidth={1.5} color={colors.textFaint} />
+            <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{t('mail.inbox.selectPrompt')}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') })} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}>
+        <Pencil size={18} color={colors.onPrimary} />
+        <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('mobile.inbox.compose')}</Text>
+      </Pressable>
+      <AccountFolderSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} accounts={accounts} client={client} selection={selection} onSelect={setSelection} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  appBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.sm },
+  titleButton: { flex: 1, minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.sm },
+  title: { flexShrink: 1 },
+  iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
+  chipBar: { borderBottomWidth: StyleSheet.hairlineWidth },
+  chipRow: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
+  body: { flex: 1, flexDirection: 'row' },
+  listFill: { flex: 1 },
+  listPane: { width: LIST_PANE_WIDTH },
+  readingPane: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm },
+  listContent: { paddingBottom: space.xxl + MIN_TOUCH_SIZE },
+  emptyContent: { flexGrow: 1, justifyContent: 'center' },
+  state: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xl },
+  stateText: { textAlign: 'center' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg },
+  fab: { position: 'absolute', right: space.lg, bottom: space.lg, minHeight: MIN_TOUCH_SIZE + space.xs, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: FAB_RADIUS },
+});

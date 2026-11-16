@@ -1,0 +1,302 @@
+import { Dimensions } from 'react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import type { Account, Folder, MessageSummary, UnifoldClient } from '@unifold/shared';
+
+import { swipeIntent } from '../components/MessageRow';
+import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
+import { setMobileLocale } from '../i18n/mobileI18n';
+import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
+import { light } from '../theme/tokens';
+import { InboxScreen } from './InboxScreen';
+
+// SafeAreaProvider 依赖原生模块，测试里用官方 jest mock 提供固定的 insets / frame。
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+// lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
+jest.mock('lucide-react-native', () => ({
+  Archive: () => null,
+  ChevronDown: () => null,
+  FileText: () => null,
+  Inbox: () => null,
+  Mail: () => null,
+  MailOpen: () => null,
+  Paperclip: () => null,
+  Pencil: () => null,
+  Search: () => null,
+  Send: () => null,
+  ShieldAlert: () => null,
+  Star: () => null,
+  Trash2: () => null,
+  X: () => null,
+}));
+
+setMobileLocale('zh-CN');
+
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+
+function makeAccount(overrides: Partial<Account> = {}): Account {
+  return {
+    id: 'a1',
+    user_id: 'u1',
+    email_address: 'ada@example.test',
+    display_name: '工作邮箱',
+    color: '#2E2963',
+    provider_code: 'generic',
+    auth_type: 'password',
+    imap_host: 'imap.example.test',
+    imap_port: 993,
+    imap_security: 'tls',
+    imap_username: 'ada@example.test',
+    send_imap_id: false,
+    receive_only: false,
+    smtp_host: 'smtp.example.test',
+    smtp_port: 465,
+    smtp_security: 'tls',
+    smtp_username: 'ada@example.test',
+    key_version: 1,
+    sync_days: 30,
+    sync_enabled: true,
+    status: 'active',
+    last_error: '',
+    last_synced_at: 0,
+    created_at: 0,
+    updated_at: 0,
+    ...overrides,
+  };
+}
+
+function makeFolder({ id, ...overrides }: Partial<Folder> & { id: string }): Folder {
+  return {
+    id,
+    user_id: 'u1',
+    account_id: 'a1',
+    remote_name: 'INBOX',
+    display_name: '收件箱',
+    role: 'inbox',
+    sync_enabled: true,
+    uid_validity: 1,
+    uid_next: 1,
+    highest_modseq: 1,
+    unread_count: 0,
+    total_count: 0,
+    created_at: 0,
+    updated_at: 0,
+    ...overrides,
+  };
+}
+
+function makeMessage({ id, ...overrides }: Partial<MessageSummary> & { id: string }): MessageSummary {
+  return {
+    id,
+    user_id: 'u1',
+    account_id: 'a1',
+    folder_id: 'f-inbox',
+    remote_uid: 1,
+    modseq: 1,
+    message_id: `<${id}@example.test>`,
+    x_gm_msgid: '',
+    x_gm_thrid: '',
+    thread_id: id,
+    in_reply_to: '',
+    references_header: '',
+    subject: '（无主题）',
+    from_name: '',
+    from_address: 'sender@example.test',
+    to_json: '[]',
+    cc_json: '[]',
+    bcc_json: '[]',
+    reply_to_json: '[]',
+    snippet: '',
+    body_fetched: true,
+    is_read: true,
+    is_starred: false,
+    is_answered: false,
+    is_draft: false,
+    has_attachments: false,
+    attachment_names: '',
+    size_bytes: 1024,
+    sent_at: 0,
+    received_at: Date.now() - 120_000,
+    created_at: 0,
+    updated_at: 0,
+    locations: [],
+    thread_count: 1,
+    ...overrides,
+  };
+}
+
+const ACCOUNT = makeAccount();
+const INBOX_FOLDER = makeFolder({ id: 'f-inbox', unread_count: 2 });
+const SENT_FOLDER = makeFolder({ id: 'f-sent', remote_name: 'Sent', display_name: '已发送', role: 'sent' });
+const UNREAD = makeMessage({ id: 'm1', from_name: '林晓', subject: '周报：本周进展', snippet: '本周完成了收件箱与筛选', is_read: false });
+const READ = makeMessage({ id: 'm2', from_name: '账单中心', subject: '本月账单已出', has_attachments: true, is_read: true });
+
+interface FakeClient {
+  client: UnifoldClient;
+  listMessages: jest.Mock;
+  batchAction: jest.Mock;
+  listFolders: jest.Mock;
+}
+
+function fakeClient(messages: MessageSummary[] = [UNREAD, READ]): FakeClient {
+  const listMessages = jest.fn(async () => ({ messages, next_cursor: '', total: messages.length }));
+  const batchAction = jest.fn(async () => ({ applied: 1, action: 'archive', count: 1 }));
+  const listFolders = jest.fn(async () => ({ folders: [INBOX_FOLDER, SENT_FOLDER], total: 2 }));
+  const client = {
+    listAccounts: jest.fn(async () => ({ accounts: [ACCOUNT], total: 1 })),
+    listFolders,
+    listMessages,
+    batchAction,
+  } as unknown as UnifoldClient;
+  return { client, listMessages, batchAction, listFolders };
+}
+
+async function renderInbox(fake: FakeClient) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <ThemeContext.Provider value={theme}>
+      <QueryClientProvider client={queryClient}>
+        <InboxScreen client={fake.client} />
+        <SnackbarHost />
+      </QueryClientProvider>
+    </ThemeContext.Provider>,
+  );
+}
+
+beforeEach(() => clearSnackbars());
+afterEach(() => jest.restoreAllMocks());
+
+describe('InboxScreen 统一收件箱', () => {
+  it('默认拉「所有收件箱」：不带 accountId，行显示发件人、主题与未读状态', async () => {
+    const fake = fakeClient();
+    const view = await renderInbox(fake);
+
+    await waitFor(() => expect(view.getByText('周报：本周进展')).toBeTruthy());
+    expect(view.getByText('所有收件箱')).toBeTruthy();
+    expect(fake.listMessages).toHaveBeenCalledWith(expect.objectContaining({ folderRole: 'inbox', limit: 30 }));
+    expect(fake.listMessages.mock.calls[0][0]).not.toHaveProperty('accountId');
+    expect(view.getByTestId('message-row-m1').props.accessibilityLabel).toContain('未读');
+    expect(view.getByTestId('message-row-m2').props.accessibilityLabel).not.toContain('未读');
+  });
+
+  it('空列表给出空态文案，不渲染任何行', async () => {
+    const view = await renderInbox(fakeClient([]));
+
+    await waitFor(() => expect(view.getByText('这里还没有邮件')).toBeTruthy());
+    expect(view.queryByTestId('inbox-list')?.props.data).toEqual([]);
+  });
+
+  it('切换邮箱后按该邮箱拉取，再切文件夹带上 folderId', async () => {
+    const fake = fakeClient();
+    const view = await renderInbox(fake);
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId('inbox-switch'));
+    await waitFor(() => expect(view.getByTestId('account-sheet-account-a1')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('account-sheet-account-a1'));
+
+    await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'a1', folderRole: 'inbox' })));
+    expect(view.getByText('工作邮箱')).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId('inbox-switch'));
+    await waitFor(() => expect(view.getByTestId('account-sheet-folder-sent')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('account-sheet-folder-sent'));
+
+    await waitFor(() =>
+      expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'a1', folderRole: 'sent', folderId: 'f-sent' })),
+    );
+    expect(view.getByText('工作邮箱 · 已发送')).toBeTruthy();
+  });
+
+  it('分类 Chip 把 category 传给接口，并在行上标出该分类', async () => {
+    const fake = fakeClient();
+    const view = await renderInbox(fake);
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId('inbox-filter-important'));
+
+    await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'important' })));
+    await waitFor(() => expect(view.getByTestId('message-row-category-m1')).toBeTruthy());
+    expect(view.getByTestId('inbox-filter-important').props.accessibilityState).toMatchObject({ selected: true });
+  });
+});
+
+describe('InboxScreen 整理动作', () => {
+  it('无障碍「归档」动作先乐观移除行，再发 batchAction 并给出可撤销 Snackbar', async () => {
+    const fake = fakeClient();
+    const view = await renderInbox(fake);
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent(view.getByTestId('message-row-m1'), 'accessibilityAction', { nativeEvent: { actionName: 'archive' } });
+
+    await waitFor(() => expect(fake.batchAction).toHaveBeenCalledWith(['m1'], 'archive'));
+    expect(view.queryByTestId('message-row-m1')).toBeNull();
+    await waitFor(() => expect(view.getByText('已归档')).toBeTruthy());
+    expect(view.getByText('撤销')).toBeTruthy();
+  });
+
+  it('点「撤销」把邮件移回原文件夹', async () => {
+    const fake = fakeClient();
+    const view = await renderInbox(fake);
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent(view.getByTestId('message-row-m1'), 'accessibilityAction', { nativeEvent: { actionName: 'archive' } });
+    await waitFor(() => expect(view.getByTestId('snackbar-action')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('snackbar-action'));
+
+    await waitFor(() => expect(fake.batchAction).toHaveBeenLastCalledWith(['m1'], 'move', 'f-inbox'));
+    expect(view.getByTestId('message-row-m1')).toBeTruthy();
+  });
+
+  it('无障碍「标为已读」动作发 mark_read 并即时去掉未读点', async () => {
+    const fake = fakeClient();
+    const view = await renderInbox(fake);
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent(view.getByTestId('message-row-m1'), 'accessibilityAction', { nativeEvent: { actionName: 'toggleRead' } });
+
+    await waitFor(() => expect(fake.batchAction).toHaveBeenCalledWith(['m1'], 'mark_read'));
+    await waitFor(() => expect(view.getByTestId('message-row-m1').props.accessibilityLabel).not.toContain('未读'));
+  });
+
+  it('归档失败时回滚行并提示失败', async () => {
+    const fake = fakeClient();
+    fake.batchAction.mockRejectedValueOnce(new Error('boom'));
+    const view = await renderInbox(fake);
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent(view.getByTestId('message-row-m1'), 'accessibilityAction', { nativeEvent: { actionName: 'archive' } });
+
+    await waitFor(() => expect(view.getByText('整理操作失败，已恢复原状态。')).toBeTruthy());
+    expect(view.getByTestId('message-row-m1')).toBeTruthy();
+  });
+});
+
+describe('MessageRow 滑动手势判定', () => {
+  it('左滑过阈值归档、右滑过阈值切换已读、未过阈值回弹', () => {
+    expect(swipeIntent(-96)).toBe('archive');
+    expect(swipeIntent(96)).toBe('toggleRead');
+    expect(swipeIntent(-40)).toBeNull();
+    expect(swipeIntent(0)).toBeNull();
+  });
+});
+
+describe('InboxScreen 大屏双栏', () => {
+  it('窗口宽度 ≥840dp 时渲染左列表 + 右阅读位占位', async () => {
+    jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 900, height: 1200, scale: 2, fontScale: 1 });
+    const view = await renderInbox(fakeClient());
+
+    await waitFor(() => expect(view.getByTestId('inbox-reading-pane')).toBeTruthy());
+    expect(view.getByText('从左侧列表选择一封邮件，即可在这里阅读完整对话。')).toBeTruthy();
+    expect(view.getByTestId('inbox-list')).toBeTruthy();
+  });
+
+  it('窄屏不渲染阅读位', async () => {
+    jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 400, height: 800, scale: 2, fontScale: 1 });
+    const view = await renderInbox(fakeClient());
+
+    await waitFor(() => expect(view.getByTestId('inbox-list')).toBeTruthy());
+    expect(view.queryByTestId('inbox-reading-pane')).toBeNull();
+  });
+});

@@ -16,7 +16,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthStore, type AuthStore } from '../auth/authStore';
 import { BrandMark } from '../components/BrandMark';
+import { SnackbarHost } from '../components/SnackbarHost';
 import { t } from '../i18n/mobileI18n';
+import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
@@ -76,9 +78,12 @@ function MainShell({ route }: NativeStackScreenProps<RootStackParamList, 'Main'>
     if (isMainTabId(requested)) setTab(requested);
   }, [requested]);
   return (
-    <AdaptiveScaffold activeTab={tab} onSelectTab={setTab}>
-      <TabPlaceholder tab={tab} />
-    </AdaptiveScaffold>
+    <View style={styles.shell}>
+      <AdaptiveScaffold activeTab={tab} onSelectTab={setTab}>
+        {tab === 'inbox' ? <InboxScreen /> : <TabPlaceholder tab={tab} />}
+      </AdaptiveScaffold>
+      <SnackbarHost />
+    </View>
   );
 }
 
@@ -133,6 +138,7 @@ export function RootNavigator({ store }: RootNavigatorProps) {
 const styles = StyleSheet.create({
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   spinner: { marginTop: space.lg },
+  shell: { flex: 1 },
   screen: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: space.xxl },

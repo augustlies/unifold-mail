@@ -1007,6 +1007,19 @@
     "nav": {
       "gateway": "控制台",
       "placeholder": "界面正在建设中，后续版本接入。"
+    },
+    "inbox": {
+      "sheetTitle": "邮箱与文件夹",
+      "switchMailbox": "切换邮箱与文件夹：{{name}}",
+      "close": "关闭",
+      "categoryAll": "全部",
+      "compose": "写邮件",
+      "composeComingSoon": "写邮件界面将在后续版本接入。",
+      "searchComingSoon": "搜索界面将在后续版本接入。",
+      "readComingSoon": "读信界面将在后续版本接入。",
+      "archived": "已归档",
+      "undo": "撤销",
+      "unreadCount": "{{count}} 封未读"
     }
   }
 }

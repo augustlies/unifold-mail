@@ -1007,6 +1007,19 @@
     "nav": {
       "gateway": "Console",
       "placeholder": "This screen is still being built."
+    },
+    "inbox": {
+      "sheetTitle": "Mailboxes & folders",
+      "switchMailbox": "Switch mailbox and folder: {{name}}",
+      "close": "Close",
+      "categoryAll": "All",
+      "compose": "Compose",
+      "composeComingSoon": "The composer arrives in a later version.",
+      "searchComingSoon": "Search arrives in a later version.",
+      "readComingSoon": "The reader arrives in a later version.",
+      "archived": "Archived",
+      "undo": "Undo",
+      "unreadCount": "{{count}} unread"
     }
   }
 }
