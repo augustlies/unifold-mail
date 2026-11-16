@@ -1,11 +1,13 @@
 import type { Account, Draft, DraftRequest, SendMessageRequest, SendResultPayload } from '@unifold/shared'
 import { QueryClientContext } from '@tanstack/react-query'
 import { Maximize2, Minimize2, Minus, Send, X } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useCallback, useContext, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { t } from '../appI18n'
 import { api } from '../auth'
 import { useDraftAutosave } from '../hooks/useDraftAutosave'
 import type { ComposeInitialState } from '../lib/composeInit'
+import { usePorcelainMotion } from '../lib/motion'
 import { cn } from '../lib/utils'
 import { ComposeAttachments, type ComposeAttachmentsProps, type ComposeAttachmentsState } from './ComposeAttachments'
 import { useIsDesktop } from './MobileMailNav'
@@ -54,6 +56,8 @@ export function canSendCompose(values: ComposeInitialState, accounts: Account[])
 
 /**
  * 写信窗：宽屏右下角浮动（可最小化成标题条、可展开成右侧整栏），手机从下方全屏 sheet。
+ * 外观（M8-P10）：`rounded-slab` 厚边白瓷信笺浮窗 + `SPRING_PANEL` 弹簧展开，顶栏轻暖瓷底，
+ * 正文区纯实底（见 RichTextEditor），唯一主动作「发送」是深钴蓝釉主按钮，其余一律白瓷次级/幽灵按钮。
  * 本卡只管表单与禁用规则，草稿保存、附件上传与真正发送由 H09c 接入。
  */
 export function ComposeWindow({
@@ -61,6 +65,7 @@ export function ComposeWindow({
   suggest, attachments, status, sending = false,
 }: ComposeWindowProps) {
   const isDesktop = useIsDesktop()
+  const { panel } = usePorcelainMotion()
   const queryClient = useContext(QueryClientContext)
   const fromId = useId()
   const subjectId = useId()
@@ -160,10 +165,13 @@ export function ComposeWindow({
 
   const form = (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-      <div className="flex items-center gap-3 border-b border-border py-1">
+      <div className="flex items-center gap-3 border-b border-border/70 py-1">
         <Label htmlFor={fromId} className="w-14 shrink-0 text-[13px] font-normal text-muted-foreground">{t('compose.from')}</Label>
         {fromAccount ? (
-          <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: fromAccount.color || undefined }} />
+          <span aria-hidden="true" data-testid="compose-from-tile"
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-logo-tile shadow-porcelain-btn">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: fromAccount.color || undefined }} />
+          </span>
         ) : null}
         <select
           id={fromId}
@@ -186,7 +194,7 @@ export function ComposeWindow({
         <Alert role="status" className="mt-2 py-2"><AlertDescription>{t('compose.fromFallback')}</AlertDescription></Alert>
       ) : null}
 
-      <div className="flex items-start gap-2 border-b border-border py-2">
+      <div className="flex items-start gap-2 border-b border-border/70 py-2">
         <div className="min-w-0 flex-1">
           <RecipientInput label={t('compose.to')} placeholder={t('compose.toPlaceholder')} value={values.to}
             onChange={(to) => update({ to })} suggest={suggest} disabled={sending} />
@@ -199,13 +207,13 @@ export function ComposeWindow({
         )}
       </div>
       {showCcBcc ? (
-        <div className="space-y-2 border-b border-border py-2">
+        <div className="space-y-2 border-b border-border/70 py-2">
           <RecipientInput label={t('compose.cc')} value={values.cc} onChange={(cc) => update({ cc })} suggest={suggest} disabled={sending} />
           <RecipientInput label={t('compose.bcc')} value={values.bcc} onChange={(bcc) => update({ bcc })} suggest={suggest} disabled={sending} />
         </div>
       ) : null}
 
-      <div className="flex items-center gap-3 border-b border-border py-1">
+      <div className="flex items-center gap-3 border-b border-border/70 py-1">
         <Label htmlFor={subjectId} className="w-14 shrink-0 text-[13px] font-normal text-muted-foreground">{t('compose.subject')}</Label>
         <Input id={subjectId} value={values.subject} disabled={sending}
           onChange={(event) => update({ subject: event.target.value })}
@@ -234,9 +242,9 @@ export function ComposeWindow({
         <Alert variant="destructive" className="mt-2 py-2"><AlertDescription>{sendError}</AlertDescription></Alert>
       ) : null}
 
-      <div className="mt-2 flex items-center gap-2 border-t border-border pt-3">
+      <div className="mt-2 flex items-center gap-2 border-t border-border/70 pt-3">
         <div className="min-w-0 flex-1 truncate text-xs text-muted-foreground" role="status">{autosaveStatusNode}</div>
-        <Button type="button" disabled={sendDisabled} onClick={() => void handleSend()}>
+        <Button type="button" disabled={sendDisabled} onClick={() => void handleSend()} className="shadow-cobalt">
           <Send aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
           {effectiveSending ? t('compose.sending') : t('compose.send')}
         </Button>
@@ -256,7 +264,7 @@ export function ComposeWindow({
         <SheetContent side="bottom" aria-describedby={undefined} data-testid="compose-sheet"
           onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}
           className="flex h-[100dvh] flex-col gap-0 p-0 [&>button:first-child]:hidden">
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
+          <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border/70 bg-muted/60 px-4">
             <SheetTitle className="min-w-0 flex-1 truncate font-serif text-base">{title}</SheetTitle>
             {closeButton}
           </div>
@@ -269,21 +277,24 @@ export function ComposeWindow({
   const minimized = mode === 'minimized'
   const expanded = mode === 'expanded'
   return (
-    <section
+    <motion.section
       role="dialog"
       aria-label={title}
       data-testid="compose-window"
       data-mode={mode}
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={panel}
       style={minimized || expanded ? undefined : { height: 'min(80vh, 680px)' }}
       className={cn(
-        'fixed z-40 flex flex-col border border-border bg-card text-card-foreground shadow-lg',
-        expanded ? 'inset-y-0 right-0 w-[min(800px,60vw)]' : 'bottom-0 right-4 rounded-t-lg',
+        'fixed z-40 flex flex-col overflow-hidden rounded-slab border border-[color:var(--glass-border)] bg-card text-card-foreground shadow-porcelain-float',
+        expanded ? 'inset-y-4 right-4 w-[min(800px,60vw)]' : 'bottom-4 right-4',
         minimized ? 'w-80' : !expanded && 'w-[560px]',
       )}
     >
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border pl-4 pr-2">
+      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border/70 bg-muted/60 pl-4 pr-2">
         <h2 className="min-w-0 flex-1 truncate font-serif text-[15px] font-bold">
           {minimized ? (
             <button type="button" className="w-full truncate text-left" onClick={() => setMode('normal')}>{title}</button>
@@ -305,6 +316,6 @@ export function ComposeWindow({
       </div>
       {/* 最小化时表单只隐藏不卸载，编辑区内容不丢。 */}
       <div hidden={minimized} className={cn('min-h-0 flex-1 flex-col', minimized ? 'hidden' : 'flex')}>{form}</div>
-    </section>
+    </motion.section>
   )
 }

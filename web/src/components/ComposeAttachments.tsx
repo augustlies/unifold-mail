@@ -181,7 +181,7 @@ export function ComposeAttachments({
       {(forwards.length > 0 || uploads.length > 0) ? (
         <div className="flex flex-wrap gap-2">
           {forwards.map((att) => (
-            <div key={`fwd-${att.id}`} className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-xs">
+            <div key={`fwd-${att.id}`} className="flex items-center gap-2 rounded-md border border-input/60 bg-card px-2.5 py-1 text-xs shadow-porcelain-btn">
               <span className="max-w-[180px] truncate font-medium">{att.filename}</span>
               <span className="text-muted-foreground">{formatSize(att.size_bytes)}</span>
               <button
@@ -196,7 +196,7 @@ export function ComposeAttachments({
             </div>
           ))}
           {uploads.map((item) => (
-            <div key={item.localId} className="flex flex-col gap-1 rounded-md border border-border bg-muted/40 px-2.5 py-1 text-xs">
+            <div key={item.localId} className="flex flex-col gap-1 rounded-md border border-input/60 bg-card px-2.5 py-1 text-xs shadow-porcelain-btn">
               <div className="flex items-center gap-2">
                 <span className="max-w-[180px] truncate font-medium">{item.name}</span>
                 <span className="text-muted-foreground">{formatSize(item.size)}</span>
@@ -211,7 +211,7 @@ export function ComposeAttachments({
                 </button>
               </div>
               {item.status === 'uploading' ? (
-                <progress value={item.progress} max={100} className="h-1 w-full accent-primary" />
+                <progress value={item.progress} max={100} className="h-1 w-full accent-accent" />
               ) : item.status === 'error' ? (
                 <span className="text-[11px] text-destructive">{item.error}</span>
               ) : null}

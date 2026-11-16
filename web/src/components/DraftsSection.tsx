@@ -52,8 +52,8 @@ export function DraftsSection({ client = api, accounts }: DraftsSectionProps) {
   }
 
   return (
-    <section aria-label={t('mail.sidebar.viewDrafts')} data-testid="drafts-section" className="border-b border-border bg-card">
-      <ul className="divide-y divide-border">
+    <section aria-label={t('mail.sidebar.viewDrafts')} data-testid="drafts-section" className="border-b border-border/70 bg-card px-2 py-2">
+      <ul className="space-y-0.5">
         {drafts.map((draft) => {
           const account = resolvedAccounts.find((item) => item.id === draft.account_id)
           const recipientsText = draft.to && draft.to.length > 0 ? draft.to.join(', ') : t('approvals.card.noRecipients')
@@ -62,7 +62,7 @@ export function DraftsSection({ client = api, accounts }: DraftsSectionProps) {
 
           return (
             <li key={draft.id} data-testid={`draft-row-${draft.id}`}
-              className="flex items-center gap-2 px-4 py-2 transition-colors duration-150 ease-out hover:bg-muted">
+              className="flex items-center gap-2 rounded-row px-2 py-1.5 transition-colors duration-150 ease-out hover:bg-muted">
               <button type="button" onClick={() => useCompose.getState().openDraft(draft)}
                 className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span aria-hidden="true" data-testid={`draft-account-dot-${draft.id}`} title={account?.email_address}
@@ -73,7 +73,7 @@ export function DraftsSection({ client = api, accounts }: DraftsSectionProps) {
                 </span>
                 <span className="shrink-0 whitespace-nowrap text-xs leading-4 tabular-nums text-muted-foreground">{updatedText}</span>
               </button>
-              <Button type="button" variant="ghost" size="icon" data-testid={`delete-draft-${draft.id}`}
+              <Button type="button" variant="outline" size="icon" data-testid={`delete-draft-${draft.id}`}
                 aria-label={t('accounts.card.delete')} title={t('accounts.card.delete')} disabled={removeMutation.isPending}
                 onClick={(event) => { event.stopPropagation(); handleRequestDelete(draft) }}
                 className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive">
