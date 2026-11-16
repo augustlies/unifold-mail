@@ -177,6 +177,40 @@ describe('MessageList 标题、复数与切换清除搜索', () => {
     expect(screen.getAllByTestId('unread-dot')).toHaveLength(1)
   })
 
+  it('选中行凸起为白瓷瓷砖（rounded-row + 釉面厚边阴影），且列表行一律无 backdrop-blur', async () => {
+    setLocalePreference('zh-CN')
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const renderList = (activeThreadId: string | null) => (
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient()} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'inbox', folderId: 'fld-1' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={activeThreadId} onSelectThread={vi.fn()} />
+      </QueryClientProvider>
+    )
+    const { container, rerender } = render(renderList(null))
+
+    // 普通行安静平铺：圆角行槽但没有凸起阴影。
+    const row = await screen.findByTestId('message-row')
+    expect(row.className).toContain('rounded-row')
+    expect(row.className).not.toContain('shadow-porcelain-raised')
+    expect(row.getAttribute('aria-pressed')).toBe('false')
+
+    // 选中行抬升为凸起白瓷瓷砖：白瓷面 + 厚边阴影 + 1.5px 轻浮起。
+    rerender(renderList('thr-1'))
+    await waitFor(() => expect(screen.getByTestId('message-row').className).toContain('shadow-porcelain-raised'))
+    const raised = screen.getByTestId('message-row')
+    expect(raised.className).toContain('bg-porcelain-raised')
+    expect(raised.className).toContain('-translate-y-[1.5px]')
+    expect(raised.getAttribute('aria-pressed')).toBe('true')
+
+    // 滚动槽留出内边距，凸起瓷砖的暖灰落影不被裁切；行内绝不使用 backdrop-filter。
+    const list = container.querySelector('ul')
+    expect(list?.className).toContain('px-2.5')
+    expect(list?.className).toContain('py-2')
+    expect(container.querySelectorAll('[class*="backdrop"]')).toHaveLength(0)
+  })
+
   it('长按 500ms 弹菜单且不打开邮件，短按照常打开邮件', async () => {
     setLocalePreference('zh-CN')
     const onSelectThread = vi.fn()
