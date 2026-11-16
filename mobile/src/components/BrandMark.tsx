@@ -1,17 +1,33 @@
 /**
- * 归一品牌标志（F1 三信封）与「我的邮箱」服务商图标。
- * 图形按 `docs/design/web/logo.svg` 与 `TOKENS.md` 手绘成内联 SVG：赭红信封在后、
- * 鼠尾草信封在前、赭黄折线、墨蓝信封盖压顶；深色主题把信封盖提亮为 `#8A84C6`。
+ * 归一品牌标志与「我的邮箱」服务商图标。
+ *
+ * 品牌标志用正式 Logo（2026-11-13 定稿）：图形数据逐字取自 `web/public/brand/` 的官方
+ * SVG（见 `brandPaths.ts`，由 `mobile/scripts/gen-brand-paths.mjs` 生成）。浅色主题用
+ * `mark-color`，深色主题用 `mark-ondark`；按 `docs/brand/USAGE.md`，宽度小于 32 时改用
+ * `favicon` 加粗简化版，深色下按规范把墨黑/归一蓝换成 ondark 的米白/亮蓝。
  * 服务商图标只用于自己的邮箱，按域名识别 Gmail / QQ / 163 / 126 / yeah / 校园邮箱，
  * 未知域名回退首字母圆形头像；全部内联，不外链、不用位图。
  */
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { typeScale } from '../theme/typography';
+import { favicon, markColor, markOnDark, type BrandArtwork } from './brandPaths';
 
-const LOGO_VIEW_BOX = '440 440 1050 1050';
+/** USAGE.md 的 ondark 配色：墨黑 → 米白，归一蓝 → 亮蓝。 */
+const FAVICON_ON_DARK: Record<string, string> = { '#171717': '#F2EEE7', '#1A56B8': '#4C86F0' };
+
+/** 按尺寸与主题选官方版本：<32 用 favicon 简化版，否则主标。 */
+function artworkFor(size: number, scheme: string): BrandArtwork {
+  const dark = scheme === 'dark';
+  if (size < 32) {
+    return dark
+      ? { viewBox: favicon.viewBox, paths: favicon.paths.map(({ d, fill }) => ({ d, fill: FAVICON_ON_DARK[fill] ?? fill })) }
+      : favicon;
+  }
+  return dark ? markOnDark : markColor;
+}
 
 export interface BrandMarkProps {
   size?: number;
@@ -19,18 +35,11 @@ export interface BrandMarkProps {
 }
 
 export function BrandMark({ size = 28, accessibilityLabel = '归一' }: BrandMarkProps) {
-  const { colors, scheme } = useTheme();
-  const flap = colors.brandInk;
-  const redClip = `f1-red-${scheme}`;
-  const sageClip = `f1-sage-${scheme}`;
+  const { scheme } = useTheme();
+  const artwork = artworkFor(size, scheme);
   return (
-    <Svg width={size} height={size} viewBox={LOGO_VIEW_BOX} accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
-      <Defs><ClipPath id={redClip}><Rect x={458} y={650} width={942} height={630} rx={46} /></ClipPath><ClipPath id={sageClip}><Rect x={530} y={650} width={942} height={702} rx={46} /></ClipPath></Defs>
-      <Rect x={458} y={650} width={942} height={630} rx={46} fill="#C8643F" fillOpacity={0.88} />
-      <Rect x={530} y={650} width={942} height={702} rx={46} fill="#9DB394" fillOpacity={0.88} />
-      <G clipPath={`url(#${sageClip})`} fill="none" stroke="#EAB068" strokeWidth={54} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.9}><Path d="M548 664 L948 1040 Q1010 1096 1072 1040 L1458 664" /><Path d="M545 1340 L840 980 M1460 1340 L1135 975" /></G>
-      <G clipPath={`url(#${redClip})`} fill="none" stroke="#B4533A" strokeWidth={54} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.72}><Path d="M472 664 L864 1040 Q925 1096 986 1040 L1386 664" /><Path d="M470 1270 L760 950" /></G>
-      <Path d="M530 628 Q530 580 578 580 H1352 Q1400 580 1400 628 V640 L1046 934 Q965 1000 884 934 L530 640 Z" fill={flap} fillOpacity={0.97} />
+    <Svg width={size} height={size} viewBox={artwork.viewBox} accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+      {artwork.paths.map(({ d, fill }, index) => <Path key={index} d={d} fill={fill} />)}
     </Svg>
   );
 }

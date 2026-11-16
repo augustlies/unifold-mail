@@ -13,6 +13,9 @@ const config: ExpoConfig = {
   slug: 'unifold-mobile',
   version: '0.1.0',
   scheme: 'unifold',
+  // 正式 Logo（2026-11-13 定稿）：图标与启动屏素材由 mobile/scripts/gen-brand-icons.sh
+  // 从 web/public/brand/ 生成，规范见 docs/brand/USAGE.md。
+  icon: './assets/brand/app-icon-1024.png',
   // 跟随系统深浅色；深色模式是一等公民（M9 卡单总规矩第 3 条）。
   userInterfaceStyle: 'automatic',
   // 不锁竖屏：横屏与折叠展开按窗口宽度重排（<600dp 底栏 / ≥600dp 侧栏导轨）。
@@ -23,7 +26,28 @@ const config: ExpoConfig = {
     softwareKeyboardLayoutMode: 'resize',
     // 系统预测性返回手势随时可用（安卓 13+）。
     predictiveBackGestureEnabled: true,
+    // 安卓自适应图标：前景/单色图已按 108dp 画布中心 66% 安全区留白，底色用 USAGE.md 的纸白。
+    adaptiveIcon: {
+      foregroundImage: './assets/brand/adaptive-foreground-1024.png',
+      monochromeImage: './assets/brand/adaptive-monochrome-1024.png',
+      backgroundColor: '#F6F4F0',
+    },
   },
+  // 启动屏只配安卓：浅色纸白底 + 彩色主标，深色墨黑底 + ondark 主标。
+  plugins: [
+    [
+      'expo-splash-screen',
+      {
+        android: {
+          image: './assets/brand/mark-color-1024.png',
+          backgroundColor: '#F6F4F0',
+          imageWidth: 160,
+          resizeMode: 'contain',
+          dark: { image: './assets/brand/mark-ondark-1024.png', backgroundColor: '#171717' },
+        },
+      },
+    ],
+  ],
 };
 
 export default config;
