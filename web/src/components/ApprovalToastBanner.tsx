@@ -214,12 +214,14 @@ export function ApprovalToastBanner({ client, hidden = false, layout = 'toast', 
 
   return (
     <div className={isDock
-      ? 'v7-approval-dock shrink-0 space-y-2 border-t border-border bg-card px-5 py-2.5'
+      ? 'shrink-0 space-y-2 border-t border-border/70 bg-background/40 px-4 py-2.5'
       : 'fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 space-y-2 sm:left-auto sm:w-[min(26rem,calc(100vw-2rem))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]'}>
       {head ? (
         <Alert
           data-testid="approval-toast"
-          className={`${isDock ? 'border-0 bg-transparent p-0 shadow-none' : 'border-warning/40 bg-card p-4 shadow-lg'} transition-opacity duration-200 motion-reduce:transition-none ${
+          className={`${isDock
+            ? 'rounded-row border-0 bg-porcelain-raised p-3 shadow-porcelain-raised'
+            : 'porcelain-glass rounded-slab border-[color:var(--glass-border)] p-4 shadow-porcelain-float'} transition-opacity duration-200 motion-reduce:transition-none ${
             leaving ? 'opacity-0' : 'opacity-100'
           }`}
         >
@@ -251,7 +253,7 @@ export function ApprovalToastBanner({ client, hidden = false, layout = 'toast', 
             <div className={isDock ? 'flex shrink-0 items-center justify-end gap-2' : 'mt-3 flex justify-end gap-3'}>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button type="button" variant="outline" size={isDock ? 'sm' : 'default'} className={isDock ? 'h-8' : 'h-10'} disabled={busy || leaving}>
+                  <Button type="button" variant="outline" shape="pill" size={isDock ? 'sm' : 'default'} className={isDock ? 'h-8' : 'h-10'} disabled={busy || leaving}>
                     {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
                     {busy ? t('approvals.banner.rejecting') : t('approvals.banner.reject')}
                   </Button>
@@ -275,6 +277,7 @@ export function ApprovalToastBanner({ client, hidden = false, layout = 'toast', 
               {/* 横幅不提供批准：批准只能在审批页读完全文后进行。 */}
               <Button
                 type="button"
+                shape="pill"
                 size={isDock ? 'sm' : 'default'}
                 className={isDock ? 'h-8' : 'h-10'}
                 disabled={busy || leaving}
@@ -291,8 +294,8 @@ export function ApprovalToastBanner({ client, hidden = false, layout = 'toast', 
           {expanded ? (
             <p data-testid="approval-toast-preview"
               className={isDock
-                ? 'mt-2 max-h-28 overflow-y-auto whitespace-pre-line rounded-md bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground'
-                : 'mt-2 line-clamp-6 whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'}>
+                ? 'mt-2 max-h-28 overflow-y-auto whitespace-pre-line rounded-md bg-muted/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground'
+                : 'mt-2 line-clamp-6 whitespace-pre-line rounded-md bg-muted/70 px-3 py-2 text-sm text-muted-foreground'}>
               {head.preview === undefined
                 ? t('approvals.banner.loadingBody')
                 : head.preview || t('approvals.banner.noBody')}

@@ -1,8 +1,11 @@
 import type { ApprovalStatus } from '@unifold/shared'
 import { Loader2 } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useRef, type KeyboardEvent } from 'react'
 import { t } from '../appI18n'
 import { Button } from '../components/ui/button'
+import { usePorcelainMotion } from '../lib/motion'
+import { cn } from '../lib/utils'
 
 /** 筛选取值：某个审批状态，或 `all`（不带 status 参数，拉全部记录）。 */
 export type ApprovalFilter = ApprovalStatus | 'all'
@@ -46,10 +49,12 @@ function nextIndex(key: string, current: number, count: number): number | null {
 
 /**
  * 发信记录状态筛选栏（全部 / 待确认 / 已批准发出 / 免确认直发 / 已驳回 / 发送失败）：
- * shadcn `Button` 胶囊组，`role=tablist/tab`，Tab 键进入当前项，方向键切换。
+ * 内凹瓷槽 + `SPRING_TAB_PILL` 滑动的凸起白瓷块，`role=tablist/tab`，Tab 键进入当前项，
+ * 方向键与 Home/End 切换；减少动效时关闭滑块位移，直接切换激活底色。
  */
 export function ApprovalStatusFilter({ value, onChange }: ApprovalStatusFilterProps) {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
+  const { tabPill } = usePorcelainMotion()
   const selectedIndex = Math.max(0, APPROVAL_FILTERS.findIndex((option) => option.value === value))
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -65,7 +70,7 @@ export function ApprovalStatusFilter({ value, onChange }: ApprovalStatusFilterPr
     <div
       role="tablist"
       aria-label={t('approvals.filter.label')}
-      className="v7-tabs flex flex-wrap gap-2"
+      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-muted p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)]"
       onKeyDown={onKeyDown}
     >
       {APPROVAL_FILTERS.map((option, index) => {
@@ -77,15 +82,26 @@ export function ApprovalStatusFilter({ value, onChange }: ApprovalStatusFilterPr
             type="button"
             role="tab"
             size="sm"
-            variant={selected ? 'default' : 'outline'}
+            variant="ghost"
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
-            className="rounded-full"
+            className={cn(
+              'relative h-8 rounded-full px-3 text-xs font-medium transition-colors duration-150 hover:bg-transparent',
+              selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
             onClick={() => {
               if (!selected) onChange(option.value)
             }}
           >
-            {t(option.labelKey)}
+            {selected ? (
+              <motion.span
+                layoutId="approval-status-pill"
+                aria-hidden="true"
+                transition={tabPill}
+                className="absolute inset-0 rounded-full bg-porcelain-raised shadow-porcelain-btn"
+              />
+            ) : null}
+            <span className="relative z-10">{t(option.labelKey)}</span>
           </Button>
         )
       })}
