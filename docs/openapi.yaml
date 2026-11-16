@@ -1347,7 +1347,7 @@ components:
         local_cache_path: {type: string, description: 本地磁盘缓存相对路径，未缓存时为空}
         last_accessed_at: {type: [integer, "null"], format: int64}
         created_at: {type: integer, format: int64}
-    MessageDetail: {type: object, required: [message, body_plain, body_html, attachments], properties: {message: {$ref: '#/components/schemas/Message'}, body_plain: {type: string}, body_html: {type: string}, attachments: {type: array, items: {$ref: '#/components/schemas/AttachmentMeta'}}}}
+    MessageDetail: {type: object, required: [message, body_plain, body_html, attachments], properties: {message: {$ref: '#/components/schemas/Message'}, body_plain: {type: string}, body_html: {type: string}, attachments: {type: array, items: {$ref: '#/components/schemas/AttachmentMeta'}}, verification_code: {type: string, description: '规则识别出的验证码，识别不出时为空串；仅供阅读区一键复制'}}}
     MessageDetailPayload: {type: object, required: [message], properties: {message: {$ref: '#/components/schemas/MessageDetail'}}}
     ThreadDetail: {type: object, required: [thread_id, messages], properties: {thread_id: {type: string}, messages: {type: array, items: {$ref: '#/components/schemas/MessageDetail'}}}}
     ThreadDetailPayload: {type: object, required: [thread], properties: {thread: {$ref: '#/components/schemas/ThreadDetail'}}}

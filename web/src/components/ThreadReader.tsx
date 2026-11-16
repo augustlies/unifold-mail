@@ -10,6 +10,7 @@ import { toEpochMs } from './MessageList'
 import { ReplyActions } from './ReplyActions'
 import { TranslateButton, TranslateErrorAlert, useMessageTranslation } from './TranslatePanel'
 import { TranslatedView } from './TranslatedView'
+import { VerificationCodeBlock } from './VerificationCodeBlock'
 import { Alert, AlertDescription } from './ui/alert'
 import { Avatar, AvatarFallback } from './ui/avatar'
 import { Button } from './ui/button'
@@ -172,6 +173,11 @@ function ThreadEntry({ client, detail, expanded, onToggle, translated }: EntryPr
               : ''}
           </p>
           <div className="mt-4">
+            {detail.verification_code ? (
+              <div className="mb-4">
+                <VerificationCodeBlock code={detail.verification_code} />
+              </div>
+            ) : null}
             {translated ? (
               <TranslatedView
                 original={{ html: detail.body_html, plainText: detail.body_plain }}
