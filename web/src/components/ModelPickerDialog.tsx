@@ -147,7 +147,10 @@ export function ModelPickerDialog({
           </Alert>
         ) : null}
 
-        <Command className="rounded-md border border-border" filter={containsFilter}>
+        <Command
+          className="rounded-lg border border-porcelain-rim/70 bg-muted/35 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]"
+          filter={containsFilter}
+        >
           <CommandInput placeholder={t('ai.profiles.models.searchPlaceholder')} />
           <CommandList className="max-h-60">
             {loading ? (
@@ -168,7 +171,7 @@ export function ModelPickerDialog({
                         key={m.id}
                         value={showName ? `${m.name} ${m.id}` : m.id}
                         onSelect={() => choose(m.id)}
-                        className={active ? 'bg-selected font-medium' : undefined}
+                        className={active ? 'bg-selected font-medium shadow-porcelain-btn' : undefined}
                       >
                         <Check
                           className={`mr-2 h-4 w-4 shrink-0 ${active ? 'opacity-100' : 'opacity-0'}`}

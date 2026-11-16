@@ -183,14 +183,14 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
       </div>
 
       {profiles.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col items-start gap-2 rounded-lg border border-porcelain-rim/70 bg-muted/35 p-4 text-sm text-muted-foreground [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)] sm:flex-row sm:items-center sm:justify-between">
           <span>{t('ai.profiles.empty')}</span>
           <Button type="button" size="sm" onClick={handleOpenCreate}>
             {t('ai.profiles.add')}
           </Button>
         </div>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <ul className="space-y-2">
           {profiles.map((profile) => {
             const isActive = profile.id === activeId
             const isBusy = busyId === profile.id
@@ -205,13 +205,17 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
             return (
               <li
                 key={profile.id}
-                className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+                className={
+                  isActive
+                    ? 'flex flex-col gap-3 rounded-row bg-porcelain-raised p-3 shadow-porcelain-raised sm:flex-row sm:items-center sm:justify-between'
+                    : 'flex flex-col gap-3 rounded-row bg-card p-3 shadow-porcelain transition-colors duration-150 ease-out hover:bg-porcelain-raised sm:flex-row sm:items-center sm:justify-between'
+                }
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium text-sm">{profile.name}</span>
                     {isActive ? (
-                      <Badge variant="default">{t('ai.profiles.active')}</Badge>
+                      <Badge variant="success">{t('ai.profiles.active')}</Badge>
                     ) : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -221,11 +225,11 @@ export function AIProfileList({ client, group, onSettingsChanged }: AIProfileLis
                     {!lastTest ? (
                       <span>{t('ai.profiles.testUntested')}</span>
                     ) : lastTest.ok ? (
-                      <span className="text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center rounded-sm bg-success-soft px-1.5 py-0.5 text-success">
                         {t('ai.profiles.testOk', { time: timeStr })}
                       </span>
                     ) : (
-                      <span className="text-destructive">
+                      <span className="inline-flex items-center rounded-sm bg-destructive-soft px-1.5 py-0.5 text-destructive">
                         {t('ai.profiles.testFail', {
                           reason: lastTest.message || t('ai.profiles.errorGeneric'),
                           time: timeStr,

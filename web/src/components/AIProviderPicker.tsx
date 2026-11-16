@@ -83,14 +83,15 @@ export function AIProviderPicker({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between font-normal"
+          className="w-full justify-between border-input/60 bg-card font-normal shadow-porcelain-btn hover:bg-porcelain-raised"
         >
           <span className="truncate">{triggerLabel}</span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-        <Command filter={containsFilter}>
+      <PopoverContent className="w-[--radix-popover-trigger-width] overflow-hidden p-0 porcelain-glass" align="start">
+        {/* 浮层本身已磨砂，Command 底色必须透明才能透出釉面。 */}
+        <Command className="bg-transparent" filter={containsFilter}>
           <CommandInput placeholder={t('ai.profiles.dialog.providerSearch')} />
           <CommandList>
             {isError ? (
@@ -107,6 +108,7 @@ export function AIProviderPicker({
                   <CommandItem
                     key={`recent-${p.id}`}
                     value={`${p.name} ${p.id}`}
+                    className={value === p.id ? 'bg-selected' : undefined}
                     onSelect={() => {
                       onChange(p)
                       setOpen(false)
@@ -132,6 +134,7 @@ export function AIProviderPicker({
                   <CommandItem
                     key={p.id}
                     value={`${p.name} ${p.id}`}
+                    className={value === p.id ? 'bg-selected' : undefined}
                     onSelect={() => {
                       onChange(p)
                       setOpen(false)
@@ -154,6 +157,7 @@ export function AIProviderPicker({
             <CommandGroup>
               <CommandItem
                 value={`custom ${t('ai.profiles.dialog.custom')}`}
+                className={value === 'custom' ? 'bg-selected' : undefined}
                 onSelect={() => {
                   onChange('custom')
                   setOpen(false)

@@ -209,7 +209,7 @@ export function AIProfileDialog({ open, onOpenChange, client, group, profile, re
                 onChange={handleProviderChange}
               />
               {docUrl ? (
-                <a href={docUrl} target="_blank" rel="noreferrer noopener" className="inline-block text-xs text-primary underline">
+                <a href={docUrl} target="_blank" rel="noreferrer noopener" className="inline-block text-xs text-accent underline underline-offset-4 hover:text-accent/80">
                   {t('ai.profiles.dialog.docLink')}
                 </a>
               ) : null}
@@ -222,7 +222,7 @@ export function AIProfileDialog({ open, onOpenChange, client, group, profile, re
                   id="ai-profile-protocol"
                   value={provider}
                   onChange={(e) => setProvider(e.target.value)}
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground transition-colors [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.07)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {chatProtocols.map((p) => (
                     <option key={p.name} value={p.name}>
@@ -289,7 +289,10 @@ export function AIProfileDialog({ open, onOpenChange, client, group, profile, re
             )}
 
             {testMsg && (
-              <Alert variant={testMsg.ok ? 'default' : 'destructive'}>
+              <Alert
+                variant={testMsg.ok ? 'default' : 'destructive'}
+                className={testMsg.ok ? 'border-success/40 bg-success-soft text-success' : undefined}
+              >
                 <AlertDescription>{testMsg.text}</AlertDescription>
               </Alert>
             )}
