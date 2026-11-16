@@ -2,6 +2,7 @@ import { type UnifoldClient } from '@unifold/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { t } from '../appI18n'
+import { RollingNumber } from './cult/RollingNumber'
 import { Badge } from './ui/badge'
 
 const APPROVAL_EVENTS = new Set([
@@ -46,15 +47,16 @@ export function openApprovalsView(approvalId?: string): void {
   )
 }
 
+/** 待审批角标：琥珀浅釉胶囊 + 白瓷滚动数字（M8-P05），0 不显示、>99 显示 `99+`。 */
 export function PendingCountBadge({ count }: { count: number }) {
   if (count <= 0) return null
-  const label = count > 99 ? '99+' : String(count)
   return (
     <Badge
       aria-label={t('nav.pendingCount', { count })}
-      className="v7-approval-badge ml-auto h-5 min-w-5 justify-center border-transparent bg-accent px-1.5 py-0 text-[11px] font-semibold tabular-nums text-accent-foreground hover:bg-accent"
+      variant="warning"
+      className="ml-auto h-5 min-w-5 justify-center rounded-pill border-transparent bg-warning-soft px-1.5 py-0 text-[11px] font-semibold leading-none hover:bg-warning-soft"
     >
-      {label}
+      <RollingNumber value={count} />
     </Badge>
   )
 }

@@ -209,6 +209,51 @@ describe('AppShell 响应式布局与导航集成测试 (M6-F19)', () => {
   })
 })
 
+describe('白瓷桌面外壳 (M8-P05)', () => {
+  it('暖象牙画布内包一块 18px 白瓷大工作台，侧栏/顶栏/导航/写邮件全部换成白瓷令牌', async () => {
+    mockViewportWidth(1280)
+    const { container } = renderAppShell()
+
+    const shell = container.firstElementChild as HTMLElement
+    expect(shell.className).toContain('bg-background')
+    expect(shell.className).toContain('lg:p-3')
+    expect(shell.className).not.toContain('v7-shell')
+
+    const slab = shell.firstElementChild as HTMLElement
+    expect(slab.className).toContain('rounded-slab')
+    expect(slab.className).toContain('shadow-porcelain')
+    expect(slab.className).toContain('bg-card')
+
+    const aside = container.querySelector('aside')!
+    expect(aside.className).toContain('bg-sidebar')
+    expect(aside.className).not.toContain('v7-aside')
+
+    const header = container.querySelector('header')!
+    expect(header.className).toContain('bg-card')
+    expect(header.className).not.toContain('v7-global-header')
+
+    // 写邮件：白瓷浮雕按钮（Q-P-03），深钴蓝只留给批准/发送/登录/唯一保存。
+    const compose = aside.querySelector('button')!
+    expect(compose.textContent).toContain('写邮件')
+    expect(compose.className).toContain('desktop-compose-btn')
+    expect(compose.className).toContain('bg-card')
+    expect(compose.className).toContain('border-input')
+    expect(compose.className).toContain('shadow-porcelain-btn')
+    expect(compose.className).not.toContain('bg-[var(--compose)]')
+    expect(compose.className).not.toContain('v7-compose-btn')
+
+    // 主导航选中行：暖釉内凹槽（bg-selected + 1px 内阴影），不再用旧版左侧竖条。
+    const active = container.querySelector('nav[aria-label="主导航"] button[aria-pressed="true"]')!
+    expect(active.className).toContain('bg-selected')
+    expect(active.className).toContain('shadow-[inset_0_1px_2px_0_rgba(var(--porcelain-shadow-rgb)/0.14)]')
+    expect(active.className).not.toContain('v7-nav-primary-row')
+
+    // 侧栏滚动容器不再带旧版 v7-nav-scroll。
+    expect(container.querySelector('.v7-nav-scroll')).toBeNull()
+    expect(container.querySelector('.v7-shell, .v7-aside, .v7-global-header, .v7-compose-btn')).toBeNull()
+  })
+})
+
 describe('启动时确认登录态 (M7-B02)', () => {
   it('checking 时只显示占位：没有密码输入框也没有收件箱', () => {
     mockViewportWidth(1280)
