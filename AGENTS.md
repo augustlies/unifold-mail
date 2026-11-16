@@ -108,8 +108,9 @@ unifold/
 * 任何会真正发出邮件的新代码路径（HTTP API、MCP、后台任务）都必须经过现有的发信审批判定（`require_send_approval` 为 `1` 时进 `outbound_approvals` 待人工批准；免确认 Token 也要受每日发信上限约束），**严禁新增绕过审批判定或直接调 SMTP 发送的入口**；测试里用内存假 SMTP。
 
 ### 铁律 10：前端只用 DESIGN.md 与 shadcn/ui（Frontend Design System）
-* 前端卡（`web/`）必须遵守仓库根 `DESIGN.md`（它是 `docs/design/web/` 的落地版，数值与 `docs/design/web/TOKENS.md` 不一致时以 TOKENS.md 为准）。
+* 前端卡（`web/`）必须遵守仓库根 `DESIGN.md`；颜色、圆角、阴影、动效数值的权威源是 `docs/design/porcelain/TOKENS.md`，两者不一致时以 TOKENS.md 为准（`docs/design/web/` 自 M8-P 起只读存档，不再作为施工依据）。
 * 只用 `web/src/components/ui/` 的 shadcn/ui 组件，**不自写同类基础组件**（按钮、输入框、卡片、徽章、标签页、开关、提示等）；缺组件时用 `pnpm dlx shadcn@2.3.0 add <名>` 生成。
+* `web/src/components/cult/` 只放从 Cult UI（MIT）手工改写为 Tailwind v3 的受控增强组件，必须建立在 `ui/` 原语与 `motion`（MIT）之上并保留上游 MIT 版权注释头，不得另写基础原语。
 * 组件库定为 shadcn/ui，**不再更换组件库**。
 
 ---

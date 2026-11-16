@@ -12,6 +12,7 @@ import { readLightTheme, THEME_STORAGE_KEY, ThemePicker } from './ThemePicker'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VITE_CONFIG_PATH = path.resolve(HERE, '../../vite.config.ts')
+const PORCELAIN_CSS_PATH = path.resolve(HERE, '../styles/porcelain.css')
 
 afterEach(() => {
   cleanup()
@@ -66,11 +67,12 @@ describe('ThemePicker', () => {
     expect(screen.getByRole('button', { name: '纯白' }).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('keeps pure white default and cream theme rules in vite.config.ts', () => {
-    const src = fs.readFileSync(VITE_CONFIG_PATH, 'utf8')
-    expect(src).toContain('.theme-cream')
-    expect(src).toContain('--background: 40 25% 95.3%')
-    expect(src).toContain('--background: 0 0% 100%')
-    expect(src).toContain('unifold.web.theme')
+  it('keeps porcelain light default and cream storage compatibility', () => {
+    const config = fs.readFileSync(VITE_CONFIG_PATH, 'utf8')
+    const tokens = fs.readFileSync(PORCELAIN_CSS_PATH, 'utf8')
+    expect(tokens).toContain(':root, :root.theme-cream {')
+    expect(tokens).toContain('--background: 40 23.1% 93.1%')
+    expect(config).toContain("=== 'cream'")
+    expect(config).toContain('unifold.web.theme')
   })
 })

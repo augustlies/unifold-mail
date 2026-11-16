@@ -35,9 +35,12 @@
 - `web/src/hooks/` 实时事件订阅与 React Query 缓存的乐观更新/回滚
 - `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置、AI 令牌管理
 - `docs/` 蓝图、决定、问题、OpenAPI 契约；`docs/milestones/` M1–M6 任务卡
-- `docs/design/web/` 网页版界面定稿（截图、HTML、`shared.css`、`logo.svg`、`TOKENS.md` 设计令牌）；网页前端卡以此为准
-- `DESIGN.md`（仓库根）设计令牌与前端视觉规矩：`docs/design/web/` 在 `web/` 的落地版（颜色 HSL/hex 浅深两套、字体、圆角、按钮/表单/空状态、禁用清单、页面 ↔ 设计稿对照）；与 `TOKENS.md` 不一致时以 TOKENS.md 为准；前端卡必须遵守（AGENTS.md 铁律 10）
+- `docs/design/porcelain/TOKENS.md` **白瓷/墨釉设计令牌权威源**（M8-P 起）：双主题颜色 HSL/hex、WCAG 对比度实算、圆角、阴影、动效令牌与浏览器原生表面；数值冲突时以它为准
+- `docs/design/web/` v2 纯白/米色方案历史存档（截图、HTML、`shared.css`、`logo.svg`、`TOKENS.md`）；自 M8-P 起只读，不再作为施工依据
+- `DESIGN.md`（仓库根）网页设计令牌与前端视觉规矩：白瓷/墨釉颜色表、字体、圆角、层级与阴影、动效、按钮/表单/空状态、禁用清单；与 `docs/design/porcelain/TOKENS.md` 不一致时以 TOKENS.md 为准；前端卡必须遵守（AGENTS.md 铁律 10）
+- `web/src/styles/porcelain.css` 白瓷/墨釉设计令牌落地：`:root` 白瓷、`:root.theme-cream`（旧 `'cream'` 归入白瓷）、`:root.dark` 墨釉的颜色/圆角/阴影/动效变量，`body::before` 画布微纹理（不透明度 ≤ 0.03），`.porcelain-slab` / `-tile` / `-tile-raised` / `-glass` / `-btn-cobalt` / `-btn-secondary` 工具类，以及过渡期 `.v7-*` 与 `.desktop-*` 颜色桥接
 - `web/src/components/ui/` shadcn/ui 组件（`pnpm dlx shadcn@2.3.0 add` 生成，配置 `web/components.json`）；前端卡只用这里的基础组件，不自写同类组件
+- `web/src/components/cult/` 从 Cult UI（MIT）手工改写为 Tailwind v3 的受控增强组件（保留上游 MIT 版权注释头，建立在 `ui/` 原语与 `motion` 之上）；不得在此另写基础原语
 
 ## 二、公共函数/工具在哪
 
