@@ -1,108 +1,10 @@
 // @vitest-environment jsdom
 import '../testing/resizeObserverStub'
-import type {
-  Account, Folder, MessageDetail, MessageList, MessageSummary, ThreadDetail, UnifoldClient,
-} from '@unifold/shared'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MailNavPanel } from '../components/MailNavPanel'
-import { InboxPage } from './InboxPage'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_MAIL_SELECTION, readMailSelectionFromUrl, setMailSelection } from '../hooks/useMailSelection'
 import { relativeTime } from '../components/MessageList'
-
-const NOW = Math.floor(Date.now() / 1000)
-
-function account(id: string, email: string, color: string): Account {
-  return {
-    id, user_id: 'u1', email_address: email, display_name: email, color, provider_code: 'custom',
-    auth_type: 'password', imap_host: 'imap.example.test', imap_port: 993, imap_security: 'tls',
-    imap_username: email, send_imap_id: false, receive_only: false, smtp_host: '', smtp_port: 465,
-    smtp_security: 'tls', smtp_username: '', key_version: 1, sync_days: 30, sync_enabled: true,
-    status: 'active', last_error: '', last_synced_at: NOW, created_at: NOW, updated_at: NOW,
-  }
-}
-
-function folder(id: string, accountId: string, role: Folder['role'], name: string, unread: number): Folder {
-  return {
-    id, user_id: 'u1', account_id: accountId, remote_name: name, display_name: name, role,
-    sync_enabled: true, uid_validity: 1, uid_next: 10, highest_modseq: 10,
-    unread_count: unread, total_count: 10, created_at: NOW, updated_at: NOW,
-  }
-}
-
-const ACCOUNTS = [account('acc-1', 'me@gmail.com', '#EA4335'), account('acc-2', 'me@school.edu.cn', '#3B82F6')]
-
-/** 一封同时出现在两个邮箱的转发邮件：去重后只返回一条代表记录。 */
-const DEDUPED: MessageSummary = {
-  id: 'msg-1', user_id: 'u1', account_id: 'acc-1', folder_id: 'f-1', remote_uid: 7, modseq: 3,
-  message_id: '<invoice-1@school.edu.cn>', x_gm_msgid: '', x_gm_thrid: '', thread_id: 'thr-1',
-  in_reply_to: '', references_header: '', subject: '增值税电子普通发票通知', from_name: '教务处',
-  from_address: 'office@school.edu.cn', to_json: '[]', cc_json: '[]', bcc_json: '[]', reply_to_json: '[]',
-  snippet: '您本学期的学费发票已开具，请查收附件。', body_fetched: false, is_read: false,
-  is_starred: false, is_answered: false, is_draft: false, has_attachments: true,
-  attachment_names: '发票.pdf', size_bytes: 2048, sent_at: NOW - 120, received_at: NOW - 120,
-  created_at: NOW, updated_at: NOW,
-  locations: [
-    { account_id: 'acc-1', folder_id: 'f-1', folder_role: 'inbox' },
-    { account_id: 'acc-2', folder_id: 'f-9', folder_role: 'inbox' },
-  ],
-  thread_count: 3,
-}
-
-/** 选中会话后右侧 ThreadReader 拉取的对话串（单封，正文为 HTML）。 */
-function threadDetail(): ThreadDetail {
-  return {
-    thread_id: 'thr-1',
-    messages: [{
-      message: { ...DEDUPED, body_fetched: true },
-      body_plain: '您本学期的学费发票已开具，请查收附件。',
-      body_html: '<p>您本学期的学费发票已开具，请查收附件。</p>',
-      attachments: [],
-    } as MessageDetail],
-  }
-}
-
-function page(messages: MessageSummary[], nextCursor = ''): MessageList {
-  return { messages, next_cursor: nextCursor, total: messages.length }
-}
-
-function fakeClient() {
-  return {
-    listAccounts: vi.fn().mockResolvedValue({ accounts: ACCOUNTS, total: ACCOUNTS.length }),
-    listFolders: vi.fn().mockImplementation((accountId: string) => Promise.resolve({
-      folders: accountId === 'acc-1'
-        ? [folder('f-1', 'acc-1', 'inbox', '收件箱', 2), folder('f-2', 'acc-1', 'sent', '已发送', 0)]
-        : [folder('f-9', 'acc-2', 'inbox', '收件箱', 5)],
-      total: 2,
-    })),
-    listMessages: vi.fn().mockResolvedValue(page([DEDUPED])),
-    getThread: vi.fn().mockResolvedValue(threadDetail()),
-    attachmentDownloadUrl: vi.fn().mockImplementation((id: string) => `/api/v1/attachments/${id}/download`),
-    syncAccount: vi.fn().mockResolvedValue({
-      account_id: 'acc-1', status: 'ok', message: '同步完成', synced: true, started_at: NOW,
-    }),
-  }
-}
-
-type FakeClient = ReturnType<typeof fakeClient>
-
-function renderPage(client: FakeClient) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MailNavPanel client={client as unknown as UnifoldClient} highlight />
-      <InboxPage client={client as unknown as UnifoldClient} />
-    </QueryClientProvider>,
-  )
-}
-
-function lastParams(client: FakeClient): Record<string, unknown> {
-  const calls = client.listMessages.mock.calls
-  return (calls[calls.length - 1] as unknown[])[0] as Record<string, unknown>
-}
+import { DEDUPED, fakeClient, lastParams, page, renderPage } from '../testing/inboxPageFixtures'
 
 afterEach(cleanup)
 
@@ -153,6 +55,9 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
       accountId: 'acc-1', folderRole: 'sent', folderId: 'f-2',
     }))
     expect(sentTab.getAttribute('aria-current')).toBe('page')
+    // 换皮后激活文件夹仍是凸起白瓷片（内凹暖釉槽内的 aria-current 标签）。
+    expect(sentTab.className).toContain('data-[state=active]:bg-[hsl(var(--porcelain-raised))]')
+    expect(sentTab.className).toContain('data-[state=active]:shadow-porcelain-btn')
   })
 
   it('单邮箱视图分类筛选写入 URL，刷新后仍按该分类查询当前文件夹', async () => {
@@ -173,6 +78,11 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     }))
     expect(window.location.search).toContain('cat=otp')
     expect(within(filter).getByRole('button', { name: '验证码' }).getAttribute('aria-pressed')).toBe('true')
+    // 分类胶囊：未选为白瓷描边，选中为凸起白瓷片（不加彩色粗边）。
+    expect(within(filter).getByRole('button', { name: '全部' }).className).toContain('border-input/70')
+    const otpChip = within(filter).getByRole('button', { name: '验证码' })
+    expect(otpChip.className).toContain('bg-porcelain-raised')
+    expect(otpChip.className).toContain('shadow-porcelain-btn')
 
     cleanup()
     setMailSelection(readMailSelectionFromUrl(window.location.search))
@@ -221,6 +131,13 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     renderPage(client)
 
     const input = await screen.findByLabelText('搜索邮件')
+    // 换皮后搜索槽：占位符走 --faint，旧 v7-search-field 包装已清掉。
+    expect(input.className).toContain('placeholder:text-faint')
+    expect(input.closest('.v7-search-field')).toBeNull()
+    fireEvent.change(input, { target: { value: '发票' } })
+    expect((input as HTMLInputElement).value).toBe('发票')
+    fireEvent.click(screen.getByRole('button', { name: '清除搜索' }))
+    expect((input as HTMLInputElement).value).toBe('')
     fireEvent.change(input, { target: { value: '发票' } })
     fireEvent.click(screen.getByRole('button', { name: '搜索' }))
 
