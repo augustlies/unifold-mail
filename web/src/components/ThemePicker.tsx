@@ -1,51 +1,79 @@
+import { motion } from 'motion/react'
 import { useState } from 'react'
 import { t } from '../appI18n'
+import { usePorcelainMotion } from '../lib/motion'
+import { cn } from '../lib/utils'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 
-export type LightTheme = 'white' | 'cream'
+/** 外观三档：跟随系统 / 白瓷（浅色）/ 墨釉（深色）。 */
+export type ThemePreference = 'system' | 'light' | 'dark'
 
 export const THEME_STORAGE_KEY = 'unifold.web.theme'
 
-const CREAM_CLASS = 'theme-cream'
+const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)'
+/** 历史存储值：旧版 `'cream'`（米色）与 `'white'` 都平滑归入白瓷浅色。 */
+const LEGACY_LIGHT_VALUES = new Set(['cream', 'white'])
 
-export function readLightTheme(): LightTheme {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'cream' ? 'cream' : 'white'
-  } catch {
-    return 'white'
-  }
+function systemPrefersDark(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(DARK_MEDIA_QUERY).matches
+    : false
 }
 
-export function applyLightTheme(theme: LightTheme): void {
-  const root = document.documentElement
-  if (theme === 'cream') {
-    root.classList.add(CREAM_CLASS)
-  } else {
-    root.classList.remove(CREAM_CLASS)
-  }
+/** 读外观偏好：历史 `'cream'` 视为白瓷浅色，缺失或存储不可用时跟随系统。 */
+export function readThemePreference(): ThemePreference {
   try {
-    if (theme === 'cream') {
-      window.localStorage.setItem(THEME_STORAGE_KEY, 'cream')
-    } else {
-      window.localStorage.removeItem(THEME_STORAGE_KEY)
-    }
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
+    if (stored === 'dark') return 'dark'
+    if (stored === 'light' || (stored !== null && LEGACY_LIGHT_VALUES.has(stored))) return 'light'
+  } catch {
+    // 存储不可用时按跟随系统处理
+  }
+  return 'system'
+}
+
+/** 是否该给 `<html>` 加 `.dark`：App 的系统监听与首帧内联脚本共用同一判定。 */
+export function shouldUseDark(preference: ThemePreference = readThemePreference()): boolean {
+  return preference === 'dark' || (preference === 'system' && systemPrefersDark())
+}
+
+/** 把偏好落到 `<html>` 的 `.light` / `.dark` 类并写回 localStorage（跟随系统不落存储值）。 */
+export function applyThemePreference(preference: ThemePreference): void {
+  const root = document.documentElement
+  root.classList.remove('theme-cream')
+  root.classList.toggle('light', preference === 'light')
+  root.classList.toggle('dark', shouldUseDark(preference))
+  try {
+    if (preference === 'system') window.localStorage.removeItem(THEME_STORAGE_KEY)
+    else window.localStorage.setItem(THEME_STORAGE_KEY, preference)
   } catch {
     // 存储不可用时仅切换当前会话 class
   }
 }
 
-const OPTIONS: Array<{ value: LightTheme; labelKey: string; swatch: string }> = [
-  { value: 'white', labelKey: 'appearance.white', swatch: '#FFFFFF' },
-  { value: 'cream', labelKey: 'appearance.cream', swatch: 'hsl(40 25% 95.3%)' },
+/** 三档瓷片：跟随系统用半白半墨的半圆示意两套瓷面。 */
+const OPTIONS: ReadonlyArray<{ value: ThemePreference; labelKey: string; swatch: string }> = [
+  {
+    value: 'system',
+    labelKey: 'appearance.system',
+    swatch: 'linear-gradient(135deg, #FEFDFA 0 50%, #26231F 50% 100%)',
+  },
+  { value: 'light', labelKey: 'appearance.light', swatch: '#FEFDFA' },
+  { value: 'dark', labelKey: 'appearance.dark', swatch: '#26231F' },
 ]
 
+/**
+ * 外观主题瓷片单选器（DESIGN.md「主题」）：内凹暖釉槽里滑动的凸起白瓷片，
+ * 减少动效时关闭 `layoutId` 位移，直接切换激活底色。
+ */
 export function ThemePicker() {
-  const [theme, setTheme] = useState<LightTheme>(() => readLightTheme())
+  const [preference, setPreference] = useState<ThemePreference>(readThemePreference)
+  const { tabPill } = usePorcelainMotion()
 
-  const handleSelect = (next: LightTheme) => {
-    applyLightTheme(next)
-    setTheme(next)
+  const select = (next: ThemePreference) => {
+    applyThemePreference(next)
+    setPreference(next)
   }
 
   return (
@@ -54,26 +82,45 @@ export function ThemePicker() {
         <CardTitle>{t('appearance.title')}</CardTitle>
         <CardDescription>{t('appearance.intro')}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
-        {OPTIONS.map((option) => {
-          const active = theme === option.value
-          return (
-            <Button
-              key={option.value}
-              type="button"
-              variant={active ? 'default' : 'outline'}
-              aria-pressed={active}
-              onClick={() => handleSelect(option.value)}
-            >
-              <span
-                aria-hidden="true"
-                className="h-4 w-4 rounded-full border border-border"
-                style={{ backgroundColor: option.swatch }}
-              />
-              {t(option.labelKey)}
-            </Button>
-          )
-        })}
+      <CardContent>
+        <div
+          role="group"
+          aria-label={t('appearance.title')}
+          className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-muted p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)]"
+        >
+          {OPTIONS.map((option) => {
+            const active = option.value === preference
+            return (
+              <Button
+                key={option.value}
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-pressed={active}
+                onClick={() => select(option.value)}
+                className={cn(
+                  'relative h-8 gap-2 rounded-full px-3 text-xs font-medium transition-colors duration-150 ease-out hover:bg-transparent',
+                  active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="theme-preference-pill"
+                    aria-hidden="true"
+                    transition={tabPill}
+                    className="absolute inset-0 rounded-full bg-porcelain-raised shadow-porcelain-btn"
+                  />
+                ) : null}
+                <span
+                  aria-hidden="true"
+                  className="relative z-10 h-3.5 w-3.5 shrink-0 rounded-full border border-porcelain-rim"
+                  style={{ background: option.swatch }}
+                />
+                <span className="relative z-10">{t(option.labelKey)}</span>
+              </Button>
+            )
+          })}
+        </div>
       </CardContent>
     </Card>
   )

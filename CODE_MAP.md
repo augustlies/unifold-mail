@@ -185,7 +185,7 @@
 - 测试用 ResizeObserver 替身（jsdom 缺它，shadcn `Checkbox` 的隐藏表单输入要用；只被 *.test.tsx 引入，不进生产构建）→ web/src/testing/resizeObserverStub.ts
 - 收件箱页测试夹具（账号/文件夹/去重邮件/对话串假数据 + `fakeClient`/`renderPage`/`lastParams`；只被 `InboxPage.test.tsx` 引入，不进生产构建）→ web/src/testing/inboxPageFixtures.tsx : `DEDUPED`、`fakeClient`、`FakeClient`、`page`、`renderPage`、`lastParams`
 - 界面语言下拉框（主导航右侧与登录页底部；三个选项 `system`/`zh-CN`/`en-US` 取 `language.*`，「简体中文」「English」任何语言下显示原文；`authenticated !== false` 且传 `client` 时挂载后与服务端同步，未登录或 `authenticated={false}` 时只切本地语言不调接口）→ web/src/components/LanguageSwitcher.tsx : `LanguageSwitcher`、`LanguageSwitcherProps`、`OPTION_LABEL_KEYS`
-- 浅色外观主题切换（安全设置页最上方：纯白 `:root` / 米色 `.theme-cream`，存 `unifold.web.theme`、HTML 内联脚本启动即套用）→ web/src/components/ThemePicker.tsx : `ThemePicker`、`readLightTheme`、`applyLightTheme`、`THEME_STORAGE_KEY`、`LightTheme`
+- 外观三档主题切换（安全设置页账户标签：跟随系统 / 白瓷浅色 / 墨釉深色，内凹暖釉槽 + `SPRING_TAB_PILL` 凸起白瓷滑块；偏好存 `unifold.web.theme`（`light`/`dark`，跟随系统不落值），历史 `cream`/`white` 平滑归入白瓷；`applyThemePreference` 落 `<html>` 的 `.light`/`.dark` 类，`shouldUseDark` 供 App 系统深浅色监听与首帧内联脚本共用判定）→ web/src/components/ThemePicker.tsx : `ThemePicker`、`ThemePreference`、`readThemePreference`、`shouldUseDark`、`applyThemePreference`、`THEME_STORAGE_KEY`
 - AI 配置面板（分类/翻译两组、测试连接/保存/删除确认、今天已用（只统计））→ web/src/components/AISettingsPanel.tsx : `AISettingsPanel`、`AISettingsPanelProps`、`AI_SETTINGS_QUERY_KEY`
 - 设置页「给已有邮件重新分类」面板 → web/src/components/AIReclassifyPanel.tsx : `AIReclassifyPanel`、`AIReclassifyPanelProps`
 - 设置页 AI「已保存的配置」列表（含「同时用于翻译/分类」复制按钮）→ web/src/components/AIProfileList.tsx : `AIProfileList`、`AIProfileListProps`、`aiProfilesQueryKey`

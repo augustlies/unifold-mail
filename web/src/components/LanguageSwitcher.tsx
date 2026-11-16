@@ -67,7 +67,7 @@ export function LanguageSwitcher({ client, authenticated = true }: LanguageSwitc
           const next = event.target.value
           if (isLocalePreference(next)) change(next)
         }}
-        className="min-w-0 rounded-lg border border-input bg-card px-2 py-1.5 text-sm text-foreground shadow-sm transition hover:bg-muted"
+        className="min-w-0 rounded-md border border-input bg-card px-2.5 py-1.5 text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:bg-muted disabled:text-faint [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.07)]"
       >
         {LOCALE_PREFERENCES.map((value) => (
           <option key={value} value={value}>
@@ -76,7 +76,7 @@ export function LanguageSwitcher({ client, authenticated = true }: LanguageSwitc
         ))}
       </select>
       {saveFailed ? (
-        <span role="alert" className="text-xs font-medium text-red-600">
+        <span role="alert" className="text-xs font-medium text-destructive">
           {t('language.saveFailed')}
         </span>
       ) : null}
