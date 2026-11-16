@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils"
 
 const Tabs = TabsPrimitive.Root
 
+// 白瓷标签页（DESIGN.md「标签页」）：TabsList 是内凹暖釉槽（bg-muted），激活 TabsTrigger 是凸起白瓷片。
+// 选中态只靠「凸起瓷片 + 单次令牌阴影」表达高度，不叠彩色粗边框；调用方覆盖底色时槽感随之消失。
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
@@ -27,7 +29,11 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground",
+      "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium text-muted-foreground",
+      "transition-[color,background-color,box-shadow] duration-150 ease-out motion-reduce:transition-none",
+      "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+      "disabled:pointer-events-none disabled:opacity-50",
+      "data-[state=active]:bg-[hsl(var(--porcelain-raised))] data-[state=active]:text-foreground data-[state=active]:shadow-porcelain-btn",
       className
     )}
     {...props}
