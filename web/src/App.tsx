@@ -1,6 +1,5 @@
-import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { UnifoldApiError, type SystemStatusPayload } from '@unifold/shared'
-import { AtSign, AlertTriangle, ChevronDown, Inbox, Loader2, LogOut, MailCheck, Settings, Shield, SquarePen, User, type LucideIcon } from 'lucide-react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AtSign, ChevronDown, Inbox, Loader2, LogOut, MailCheck, Settings, Shield, SquarePen, User, type LucideIcon } from 'lucide-react'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
@@ -10,6 +9,8 @@ import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
 import { ApprovalToastBanner } from './components/ApprovalToastBanner'
 import { BrandLogo } from './components/BrandLogo'
+import { MasterKeyWarningBanner } from './components/MasterKeyWarningBanner'
+import { PorcelainToaster } from './components/cult/PorcelainToaster'
 import { useIsDesktop } from './components/MobileMailNav'
 import { DeviceTools, MobileTabBar } from './components/MobileShell'
 import { Button } from './components/ui/button'
@@ -34,66 +35,6 @@ export type { AuthPhase } from './auth'
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 })
-
-const STATUS_KEY = ['system', 'status'] as const
-
-/**
- * 主密钥未备份的置顶红色横幅（docs/DECISIONS.md D-06）：在所有界面上常驻，
- * 直到管理员确认已备份。
- */
-function MasterKeyWarningBanner() {
-  const queryClient = useQueryClient()
-
-  const status = useQuery({
-    queryKey: STATUS_KEY,
-    queryFn: () => api.systemStatus(),
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-    retry: 1,
-  })
-
-  const ack = useMutation({
-    mutationFn: () => api.ackMasterKeyBackup(),
-    onSuccess: (payload) => {
-      queryClient.setQueryData<SystemStatusPayload>(STATUS_KEY, (current) =>
-        current ? { ...current, master_key_unbacked_up: payload.master_key_unbacked_up } : current,
-      )
-    },
-  })
-
-  if (!status.data?.master_key_unbacked_up) return null
-
-  const failure =
-    ack.error instanceof UnifoldApiError && (ack.error.status === 401 || ack.error.status === 403)
-      ? t('banner.ackNeedLogin')
-      : ack.isError
-        ? t('banner.ackFailed')
-        : null
-
-  return (
-    <div role="alert" className="sticky top-0 z-50 border-b border-red-800 bg-red-600 text-white">
-      <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-        <div className="flex items-start gap-3">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
-          <div>
-            <p className="text-sm font-semibold">{t('banner.title')}</p>
-            <p className="mt-0.5 text-sm leading-relaxed text-red-50">{t('banner.body')}</p>
-            {failure ? <p className="mt-1 text-xs font-medium text-red-100">{failure}</p> : null}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-white px-4 py-2 text-sm font-semibold text-red-700 shadow-sm transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-70"
-          disabled={ack.isPending}
-          onClick={() => ack.mutate()}
-        >
-          {ack.isPending ? t('banner.acking') : t('banner.ack')}
-        </button>
-      </div>
-    </div>
-  )
-}
 
 export type MainView = 'inbox' | 'approvals' | 'accounts' | 'security'
 
@@ -184,12 +125,15 @@ function useSystemColorScheme() {
   }, [])
 }
 
-/** 主导航行：lucide 18px + 文字、行高 32px；当前项 `--selected` 底 + 左侧 2px 蓝色竖条。 */
+/**
+ * 主导航行：lucide 18px + 文字、行高 36px；当前项为内凹暖釉圆槽（`--selected` 底 + 顶部内阴影），
+ * 不再用旧版左侧细竖条（M8-P05）。
+ */
 function navRowClass(active: boolean): string {
   return cn(
-    'v7-nav-primary-row relative flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    'relative flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
     active
-      ? 'bg-selected font-semibold text-foreground before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-r-sm before:bg-accent'
+      ? 'bg-selected font-semibold text-foreground shadow-[inset_0_1px_2px_0_rgba(var(--porcelain-shadow-rgb)/0.14)]'
       : 'text-foreground/80 hover:bg-muted hover:text-foreground',
   )
 }
@@ -237,80 +181,82 @@ export function AppShell() {
   }
 
   return (
-    <div className="v7-shell min-h-screen bg-background font-sans text-foreground lg:grid lg:h-screen lg:grid-cols-[288px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)] lg:overflow-hidden">
-      <aside className="v7-aside hidden min-h-0 flex-col bg-sidebar py-3.5 pl-3 pr-2 lg:flex lg:py-4 lg:pl-4 lg:pr-3">
-        <div className="mb-2.5 flex h-9 shrink-0 items-center px-1.5">
-          <span className="hidden items-center gap-2.5 lg:inline-flex dark:hidden [.theme-cream_&]:hidden">
-            <BrandLogo size={28} withWordmark />
-          </span>
-          <span className="inline-flex lg:hidden dark:inline-flex [.theme-cream_&]:inline-flex"><BrandLogo size={26} withWordmark /></span>
-        </div>
-        <Button type="button" onClick={() => useCompose.getState().openCompose('new')}
-          className="desktop-compose-btn v7-compose-btn mb-4 ml-1 h-9 self-start justify-center gap-2 bg-[var(--compose)] px-[18px] text-[13px] font-medium text-[var(--compose-foreground)] hover:opacity-95">
-          <SquarePen aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.65} />
-          <span>{t('compose.title.new')}</span>
-        </Button>
-        <div className="v7-nav-scroll flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
-          <nav className="space-y-1" aria-label={t('nav.mainNav')}>
-            {MAIN_VIEWS.map(({ id, labelKey, icon: Icon }) => (
-              <button key={id} type="button" data-nav={id} onClick={() => navigateView(id)} aria-pressed={view === id}
-                className={navRowClass(view === id)}>
-                <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-                <span className="min-w-0 truncate">{t(labelKey)}</span>
-                {id === 'approvals' ? <PendingCountBadge count={pendingCount} /> : null}
-              </button>
-            ))}
-          </nav>
-          <div className="mt-4 flex flex-col">
-            <MailNavPanel
-              client={api}
-              highlight={view === 'inbox'}
-              hideCompose
-              inlineScroll
-              onPicked={() => {
-                if (view !== 'inbox') navigateView('inbox')
-              }}
-            />
+    <div className="min-h-screen bg-background font-sans text-foreground lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:p-3">
+      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[288px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-slab lg:bg-card lg:shadow-porcelain xl:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
+        <aside className="hidden min-h-0 flex-col bg-sidebar py-3.5 pl-3 pr-2 lg:flex lg:border-r lg:border-border/70 lg:py-4 lg:pl-4 lg:pr-3">
+          <div className="mb-2.5 flex h-9 shrink-0 items-center px-1.5">
+            <span className="hidden items-center gap-2.5 lg:inline-flex dark:hidden [.theme-cream_&]:hidden">
+              <BrandLogo size={28} withWordmark />
+            </span>
+            <span className="inline-flex lg:hidden dark:inline-flex [.theme-cream_&]:inline-flex"><BrandLogo size={26} withWordmark /></span>
           </div>
-        </div>
-      </aside>
-
-      <div className="flex min-h-0 min-w-0 flex-col">
-        <MasterKeyWarningBanner />
-        <header className="v7-global-header flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:h-10 lg:justify-end lg:border-b-0 lg:bg-background lg:px-5">
-          <div className="lg:hidden"><BrandLogo size={24} withWordmark /></div>
-          <div className="flex items-center gap-2">
-            {isDesktop ? <DeviceTools client={api} notifications={notifications} layout="header" /> : null}
-            <UserMenu
-              username={username}
-              onOpenSettings={() => navigateView('security', { tab: 'account' })}
-              onSignOut={signOut}
-            />
-          </div>
-        </header>
-        <main className="min-h-0 flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pr-0">
-          <OAuth2ReturnNotice />
-          {view === 'inbox' ? <InboxPage client={api} /> : null}
-          {view === 'approvals' ? (
-            <div className="mx-auto max-w-5xl px-6 py-8"><ApprovalsPage client={api} /></div>
-          ) : null}
-          {view === 'accounts' ? (
-            <div className="mx-auto max-w-5xl px-6 py-8"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
-          ) : null}
-          {view === 'security' ? (
-            <div className="mx-auto max-w-5xl px-6 py-8">
-              <SecuritySettingsPage
+          <Button type="button" variant="outline" onClick={() => useCompose.getState().openCompose('new')}
+            className="desktop-compose-btn mb-4 ml-1 h-9 self-start px-[18px] text-[13px] hover:bg-porcelain-raised">
+            <SquarePen aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.65} />
+            <span>{t('compose.title.new')}</span>
+          </Button>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+            <nav className="space-y-1" aria-label={t('nav.mainNav')}>
+              {MAIN_VIEWS.map(({ id, labelKey, icon: Icon }) => (
+                <button key={id} type="button" data-nav={id} onClick={() => navigateView(id)} aria-pressed={view === id}
+                  className={navRowClass(view === id)}>
+                  <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                  <span className="min-w-0 truncate">{t(labelKey)}</span>
+                  {id === 'approvals' ? <PendingCountBadge count={pendingCount} /> : null}
+                </button>
+              ))}
+            </nav>
+            <div className="mt-4 flex flex-col">
+              <MailNavPanel
                 client={api}
-                username={username}
-                onSignOut={signOut}
-                deviceSettings={
-                  !isDesktop ? <DeviceTools client={api} notifications={notifications} layout="settings" /> : undefined
-                }
+                highlight={view === 'inbox'}
+                hideCompose
+                inlineScroll
+                onPicked={() => {
+                  if (view !== 'inbox') navigateView('inbox')
+                }}
               />
             </div>
-          ) : null}
-        </main>
-        <ApprovalToastBanner client={api} hidden={view === 'approvals'} layout={isDesktop ? 'dock' : 'toast'} preloadOnMount />
+          </div>
+        </aside>
+
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <MasterKeyWarningBanner />
+          <header className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:h-11 lg:justify-end lg:border-b-0 lg:bg-transparent lg:px-5">
+            <div className="lg:hidden"><BrandLogo size={24} withWordmark /></div>
+            <div className="flex items-center gap-2">
+              {isDesktop ? <DeviceTools client={api} notifications={notifications} layout="header" /> : null}
+              <UserMenu
+                username={username}
+                onOpenSettings={() => navigateView('security', { tab: 'account' })}
+                onSignOut={signOut}
+              />
+            </div>
+          </header>
+          <main className="min-h-0 flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pr-0">
+            <OAuth2ReturnNotice />
+            {view === 'inbox' ? <InboxPage client={api} /> : null}
+            {view === 'approvals' ? (
+              <div className="mx-auto max-w-5xl px-6 py-8"><ApprovalsPage client={api} /></div>
+            ) : null}
+            {view === 'accounts' ? (
+              <div className="mx-auto max-w-5xl px-6 py-8"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
+            ) : null}
+            {view === 'security' ? (
+              <div className="mx-auto max-w-5xl px-6 py-8">
+                <SecuritySettingsPage
+                  client={api}
+                  username={username}
+                  onSignOut={signOut}
+                  deviceSettings={
+                    !isDesktop ? <DeviceTools client={api} notifications={notifications} layout="settings" /> : undefined
+                  }
+                />
+              </div>
+            ) : null}
+          </main>
+          <ApprovalToastBanner client={api} hidden={view === 'approvals'} layout={isDesktop ? 'dock' : 'toast'} preloadOnMount />
+        </div>
       </div>
       {!isDesktop ? (
         <MobileTabBar items={MAIN_VIEWS} view={view} onNavigate={navigateView} pendingCount={pendingCount} />
@@ -326,6 +272,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AppShell key={locale} />
+      <PorcelainToaster />
     </QueryClientProvider>
   )
 }
