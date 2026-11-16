@@ -2,6 +2,8 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+// 白瓷数据表格（DESIGN.md「表格」）：表头是 bg-muted/60 暖石色槽 + 暖灰细线，
+// 表体行只有 border-border/80 暖灰细线与 hover:bg-muted/65 悬停釉底，不叠阴影；数字统一 tabular-nums。
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
@@ -20,7 +22,11 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />
+  <thead
+    ref={ref}
+    className={cn("bg-muted/60 [&_tr]:border-b [&_tr]:border-border/80", className)}
+    {...props}
+  />
 ))
 TableHeader.displayName = "TableHeader"
 
@@ -43,7 +49,7 @@ const TableFooter = React.forwardRef<
   <tfoot
     ref={ref}
     className={cn(
-      "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
+      "border-t border-border/80 bg-muted/60 font-medium [&>tr]:last:border-b-0",
       className
     )}
     {...props}
@@ -58,7 +64,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+      "border-b border-border/80 tabular-nums transition-colors hover:bg-muted/65 data-[state=selected]:bg-selected",
       className
     )}
     {...props}
