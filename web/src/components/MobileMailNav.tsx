@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
 import { useCompose } from '../hooks/useCompose'
 import { applyOrder, useSidebarOrder } from '../hooks/useSidebarOrder'
+import { CategoryFilter } from './CategoryFilter'
 import { FolderTabs, folderLabel } from './FolderTabs'
 import { MessageList } from './MessageList'
-import { AGGREGATE_VIEWS, AccountHeader, SMART_CATEGORIES, type MailSelection } from './Sidebar'
+import { AGGREGATE_VIEWS, AccountHeader, SMART_ENTRIES, type MailSelection, type SmartCategory } from './Sidebar'
 import { SortableList } from './SortableList'
 import { ThreadReader } from './ThreadReader'
 import { VerificationCodesView } from './VerificationCodesView'
@@ -178,6 +179,7 @@ export function MobileMailNav({
   const matchedFolder = folders.find((f) => f.id === activeSel.folderId)
   const resolvedFolderTitle = (matchedFolder ? folderLabel(matchedFolder) : '') || folderTitle
     || (activeSel.category ? t(`mail.smart.${activeSel.category}`) : '')
+    || (activeSel.folderRole === 'codes' ? t('mail.codes.title') : '')
     || t(AGGREGATE_VIEWS.find((v) => v.role === activeSel.folderRole)?.labelKey ?? 'nav.inbox')
   const slideClass = 'flex min-h-0 flex-1 flex-col bg-card animate-in slide-in-from-right-2 duration-150 ease-out motion-reduce:animate-none motion-reduce:transition-none'
   const chevron = <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
@@ -194,6 +196,13 @@ export function MobileMailNav({
     const urlId = next.folderId || next.folderRole
     window.history.replaceState({ m: 'folder', id: urlId }, '', buildMobileUrl('folder', urlId))
     lastSearchRef.current = window.location.search
+  }
+
+  function filterCategory(category?: SmartCategory) {
+    const next = category
+      ? { ...activeSel, category }
+      : { accountId: activeSel.accountId, folderRole: activeSel.folderRole, folderId: activeSel.folderId }
+    setActiveSel(next); onSelect(next); setThreadId(null)
   }
 
   const { aggregateIds, accountIds, saveAggregate, saveAccounts, aggregateError, accountsError: orderAccountsError } = useSidebarOrder(client)
@@ -236,11 +245,14 @@ export function MobileMailNav({
           <section className="p-2 pt-0">
             <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.smart.heading')}</h2>
             <ul className="space-y-0.5">
-              {SMART_CATEGORIES.map((item) => {
+              {SMART_ENTRIES.map((item) => {
                 const Icon = item.icon
+                const next: MailSelection = item.role
+                  ? { accountId: 'all', folderRole: item.role, folderId: '' }
+                  : { accountId: 'all', folderRole: '', folderId: '', category: item.category }
                 return (
-                  <li key={item.category}>
-                    <button type="button" onClick={() => selectAndOpenFolder({ accountId: 'all', folderRole: '', folderId: '', category: item.category }, 'all', t(item.labelKey), item.category)}
+                  <li key={item.key}>
+                    <button type="button" onClick={() => selectAndOpenFolder(next, 'all', t(item.labelKey), item.role ?? item.category ?? '')}
                       className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <Icon aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} /><span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>{chevron}
                     </button>
@@ -282,12 +294,15 @@ export function MobileMailNav({
         <div key={`folder:${accountId || activeSel.folderRole}`} className={slideClass}>
           <MobileBackHeader title={folderHeaderTitle} mono={isSingleAccount} onBack={() => stepBack(false)} />
           {isSingleAccount ? (
-            <FolderTabs
-              folders={folders}
-              selection={activeSel}
-              onSelect={switchFolder}
-              accountLabel={currentAccount?.display_name || currentAccount?.email_address}
-            />
+            <>
+              <FolderTabs
+                folders={folders}
+                selection={activeSel}
+                onSelect={switchFolder}
+                accountLabel={currentAccount?.display_name || currentAccount?.email_address}
+              />
+              <CategoryFilter value={activeSel.category} onChange={filterCategory} />
+            </>
           ) : null}
           {activeSel.folderRole === 'codes' ? (
             <VerificationCodesView

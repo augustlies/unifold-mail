@@ -35,6 +35,7 @@ type MessageHeader struct {
 	BccJSON          string `json:"bcc_json"`
 	ReplyToJSON      string `json:"reply_to_json"`
 	Snippet          string `json:"snippet"`
+	AICategory       string `json:"ai_category"`
 	BodyFetched      bool   `json:"body_fetched"`
 	IsRead           bool   `json:"is_read"`
 	IsStarred        bool   `json:"is_starred"`
@@ -65,7 +66,7 @@ type ThreadCandidate struct {
 const messageColumns = `id, user_id, account_id, folder_id, remote_uid, modseq,
 	message_id, x_gm_msgid, x_gm_thrid, thread_id, in_reply_to,
 	references_header, subject, from_name, from_address, to_json, cc_json,
-	bcc_json, reply_to_json, snippet, body_fetched, is_read, is_starred,
+	bcc_json, reply_to_json, snippet, ai_category, body_fetched, is_read, is_starred,
 	is_answered, is_draft, has_attachments, attachment_names, size_bytes,
 	sent_at, received_at, created_at, updated_at`
 
@@ -123,7 +124,7 @@ func (r *Repository) InsertMessage(ctx context.Context, userID string, msg Messa
 	}
 	_, err = r.db.ExecContext(ctx, `
 		INSERT INTO messages (`+messageColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(folder_id, remote_uid) DO UPDATE SET
 			modseq = excluded.modseq,
 			message_id = excluded.message_id,
@@ -157,7 +158,7 @@ func (r *Repository) InsertMessage(ctx context.Context, userID string, msg Messa
 		msg.Subject, msg.FromName, msg.FromAddress,
 		defaultString(msg.ToJSON, "[]"), defaultString(msg.CcJSON, "[]"),
 		defaultString(msg.BccJSON, "[]"), defaultString(msg.ReplyToJSON, "[]"),
-		msg.Snippet, boolToInt(msg.BodyFetched), boolToInt(msg.IsRead),
+		msg.Snippet, msg.AICategory, boolToInt(msg.BodyFetched), boolToInt(msg.IsRead),
 		boolToInt(msg.IsStarred), boolToInt(msg.IsAnswered), boolToInt(msg.IsDraft),
 		boolToInt(msg.HasAttachments), msg.AttachmentNames, msg.SizeBytes,
 		sentAt, receivedAt, now, now)
@@ -217,7 +218,7 @@ func scanMessage(row rowScanner) (*MessageHeader, error) {
 		&msg.RemoteUID, &msg.ModSeq, &msg.MessageID, &msg.XGMMsgID, &msg.XGMThrid,
 		&msg.ThreadID, &msg.InReplyTo, &msg.ReferencesHeader, &msg.Subject,
 		&msg.FromName, &msg.FromAddress, &msg.ToJSON, &msg.CcJSON, &msg.BccJSON,
-		&msg.ReplyToJSON, &msg.Snippet, &bodyFetched, &isRead, &isStarred,
+		&msg.ReplyToJSON, &msg.Snippet, &msg.AICategory, &bodyFetched, &isRead, &isStarred,
 		&isAnswered, &isDraft, &hasAttachments, &msg.AttachmentNames,
 		&msg.SizeBytes, &msg.SentAt, &msg.ReceivedAt, &msg.CreatedAt, &msg.UpdatedAt)
 	if err != nil {

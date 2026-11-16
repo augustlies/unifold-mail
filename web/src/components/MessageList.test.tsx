@@ -119,6 +119,45 @@ describe('MessageList 标题、复数与切换清除搜索', () => {
     })))
   })
 
+  it('单邮箱分类筛选同时带 folderRole 与 category，标题仍是文件夹名', async () => {
+    setLocalePreference('zh-CN')
+    const client = fakeClient()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={client} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'inbox', folderId: 'fld-1', category: 'otp' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByRole('heading', { name: '收件箱' })).toBeTruthy()
+    await waitFor(() => expect(client.listMessages).toHaveBeenCalledWith(expect.objectContaining({
+      accountId: 'acc-1',
+      folderRole: 'inbox',
+      folderId: 'fld-1',
+      category: 'otp',
+    })))
+  })
+
+  it('有 AI 分类的卡片显示小分类标，未分类不显示', async () => {
+    setLocalePreference('zh-CN')
+    const categorized = { ...MESSAGE, ai_category: 'billing' as const }
+    const uncategorized = { ...MESSAGE, id: 'msg-2', thread_id: 'thr-2', ai_category: '' as const }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={fakeClient([categorized, uncategorized])} accounts={[ACCOUNT]}
+          selection={{ accountId: 'acc-1', folderRole: 'inbox', folderId: 'fld-1' }}
+          searchQuery="" remoteSearch={false} unreadOnly={false}
+          activeThreadId={null} onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    const badges = await screen.findAllByTestId('category-badge')
+    expect(badges).toHaveLength(1)
+    expect(badges[0]?.textContent).toBe('账单订单')
+  })
+
   it('未读行圆点有 role="img"、aria-label「未读」与 title，已读行不渲染圆点', async () => {
     setLocalePreference('zh-CN')
     const readMsg = { ...MESSAGE, id: 'msg-2', thread_id: 'thr-2', is_read: true }

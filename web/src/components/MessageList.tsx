@@ -28,7 +28,7 @@ export interface MessageListProps {
 const PAGE_SIZE = 50
 
 function selectionTitle(selection: MailSelection): string {
-  if (selection.category) return t(`mail.smart.${selection.category}`)
+  if (selection.accountId === 'all' && selection.category) return t(`mail.smart.${selection.category}`)
   if (!selection.accountId && selection.folderRole === 'inbox') return t('mail.sidebar.viewInbox')
   return roleLabel(selection.folderRole)
 }

@@ -26,7 +26,8 @@ export interface MessageContextMenuProps {
   onFeedback?: (feedback: MessageContextMenuFeedback) => void
 }
 
-const TARGET_OPTIONS: readonly RecategorizeTarget[] = ['important', 'promo', 'billing', 'otp', 'other', 'junk']
+const TARGET_OPTIONS: readonly RecategorizeTarget[] = ['important', 'promo', 'billing', 'otp', 'other']
+const JUNK_TARGET: RecategorizeTarget = 'junk'
 const DISALLOWED_ROLES = new Set(['sent', 'drafts', 'trash'])
 
 export function messageFolderRole(message: MessageSummary | null): string | undefined {
@@ -108,22 +109,17 @@ export function MessageContextMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-60">
         <DropdownMenuLabel>{t('mail.recategorize.menuLabel')}</DropdownMenuLabel>
-        {TARGET_OPTIONS.map((target) => {
-          const isCurrentJunk = target === 'junk' && folderRole === 'junk'
-          return (
-            <DropdownMenuItem
-              key={target}
-              disabled={busy}
-              onSelect={() => {
-                void handleSelect(target)
-              }}
-              className="flex items-center justify-between"
-            >
-              <span>{t(`mail.recategorize.${target}`)}</span>
-              {isCurrentJunk ? <Check aria-hidden="true" className="h-4 w-4 text-accent" /> : null}
-            </DropdownMenuItem>
-          )
-        })}
+        {TARGET_OPTIONS.map((target) => (
+          <DropdownMenuItem
+            key={target}
+            disabled={busy}
+            onSelect={() => {
+              void handleSelect(target)
+            }}
+          >
+            <span>{t(`mail.recategorize.${target}`)}</span>
+          </DropdownMenuItem>
+        ))}
         {hasAddress ? (
           <>
             <DropdownMenuSeparator />
@@ -137,6 +133,18 @@ export function MessageContextMenu({
             </DropdownMenuCheckboxItem>
           </>
         ) : null}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{t('mail.recategorize.moveTo')}</DropdownMenuLabel>
+        <DropdownMenuItem
+          disabled={busy}
+          onSelect={() => {
+            void handleSelect(JUNK_TARGET)
+          }}
+          className="flex items-center justify-between"
+        >
+          <span>{t('mail.recategorize.junk')}</span>
+          {folderRole === 'junk' ? <Check aria-hidden="true" className="h-4 w-4 text-accent" /> : null}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

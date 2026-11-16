@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { MailSelection, SmartCategory } from '../components/Sidebar'
 
-const VALID_CATEGORIES = new Set<SmartCategory>(['important', 'promo', 'billing'])
+const VALID_CATEGORIES = new Set<SmartCategory>(['important', 'promo', 'billing', 'otp', 'other'])
 
 function parseCategory(raw: string | null): SmartCategory | undefined {
   return raw && VALID_CATEGORIES.has(raw as SmartCategory) ? (raw as SmartCategory) : undefined
@@ -22,7 +22,8 @@ export function readMailSelectionFromUrl(search: string): MailSelection {
   const params = new URLSearchParams(search)
   const accountId = params.get('box') || 'all'
   const category = parseCategory(params.get('cat'))
-  const folderRole = category ? (params.get('role') ?? '') : (params.get('role') || 'inbox')
+  const rawRole = params.get('role')
+  const folderRole = rawRole !== null ? rawRole : category ? '' : 'inbox'
   const folderId = params.get('fid') || ''
   return category ? { accountId, folderRole, folderId, category } : { accountId, folderRole, folderId }
 }

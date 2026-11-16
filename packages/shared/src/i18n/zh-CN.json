@@ -124,8 +124,6 @@
     "saveFailed": "语言偏好保存失败，仅在当前浏览器生效。"
   },
   "pwa": {
-    "install": "安装到桌面",
-    "iosInstallHint": "iPhone / iPad 请点浏览器「分享 → 添加到主屏幕」安装",
     "enableNotifications": "开启新邮件通知",
     "notificationsDenied": "通知权限已被拒绝，请在浏览器设置中开启。",
     "newMailTitle": "收到新邮件",
@@ -154,11 +152,21 @@
       "otp": "验证码",
       "other": "其他",
       "junk": "垃圾邮件",
+      "moveTo": "移动到",
       "remember": "以后 {{address}} 的来信都这样分",
       "done": "已改为「{{target}}」",
       "doneWithRule": "已改为「{{target}}」，以后 {{address}} 的来信都会这样分",
       "noJunkFolder": "这个邮箱在服务器上没有垃圾邮件文件夹",
       "failed": "改分类失败：{{reason}}"
+    },
+    "categoryFilter": {
+      "label": "分类筛选",
+      "all": "全部",
+      "important": "重要",
+      "promo": "推广",
+      "billing": "账单",
+      "otp": "验证码",
+      "other": "其他"
     },
     "sidebar": {
       "navLabel": "邮箱导航",
@@ -317,6 +325,7 @@
       "promo": "订阅推广",
       "billing": "账单订单",
       "otp": "验证码",
+      "other": "其他",
       "needsAi": "配置 AI 服务后自动分类",
       "openSettings": "去设置",
       "empty": "这个分类还没有邮件"

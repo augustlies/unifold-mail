@@ -446,7 +446,7 @@ paths:
         - {name: account_id, in: query, description: 邮箱 id 或 all（默认）, schema: {type: string, default: all}}
         - {name: folder_role, in: query, description: inbox/sent/drafts/starred/trash/junk/archive, schema: {type: string}}
         - {name: folder_id, in: query, description: 具体文件夹 id（Gmail 所有邮件/重要为虚拟文件夹，返回该账号已同步信件中筛出的邮件）, schema: {type: string}}
-        - {name: category, in: query, description: 按 AI 分类筛选, schema: {type: string, enum: [important, promo, billing, otp]}}
+        - {name: category, in: query, description: 按 AI 分类筛选, schema: {type: string, enum: [important, promo, billing, otp, other]}}
         - {name: unread_only, in: query, description: 只看未读, schema: {type: boolean, default: false}}
         - {name: q, in: query, description: 搜索词；1-2 字走限定范围扫描，3 字以上走 FTS5 trigram, schema: {type: string}}
         - {name: remote, in: query, description: q 非空且 true 时穿透远端 IMAP SEARCH, schema: {type: boolean, default: false}}
@@ -1317,6 +1317,7 @@ components:
         bcc_json: {type: string, description: JSON 数组字符串}
         reply_to_json: {type: string, description: JSON 数组字符串}
         snippet: {type: string, description: 前 150 个字符的预览摘要}
+        ai_category: {type: string, description: 'AI 分类："" 未分类 | important | promo | billing | otp | other', enum: ['', important, promo, billing, otp, other]}
         body_fetched: {type: boolean}
         is_read: {type: boolean}
         is_starred: {type: boolean}

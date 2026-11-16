@@ -8,6 +8,11 @@ import { accountDotColor } from './Sidebar'
 import { Badge } from './ui/badge'
 import { Checkbox } from './ui/checkbox'
 
+const CATEGORY_LABEL_KEYS: Record<string, string> = {
+  important: 'mail.smart.important', promo: 'mail.smart.promo', billing: 'mail.smart.billing',
+  otp: 'mail.smart.otp', other: 'mail.smart.other',
+}
+
 const ROLE_LABEL_KEYS: Record<string, string> = {
   inbox: 'mail.list.roleInbox', sent: 'mail.list.roleSent', drafts: 'mail.list.roleDrafts',
   trash: 'mail.list.roleTrash', junk: 'mail.list.roleJunk', archive: 'mail.list.roleArchive',
@@ -40,6 +45,11 @@ export function roleLabel(role: string): string {
 
 export function senderName(message: MessageSummary): string {
   return message.from_name || message.from_address || t('mail.list.unknownSender')
+}
+
+function categoryLabel(message: MessageSummary): string {
+  const key = CATEGORY_LABEL_KEYS[message.ai_category ?? '']
+  return key ? t(key) : ''
 }
 
 /** 去重后的邮件可能同时出现在多个邮箱/文件夹，用颜色胶囊逐条标出（邮箱颜色点保留）。 */
@@ -81,6 +91,7 @@ export function MessageRow({
 }: MessageRowProps) {
   const threadCount = message.thread_count ?? 0
   const unread = !message.is_read
+  const category = categoryLabel(message)
   const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const touchOriginRef = useRef<{ x: number; y: number } | null>(null)
   const longPressedRef = useRef(false)
@@ -205,7 +216,15 @@ export function MessageRow({
           </span>
           <span className="mt-px flex items-center justify-between gap-2 lg:mt-[5px]">
             <span className={cn('min-w-0 flex-1 truncate text-[13px] leading-5 text-muted-foreground lg:text-[12px] lg:leading-[1.4]', unread && 'lg:text-foreground/80')}>{message.snippet}</span>
-            <span className="shrink-0"><LocationPills message={message} accounts={accounts} /></span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {category ? (
+                <span data-testid="category-badge"
+                  className="inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
+                  {category}
+                </span>
+              ) : null}
+              <LocationPills message={message} accounts={accounts} />
+            </span>
           </span>
         </span>
       </button>

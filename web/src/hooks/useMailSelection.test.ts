@@ -109,12 +109,24 @@ describe('useMailSelection', () => {
     expect(window.location.search).toBe('')
   })
 
-  it('readMailSelectionFromUrl 保留合法 cat 并忽略非法 cat', () => {
+  it('readMailSelectionFromUrl 保留合法 cat（含 otp/other）并忽略非法 cat', () => {
     expect(readMailSelectionFromUrl('?box=all&role=&cat=promo')).toEqual({
       accountId: 'all',
       folderRole: '',
       folderId: '',
       category: 'promo',
+    })
+    expect(readMailSelectionFromUrl('?box=all&role=&cat=other')).toEqual({
+      accountId: 'all',
+      folderRole: '',
+      folderId: '',
+      category: 'other',
+    })
+    expect(readMailSelectionFromUrl('?box=acc-1&role=inbox&fid=f-1&cat=otp')).toEqual({
+      accountId: 'acc-1',
+      folderRole: 'inbox',
+      folderId: 'f-1',
+      category: 'otp',
     })
     expect(readMailSelectionFromUrl('?cat=invalid')).toEqual({
       accountId: 'all',
