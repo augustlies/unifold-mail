@@ -1,8 +1,10 @@
 import type { ApprovalListItem, UnifoldClient } from '@unifold/shared'
 import { Loader2 } from 'lucide-react'
+import { motion, useAnimationControls } from 'motion/react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
 import { ApprovalFullBody } from '../components/ApprovalFullBody'
+import { ApprovalSealButton } from '../components/cult/ApprovalSealButton'
 import { Alert, AlertDescription } from '../components/ui/alert'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -11,6 +13,7 @@ import {
 import { Badge, type BadgeProps } from '../components/ui/badge'
 import { Button, buttonVariants } from '../components/ui/button'
 import { Card } from '../components/ui/card'
+import { usePorcelainMotion } from '../lib/motion'
 import { approvalStatusLabel } from './ApprovalStatusFilter'
 
 export type ApprovalDecision = 'approve' | 'reject'
@@ -59,12 +62,12 @@ function RejectConfirmButton({ busy, disabled, onConfirm }: { busy: boolean; dis
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" className="v7-btn-secondary h-10 sm:h-9" disabled={disabled}>
+        <Button type="button" variant="outline" shape="pill" className="h-10 sm:h-9" disabled={disabled}>
           {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
           {busy ? t('approvals.card.rejecting') : t('approvals.card.reject')}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="v7-dialog">
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('approvals.card.rejectConfirmTitle')}</AlertDialogTitle>
           <AlertDialogDescription>{t('approvals.card.rejectConfirmBody')}</AlertDialogDescription>
@@ -91,9 +94,14 @@ function decisionHint(mismatched: boolean, waiting: boolean, needRead: boolean) 
 /**
  * 审批列表里的一张卡片：完整收件人、主题与正文。pending 时「批准」只在处理中或内容不一致时禁用；
  * 未读完全文点批准会展开全文并聚焦「我已阅读」勾选框，不发请求；「驳回」先经 AlertDialog 二次确认。
+ * 外观：pending 卡是凸起白瓷砖，鼠标移入只轻晃一次（峰值 0.45deg）；「批准」是深钴蓝釉胶囊，
+ * 只有真正发起批准（已读全文且未锁、未内容不一致）时掠过 420ms 青花落款釉光。
  */
 export function ApprovalCard({ client, item, busy, locked, mismatched, highlighted, onDecide }: ApprovalCardProps) {
   const [expanded, setExpanded] = useState(false)
+  const wobbleControls = useAnimationControls()
+  const { wobble } = usePorcelainMotion()
+  const pending = item.status === 'pending'
   // 只有展开全文、勾选已读且内容一致后点批准才发请求；驳回不受已读限制。
   const [ready, setReady] = useState(false)
   const [needRead, setNeedRead] = useState(false)
@@ -116,19 +124,32 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, highlight
   }
   const hint = decisionHint(blocked, locked && busy === null, needRead && !ready)
   const hintId = `approval-${item.id}-hint`
+  // 悬停轻晃：单次、不循环；减少动效时完全不旋转（只靠 CSS 的阴影微提）。
+  const wobbleOnHover = () => {
+    if (!pending || !wobble) return
+    void wobbleControls.start({ rotate: wobble.rotate, transition: wobble.transition })
+  }
+  // 落款釉光只在真正发起批准时播放：未读全文点「批准」只展开全文，绝不误触发完成态。
+  const sealOnApprove = ready && !locked && !blocked
   const sender = item.from_account.display_name
     ? `${item.from_account.display_name} <${item.from_account.email_address}>`
     : item.from_account.email_address
   return (
-    <li
+    <motion.li
       data-approval-id={item.id}
       data-highlighted={highlighted ? 'true' : undefined}
-      className={`rounded-lg transition-shadow duration-500 ${highlighted ? 'ring-2 ring-accent' : ''}`}
+      animate={wobbleControls}
+      onPointerEnter={wobbleOnHover}
+      className={`rounded-card transition-shadow duration-500 ${highlighted ? 'ring-2 ring-accent' : ''}`}
     >
-      <Card data-testid="approval-card" className="v7-card p-4">
+      <Card
+        data-testid="approval-card"
+        raised={pending}
+        className="p-4 motion-reduce:hover:shadow-porcelain-float"
+      >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <Badge data-testid="approval-status" variant={STATUS_BADGE[item.status]} className={`v7-badge shrink-0 ${item.status === 'pending' ? 'v7-badge-accent' : ''}`}>
+            <Badge data-testid="approval-status" variant={STATUS_BADGE[item.status]} className="shrink-0">
               {approvalStatusLabel(item.status)}
             </Badge>
             <p className="min-w-0 truncate text-sm font-semibold text-foreground">
@@ -145,16 +166,16 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, highlight
                   {expanded ? t('approvals.card.collapse') : t('approvals.card.expand')}
                 </Button>
                 <RejectConfirmButton busy={busy === 'reject'} disabled={locked} onConfirm={() => onDecide(item, 'reject')} />
-                <Button
-                  type="button"
-                  className="v7-btn-primary h-10 sm:h-9"
+                <ApprovalSealButton
+                  className="h-10 sm:h-9"
                   disabled={locked || blocked}
+                  sealOnClick={sealOnApprove}
                   aria-describedby={hint ? hintId : undefined}
                   onClick={approve}
                 >
                   {busy === 'approve' ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
                   {busy === 'approve' ? t('approvals.card.approving') : t('approvals.card.approve')}
-                </Button>
+                </ApprovalSealButton>
               </div>
               {hint ? (
                 <p
@@ -215,11 +236,11 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, highlight
             />
           </div>
         ) : (
-          <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+          <p className="mt-3 line-clamp-3 whitespace-pre-line rounded-md bg-muted/70 px-3 py-2 text-sm text-muted-foreground">
             {item.body_preview || t('approvals.card.noBody')}
           </p>
         )}
       </Card>
-    </li>
+    </motion.li>
   )
 }
