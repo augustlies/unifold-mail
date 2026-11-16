@@ -5,7 +5,8 @@
  * `anonymous` / `totp_required` 登录页、`authenticated` 主壳。主壳是一层原生堆栈
  * （`Main`）+ `AdaptiveScaffold`：深链 `unifold://<目的地>` 由 `linkingConfig` 带进
  * `Main.tab`，非法值退回收件箱；后续功能页往这层堆栈里注册即可（底部导航不压栈，
- * 系统返回键的「先回收件箱、根页退出」由 `AdaptiveScaffold` 负责）。
+ * 系统返回键的「先回收件箱、根页退出」由 `AdaptiveScaffold` 负责）。收件箱点行时窄屏把
+ * `ThreadDetail` 压栈，宽屏（≥840dp）不压栈、直接把阅读页嵌进右侧窗格。
  * 导航主题跟随 `useTheme()`，深浅色与 App 其余部分一致。
  */
 import { NavigationContainer, type Theme } from '@react-navigation/native';
@@ -21,6 +22,7 @@ import { t } from '../i18n/mobileI18n';
 import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SearchScreen } from '../screens/SearchScreen';
+import { ThreadDetailScreen } from '../screens/ThreadDetailScreen';
 import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
@@ -92,6 +94,11 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
   );
 }
 
+/** 对话串阅读页：返回按钮与系统返回手势都走原生堆栈 `goBack`。 */
+function ThreadRoute({ route, navigation }: { route: { params?: { threadId?: string; category?: 'important' | 'promo' | 'billing' | 'otp' } }; navigation: { goBack: () => void } }) {
+  return <ThreadDetailScreen threadId={route.params?.threadId ?? ''} category={route.params?.category} onBack={navigation.goBack} />;
+}
+
 /** 搜索页：顶栏返回按钮与系统返回手势都走原生堆栈 `goBack`（不自己猜历史）。 */
 function SearchRoute({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Search'>) {
   return <SearchScreen initialAccountId={route.params?.accountId ?? null} onBack={navigation.goBack} />;
@@ -141,6 +148,7 @@ export function RootNavigator({ store }: RootNavigatorProps) {
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="Main" component={MainShell} />
         <Stack.Screen name="Search" component={SearchRoute} />
+        <Stack.Screen name={'ThreadDetail' as never} component={ThreadRoute as never} />
       </Stack.Navigator>
     </NavigationContainer>
   );

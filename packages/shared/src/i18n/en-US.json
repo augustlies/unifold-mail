@@ -1035,6 +1035,27 @@
       "otpWindow": "Last 30 minutes",
       "otpCopied": "Code copied",
       "otpEmpty": "No verification codes in the last 30 minutes"
+    },
+    "thread": {
+      "back": "Back",
+      "otpTitle": "Verification code",
+      "otpManual": "Copy the code manually",
+      "otpHint": "Tap the card to copy",
+      "otpCopied": "Code copied",
+      "copyFailed": "Copy failed — long-press to select",
+      "plainOnly": "This message has a plain-text body only",
+      "copyBody": "Copy body",
+      "bodyCopied": "Body copied",
+      "collapseMessage": "Collapse the message from {{name}}",
+      "expandMessage": "Expand the message from {{name}}",
+      "historyFolded": "{{count}} earlier messages in this thread",
+      "downloading": "Downloading {{name}}",
+      "downloadFailed": "Attachment download failed, try again later",
+      "shareUnavailable": "No share sheet is available on this device",
+      "recategorizeFailed": "Could not change the category, try again later",
+      "trashed": "Moved to trash",
+      "replySoon": "The reply screen arrives in a later update.",
+      "forwardSoon": "The forward screen arrives in a later update."
     }
   }
 }

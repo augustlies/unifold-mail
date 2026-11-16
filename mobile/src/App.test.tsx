@@ -6,6 +6,12 @@ import { App } from './App';
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+// 原生 WebView 在 jest 里没有原生模块（读信页要用），换成普通 View。
+jest.mock('react-native-webview', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const RN = jest.requireActual<typeof import('react-native')>('react-native');
+  return { WebView: (props: Record<string, unknown>) => React.createElement(RN.View, props) };
+});
 // lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，换成空组件。
 jest.mock('lucide-react-native', () => {
   const { View } = jest.requireActual('react-native');

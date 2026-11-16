@@ -1035,6 +1035,27 @@
       "otpWindow": "近 30 分钟",
       "otpCopied": "验证码已复制",
       "otpEmpty": "近 30 分钟没有收到验证码"
+    },
+    "thread": {
+      "back": "返回",
+      "otpTitle": "验证码",
+      "otpManual": "手动复制验证码",
+      "otpHint": "点按整卡复制",
+      "otpCopied": "验证码已复制",
+      "copyFailed": "复制失败，请长按手动选择",
+      "plainOnly": "这封邮件只有纯文本正文",
+      "copyBody": "复制正文",
+      "bodyCopied": "正文已复制",
+      "collapseMessage": "收起 {{name}} 的邮件",
+      "expandMessage": "展开 {{name}} 的邮件",
+      "historyFolded": "更早的 {{count}} 封历史邮件",
+      "downloading": "正在下载 {{name}}",
+      "downloadFailed": "附件下载失败，请稍后再试",
+      "shareUnavailable": "这台设备没有可用的分享面板",
+      "recategorizeFailed": "改分类失败，请稍后再试",
+      "trashed": "已移入废纸篓",
+      "replySoon": "回复界面将在后续版本接入。",
+      "forwardSoon": "转发界面将在后续版本接入。"
     }
   }
 }
