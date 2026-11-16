@@ -2,19 +2,28 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-lg border bg-card text-card-foreground",
-      className
-    )}
-    {...props}
-  />
-))
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** 凸起白瓷砖：选中/待批准/登录主卡用 --porcelain-raised 底与更厚的 --shadow-porcelain-raised。 */
+  raised?: boolean
+}
+
+// 白瓷卡片（DESIGN.md「卡片」）：16px 圆角 + 单次 --shadow-porcelain 声明釉面顶光与瓷边，
+// 不再叠 1px 裸边框，避免鬼影双边框。
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, raised = false, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "rounded-card text-card-foreground",
+        raised
+          ? "bg-porcelain-raised shadow-porcelain-raised"
+          : "bg-card shadow-porcelain",
+        className
+      )}
+      {...props}
+    />
+  )
+)
 Card.displayName = "Card"
 
 const CardHeader = React.forwardRef<
