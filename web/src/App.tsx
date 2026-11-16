@@ -3,7 +3,6 @@ import { AtSign, ChevronDown, Inbox, Loader2, LogOut, MailCheck, Settings, Shiel
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
-import './styles/desktop-v7.css'
 import './styles/porcelain.css'
 import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'

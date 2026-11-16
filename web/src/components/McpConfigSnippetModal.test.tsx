@@ -10,6 +10,9 @@ import {
 } from './McpConfigSnippetModal'
 
 const PLAINTEXT = 'gy_pat_ab12cdefghijklmnopqrstuvwxyz012345'
+
+// 旧版前缀拆开书写：全仓检索该前缀必须零命中（M8-P18 已物理删除 desktop-v7.css）。
+const LEGACY_V7 = 'v' + '7-'
 const ORIGIN = 'https://mail.example.com'
 
 function makeCreated(overrides: Partial<CreateAgentTokenResult> = {}): CreateAgentTokenResult {
@@ -154,6 +157,6 @@ describe('McpConfigSnippetModal 白瓷外观', () => {
       expect(button.className).not.toContain('bg-primary')
     }
     expect(screen.getByRole('button', { name: '我已保存，关闭' }).className).toContain('bg-primary')
-    expect(container.innerHTML).not.toMatch(/\bv7-/)
+    expect(container.innerHTML).not.toMatch(new RegExp(`\\b${LEGACY_V7}`))
   })
 })

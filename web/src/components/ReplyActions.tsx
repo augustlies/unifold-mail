@@ -11,8 +11,8 @@ export interface ReplyActionsProps {
   className?: string
 }
 
-// 白瓷次级按钮：--card 底 + --input 瓷边 + 令牌按钮阴影；窄屏只留 36×36 图标。
-const ACTION_BUTTON = 'h-9 w-9 border-input bg-card px-0 text-foreground shadow-porcelain-btn hover:bg-porcelain-raised sm:w-auto sm:px-3'
+// 白瓷次级按钮：--card 底 + --input 瓷边 + 令牌按钮阴影；手机 40px 触控高、桌面 32px 紧凑，窄屏只留图标。
+const ACTION_BUTTON = 'h-10 w-10 border-input bg-card px-0 text-foreground shadow-porcelain-btn hover:bg-porcelain-raised hover:text-foreground sm:h-8 sm:w-auto sm:px-2.5'
 
 const ACTIONS: { mode: ComposeMode; icon: LucideIcon; labelKey: string }[] = [
   { mode: 'reply', icon: Reply, labelKey: 'compose.title.reply' },
@@ -20,12 +20,12 @@ const ACTIONS: { mode: ComposeMode; icon: LucideIcon; labelKey: string }[] = [
   { mode: 'forward', icon: Forward, labelKey: 'compose.title.forward' },
 ]
 
-/** 读信回复/回复全部/转发按钮组：白瓷次级按钮，窄屏收为 36×36 方形图标，带 aria-label 与 title。 */
+/** 读信回复/回复全部/转发按钮组：白瓷次级按钮，手机 40px 触控、桌面 32px 紧凑，窄屏收为方形图标，带 aria-label 与 title。 */
 export function ReplyActions({ detail, className }: ReplyActionsProps) {
   const open = useCompose((s) => s.openCompose)
 
   return (
-    <div className={cn('flex flex-nowrap items-center gap-1', className)}>
+    <div className={cn('flex flex-nowrap items-center gap-1.5 sm:gap-1', className)}>
       {ACTIONS.map(({ mode, icon: Icon, labelKey }) => {
         const label = t(labelKey)
         return (
@@ -39,7 +39,7 @@ export function ReplyActions({ detail, className }: ReplyActionsProps) {
             className={ACTION_BUTTON}
             onClick={() => open(mode, detail)}
           >
-            <Icon aria-hidden="true" className="h-3.5 w-3.5 sm:mr-1" strokeWidth={1.75} />
+            <Icon aria-hidden="true" className="h-4 w-4 sm:mr-1 sm:h-3.5 sm:w-3.5" strokeWidth={1.75} />
             <span className="hidden sm:inline">{label}</span>
           </Button>
         )

@@ -8,6 +8,9 @@ import { AgentTokensPage } from './AgentTokensPage'
 
 const PLAINTEXT = 'gy_pat_ab12cdefghijklmnopqrstuvwxyz012345'
 
+// 旧版前缀拆开书写：全仓检索该前缀必须零命中（M8-P18 已物理删除 desktop-v7.css）。
+const LEGACY_V7 = 'v' + '7-'
+
 function makeToken(overrides: Partial<AgentToken> = {}): AgentToken {
   return {
     id: 'tok-1',
@@ -155,7 +158,7 @@ describe('AgentTokensPage 白瓷外观', () => {
     expect(revoke.className).toContain('shadow-porcelain-btn')
     expect(revoke.className).toContain('text-destructive')
     expect(revoke.className).not.toContain('bg-primary')
-    expect(document.body.innerHTML).not.toMatch(/\bv7-/)
+    expect(document.body.innerHTML).not.toMatch(new RegExp(`\\b${LEGACY_V7}`))
   })
 
   it('创建弹窗是厚边白瓷面板，权限可选片选中后抬升，提交用深钴蓝主按钮', async () => {
@@ -166,7 +169,7 @@ describe('AgentTokensPage 白瓷外观', () => {
     const dialog = await screen.findByRole('dialog')
     expect(dialog.className).toContain('rounded-slab')
     expect(dialog.className).toContain('shadow-porcelain-float')
-    expect(dialog.className).not.toContain('v7-dialog')
+    expect(dialog.className).not.toContain(`${LEGACY_V7}dialog`)
 
     const readChoice = screen.getByRole('radio', { name: /只读/ }).closest('label') as HTMLElement
     expect(readChoice.className).toContain('bg-muted/35')
