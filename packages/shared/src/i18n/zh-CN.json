@@ -1020,6 +1020,21 @@
       "archived": "已归档",
       "undo": "撤销",
       "unreadCount": "{{count}} 封未读"
+    },
+    "search": {
+      "scopeLabel": "搜索范围",
+      "scopeCurrent": "当前邮箱",
+      "scopeAll": "全部邮箱",
+      "remote": "穿透搜索远端服务器",
+      "remoteHint": "在当前邮箱的服务器历史里再搜一遍，较慢",
+      "shortHint": "1–2 个字的短词只扫描最近 90 天的邮件（最多 100 封）；3 个字及以上走全文索引。",
+      "startHint": "输入关键词，搜索主题、发件人与正文。",
+      "empty": "没有找到匹配的邮件",
+      "resultCount": "共 {{total}} 封",
+      "otpTitle": "近期验证码",
+      "otpWindow": "近 30 分钟",
+      "otpCopied": "验证码已复制",
+      "otpEmpty": "近 30 分钟没有收到验证码"
     }
   }
 }

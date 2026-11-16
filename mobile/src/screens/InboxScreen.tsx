@@ -66,12 +66,14 @@ export function selectionTitle(selection: InboxSelection, accounts: Account[]): 
 export interface InboxScreenProps {
   /** 缺省用登录状态机里的客户端（测试与预览可注入）。 */
   client?: UnifoldClient | null;
+  /** 顶栏搜索按钮：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
+  onSearch?: () => void;
   /** 首屏分类筛选（深链 `unifold://inbox?category=` 与预览用），缺省「全部」。 */
   initialCategory?: SmartCategory;
 }
 
 /** 统一收件箱主屏。 */
-export function InboxScreen({ client: injected, initialCategory }: InboxScreenProps) {
+export function InboxScreen({ client: injected, initialCategory, onSearch }: InboxScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -233,7 +235,7 @@ export function InboxScreen({ client: injected, initialCategory }: InboxScreenPr
           <Text numberOfLines={1} style={[typeScale.headlineSmall, styles.title, { color: colors.text }]}>{title}</Text>
           <ChevronDown size={20} color={colors.textMuted} />
         </Pressable>
-        <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={() => showSnackbar({ message: t('mobile.inbox.searchComingSoon') })} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
+        <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={onSearch ?? (() => showSnackbar({ message: t('mobile.inbox.searchComingSoon') }))} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <Search size={20} color={colors.text} />
         </Pressable>
       </View>

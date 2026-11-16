@@ -1020,6 +1020,21 @@
       "archived": "Archived",
       "undo": "Undo",
       "unreadCount": "{{count}} unread"
+    },
+    "search": {
+      "scopeLabel": "Search in",
+      "scopeCurrent": "This mailbox",
+      "scopeAll": "All mailboxes",
+      "remote": "Search the remote server",
+      "remoteHint": "Runs a second search over the server history; slower",
+      "shortHint": "One- or two-character terms scan the last 90 days (100 messages max); three or more use the full-text index.",
+      "startHint": "Type a keyword to search subjects, senders and bodies.",
+      "empty": "No matching messages",
+      "resultCount": "{{total}} messages",
+      "otpTitle": "Recent codes",
+      "otpWindow": "Last 30 minutes",
+      "otpCopied": "Code copied",
+      "otpEmpty": "No verification codes in the last 30 minutes"
     }
   }
 }

@@ -10,7 +10,7 @@
  */
 import { NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,6 +20,7 @@ import { SnackbarHost } from '../components/SnackbarHost';
 import { t } from '../i18n/mobileI18n';
 import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { SearchScreen } from '../screens/SearchScreen';
 import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
@@ -70,21 +71,30 @@ function TabPlaceholder({ tab }: { tab: MainTabId }) {
   );
 }
 
-/** 主壳：持有当前目的地，深链参数变化时跟过去。 */
-function MainShell({ route }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
+/** 主壳：持有当前目的地，深链参数变化时跟过去；顶栏搜索压栈到 `Search`。 */
+function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
   const requested = route.params?.tab;
   const [tab, setTab] = useState<MainTabId>(isMainTabId(requested) ? requested : 'inbox');
   useEffect(() => {
     if (isMainTabId(requested)) setTab(requested);
   }, [requested]);
+  const openSearch = useCallback(
+    (accountId?: string) => navigation.navigate('Search', accountId ? { accountId } : undefined),
+    [navigation],
+  );
   return (
     <View style={styles.shell}>
       <AdaptiveScaffold activeTab={tab} onSelectTab={setTab}>
-        {tab === 'inbox' ? <InboxScreen /> : <TabPlaceholder tab={tab} />}
+        {tab === 'inbox' ? <InboxScreen onSearch={openSearch} /> : <TabPlaceholder tab={tab} />}
       </AdaptiveScaffold>
       <SnackbarHost />
     </View>
   );
+}
+
+/** 搜索页：顶栏返回按钮与系统返回手势都走原生堆栈 `goBack`（不自己猜历史）。 */
+function SearchRoute({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Search'>) {
+  return <SearchScreen initialAccountId={route.params?.accountId ?? null} onBack={navigation.goBack} />;
 }
 
 /** 导航容器主题：颜色取语义令牌，字族取主题字阶（M3 的 regular/medium/bold/heavy）。 */
@@ -130,6 +140,7 @@ export function RootNavigator({ store }: RootNavigatorProps) {
     <NavigationContainer theme={theme} linking={linkingConfig}>
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="Main" component={MainShell} />
+        <Stack.Screen name="Search" component={SearchRoute} />
       </Stack.Navigator>
     </NavigationContainer>
   );

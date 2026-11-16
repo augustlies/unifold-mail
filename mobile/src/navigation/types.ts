@@ -14,9 +14,11 @@ export type MainTabId = 'inbox' | 'approvals' | 'gateway' | 'settings';
 /** 目的地的固定顺序：底栏、侧轨与深链校验共用同一份。 */
 export const MAIN_TAB_IDS: readonly MainTabId[] = ['inbox', 'approvals', 'gateway', 'settings'];
 
-/** 根堆栈：`Main` 是唯一的壳屏，`tab` 只由深链带入（缺省收件箱）。 */
+/** 根堆栈：`Main` 是壳屏（`tab` 只由深链带入，缺省收件箱），`Search` 由收件箱顶栏压栈。 */
 export type RootStackParamList = {
   Main: { tab?: MainTabId } | undefined;
+  /** 搜索页：带上从收件箱进来的当前邮箱；缺省搜全部邮箱。 */
+  Search: { accountId?: string } | undefined;
 };
 
 /** 判断深链或路由参数里的值是不是合法目的地。 */
