@@ -35,7 +35,7 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   active: 'accounts.status.active', syncing: 'accounts.status.syncing',
   auth_error: 'accounts.status.authError', network_error: 'accounts.status.networkError',
 }
-/** 状态 → Badge 外观：正常鼠尾草、网络异常赭黄、授权失效赭红（浅底同色字）、同步中中性；圆点只作辅助。 */
+/** 状态 → Badge 外观：正常龙泉绿、网络异常琥珀、授权失效钧红（浅釉底同色字）、同步中中性；圆点只作辅助。 */
 const STATUS_STYLES: Record<string, { variant: 'success' | 'warning' | 'secondary'; badge: string; dot: string }> = {
   active: { variant: 'success', badge: '', dot: 'bg-success-dot' },
   syncing: { variant: 'secondary', badge: 'text-muted-foreground', dot: 'bg-faint' },
@@ -43,6 +43,13 @@ const STATUS_STYLES: Record<string, { variant: 'success' | 'warning' | 'secondar
   network_error: { variant: 'warning', badge: '', dot: 'bg-warning-dot' },
 }
 const FALLBACK_STATUS = STATUS_STYLES.syncing!
+
+/**
+ * 行内编辑区的内凹暖釉槽：层级只靠上方一道柔和分隔线与内凹暖底表达，
+ * 绝不再套一层带阴影的子卡片（白瓷改版「禁止卡片套卡片」）。
+ */
+const editSlot =
+  'space-y-4 rounded-md border border-porcelain-rim/70 bg-muted/55 p-4 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]'
 
 function syncLabel(days: number): string {
   return days === 0 ? t('accounts.sync.all') : t('accounts.sync.recentDays', { days })
@@ -78,7 +85,7 @@ function EditAccountForm({ client, account, onSaved, onCancel }: EditFormProps) 
   })
 
   return (
-    <form className="mt-4 space-y-4 border-t pt-4"
+    <form className="mt-4 border-t border-border/70 pt-4"
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate({
@@ -86,42 +93,44 @@ function EditAccountForm({ client, account, onSaved, onCancel }: EditFormProps) 
           color, receive_only: receiveOnly, sync_enabled: syncEnabled,
         })
       }}>
-      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={`name-${account.id}`}>{t('accounts.edit.displayName')}</Label>
-          <Input id={`name-${account.id}`} value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <span className="text-sm font-medium leading-none">{t('accounts.edit.colorLabel')}</span>
-          <div className="flex flex-wrap gap-2 pt-1.5">
-            {ACCOUNT_COLORS.map((item) => (
-              <button key={item} type="button" aria-pressed={color === item}
-                aria-label={t('accounts.edit.colorOption', { color: item })}
-                onClick={() => setColor(item)} style={{ backgroundColor: item }}
-                className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${color === item
-                  ? 'ring-2 ring-foreground ring-offset-2 ring-offset-card' : ''}`} />
-            ))}
+      <div className={editSlot}>
+        {error ? <Alert variant="destructive">{error}</Alert> : null}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor={`name-${account.id}`}>{t('accounts.edit.displayName')}</Label>
+            <Input id={`name-${account.id}`} value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-sm font-medium leading-none">{t('accounts.edit.colorLabel')}</span>
+            <div className="flex flex-wrap gap-2 pt-1.5">
+              {ACCOUNT_COLORS.map((item) => (
+                <button key={item} type="button" aria-pressed={color === item}
+                  aria-label={t('accounts.edit.colorOption', { color: item })}
+                  onClick={() => setColor(item)} style={{ backgroundColor: item }}
+                  className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${color === item
+                    ? 'ring-2 ring-foreground ring-offset-2 ring-offset-muted' : ''}`} />
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-      <div className="flex flex-wrap gap-6 text-sm">
-        <div className="flex items-center gap-2">
-          <Switch id={`receive-only-${account.id}`} checked={receiveOnly} onCheckedChange={setReceiveOnly} />
-          <Label htmlFor={`receive-only-${account.id}`} className="font-normal">{t('accounts.edit.receiveOnly')}</Label>
+        <div className="flex flex-wrap gap-6 text-sm">
+          <div className="flex items-center gap-2">
+            <Switch id={`receive-only-${account.id}`} checked={receiveOnly} onCheckedChange={setReceiveOnly} />
+            <Label htmlFor={`receive-only-${account.id}`} className="font-normal">{t('accounts.edit.receiveOnly')}</Label>
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch id={`sync-enabled-${account.id}`} checked={syncEnabled} onCheckedChange={setSyncEnabled} />
+            <Label htmlFor={`sync-enabled-${account.id}`} className="font-normal">{t('accounts.edit.syncEnabled')}</Label>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Switch id={`sync-enabled-${account.id}`} checked={syncEnabled} onCheckedChange={setSyncEnabled} />
-          <Label htmlFor={`sync-enabled-${account.id}`} className="font-normal">{t('accounts.edit.syncEnabled')}</Label>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onCancel}>{t('accounts.edit.cancel')}</Button>
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
+            {save.isPending ? t('accounts.edit.saving') : t('accounts.edit.save')}
+          </Button>
         </div>
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" className="v7-btn-secondary" onClick={onCancel}>{t('accounts.edit.cancel')}</Button>
-        <Button type="submit" className="v7-btn-primary" disabled={save.isPending}>
-          {save.isPending ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
-          {save.isPending ? t('accounts.edit.saving') : t('accounts.edit.save')}
-        </Button>
       </div>
     </form>
   )
@@ -143,7 +152,7 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
   const look = STATUS_STYLES[status] ?? FALLBACK_STATUS
   return (
     <li>
-      <Card className="v7-card p-4">
+      <Card className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <ProviderIcon email={account.email_address} size={32} />
@@ -175,9 +184,9 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${look.dot}`} />
               {STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status}
             </Badge>
-            <Button type="button" variant="outline" size="sm" className="v7-btn-secondary" onClick={onEdit}>{t('accounts.card.edit')}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={onEdit}>{t('accounts.card.edit')}</Button>
             <Button type="button" variant="outline" size="sm" onClick={onDelete}
-              className="v7-btn-danger text-destructive hover:bg-destructive-soft hover:text-destructive">
+              className="text-destructive hover:bg-destructive-soft hover:text-destructive">
               {t('accounts.card.delete')}
             </Button>
           </div>
@@ -223,36 +232,32 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
   const list = accounts.data?.accounts ?? []
 
   return (
-    <section className="v7-page space-y-6">
-      <header className="v7-page-header flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="v7-page-title font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1.5">
+          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
             {t('accounts.page.title')}
           </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">{t('accounts.page.subtitle')}</p>
+          <p className="text-sm text-muted-foreground">{t('accounts.page.subtitle')}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {username ? <span className="hidden text-sm text-muted-foreground sm:inline">{username}</span> : null}
-          <Button type="button" variant="outline" size="sm" className="v7-btn-secondary" onClick={() => void onSignOut()}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void onSignOut()}>
             {t('accounts.page.signOut')}
+          </Button>
+          <Button type="button" onClick={() => { setError(null); setAdding(true) }}>
+            <Plus aria-hidden="true" strokeWidth={1.75} />
+            {t('accounts.page.add')}
           </Button>
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm tabular-nums text-muted-foreground">
-          {t('accounts.page.boundCount', { count: accounts.data?.total ?? 0 })}
-        </p>
-        <Button type="button" className="v7-btn-primary" onClick={() => { setError(null); setAdding(true) }}>
-          <Plus aria-hidden="true" strokeWidth={1.75} />
-          {t('accounts.page.add')}
-        </Button>
-      </div>
+      <p className="text-sm tabular-nums text-muted-foreground">
+        {t('accounts.page.boundCount', { count: accounts.data?.total ?? 0 })}
+      </p>
 
-      {error ? <Alert variant="destructive" className="v7-alert-error bg-destructive-soft">{error}</Alert> : null}
-      {accounts.isError ? (
-        <Alert variant="destructive" className="v7-alert-error bg-destructive-soft">{describeError(accounts.error)}</Alert>
-      ) : null}
+      {error ? <Alert variant="destructive">{error}</Alert> : null}
+      {accounts.isError ? <Alert variant="destructive">{describeError(accounts.error)}</Alert> : null}
 
       {accounts.isLoading ? (
         <div role="status" aria-label={t('accounts.page.loading')} className="space-y-3">
@@ -269,8 +274,10 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
       ) : null}
 
       {!accounts.isLoading && !accounts.isError && list.length === 0 ? (
-        <Card className="v7-empty flex flex-col items-center px-6 py-12 text-center">
-          <MailPlus aria-hidden="true" size={24} strokeWidth={1.75} className="text-muted-foreground" />
+        <Card className="flex flex-col items-center px-6 py-12 text-center">
+          <span className="mb-1 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground shadow-porcelain-btn">
+            <MailPlus aria-hidden="true" size={24} strokeWidth={1.75} />
+          </span>
           <p className="mt-3 text-sm font-medium text-foreground">{t('accounts.page.emptyTitle')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('accounts.page.emptyHint')}</p>
         </Card>

@@ -3,9 +3,12 @@ import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { SECURITY_CHOICES, type Security, type ServerForm } from './AddAccountModalForm'
 
-/** 样式化原生 `<select>`：与 shadcn `Input` 同高（36px）、同边框、同焦点环。 */
+/**
+ * 样式化原生 `<select>`：与 shadcn `Input` 同高（36px）的内凹白瓷槽——
+ * `--input` 清晰槽边 + 顶部内凹阴影，聚焦浮现 `--ring` 青花焦点环，禁用转暖釉底与 `--faint` 字。
+ */
 export const selectField =
-  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50'
+  'flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground transition-colors [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.07)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-faint'
 
 interface ServerFieldsProps {
   kind: 'imap' | 'smtp'; title: string; server: ServerForm; disabled: boolean
