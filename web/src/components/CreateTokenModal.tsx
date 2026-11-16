@@ -1,7 +1,9 @@
 import type { Account, AgentPermissionLevel, CreateAgentTokenInput } from '@unifold/shared'
 import { X } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { t } from '../appI18n'
+import { usePorcelainMotion } from '../lib/motion'
 import {
   DEFAULT_DAILY_SEND_LIMIT, SendApprovalFields, parseDailySendLimit, type SendApprovalValue,
 } from './SendApprovalFields'
@@ -42,11 +44,19 @@ function FieldError({ message }: { message?: string }) {
   )
 }
 
-/** 带标题与说明的单选卡片，权限档位与邮箱范围共用。 */
+/** 原生下拉的内凹白瓷槽：与 ui/input 同一套槽边、内凹釉影与青花焦点环。 */
+const selectSlot =
+  'flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground transition-colors [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.07)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/** 带标题与说明的白瓷可选片，权限档位与邮箱范围共用；选中后抬升为凸起瓷面。 */
 function ChoiceCard(props: { name: string; title: string; hint: string; checked: boolean; onPick: () => void }) {
-  const tone = props.checked ? 'border-primary bg-primary/5' : 'border-border'
+  const tone = props.checked
+    ? 'border-primary/40 bg-porcelain-raised shadow-porcelain-btn'
+    : 'border-porcelain-rim/70 bg-muted/35 hover:bg-muted/60'
   return (
-    <label className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 ${tone}`}>
+    <label
+      className={`flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 transition-[background-color,border-color,box-shadow] duration-100 ease-out motion-reduce:transition-none ${tone}`}
+    >
       <input type="radio" name={props.name} checked={props.checked} className="mt-0.5 h-4 w-4 accent-primary" onChange={props.onPick} />
       <span>
         <span className="block text-sm font-medium text-foreground">{props.title}</span>
@@ -94,6 +104,7 @@ export function CreateTokenModal({
     dailyLimit: String(DEFAULT_DAILY_SEND_LIMIT),
   })
   const [errors, setErrors] = useState<FormErrors>({})
+  const { panel, reduced } = usePorcelainMotion()
 
   if (!open) return null
 
@@ -138,16 +149,20 @@ export function CreateTokenModal({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-      <div
+    // 暖墨磨砂遮罩：模糊只落在这层浮层容器上，与 ui/dialog 同一套釉边语言。
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1C1A17]/45 p-4 backdrop-blur-[3px] dark:bg-[#0A0908]/60">
+      <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-token-title"
-        className="v7-dialog max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-lg border border-border bg-card shadow-lg"
+        initial={{ opacity: 0, y: reduced ? 0 : 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={panel}
+        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-slab border border-[color:var(--glass-border)] bg-card text-card-foreground shadow-porcelain-float"
       >
-        <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-border bg-card px-5 py-4">
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border/70 bg-card px-5 py-4">
           <div>
-            <h2 id="create-token-title" className="text-lg font-semibold text-foreground">
+            <h2 id="create-token-title" className="text-base font-semibold leading-tight text-foreground">
               {t('tokens.create.title')}
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">{t('tokens.create.subtitle')}</p>
@@ -196,7 +211,7 @@ export function CreateTokenModal({
             </div>
             {!allAccounts ? (
               accounts.length > 0 ? (
-                <ul className="mt-2 space-y-1 rounded-lg border border-border px-3 py-2">
+                <ul className="mt-2 space-y-1 rounded-md border border-porcelain-rim/70 bg-muted/35 px-3 py-2">
                   {accounts.map((account) => (
                     <li key={account.id}>
                       <label className="flex items-center gap-2 text-sm text-foreground">
@@ -224,7 +239,7 @@ export function CreateTokenModal({
             <select
               id="token-expiry"
               value={expiryDays}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className={selectSlot}
               onChange={(event) => setExpiryDays(event.target.value)}
             >
               {EXPIRY_CHOICES.map(([days, labelKey]) => (
@@ -251,12 +266,13 @@ export function CreateTokenModal({
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               {t('tokens.create.cancel')}
             </Button>
+            {/* 表单唯一确认动作：深钴蓝釉主按钮。 */}
             <Button type="submit" disabled={submitting}>
               {submitting ? t('tokens.create.submitting') : t('tokens.create.submit')}
             </Button>
           </div>
         </form>
-      </div>
+      </motion.div>
     </div>
   )
 }

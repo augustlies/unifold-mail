@@ -289,6 +289,7 @@ describe('McpConfigSnippetModal 双语化', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy token' }))
-    expect(await screen.findByText('Copy failed. Select the text and copy it manually.')).toBeTruthy()
+    expect((await screen.findAllByText('Copy failed. Select the text and copy it manually.')).length)
+      .toBeGreaterThan(0)
   })
 })

@@ -69,13 +69,14 @@ describe('McpConfigSnippetModal 一次性明文', () => {
     fireEvent.click(screen.getByRole('button', { name: '复制令牌' }))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(PLAINTEXT))
-    expect(await screen.findByText('已复制到剪贴板')).toBeTruthy()
+    // 白瓷复制按钮把成功文案同时放在可见标签与 aria-live 播报里。
+    expect((await screen.findAllByText('已复制到剪贴板')).length).toBeGreaterThan(0)
   })
 
   it('剪贴板不可用时提示手动复制', async () => {
     renderModal()
     fireEvent.click(screen.getByRole('button', { name: '复制令牌' }))
-    expect(await screen.findByText('复制失败，请手动选中文本复制。')).toBeTruthy()
+    expect((await screen.findAllByText('复制失败，请手动选中文本复制。')).length).toBeGreaterThan(0)
   })
 
   it('关闭需二次确认：取消时保持打开，确认后才回调 onClose', () => {
@@ -125,6 +126,34 @@ describe('McpConfigSnippetModal 通用接入说明', () => {
     fireEvent.click(screen.getByRole('button', { name: '复制说明' }))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(instructions))
-    expect(await screen.findByText('已复制到剪贴板')).toBeTruthy()
+    expect((await screen.findAllByText('已复制到剪贴板')).length).toBeGreaterThan(0)
+  })
+})
+
+describe('McpConfigSnippetModal 白瓷外观', () => {
+  it('厚边白瓷弹窗 + 等宽内凹代码块，一次性密钥与配置块都用白瓷复制按钮', () => {
+    const { container } = render(
+      <McpConfigSnippetModal created={makeCreated()} onClose={() => {}} />,
+    )
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.className).toContain('rounded-slab')
+    expect(dialog.className).toContain('shadow-porcelain-float')
+    expect(dialog.className).toContain('max-h-[92vh]')
+    expect(dialog.className).toContain('overflow-y-auto')
+    expect(dialog.parentElement?.className).toContain('backdrop-blur-[3px]')
+
+    const plaintext = screen.getByTestId('mcp-token-plaintext')
+    expect(plaintext.className).toContain('font-mono')
+    expect(plaintext.className).toContain('bg-muted/60')
+    expect(screen.getByTestId('mcp-setup-instructions').className).toContain('whitespace-pre-wrap')
+
+    for (const name of ['复制令牌', '复制说明']) {
+      const button = screen.getByRole('button', { name })
+      expect(button.className).toContain('shadow-porcelain-btn')
+      expect(button.className).not.toContain('bg-primary')
+    }
+    expect(screen.getByRole('button', { name: '我已保存，关闭' }).className).toContain('bg-primary')
+    expect(container.innerHTML).not.toMatch(/\bv7-/)
   })
 })
