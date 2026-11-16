@@ -2,6 +2,7 @@ import type { AIReclassifyJob, AIReclassifyRange, UnifoldClient } from '@unifold
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { t } from '../appI18n'
+import { cn } from '../lib/utils'
 import { Alert, AlertDescription } from './ui/alert'
 import {
   AlertDialog,
@@ -108,27 +109,35 @@ export function AIReclassifyPanel({ client, configured }: AIReclassifyPanelProps
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0
 
   return (
-    <div className="space-y-3 rounded-md border p-3">
+    <div className="space-y-3 rounded-lg border border-porcelain-rim/70 bg-muted/35 p-4 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{t('ai.reclassify.title')}</span>
+        <span className="text-sm font-semibold text-foreground">{t('ai.reclassify.title')}</span>
         {!configured ? (
           <span className="text-xs text-muted-foreground">{t('ai.reclassify.needsConfig')}</span>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {RANGES.map((item) => (
-          <Button
-            key={item.value}
-            type="button"
-            size="sm"
-            variant={range === item.value ? 'default' : 'outline'}
-            disabled={!configured || active}
-            onClick={() => setRange(item.value)}
-          >
-            {t(item.labelKey)}
-          </Button>
-        ))}
+      {/* 时间范围：内凹暖釉槽里的凸起白瓷片，深钴蓝只留给「开始重新分类」。 */}
+      <div
+        role="group"
+        aria-label={t('ai.reclassify.title')}
+        className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-card/70 p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)]"
+      >
+        {RANGES.map((item) => {
+          const selected = range === item.value
+          return (
+            <Button key={item.value} type="button" size="sm" variant="ghost" aria-pressed={selected}
+              disabled={!configured || active} onClick={() => setRange(item.value)}
+              className={cn(
+                'h-7 rounded-full px-3 text-xs transition-colors duration-150 ease-out hover:bg-transparent',
+                selected
+                  ? 'bg-porcelain-raised font-semibold text-foreground shadow-porcelain-btn'
+                  : 'text-muted-foreground hover:bg-card hover:text-foreground',
+              )}>
+              {t(item.labelKey)}
+            </Button>
+          )
+        })}
       </div>
 
       {configured ? (
@@ -146,8 +155,8 @@ export function AIReclassifyPanel({ client, configured }: AIReclassifyPanelProps
 
       {job && job.status !== 'none' ? (
         <div className="space-y-1.5">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
           </div>
           <p className="text-xs text-muted-foreground">{statusText(job)}</p>
         </div>

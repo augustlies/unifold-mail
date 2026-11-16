@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { t } from '../appI18n'
 import { useAuthStore } from '../auth'
+import { cn } from '../lib/utils'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
@@ -105,7 +106,7 @@ export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessio
 
   return (
     <Card className="mt-6">
-      <CardHeader>
+      <CardHeader className="pb-4">
         <CardTitle className="text-base">
           <h2>{showPassword ? t('security.password.title') : t('security.password.revokeTitle')}</h2>
         </CardTitle>
@@ -120,17 +121,19 @@ export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessio
             {field('password-new', t('security.password.new'), next, setNext, 'new-password')}
             {field('password-confirm', t('security.password.confirm'), confirm, setConfirm, 'new-password')}
             <p className="text-xs text-muted-foreground">{t('security.password.hint')}</p>
-            <Button type="submit" disabled={busy || !current || !next || !confirm}>
+            {/* 本表单唯一深钴蓝主按钮：改密是拍板动作。 */}
+            <Button type="submit" className="w-full sm:w-auto" disabled={busy || !current || !next || !confirm}>
               {change.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
               {change.isPending ? t('security.password.submitting') : t('security.password.submit')}
             </Button>
           </form>
         ) : null}
 
-        {showPassword && showSessions ? <Separator /> : null}
+        {showPassword && showSessions ? <Separator className="bg-border/70" /> : null}
 
         {showSessions ? (
-          <div>
+          // 会话吊销子分组：内凹暖釉底 + 钧红描边白瓷危险按钮，不另套白瓷卡。
+          <div className="rounded-lg border border-porcelain-rim/70 bg-muted/35 p-4 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]">
             {showPassword ? (
               <>
                 <h3 className="text-sm font-semibold">{t('security.password.revokeTitle')}</h3>
@@ -140,7 +143,10 @@ export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessio
             <Button
               type="button"
               variant="outline"
-              className={showPassword ? 'mt-3' : undefined}
+              className={cn(
+                'border-destructive/45 bg-card text-destructive shadow-porcelain-btn hover:border-destructive/60 hover:bg-destructive-soft hover:text-destructive',
+                showPassword ? 'mt-3' : undefined,
+              )}
               disabled={busy}
               onClick={revokeAll}
             >
@@ -153,7 +159,7 @@ export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessio
         {notice ? (
           <Alert role="status" className="border-success/40 bg-success-soft text-success">{notice}</Alert>
         ) : null}
-        {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+        {error ? <Alert variant="destructive">{error}</Alert> : null}
       </CardContent>
     </Card>
   )
