@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// @ts-expect-error node builtins are available in vitest
+// @ts-ignore node builtins are available in vitest
 import fs from 'node:fs'
-// @ts-expect-error node builtins are available in vitest
+// @ts-ignore node builtins are available in vitest
 import path from 'node:path'
-// @ts-expect-error node builtins are available in vitest
+// @ts-ignore node builtins are available in vitest
 import { fileURLToPath } from 'node:url'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

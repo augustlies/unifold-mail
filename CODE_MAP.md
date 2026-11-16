@@ -2,7 +2,7 @@
 
 > 新增公共函数时在本文件对应位置补一行。
 
-规矩以根目录 `AGENTS.md` 为准；架构细节见 `docs/BLUEPRINT.md`。以下条目均已 grep 核对（未列出的包，如 `mobile/`，当前仓库中尚不存在）。
+规矩以根目录 `AGENTS.md` 为准；架构细节见 `docs/BLUEPRINT.md`。以下条目均已 grep 核对（未列出的包当前仓库中尚不存在）。
 
 ## 一、目录职责
 
@@ -38,6 +38,7 @@
 - `docs/design/web/` 网页版界面定稿（截图、HTML、`shared.css`、`logo.svg`、`TOKENS.md` 设计令牌）；网页前端卡以此为准
 - `DESIGN.md`（仓库根）设计令牌与前端视觉规矩：`docs/design/web/` 在 `web/` 的落地版（颜色 HSL/hex 浅深两套、字体、圆角、按钮/表单/空状态、禁用清单、页面 ↔ 设计稿对照）；与 `TOKENS.md` 不一致时以 TOKENS.md 为准；前端卡必须遵守（AGENTS.md 铁律 10）
 - `web/src/components/ui/` shadcn/ui 组件（`pnpm dlx shadcn@2.3.0 add` 生成，配置 `web/components.json`）；前端卡只用这里的基础组件，不自写同类组件
+- `mobile/`（M9 起）Expo / React Native 安卓端工程：`app.config.ts` 应用配置（名称「归一」、slug `unifold-mobile`、scheme `unifold`、包名 `dev.unifold.mobile`、`userInterfaceStyle: 'automatic'` 跟随系统深浅色、`softwareKeyboardLayoutMode: 'resize'`、无 `ios` 段；Expo SDK 55 起恒为 edge-to-edge，`android.edgeToEdgeEnabled` 已从配置类型移除故不再写）、`index.ts` 入口（`registerRootComponent(App)`，M9-T01b 起）、`src/` 界面代码、`src/smoke.test.ts` 冒烟测试（`jest-expo/android` 预设下验证 `@unifold/shared` 的客户端与词典可正常引用）、`tsconfig.json`（extends `expo/tsconfig.base` + strict）、`babel.config.js`（`babel-preset-expo`）
 
 ## 二、公共函数/工具在哪
 
