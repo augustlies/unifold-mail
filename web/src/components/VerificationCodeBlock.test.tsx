@@ -55,15 +55,20 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('VerificationCodeBlock', () => {
-  it('大号显示验证码，点击整块复制并提示已复制', async () => {
+  it('大号显示验证码，点右侧白瓷复制按钮复制并提示已复制', async () => {
     render(<VerificationCodeBlock code="492452" />)
 
     expect(screen.getByText('验证码')).toBeTruthy()
     expect(screen.getByText('492452')).toBeTruthy()
+    // 铭牌本身是白瓷实底容器，复制动作只由右侧按钮承担（不再整块可点）。
+    const plaque = screen.getByTestId('reader-verification-code')
+    expect(plaque.tagName).toBe('DIV')
+    expect(plaque.className).toContain('bg-porcelain-raised')
 
-    fireEvent.click(screen.getByRole('button', { name: '复制验证码 492452' }))
+    fireEvent.click(within(plaque).getByRole('button', { name: '复制验证码 492452' }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('492452'))
-    expect(await screen.findByText('已复制')).toBeTruthy()
+    // 复制反馈由按钮内的 aria-live 状态区播报（可见文案与 sr-only 文案同源）。
+    await waitFor(() => expect(within(plaque).getByRole('status').textContent).toBe('已复制'))
   })
 
   it('剪贴板不可用时提示复制失败', async () => {
@@ -73,7 +78,9 @@ describe('VerificationCodeBlock', () => {
     render(<VerificationCodeBlock code="492452" />)
 
     fireEvent.click(screen.getByRole('button', { name: '复制验证码 492452' }))
-    expect(await screen.findByText('复制失败，请手动选中')).toBeTruthy()
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe('复制失败，请手动选中'),
+    )
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('492452')
   })
 
@@ -85,16 +92,16 @@ describe('VerificationCodeBlock', () => {
 })
 
 describe('ThreadReader 阅读区验证码块', () => {
-  it('识别出码的信在正文上方显示验证码块，点击可复制', async () => {
+  it('识别出码的信在正文上方显示验证码铭牌，点铭牌内按钮可复制', async () => {
     renderReader(fakeClient(threadWith(messageDetail('msg-1', '492452 — your weeny code', '492452'))))
 
     const entry = (await screen.findAllByTestId('thread-entry'))[0] as HTMLElement
     const block = within(entry).getByTestId('reader-verification-code')
     expect(block.textContent).toContain('492452')
 
-    fireEvent.click(block)
+    fireEvent.click(within(block).getByRole('button', { name: '复制验证码 492452' }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('492452'))
-    expect(await within(entry).findByText('已复制')).toBeTruthy()
+    await waitFor(() => expect(within(block).getByRole('status').textContent).toBe('已复制'))
   })
 
   it('没有识别出码的信不显示验证码块', async () => {
