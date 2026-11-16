@@ -1,0 +1,209 @@
+/* 白瓷（浅色）/ 墨釉（深色）设计令牌 —— 权威源 docs/design/porcelain/TOKENS.md。
+   数值只写在这里；web/vite.config.ts 仅保留 @tailwind 指令与浏览器表面兜底。
+   旧 localStorage 值 'cream' 归入白瓷：:root.theme-cream 与 :root 同值，不报错。 */
+
+:root {
+  --radius: 0.625rem;
+  --radius-slab: 1.125rem;
+  --radius-card: 1rem;
+  --radius-row: 0.875rem;
+  --radius-sm: 0.4375rem;
+  --radius-pill: 9999px;
+  --glass-blur: 16px;
+  --duration-press: 110ms;
+  --duration-lift: 180ms;
+  --duration-exit: 140ms;
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --ease-lift: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* 白瓷浅色 */
+:root, :root.theme-cream {
+  --background: 40 23.1% 93.1%;
+  --porcelain-grain-opacity: 0.022;
+  --sidebar: 40 27.3% 94.3%;
+  --card: 40 42.9% 96.9%;
+  --porcelain-raised: 45 66.7% 99.2%;
+  --porcelain-reading: 45 40% 98%;
+  --popover: 45 66.7% 99.2%;
+  --muted: 40 23.1% 90.2%;
+  --selected: 40 22.4% 87.3%;
+  --border: 40 23.8% 86.9%;
+  --porcelain-rim: 40 20.5% 83.1%;
+  --input: 39.1 19.6% 77.1%;
+  --porcelain-highlight: rgba(255, 255, 255, 0.94);
+  --porcelain-bevel: rgba(192, 183, 168, 0.45);
+  --porcelain-shadow-rgb: 88 76 60;
+  --foreground: 36 9.8% 10%;
+  --muted-foreground: 35 7.4% 31.8%;
+  --faint: 36 7.3% 40.2%;
+  --primary: 222.9 67.5% 32.5%;
+  --primary-foreground: 45 40% 98%;
+  --primary-hover: 222.6 65.2% 40%;
+  --primary-active: 223.1 67.9% 25.7%;
+  --primary-disabled: 220.9 42.3% 89%;
+  --primary-disabled-foreground: 222.3 19% 45.5%;
+  --accent: 221.8 64.7% 40%;
+  --accent-foreground: 45 40% 98%;
+  --accent-soft: 218.2 73.3% 93.7%;
+  --ring: 225 78.6% 54.1%;
+  --destructive: 7.5 62.7% 40%;
+  --destructive-foreground: 45 40% 98%;
+  --destructive-soft: 9.5 63.3% 93.5%;
+  --warning: 34.4 76.5% 30%;
+  --warning-soft: 38.2 68.8% 90.4%;
+  --warning-dot: 35.5 64.6% 52.9%;
+  --success: 142 31.6% 30.4%;
+  --success-soft: 136.4 29.7% 92%;
+  --success-dot: 141.3 25.5% 48.6%;
+  --glass-bg: rgba(250, 248, 243, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --island-bg: rgba(20, 19, 18, 0.92);
+  --island-fg: #FAF8F4;
+  --logo-tile: 45 66.7% 99.2%;
+  --brand-ink: 247.3 35.7% 22.5%;
+  --card-foreground: 36 9.8% 10%;
+  --popover-foreground: 36 9.8% 10%;
+  --sidebar-foreground: 36 9.8% 10%;
+  --secondary: 40 23.1% 90.2%;
+  --secondary-foreground: 36 9.8% 10%;
+  --compose: hsl(36 9.8% 10%);
+  --compose-foreground: hsl(45 40% 98%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(88, 76, 60, 0.08);
+  --shadow-porcelain: inset 0 1px 0 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 0 rgba(196, 188, 174, 0.38), inset 0 0 0 1px rgba(221, 215, 203, 0.85), 0 2px 6px -1px rgba(88, 76, 60, 0.06), 0 1px 2px 0 rgba(88, 76, 60, 0.04);
+  --shadow-porcelain-raised: inset 0 1.5px 0 0 rgba(255, 255, 255, 0.98), inset 0 -2px 0 0 rgba(192, 183, 168, 0.52), inset 0 0 0 1px rgba(214, 207, 194, 0.92), 0 10px 24px -6px rgba(88, 76, 60, 0.16), 0 3px 7px -2px rgba(88, 76, 60, 0.1);
+  --shadow-porcelain-float: inset 0 1px 0 0 rgba(255, 255, 255, 0.82), 0 18px 42px -10px rgba(88, 76, 60, 0.22), 0 6px 14px -4px rgba(88, 76, 60, 0.12);
+  --shadow-cobalt: inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1.5px 0 0 rgba(12, 28, 74, 0.55), 0 4px 10px -2px rgba(27, 59, 139, 0.32), 0 1px 3px 0 rgba(27, 59, 139, 0.2);
+  --shadow-porcelain-btn: inset 0 1px 0 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 0 rgba(196, 188, 174, 0.35), 0 1px 2px 0 rgba(88, 76, 60, 0.06);
+  color-scheme: light;
+}
+
+/* 墨釉深色 */
+:root.dark {
+  --background: 40 8.1% 7.3%;
+  --porcelain-grain-opacity: 0.018;
+  --sidebar: 40 7% 8.4%;
+  --card: 36 9.4% 10.4%;
+  --porcelain-raised: 34.3 10.1% 13.5%;
+  --porcelain-reading: 30 8.3% 9.4%;
+  --popover: 34.3 10.1% 13.5%;
+  --muted: 34.3 11.1% 12.4%;
+  --selected: 33.3 11.4% 15.5%;
+  --border: 33.3 10.8% 16.3%;
+  --porcelain-rim: 35 11.5% 20.4%;
+  --input: 34.3 10.9% 25.1%;
+  --porcelain-highlight: rgba(255, 248, 236, 0.09);
+  --porcelain-bevel: rgba(0, 0, 0, 0.55);
+  --porcelain-shadow-rgb: 4 3 2;
+  --foreground: 40 27.3% 91.8%;
+  --muted-foreground: 36.7 10.5% 65.5%;
+  --faint: 35.3 7.4% 51.6%;
+  --primary: 222.6 62% 44.5%;
+  --primary-foreground: 40 42.9% 96.9%;
+  --primary-hover: 222.1 59.5% 50.6%;
+  --primary-active: 223 64.5% 36.5%;
+  --primary-disabled: 222.5 25.5% 18.4%;
+  --primary-disabled-foreground: 221.9 18.1% 51.6%;
+  --accent: 221.8 100% 75.5%;
+  --accent-foreground: 40 8.1% 7.3%;
+  --accent-soft: 221.7 37.5% 18.8%;
+  --ring: 221.4 100% 71.6%;
+  --destructive: 9 78.6% 69.4%;
+  --destructive-foreground: 40 42.9% 96.9%;
+  --destructive-soft: 10 32.5% 15.1%;
+  --warning: 37 71.1% 65.1%;
+  --warning-soft: 36.9 39.4% 12.9%;
+  --warning-dot: 35.7 63.3% 59.4%;
+  --success: 137.7 36.9% 66.9%;
+  --success-soft: 138.8 22.7% 13.7%;
+  --success-dot: 138.2 29.5% 56.1%;
+  --glass-bg: rgba(29, 27, 24, 0.8);
+  --glass-border: rgba(255, 248, 236, 0.12);
+  --island-bg: rgba(38, 35, 31, 0.94);
+  --island-fg: #F0ECE4;
+  --logo-tile: 38.2 16.9% 87.3%;
+  --brand-ink: 245.5 36.7% 64.7%;
+  --card-foreground: 40 27.3% 91.8%;
+  --popover-foreground: 40 27.3% 91.8%;
+  --sidebar-foreground: 40 27.3% 91.8%;
+  --secondary: 34.3 11.1% 12.4%;
+  --secondary-foreground: 40 27.3% 91.8%;
+  --compose: hsl(40 27.3% 91.8%);
+  --compose-foreground: hsl(40 8.1% 7.3%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(4, 3, 2, 0.4);
+  --shadow-porcelain: inset 0 1px 0 0 rgba(255, 248, 236, 0.08), inset 0 -1px 0 0 rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(58, 53, 46, 0.9), 0 3px 8px -2px rgba(4, 3, 2, 0.45);
+  --shadow-porcelain-raised: inset 0 1.5px 0 0 rgba(255, 248, 236, 0.13), inset 0 -2px 0 0 rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(74, 68, 59, 0.95), 0 12px 28px -6px rgba(4, 3, 2, 0.68), 0 4px 10px -2px rgba(4, 3, 2, 0.48);
+  --shadow-porcelain-float: inset 0 1px 0 0 rgba(255, 248, 236, 0.12), 0 20px 48px -10px rgba(0, 0, 0, 0.72), 0 6px 16px -4px rgba(0, 0, 0, 0.52);
+  --shadow-cobalt: inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1.5px 0 0 rgba(10, 22, 58, 0.65), 0 5px 14px -2px rgba(16, 36, 92, 0.55);
+  --shadow-porcelain-btn: inset 0 1px 0 0 rgba(255, 248, 236, 0.08), inset 0 -1px 0 0 rgba(0, 0, 0, 0.45), 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+/* 画布哑光微纹理：单层静态平铺，opacity 由令牌控制（硬上限 0.03），正文区不铺。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--porcelain-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cg fill='%23FFFFFF' fill-opacity='0.6'%3E%3Ccircle cx='7' cy='13' r='0.6'/%3E%3Ccircle cx='31' cy='5' r='0.5'/%3E%3Ccircle cx='58' cy='21' r='0.7'/%3E%3Ccircle cx='84' cy='9' r='0.5'/%3E%3Ccircle cx='17' cy='44' r='0.5'/%3E%3Ccircle cx='46' cy='38' r='0.6'/%3E%3Ccircle cx='73' cy='52' r='0.5'/%3E%3Ccircle cx='92' cy='35' r='0.6'/%3E%3Ccircle cx='11' cy='71' r='0.6'/%3E%3Ccircle cx='38' cy='66' r='0.5'/%3E%3Ccircle cx='63' cy='80' r='0.6'/%3E%3Ccircle cx='87' cy='69' r='0.5'/%3E%3Ccircle cx='25' cy='90' r='0.5'/%3E%3Ccircle cx='55' cy='94' r='0.6'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 96px 96px;
+}
+
+/* 白瓷工具类：高度只声明一次（阴影内含釉面高光与瓷边），不再叠 1px 边框。 */
+.porcelain-slab { background-color: hsl(var(--card)); border-radius: var(--radius-slab); box-shadow: var(--shadow-porcelain); }
+.porcelain-tile { background-color: hsl(var(--card)); border-radius: var(--radius-card); box-shadow: var(--shadow-porcelain); }
+.porcelain-tile-raised { background-color: hsl(var(--porcelain-raised)); border-radius: var(--radius-card); box-shadow: var(--shadow-porcelain-raised); }
+.porcelain-glass {
+  background-color: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-slab);
+  box-shadow: var(--shadow-porcelain-float);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(135%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(135%);
+}
+.porcelain-btn-cobalt { background-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-radius: var(--radius); box-shadow: var(--shadow-cobalt); }
+.porcelain-btn-secondary { background-color: hsl(var(--card)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--input)); border-radius: var(--radius); box-shadow: var(--shadow-porcelain-btn); }
+
+/* 过渡期桌面桥接：旧 desktop-v7 的布局类先保留，颜色换成白瓷令牌（M8-P18 删除旧样式表时一并移除）。 */
+@media (min-width: 1024px) {
+  .desktop-inbox-frame { border: 1px solid hsl(var(--border)); border-radius: var(--radius); overflow: hidden; }
+  .desktop-list-surface { background-color: hsl(var(--card)); }
+  .desktop-list-surface [role="toolbar"] { background-color: transparent; border-bottom-color: hsl(var(--border) / 0.75); }
+  :root:not(.dark):not(.theme-cream) .desktop-compose-btn {
+    background: hsl(var(--foreground));
+    border-color: hsl(var(--foreground));
+    color: hsl(var(--background));
+    box-shadow: var(--shadow-porcelain-btn);
+  }
+  :root:not(.dark):not(.theme-cream) .desktop-compose-btn:hover { background: hsl(var(--foreground)); border-color: hsl(var(--foreground)); opacity: 0.92; }
+}
+
+/* 过渡期 .v7-* 变量桥接：只换色值，不动旧布局；M8-P18 清零 v7 类后删除。 */
+@media (min-width: 1024px) {
+  :root:not(.dark):not(.theme-cream) {
+    --v7-bg-canvas: #f2efe9;
+    --v7-bg-control: #faf8f4;
+    --v7-bg-subtle: #ece8e0;
+    --v7-bg-selected: #e6e1d7;
+    --v7-ink-strong: #1c1a17;
+    --v7-ink-primary: #26231f;
+    --v7-ink-secondary: #57524b;
+    --v7-ink-muted: #6e685f;
+    --v7-line-subtle: #e5e0d6;
+    --v7-line-control: #ddd7cb;
+    --v7-line-strong: #cfc8ba;
+    --v7-terracotta: #244ca8;
+    --v7-terracotta-ink: #1b3b8b;
+    --v7-terracotta-soft: #e4ecfa;
+  }
+  :root:not(.dark):not(.theme-cream) .v7-msg-star { color: hsl(var(--warning-dot)); fill: hsl(var(--warning-dot)); }
+  :root:not(.dark):not(.theme-cream) .v7-nav-primary-row[data-nav='approvals'] .v7-approval-badge,
+  :root:not(.dark):not(.theme-cream) .v7-nav-primary-row[data-nav='approvals'] .v7-approval-badge:hover {
+    background: hsl(var(--warning-soft));
+    color: hsl(var(--warning));
+  }
+}

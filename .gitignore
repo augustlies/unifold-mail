@@ -27,3 +27,6 @@ dist/
 
 # --- Generated API types (make gen-api; never committed) ---
 packages/shared/src/types/
+
+# --- Local screenshot verification (M8-P) ---
+web/screenshots/
