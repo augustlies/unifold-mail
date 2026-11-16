@@ -100,8 +100,12 @@ export function ApprovalFullBody({ client, id, onReadChange, focusRequest = 0, o
   }
 
   return (
-    <div data-testid="approval-full-body" className="w-full space-y-3">
-      <label className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground">
+    <div data-testid="approval-full-body" className="w-full space-y-3 rounded-md bg-porcelain-reading p-3">
+      <label
+        className={`flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-foreground transition-colors duration-150 motion-reduce:transition-none ${
+          checked ? 'bg-accent-soft [box-shadow:inset_0_0_0_1px_hsl(var(--accent)/0.35)]' : 'bg-warning-soft/70 shadow-porcelain-btn hover:bg-warning-soft'
+        }`}
+      >
         <input
           ref={boxRef}
           type="checkbox"
@@ -124,10 +128,10 @@ export function ApprovalFullBody({ client, id, onReadChange, focusRequest = 0, o
       {/* HTML 正文只经 EmailSandboxFrame（DOMPurify + 无脚本无同源沙箱 iframe）渲染，不另开渲染路径。 */}
       {data.display_body === 'html' ? (
         <>
-          <div className="w-full">
+          <div className="w-full rounded-md bg-porcelain-reading p-1">
             <EmailSandboxFrame html={data.body_html} title={t('approvals.card.bodyFrameTitle')} />
           </div>
-          <details className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+          <details className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
             <summary className="cursor-pointer text-xs font-medium">{t('approvals.card.plainTextVersion')}</summary>
             <pre data-testid="approval-body-text" className="mt-2 whitespace-pre-wrap break-words font-mono text-[13px] text-foreground">
               {data.body_text || t('approvals.card.noBody')}
@@ -137,7 +141,7 @@ export function ApprovalFullBody({ client, id, onReadChange, focusRequest = 0, o
       ) : (
         <pre
           data-testid="approval-body-text"
-          className="max-h-[32rem] w-full overflow-auto whitespace-pre-wrap break-words rounded-md border bg-card px-3 py-2 font-mono text-[13px] text-foreground"
+          className="max-h-[32rem] w-full overflow-auto whitespace-pre-wrap break-words rounded-md border border-border/60 bg-porcelain-reading px-3 py-2 font-mono text-[13px] text-foreground"
         >
           {data.body_text || t('approvals.card.noBody')}
         </pre>

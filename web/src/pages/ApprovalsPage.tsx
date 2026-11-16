@@ -123,12 +123,12 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
   const activeFilter = APPROVAL_FILTERS.find((option) => option.value === filter)
 
   return (
-    <section className="v7-page space-y-6">
-      <header className="v7-page-header">
-        <h1 className="v7-page-title font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+    <section className="space-y-6">
+      <header className="space-y-2">
+        <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
           {t(activeFilter ? activeFilter.labelKey : 'approvals.page.title')}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t('approvals.page.subtitle')}</p>
+        <p className="text-sm text-muted-foreground">{t('approvals.page.subtitle')}</p>
       </header>
 
       <ApprovalStatusFilter value={filter} onChange={onFilter} />
@@ -139,7 +139,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
         </Alert>
       ) : null}
       {error ? (
-        <Alert variant="destructive" className="v7-alert-error">
+        <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -153,8 +153,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
               <Skeleton className="h-3 w-2/3" />
               <Skeleton className="h-12 w-full" />
             </Card>
-          ))}
-        </div>
+          ))}        </div>
       ) : null}
 
       {pending.isError ? (
@@ -169,8 +168,10 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
       ) : null}
 
       {!pending.isLoading && !pending.isError && list.length === 0 ? (
-        <Card data-testid="approvals-empty" className="v7-empty flex flex-col items-center gap-2 px-6 py-12 text-center">
-          <Inbox size={24} strokeWidth={1.75} className="text-muted-foreground" aria-hidden="true" />
+        <Card data-testid="approvals-empty" className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+          <span className="mb-1 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground shadow-porcelain-btn">
+            <Inbox size={24} strokeWidth={1.75} aria-hidden="true" />
+          </span>
           {filter === 'pending' ? (
             <>
               <p className="text-sm font-medium text-foreground">{t('approvals.page.emptyPendingTitle')}</p>
