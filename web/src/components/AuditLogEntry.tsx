@@ -1,7 +1,7 @@
 import type { AuditLogEntry as AuditLogEntryData } from '@unifold/shared'
 import { useState } from 'react'
 import { t } from '../appI18n'
-import { Badge } from './ui/badge'
+import { Badge, type BadgeProps } from './ui/badge'
 import { Button } from './ui/button'
 import { Card, CardContent } from './ui/card'
 
@@ -37,10 +37,11 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   'tools/call': 'audit.action.toolsCall',
 }
 
-const actorBadgeVariant: Record<string, 'secondary' | 'outline' | 'success'> = {
-  user: 'secondary',
-  agent_token: 'outline',
-  system: 'success',
+/** 执行者徽章：人类=暖釉、AI 令牌=青花浅釉、系统=龙泉浅釉，三种一眼可分。 */
+const ACTOR_BADGES: Record<string, { variant: BadgeProps['variant']; className?: string }> = {
+  user: { variant: 'secondary' },
+  agent_token: { variant: 'outline', className: 'border-accent/40 bg-accent-soft text-accent' },
+  system: { variant: 'success' },
 }
 
 function actorBadgeText(entry: AuditLogEntryData): string {
@@ -76,15 +77,20 @@ export function AuditLogEntry({ entry }: { entry: AuditLogEntryData }) {
   const shown = formatted.length > AUDIT_DETAIL_MAX_CHARS ? `${formatted.slice(0, AUDIT_DETAIL_MAX_CHARS)}…` : formatted
   const actionKey = ACTION_LABEL_KEYS[entry.action]
   const label = actionKey ? t(actionKey) : entry.action
+  const actorBadge = ACTOR_BADGES[entry.actor_type] ?? { variant: 'secondary' as const }
 
   return (
     <Card data-testid="audit-row">
       <CardContent className="space-y-2.5 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge data-testid="audit-actor" variant={actorBadgeVariant[entry.actor_type] ?? 'secondary'}>
+          <Badge
+            data-testid="audit-actor"
+            variant={actorBadge.variant}
+            className={actorBadge.className}
+          >
             {actorBadgeText(entry)}
           </Badge>
-          <time className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+          <time className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
             {formatTime(entry.created_at)}
           </time>
         </div>
@@ -112,7 +118,7 @@ export function AuditLogEntry({ entry }: { entry: AuditLogEntryData }) {
           </Button>
 
           {open ? (
-            <div className="mt-2 space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+            <div className="mt-2 space-y-2.5 border-t border-border/70 pt-2.5 text-xs text-muted-foreground">
               <dl className="grid gap-1.5 sm:grid-cols-3">
                 <div>
                   <dt className="font-medium text-foreground">{t('audit.actorId')}</dt>
@@ -130,9 +136,10 @@ export function AuditLogEntry({ entry }: { entry: AuditLogEntryData }) {
                   <dd className="font-mono">{entry.ip_address || '—'}</dd>
                 </div>
               </dl>
+              {/* 脱敏 JSON：内凹暖釉实底 + 等宽字体，像一张压进瓷面的小铭牌。 */}
               <pre
                 data-testid="audit-detail"
-                className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs text-muted-foreground"
+                className="max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border border-porcelain-rim/70 bg-muted/70 px-3 py-2 font-mono text-xs leading-relaxed text-muted-foreground [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.08)]"
               >
                 {shown}
               </pre>

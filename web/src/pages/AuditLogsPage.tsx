@@ -7,6 +7,7 @@ import { AUDIT_DETAIL_MAX_CHARS, AuditLogEntry } from '../components/AuditLogEnt
 import { Alert, AlertDescription } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
+import { cn } from '../lib/utils'
 import { LoadMoreButton } from './ApprovalStatusFilter'
 
 export { AUDIT_DETAIL_MAX_CHARS }
@@ -68,14 +69,21 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
   const visible = actor === 'all' ? all : all.filter((entry) => entry.actor_type === actor)
 
   return (
-    <section className="v7-page space-y-6">
-      <header className="v7-page-header">
-        <h1 className="v7-page-title font-serif text-xl font-bold tracking-tight text-foreground">{t('audit.page.title')}</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">{t('audit.page.subtitle')}</p>
+    <section className="space-y-6">
+      <header className="space-y-1.5">
+        <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+          {t('audit.page.title')}
+        </h1>
+        <p className="text-sm text-muted-foreground">{t('audit.page.subtitle')}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label={t('audit.page.actorFilterLabel')} className="v7-tabs flex flex-wrap gap-2">
+        {/* 执行者筛选：内凹暖釉瓷槽里放凸起白瓷片，选中态靠厚度而非彩色粗边框。 */}
+        <div
+          role="tablist"
+          aria-label={t('audit.page.actorFilterLabel')}
+          className="inline-flex flex-wrap items-center gap-1 rounded-full bg-muted p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)]"
+        >
           {AUDIT_ACTOR_FILTERS.map((option) => {
             const selected = option.value === actor
             return (
@@ -84,8 +92,12 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
                 type="button"
                 role="tab"
                 size="sm"
-                variant={selected ? 'default' : 'outline'}
+                variant={selected ? 'outline' : 'ghost'}
                 aria-selected={selected}
+                className={cn(
+                  'h-8 rounded-full px-3 text-xs font-medium',
+                  !selected && 'text-muted-foreground hover:text-foreground',
+                )}
                 onClick={() => setActor(option.value)}
               >
                 {t(option.labelKey)}
@@ -99,7 +111,7 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
           placeholder={t('audit.page.keywordPlaceholder')}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
-          className="v7-field min-w-56 flex-1"
+          className="min-w-56 flex-1"
         />
       </div>
 
@@ -117,9 +129,11 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
       ) : null}
 
       {!logs.isLoading && !logs.isError && all.length === 0 && !trimmedAction ? (
-        <div className="v7-empty flex flex-col items-center rounded-md border border-dashed border-border bg-card px-6 py-12 text-center">
-          <FileText className="mb-3 h-8 w-8 text-muted-foreground" />
-          <p className="text-sm font-medium text-foreground">{t('audit.page.emptyTitle')}</p>
+        <div className="flex flex-col items-center rounded-card bg-card px-6 py-12 text-center shadow-porcelain">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground shadow-porcelain-btn">
+            <FileText aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
+          </span>
+          <p className="mt-3 text-sm font-medium text-foreground">{t('audit.page.emptyTitle')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('audit.page.emptyHint')}</p>
         </div>
       ) : null}

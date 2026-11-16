@@ -173,11 +173,11 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-md border border-border bg-card p-5">
+    <div className="divide-y divide-border">
+      <section className="space-y-1 pb-6">
         <h3 className="text-sm font-semibold text-foreground">{t('backup.transfer.exportTitle')}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{t('backup.transfer.exportHint')}</p>
-        <form className="mt-4 space-y-3" onSubmit={onExport}>
+        <p className="text-xs text-muted-foreground">{t('backup.transfer.exportHint')}</p>
+        <form className="space-y-3 pt-3" onSubmit={onExport}>
           <div className="space-y-1.5">
             <Label htmlFor="backup-current-password">{t('backup.transfer.currentPassword')}</Label>
             <Input
@@ -226,10 +226,10 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
         </form>
       </section>
 
-      <section className="rounded-md border border-border bg-card p-5">
+      <section className="space-y-1 pt-6">
         <h3 className="text-sm font-semibold text-foreground">{t('backup.transfer.importTitle')}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{t('backup.transfer.importHint')}</p>
-        <form className="mt-4 space-y-3" onSubmit={onImport}>
+        <p className="text-xs text-muted-foreground">{t('backup.transfer.importHint')}</p>
+        <form className="space-y-3 pt-3" onSubmit={onImport}>
           <div className="space-y-1.5">
             <Label htmlFor="backup-file">{t('backup.transfer.file')}</Label>
             <input
@@ -262,7 +262,7 @@ export function BackupConfigTransfer({ client }: BackupConfigTransferProps) {
               onChange={(e) => setImportPassword(e.target.value)}
             />
           </div>
-          <Button type="submit" variant="outline" disabled={importBlocked}>
+          <Button type="submit" disabled={importBlocked}>
             {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {importing ? t('backup.transfer.importing') : t('backup.transfer.import')}
           </Button>
