@@ -91,7 +91,7 @@ function shell(body: string): string {
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="description" content="归一 Unifold —— 自托管多邮箱聚合与 AI Agent 安全网关" />
     <title>归一 Unifold</title>
-    <script>try { var r = document.documentElement; if (localStorage.getItem('unifold.web.theme') === 'cream') r.classList.add('theme-cream'); if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches && !r.classList.contains('light')) r.classList.add('dark') } catch (e) {}</script>
+    <script>try { var r = document.documentElement, s = localStorage.getItem('unifold.web.theme'); if (s === 'cream') r.classList.add('theme-cream'); if (s === 'light' || s === 'cream' || s === 'white') { r.classList.add('light') } else if (s === 'dark') { r.classList.add('dark') } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) { r.classList.add('dark') } } catch (e) {}</script>
   </head>
   <body>
     <div id="root"></div>
