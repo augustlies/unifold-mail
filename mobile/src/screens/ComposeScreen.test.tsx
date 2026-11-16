@@ -6,13 +6,14 @@
  */
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StyleSheet } from 'react-native';
 
 import type { Account, MessageDetail, UnifoldClient } from '@unifold/shared';
 
 import { clearSnackbars, SnackbarHost } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
-import { light } from '../theme/tokens';
+import { light, RADIUS, space } from '../theme/tokens';
 import { ComposeScreen, type ComposeScreenProps } from './ComposeScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -216,5 +217,23 @@ describe('ComposeScreen：返回拦截', () => {
     await waitFor(() => expect(view.getByTestId('compose-exit-dialog')).toBeTruthy());
     await fireEvent.press(view.getByText('保存草稿'));
     await waitFor(() => expect(client.saveDraft).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('ComposeScreen：顶栏', () => {
+  it('发送按钮是品牌主色实心 M3 按钮，禁用态 38% 不透明度，右侧留白不贴边', async () => {
+    const view = await renderCompose(makeClient([SENDABLE]));
+    await waitFor(() => expect(view.getByTestId('compose-send')).toBeTruthy());
+
+    const send = StyleSheet.flatten(view.getByTestId('compose-send').props.style) as Record<string, unknown>;
+    expect(send.backgroundColor).toBe(light.primary);
+    expect(send.opacity).toBe(0.38);
+    expect(send.height).toBe(40);
+    expect(send.borderRadius).toBe(RADIUS);
+
+    const bar = StyleSheet.flatten(view.getByTestId('compose-appbar').props.style) as Record<string, unknown>;
+    // 测试里的安全区是 0，右侧仍留 12dp，按钮不压到分隔线与屏幕边缘。
+    expect(bar.paddingRight).toBe(space.md);
+    expect(bar.minHeight).toBe(56);
   });
 });

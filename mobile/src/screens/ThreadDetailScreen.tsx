@@ -22,7 +22,7 @@ import { AttachmentList } from '../components/AttachmentList';
 import { OtpCodeBanner } from '../components/OtpCodeBanner';
 import { SafeEmailWebView } from '../components/SafeEmailWebView';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton } from '../components/ui/Primitives';
+import { AppButton, switchPaint } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
 export type ThreadCategory = 'important' | 'promo' | 'billing' | 'otp';
 import { extractOtpCode } from '../security/sanitizeEmailHtml';
@@ -140,6 +140,7 @@ export interface ThreadDetailScreenProps {
 export function ThreadDetailScreen({ threadId, client: injected, category, embedded = false, onBack, initialSheetOpen = false, onCompose }: ThreadDetailScreenProps) {
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
+  const paint = switchPaint(colors);
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -239,7 +240,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
           <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void query.refetch()} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView testID="thread-scroll" contentContainerStyle={[styles.scroll, { paddingBottom: space.xl + insets.bottom }]}>
           {messages.length > 1 ? <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mobile.thread.historyFolded', { count: messages.length - 1 })}</Text> : null}
           {messages.map((detail) => {
             const id = detail.message.id;
@@ -271,7 +272,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
             ))}
             <View style={styles.rememberRow}>
               <Text style={[typeScale.bodySmall, styles.rememberText, { color: colors.textMuted }]}>{rememberLabel}</Text>
-              <Switch testID="recategorize-remember" value={sheet.remember} onValueChange={(value) => setSheet((prev) => ({ ...prev, remember: value }))} accessibilityLabel={rememberLabel} trackColor={{ false: colors.outline, true: colors.accent }} thumbColor={colors.surface} />
+              <Switch testID="recategorize-remember" value={sheet.remember} onValueChange={(value) => setSheet((prev) => ({ ...prev, remember: value }))} accessibilityLabel={rememberLabel} trackColor={{ false: paint.trackOff, true: paint.trackOn }} thumbColor={sheet.remember ? paint.thumbOn : paint.thumbOff} />
             </View>
           </View>
         </View>
@@ -287,7 +288,7 @@ const styles = StyleSheet.create({
   subject: { flex: 1 },
   state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   stateText: { textAlign: 'center' },
-  scroll: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.xl, gap: space.sm },
+  scroll: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm },
   entry: { borderBottomWidth: StyleSheet.hairlineWidth },
   entryHead: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

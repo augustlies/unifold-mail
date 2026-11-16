@@ -140,7 +140,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
 
 const styles = StyleSheet.create({
   field: { gap: space.xs },
-  frame: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: RADIUS },
+  frame: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: RADIUS },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%', minHeight: 32, paddingHorizontal: space.sm, borderRadius: RADIUS },
   chipText: { flexShrink: 1 },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 120, minHeight: MIN_TOUCH_SIZE - space.sm, paddingVertical: space.xs },

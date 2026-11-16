@@ -10,7 +10,7 @@
  * 结果用虚拟化 `FlatList` 渲染 `MessageRow`，支持游标续页、归档与已读切换（乐观更新、
  * 失败回滚 + Snackbar）。顶栏返回按钮与系统返回手势都退回上一页（原生堆栈 `goBack`）。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Info, Search, SearchX, X } from 'lucide-react-native';
@@ -22,7 +22,7 @@ import { useAuthStore } from '../auth/authStore';
 import { MessageRow } from '../components/MessageRow';
 import { OtpQuickStrip } from '../components/OtpQuickStrip';
 import { SnackbarHost, showSnackbar } from '../components/SnackbarHost';
-import { AppButton, FilterChip } from '../components/ui/Primitives';
+import { AppButton, FilterChip, switchPaint } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
@@ -52,12 +52,14 @@ export interface SearchScreenProps {
   /** 首帧查询词与穿透开关（预览与深链用）。 */
   initialQuery?: string;
   initialRemote?: boolean;
+  /** 首屏结果滚到最底（预览截图用；`onContentSizeChange` 后无动画滚到底，只滚一次）。 */
+  initialScrollToEnd?: boolean;
   /** 顶栏返回按钮；缺省时按钮仍在（截图与测试），只是不动作。 */
   onBack?: () => void;
 }
 
 /** 搜索主屏。 */
-export function SearchScreen({ client: injected, initialAccountId = null, initialQuery = '', initialRemote = false, onBack }: SearchScreenProps) {
+export function SearchScreen({ client: injected, initialAccountId = null, initialQuery = '', initialRemote = false, initialScrollToEnd = false, onBack }: SearchScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
@@ -115,6 +117,14 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
   }, [client]);
 
   const openMessage = useCallback(() => showSnackbar({ message: t('mobile.inbox.readComingSoon') }), []);
+  const paint = switchPaint(colors);
+  const listRef = useRef<FlatList<MessageSummary>>(null);
+  const scrolledToEnd = useRef(false);
+  const handleContentSizeChange = useCallback(() => {
+    if (!initialScrollToEnd || scrolledToEnd.current) return;
+    scrolledToEnd.current = true;
+    listRef.current?.scrollToEnd({ animated: false });
+  }, [initialScrollToEnd]);
   const showAccountLabel = accountId === null && accounts.length > 1;
   const accountOf = (id: string) => (showAccountLabel ? accounts.find((account) => account.id === id) : undefined);
   const emptyKey = resultsQuery.isPending ? 'mail.list.loading' : resultsQuery.isError ? 'mail.list.loadFailed' : 'mobile.search.empty';
@@ -140,7 +150,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
           <Text style={[typeScale.bodyLarge, { color: colors.text }]}>{t('mobile.search.remote')}</Text>
           <Text style={[typeScale.bodySmall, { color: colors.textFaint }]}>{t('mobile.search.remoteHint')}</Text>
         </View>
-        <Switch pointerEvents="none" accessible={false} value={remote} trackColor={{ false: colors.inputBorder, true: colors.accent }} thumbColor={colors.surface} />
+        <Switch testID="search-remote-switch" pointerEvents="none" accessible={false} value={remote} trackColor={{ false: paint.trackOff, true: paint.trackOn }} thumbColor={remote ? paint.thumbOn : paint.thumbOff} />
       </Pressable>
       {shortQuery ? (
         <View testID="search-short-hint" style={[styles.hint, { backgroundColor: colors.surfaceVariant }]}>
@@ -181,6 +191,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         </View>
       </View>
       <FlatList
+        ref={listRef}
         testID="search-results"
         data={rows}
         keyExtractor={(item) => item.id}
@@ -203,6 +214,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
             <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('mail.list.loadingMore')}</Text>
           </View>
         ) : undefined}
+        onContentSizeChange={handleContentSizeChange}
         onEndReachedThreshold={0.4}
         onEndReached={() => { if (resultsQuery.hasNextPage && !resultsQuery.isFetchingNextPage) void resultsQuery.fetchNextPage(); }}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"

@@ -30,6 +30,12 @@ jest.mock('lucide-react-native', () => ({
   Trash2: () => null,
   X: () => null,
 }));
+// 收件箱点行后要内嵌阅读页，阅读页连带载入原生 WebView；jest 里没有原生模块，换成假实现。
+jest.mock('react-native-webview', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const RN = jest.requireActual<typeof import('react-native')>('react-native');
+  return { WebView: (props: Record<string, unknown>) => React.createElement(RN.View, props) };
+});
 
 setMobileLocale('zh-CN');
 

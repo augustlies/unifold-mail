@@ -9,6 +9,7 @@
 import type { LinkingOptions } from '@react-navigation/native';
 
 import type { ComposeMode } from '../screens/ComposeScreen';
+import type { ThreadCategory } from '../screens/ThreadDetailScreen';
 
 /** 四个主目的地（Material 3 Navigation Bar / Rail 的条目）。 */
 export type MainTabId = 'inbox' | 'approvals' | 'gateway' | 'settings';
@@ -23,6 +24,8 @@ export type RootStackParamList = {
   Search: { accountId?: string } | undefined;
   /** 写信页：新建 / 回复 / 全部回复 / 转发；回复与转发带原邮件 id。 */
   Compose: { mode: ComposeMode; messageId?: string };
+  /** 对话串阅读页：窄屏由收件箱点行压栈，带上从列表带过来的智能分类。 */
+  ThreadDetail: { threadId: string; category?: ThreadCategory };
 };
 
 /** 判断深链或路由参数里的值是不是合法目的地。 */
@@ -36,6 +39,7 @@ export const linkingConfig: LinkingOptions<RootStackParamList> = {
   config: {
     screens: {
       Main: { path: ':tab' },
+      ThreadDetail: { path: 'thread/:threadId' },
     },
   },
 };

@@ -62,12 +62,14 @@ export interface MessageRowProps {
   accountColor?: string;
   /** 当前智能分类视图的徽章文案：列表接口不返回每封邮件的 `ai_category`，只在按分类筛选时标在行上。 */
   categoryLabel?: string;
+  /** 宽屏主从视图里当前选中的会话（右侧已内嵌阅读页），选中行用 `selected` 底色并告知读屏。 */
+  selected?: boolean;
   onPress: (message: MessageSummary) => void;
   onArchive: (message: MessageSummary) => void;
   onToggleRead: (message: MessageSummary) => void;
 }
 
-function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, onPress, onArchive, onToggleRead }: MessageRowProps) {
+function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, onPress, onArchive, onToggleRead }: MessageRowProps) {
   const { colors } = useTheme();
   const translateX = useRef(new Animated.Value(0)).current;
   const unread = !message.is_read;
@@ -104,7 +106,7 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, on
     .join(', ');
 
   return (
-    <View style={[styles.row, { backgroundColor: colors.surface }]}>
+    <View style={[styles.row, { backgroundColor: selected ? colors.selected : colors.surface }]}>
       <View style={styles.backdrop} pointerEvents="none">
         <View style={[styles.actionLayer, styles.actionLeft, { backgroundColor: colors.selected }]}>
           {unread ? <Mail size={18} color={colors.text} /> : <MailOpen size={18} color={colors.text} />}
@@ -124,6 +126,7 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, on
           testID={`message-row-${message.id}`}
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
+          accessibilityState={{ selected }}
           accessibilityActions={[
             { name: 'archive', label: t('mail.toolbar.archive') },
             { name: 'toggleRead', label: readActionLabel },
@@ -134,7 +137,10 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, on
             else if (name === 'toggleRead') onToggleRead(message);
           }}
           onPress={() => onPress(message)}
-          style={({ pressed }) => [styles.pressable, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}
+          style={({ pressed }) => [
+            styles.pressable,
+            { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.selected : colors.surface },
+          ]}
         >
           <View style={[styles.dot, { backgroundColor: unread ? colors.accent : 'transparent' }]} />
           <View style={styles.body}>

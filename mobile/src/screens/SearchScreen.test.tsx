@@ -7,7 +7,7 @@ import type { Account, MessageSummary, UnifoldClient, VerificationCode } from '@
 import { clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
-import { light } from '../theme/tokens';
+import { dark, light } from '../theme/tokens';
 import { SearchScreen } from './SearchScreen';
 
 // SafeAreaProvider 依赖原生模块，测试里用官方 jest mock 提供固定的 insets / frame。
@@ -127,10 +127,14 @@ function fakeClient({ messages = [RESULT], codes = [CODE] }: { messages?: Messag
   return { client, listMessages, listVerificationCodes };
 }
 
-async function renderSearch(fake: FakeClient, props: { initialAccountId?: string | null; initialQuery?: string } = {}) {
+async function renderSearch(
+  fake: FakeClient,
+  props: { initialAccountId?: string | null; initialQuery?: string } = {},
+  activeTheme: ThemeContextValue = theme,
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
-    <ThemeContext.Provider value={theme}>
+    <ThemeContext.Provider value={activeTheme}>
       <QueryClientProvider client={queryClient}>
         <SearchScreen client={fake.client} {...props} />
       </QueryClientProvider>
@@ -226,5 +230,20 @@ describe('SearchScreen 近期验证码横条', () => {
 
     await waitFor(() => expect(view.getByText('近 30 分钟没有收到验证码')).toBeTruthy());
     expect(view.queryByTestId('otp-code-m-code')).toBeNull();
+  });
+});
+
+describe('SearchScreen 开关配色', () => {
+  it('深色下关闭态拇指用弱文字色，不再与深色轨道糊成一片', async () => {
+    const darkTheme: ThemeContextValue = { mode: 'dark', scheme: 'dark', colors: dark, reduceMotion: false, setMode: () => {} };
+    const view = await renderSearch(fakeClient(), { initialQuery: '发票' }, darkTheme);
+    await waitFor(() => expect(view.getByTestId('search-remote-row')).toBeTruthy());
+
+    // 安卓原生开关把 thumbColor / trackColor 映射成 thumbTintColor / trackColorFor*。
+    const toggle = view.getByTestId('search-remote-switch');
+    expect(toggle.props.thumbTintColor).toBe(dark.textMuted);
+    expect(toggle.props.thumbTintColor).not.toBe(dark.surface);
+    expect(toggle.props.trackColorForFalse).toBe(dark.inputBorder);
+    expect(toggle.props.trackColorForTrue).toBe(dark.accent);
   });
 });

@@ -8,11 +8,13 @@
  * 列表是虚拟化的 `FlatList`：游标分页到底自动续拉，下拉刷新重取第一页；行用 `React.memo`
  * 包裹、回调用 `useCallback` 固定引用。归档与已读切换先改本地状态（乐观更新）再发
  * `batchAction`，失败回滚并弹 Snackbar；归档成功给带「撤销」的 Snackbar，撤销移回原文件夹。
- * 窗口 ≥840dp 切左右双栏（左列 400dp 列表 + 右侧阅读位）；阅读器、写邮件与搜索界面在后续
- * 卡接入，本卡只给入口（点按弹 Snackbar 说明），不预埋半成品页面。
+ * 点一行就进阅读页：窄屏把 `ThreadDetail` 压栈（带 threadId 与当前分类），宽屏（≥840dp）在右侧
+ * 主从窗格里内嵌同一个 `ThreadDetailScreen`——不压栈、选中行高亮、系统返回键先清空选中。窄屏的
+ * 底部安全区由导航壳底栏兜住，宽屏换左侧导航轨后列表铺到屏幕底，列表末尾与 FAB 自己让出
+ * `insets.bottom`，滑到底时最后一行和 FAB 不会被系统导航条压住。
  */
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ChevronDown, Inbox, MailOpen, Pencil, Search } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,9 +27,11 @@ import { MessageRow } from '../components/MessageRow';
 import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, FilterChip } from '../components/ui/Primitives';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
+import { useWideLayout } from '../navigation/AdaptiveScaffold';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
+import { ThreadDetailScreen } from './ThreadDetailScreen';
 
 /** 双栏（列表 + 阅读位）的最小窗口宽度；左列宽度；每页条数；FAB 圆角（M3 取 16dp）。 */
 export const TWO_PANE_MIN_WIDTH = 840;
@@ -70,21 +74,43 @@ export interface InboxScreenProps {
   onSearch?: () => void;
   /** 写信 FAB：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
   onCompose?: () => void;
+  /** 窄屏点开会话：压栈阅读页（宽屏由本屏内嵌阅读器接管，不压栈）。 */
+  onOpenThread?: (threadId: string, category?: SmartCategory) => void;
+  /** 宽屏内嵌阅读页里的回复 / 转发入口（缺省时阅读页自己提示后续版本接入）。 */
+  onComposeMessage?: (mode: 'reply' | 'replyAll' | 'forward', messageId: string) => void;
   /** 首屏分类筛选（深链 `unifold://inbox?category=` 与预览用），缺省「全部」。 */
   initialCategory?: SmartCategory;
+  /** 首屏就打开邮箱/文件夹面板（预览截图用）。 */
+  initialSheetOpen?: boolean;
+  /** 首屏列表滚到最底（预览截图用；`onContentSizeChange` 后无动画滚到底，只滚一次）。 */
+  initialScrollToEnd?: boolean;
 }
 
 /** 统一收件箱主屏。 */
-export function InboxScreen({ client: injected, initialCategory, onSearch, onCompose }: InboxScreenProps) {
+export function InboxScreen({
+  client: injected,
+  initialCategory,
+  initialSheetOpen = false,
+  initialScrollToEnd = false,
+  onSearch,
+  onCompose,
+  onOpenThread,
+  onComposeMessage,
+}: InboxScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
   const wide = width >= TWO_PANE_MIN_WIDTH;
+  // 窄屏有底部导航栏（已经让出安全区），宽屏换左侧导航轨，内容一直铺到屏幕底。
+  const bottomInset = useWideLayout() ? insets.bottom : 0;
 
   const [selection, setSelection] = useState<InboxSelection>({ accountId: null, folderRole: 'inbox', category: initialCategory });
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(initialSheetOpen);
+  const [selectedThread, setSelectedThread] = useState<{ threadId: string; category?: SmartCategory } | null>(null);
+  const listRef = useRef<FlatList<MessageSummary>>(null);
+  const scrolledToEnd = useRef(false);
   const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(EMPTY_IDS);
   const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
 
@@ -177,7 +203,28 @@ export function InboxScreen({ client: injected, initialCategory, onSearch, onCom
     [client],
   );
 
-  const openMessage = useCallback(() => showSnackbar({ message: t('mobile.inbox.readComingSoon') }), []);
+  // 点行：宽屏在右栏内嵌阅读页（选中行高亮），窄屏交给导航压栈。
+  const openMessage = useCallback((message: MessageSummary) => {
+    if (wide) setSelectedThread({ threadId: message.thread_id, category: selection.category });
+    else onOpenThread?.(message.thread_id, selection.category);
+  }, [onOpenThread, selection.category, wide]);
+
+  // 换邮箱/文件夹/分类后旧的选中会话不再属于当前视图，清掉选中。
+  useEffect(() => setSelectedThread(null), [selection]);
+
+  // 宽屏内嵌阅读时，系统返回键先清空选中（导航壳对收件箱根页是放行的）。
+  useEffect(() => {
+    if (!selectedThread) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setSelectedThread(null); return true; });
+    return () => sub.remove();
+  }, [selectedThread]);
+
+  // 预览用：内容尺寸稳定后无动画滚到最底，只滚一次（分页续拉不再抢滚动位置）。
+  const handleContentSizeChange = useCallback(() => {
+    if (!initialScrollToEnd || scrolledToEnd.current) return;
+    scrolledToEnd.current = true;
+    listRef.current?.scrollToEnd({ animated: false });
+  }, [initialScrollToEnd]);
   const title = selectionTitle(selection, accounts);
   const categoryLabel = selection.category ? t(`mail.smart.${selection.category}` as MobileTranslationKey) : undefined;
   const showAccountLabel = selection.accountId === null && accounts.length > 1;
@@ -187,6 +234,7 @@ export function InboxScreen({ client: injected, initialCategory, onSearch, onCom
 
   const list = (
     <FlatList
+      ref={listRef}
       testID="inbox-list"
       data={rows}
       keyExtractor={(item) => item.id}
@@ -196,6 +244,7 @@ export function InboxScreen({ client: injected, initialCategory, onSearch, onCom
           accountLabel={accountOf(item.account_id)?.display_name}
           accountColor={accountOf(item.account_id)?.color}
           categoryLabel={categoryLabel}
+          selected={wide && selectedThread?.threadId === item.thread_id}
           onPress={openMessage}
           onArchive={archive}
           onToggleRead={toggleRead}
@@ -204,6 +253,7 @@ export function InboxScreen({ client: injected, initialCategory, onSearch, onCom
       refreshControl={
         <RefreshControl refreshing={messagesQuery.isRefetching && !messagesQuery.isFetchingNextPage} onRefresh={() => void messagesQuery.refetch()} colors={[colors.accent]} tintColor={colors.accent} progressBackgroundColor={colors.surface} />
       }
+      onContentSizeChange={handleContentSizeChange}
       onEndReachedThreshold={0.4}
       onEndReached={() => {
         if (messagesQuery.hasNextPage && !messagesQuery.isFetchingNextPage) void messagesQuery.fetchNextPage();
@@ -223,7 +273,7 @@ export function InboxScreen({ client: injected, initialCategory, onSearch, onCom
           </View>
         ) : undefined
       }
-      contentContainerStyle={rows.length === 0 ? styles.emptyContent : styles.listContent}
+      contentContainerStyle={rows.length === 0 ? [styles.emptyContent, { paddingBottom: bottomInset }] : { paddingBottom: bottomInset + space.xxl + MIN_TOUCH_SIZE }}
       initialNumToRender={12}
       maxToRenderPerBatch={12}
       windowSize={7}
@@ -252,15 +302,24 @@ export function InboxScreen({ client: injected, initialCategory, onSearch, onCom
         <View style={wide ? styles.listPane : styles.listFill}>{list}</View>
         {wide ? (
           <View testID="inbox-reading-pane" style={[styles.readingPane, { borderLeftColor: colors.outline }]}>
-            <MailOpen size={28} strokeWidth={1.5} color={colors.textFaint} />
-            <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{t('mail.inbox.selectPrompt')}</Text>
+            {selectedThread ? (
+              <ThreadDetailScreen threadId={selectedThread.threadId} client={client} category={selectedThread.category} embedded onBack={() => setSelectedThread(null)} onCompose={onComposeMessage} />
+            ) : (
+              <View style={styles.state}>
+                <MailOpen size={28} strokeWidth={1.5} color={colors.textFaint} />
+                <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{t('mail.inbox.selectPrompt')}</Text>
+              </View>
+            )}
           </View>
         ) : null}
       </View>
-      <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}>
-        <Pencil size={18} color={colors.onPrimary} />
-        <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('mobile.inbox.compose')}</Text>
-      </Pressable>
+      {/* 宽屏正在阅读时藏起 FAB：它悬在右栏底部，正好压住阅读页底部的快捷操作栏。 */}
+      {wide && selectedThread ? null : (
+        <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, bottom: bottomInset + space.lg, opacity: pressed ? 0.85 : 1 }]}>
+          <Pencil size={18} color={colors.onPrimary} />
+          <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('mobile.inbox.compose')}</Text>
+        </Pressable>
+      )}
       <AccountFolderSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} accounts={accounts} client={client} selection={selection} onSelect={setSelection} />
     </View>
   );
@@ -277,11 +336,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, flexDirection: 'row' },
   listFill: { flex: 1 },
   listPane: { width: LIST_PANE_WIDTH },
-  readingPane: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm },
-  listContent: { paddingBottom: space.xxl + MIN_TOUCH_SIZE },
+  readingPane: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth },
   emptyContent: { flexGrow: 1, justifyContent: 'center' },
   state: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xl },
   stateText: { textAlign: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg },
-  fab: { position: 'absolute', right: space.lg, bottom: space.lg, minHeight: MIN_TOUCH_SIZE + space.xs, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: FAB_RADIUS },
+  fab: { position: 'absolute', right: space.lg, minHeight: MIN_TOUCH_SIZE + space.xs, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: FAB_RADIUS },
 });

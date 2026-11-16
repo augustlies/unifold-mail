@@ -9,8 +9,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { render } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
-import { BrandMark } from './BrandMark';
+import { BrandMark, ProviderAvatar } from './BrandMark';
 import { favicon, markColor, markOnDark, type BrandArtwork } from './brandPaths';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { palettes } from '../theme/tokens';
@@ -90,5 +91,47 @@ describe('BrandMark 配色', () => {
   it('viewBox 用原文件的，等比渲染不拉伸', async () => {
     expect((await renderFills(64, 'light')).viewBox).toBe(markColor.viewBox);
     expect((await renderFills(24, 'light')).viewBox).toBe(favicon.viewBox);
+  });
+});
+
+describe('ProviderAvatar 首字母对比度', () => {
+  /** WCAG 相对亮度（sRGB）与对比度：深色下首字母必须仍然看得见。 */
+  function luminance(hex: string): number {
+    const channels = [1, 3, 5].map((index) => {
+      const channel = parseInt(hex.slice(index, index + 2), 16) / 255;
+      return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * (channels[0] ?? 0) + 0.7152 * (channels[1] ?? 0) + 0.0722 * (channels[2] ?? 0);
+  }
+  function contrast(a: string, b: string): number {
+    const first = luminance(a);
+    const second = luminance(b);
+    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+  }
+
+  async function avatarColors(scheme: 'light' | 'dark') {
+    const view = await render(
+      <ThemeContext.Provider value={themeFor(scheme)}>
+        <ProviderAvatar email="mei@my-own-domain.test" />
+      </ThemeContext.Provider>,
+    );
+    const tile = StyleSheet.flatten(view.getByLabelText('my-own-domain.test').props.style) as { backgroundColor: string };
+    const letter = StyleSheet.flatten(view.getByText('M').props.style) as { color: string };
+    return { tile: tile.backgroundColor, letter: letter.color };
+  }
+
+  it('浅色与深色下首字母与底色对比度都 ≥ 4.5:1', async () => {
+    const light = await avatarColors('light');
+    const dark = await avatarColors('dark');
+    expect(contrast(light.letter, light.tile)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark.letter, dark.tile)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('深色不再用浅米底 + 浅字，而是深底浅字', async () => {
+    const dark = await avatarColors('dark');
+    expect(dark.tile).toBe(palettes.dark.surfaceVariant);
+    expect(dark.letter).toBe(palettes.dark.text);
+    // 旧组合（logoTile 底 + text 字）在深色下对比度不足，正是本卡要修的问题。
+    expect(contrast(palettes.dark.text, palettes.dark.logoTile)).toBeLessThan(4.5);
   });
 });

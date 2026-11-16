@@ -9,13 +9,14 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { UnifoldApiError, type AttachmentMeta, type MessageDetail, type UnifoldClient } from '@unifold/shared';
 
 import { clearSnackbars, SnackbarHost } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
-import { dark, light } from '../theme/tokens';
+import { dark, light, space } from '../theme/tokens';
 import { ThreadDetailScreen } from './ThreadDetailScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -179,6 +180,36 @@ describe('ThreadDetailScreen：验证码一键复制', () => {
     expect(view.getByTestId('otp-code-banner').props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(view.getByTestId('otp-code-banner'));
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('ThreadDetailScreen：底部安全区与开关配色', () => {
+  const thread = [makeDetail('m3', {}, { is_read: false })];
+
+  it('正文滚动区末尾让出系统导航条高度', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = await render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 400, height: 800 }, insets: { top: 24, bottom: 24, left: 0, right: 0 } }}>
+        <ThemeContext.Provider value={LIGHT}>
+          <QueryClientProvider client={queryClient}>
+            <ThreadDetailScreen threadId="t1" client={makeClient(thread)} />
+          </QueryClientProvider>
+        </ThemeContext.Provider>
+      </SafeAreaProvider>,
+    );
+    await waitFor(() => expect(view.getByTestId('thread-scroll')).toBeTruthy());
+    const style = StyleSheet.flatten(view.getByTestId('thread-scroll').props.contentContainerStyle) as { paddingBottom: number };
+    expect(style.paddingBottom).toBe(space.xl + 24);
+  });
+
+  it('深色下「总是这样处理」关闭态拇指用弱文字色，不再与轨道同色', async () => {
+    const view = await renderThread(makeClient(thread), DARK);
+    await fireEvent.press(view.getByTestId('thread-recategorize'));
+    await waitFor(() => expect(view.getByTestId('recategorize-remember')).toBeTruthy());
+    expect(view.getByTestId('recategorize-remember').props.thumbTintColor).toBe(dark.textMuted);
+    expect(view.getByTestId('recategorize-remember').props.trackColorForFalse).toBe(dark.inputBorder);
+    await fireEvent(view.getByTestId('recategorize-remember'), 'valueChange', true);
+    expect(view.getByTestId('recategorize-remember').props.thumbTintColor).toBe(dark.onAccent);
   });
 });
 

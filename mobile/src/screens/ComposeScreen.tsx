@@ -33,6 +33,10 @@ export type ComposeMode = 'new' | 'reply' | 'replyAll' | 'forward';
 
 /** 草稿自动保存的停顿间隔（毫秒）。 */
 export const COMPOSE_DRAFT_DEBOUNCE_MS = 1200;
+/** 顶栏高度（M3 top app bar 56dp，不含状态栏安全区）。 */
+const APP_BAR_MIN_HEIGHT = 56;
+/** M3 禁用态不透明度（38%）。 */
+const DISABLED_OPACITY = 0.38;
 
 const EMPTY_ACCOUNTS: Account[] = [];
 const TITLES = { new: 'compose.title.new', reply: 'compose.title.reply', replyAll: 'compose.title.reply_all', forward: 'compose.title.forward' } as const;
@@ -67,11 +71,13 @@ export interface ComposeScreenProps {
   onClose: () => void;
   /** 首帧聚焦（预览截图用）：`to` 收件人、`body` 正文。 */
   initialFocus?: 'to' | 'body';
+  /** 首帧就展开发件身份面板（预览截图用）。 */
+  initialSenderOpen?: boolean;
   /** 原生堆栈的导航对象，用于拦截系统返回；缺省不拦截（测试与预览）。 */
   backGuard?: ComposeBackGuard;
 }
 
-export function ComposeScreen({ mode, messageId, client: injected, onClose, initialFocus, backGuard }: ComposeScreenProps) {
+export function ComposeScreen({ mode, messageId, client: injected, onClose, initialFocus, initialSenderOpen = false, backGuard }: ComposeScreenProps) {
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
@@ -87,7 +93,7 @@ export function ComposeScreen({ mode, messageId, client: injected, onClose, init
   const [bcc, setBcc] = useState<string[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
-  const [senderOpen, setSenderOpen] = useState(false);
+  const [senderOpen, setSenderOpen] = useState(initialSenderOpen);
   const [exitOpen, setExitOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -208,14 +214,14 @@ export function ComposeScreen({ mode, messageId, client: injected, onClose, init
   const status = saving ? t('compose.saving') : savedAt ? t('compose.draftSavedAt', { time: savedAt }) : ' ';
   return (
     <View testID="compose-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: insets.top + space.xs, paddingLeft: insets.left + space.xs, paddingRight: insets.right + space.sm }]}>
+      <View testID="compose-appbar" style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: insets.top, paddingLeft: insets.left + space.xs, paddingRight: insets.right + space.md, minHeight: APP_BAR_MIN_HEIGHT + insets.top }]}>
         <Pressable testID="compose-close" accessibilityRole="button" accessibilityLabel={t('compose.close')} onPress={requestClose} style={styles.iconButton}><X size={22} color={colors.text} /></Pressable>
         <View style={styles.appBarText}>
           <Text accessibilityRole="header" numberOfLines={1} style={[typeScale.titleMedium, { color: colors.text }]}>{t(TITLES[mode])}</Text>
           <Text numberOfLines={1} accessibilityLiveRegion="polite" style={[typeScale.labelSmall, { color: colors.textFaint }]}>{status}</Text>
         </View>
         <Pressable testID="compose-save" accessibilityRole="button" accessibilityLabel={t('mobile.compose.saveDraft')} onPress={() => void saveDraftNow()} style={styles.iconButton}><FileText size={20} color={colors.text} /></Pressable>
-        <Pressable testID="compose-send" accessibilityRole="button" accessibilityLabel={t('compose.send')} accessibilityState={{ disabled: !canSend, busy: sending }} disabled={!canSend} onPress={() => void send()} style={({ pressed }) => [styles.sendButton, { backgroundColor: colors.primary, opacity: !canSend ? 0.45 : pressed ? 0.85 : 1 }]}>
+        <Pressable testID="compose-send" accessibilityRole="button" accessibilityLabel={t('compose.send')} accessibilityState={{ disabled: !canSend, busy: sending }} disabled={!canSend} onPress={() => void send()} hitSlop={{ top: space.xs, bottom: space.xs }} style={({ pressed }) => [styles.sendButton, { backgroundColor: colors.primary, opacity: !canSend ? DISABLED_OPACITY : pressed ? 0.85 : 1 }]}>
           {sending ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Send size={16} color={colors.onPrimary} />}
           <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('compose.send')}</Text>
         </Pressable>
@@ -266,14 +272,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg },
   centeredText: { marginTop: space.sm, marginBottom: space.md, textAlign: 'center' },
-  appBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xs, borderBottomWidth: 1 },
-  appBarText: { flex: 1, paddingHorizontal: space.xs },
+  appBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, borderBottomWidth: 1 },
+  appBarText: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xs },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },
-  sendButton: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.md, borderRadius: MIN_TOUCH_SIZE / 2 },
+  sendButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, height: 40, minWidth: 64, paddingHorizontal: space.md, borderRadius: RADIUS },
   form: { gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm },
   senderRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE + space.xs, borderBottomWidth: 1 },
   field: { gap: space.xs },
-  bodyInput: { minHeight: 240, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: space.sm, paddingVertical: space.sm },
+  bodyInput: { minHeight: 240, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: space.md, paddingVertical: space.sm },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, backgroundColor: 'rgba(0,0,0,0.4)' },
   dialog: { width: '100%', maxWidth: 420, gap: space.sm, padding: space.lg, borderRadius: RADIUS * 3 },
   dialogActions: { alignItems: 'flex-end', gap: space.xs, marginTop: space.xs },

@@ -22,6 +22,22 @@ import { MIN_TOUCH_SIZE, RADIUS, space, type ThemeColors } from '../../theme/tok
 import { typeScale } from '../../theme/typography';
 
 interface Paint { background: string; foreground: string; border: string; }
+
+/** M3 开关的四色：关闭态轨道/拇指、打开态轨道/拇指。 */
+export interface SwitchPaint {
+  trackOff: string;
+  trackOn: string;
+  thumbOff: string;
+  thumbOn: string;
+}
+
+/**
+ * 开关配色（M3）：关闭态拇指不能用 `surface`——深色下与深色轨道几乎同色、看不出开关位置；
+ * 统一改成「轨道 = 输入框描边 / 打开 = 品牌强调色，拇指 = 弱文字色 / onAccent」。
+ */
+export function switchPaint(c: ThemeColors): SwitchPaint {
+  return { trackOff: c.inputBorder, trackOn: c.accent, thumbOff: c.textMuted, thumbOn: c.onAccent };
+}
 /* ── 按钮：filled / outlined / tonal / text / destructive，高 ≥48dp ── */
 export type AppButtonVariant = 'filled' | 'outlined' | 'tonal' | 'text' | 'destructive';
 
