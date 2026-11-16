@@ -8,6 +8,17 @@ const REMOVAL_ACTIONS = new Set<BatchActionType>([
   'delete_permanently',
 ])
 
+/** 判断缓存值是否为邮件列表的分页结构；`['messages']` 前缀下还混有验证码等非分页缓存。 */
+export function isMessageListData(value: unknown): value is InfiniteData<MessageList> {
+  if (!value || typeof value !== 'object') return false
+  const pages = (value as { pages?: unknown }).pages
+  if (!Array.isArray(pages)) return false
+  return pages.every((page) => {
+    if (!page || typeof page !== 'object') return false
+    return Array.isArray((page as { messages?: unknown }).messages)
+  })
+}
+
 function updateFlagOnMessage<T extends { is_read: boolean; is_starred: boolean }>(
   message: T,
   action: BatchActionType,
@@ -41,7 +52,8 @@ export function applyBatchActionToCache(
 
   const affected = new Map<string, MessageSummary>()
   for (const [, data] of queryClient.getQueriesData<InfiniteData<MessageList>>({ queryKey: ['messages'] })) {
-    for (const page of data?.pages ?? []) {
+    if (!isMessageListData(data)) continue
+    for (const page of data.pages) {
       for (const msg of page.messages) {
         if (idSet.has(msg.id) && !affected.has(msg.id)) {
           affected.set(msg.id, msg)
@@ -53,7 +65,7 @@ export function applyBatchActionToCache(
   const isRemoval = REMOVAL_ACTIONS.has(action)
 
   for (const [queryKey, data] of queryClient.getQueriesData<InfiniteData<MessageList>>({ queryKey: ['messages'] })) {
-    if (!data) continue
+    if (!isMessageListData(data)) continue
     const filter = queryKey[1] as { starred?: boolean; folder_role?: string } | undefined
     const removeOnUnstar = action === 'unstar' && Boolean(filter?.starred || filter?.folder_role === 'flagged')
     const shouldRemove = isRemoval || removeOnUnstar

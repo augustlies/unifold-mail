@@ -177,4 +177,29 @@ describe('useMarkThreadRead', () => {
       expect(cached?.pages[0]?.messages[0]?.is_read).toBe(false)
     })
   })
+
+  it('messages 前缀下混入非分页缓存时打开未读会话不崩，失败回滚也跳过它', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }], {
+      pages: [{ messages: [summary('a', false)], total: 1, next_cursor: '', engine: 'fts5' }],
+      pageParams: [''],
+    })
+    qc.setQueryData(['messages', 'verification-codes'], { codes: [{ code: '934509' }] })
+    const batchAction = vi.fn().mockRejectedValue(new Error('network error'))
+    const client = { batchAction } as unknown as UnifoldClient
+    const thread = makeThread([{ id: 'a', isRead: false }])
+
+    render(
+      <QueryClientProvider client={qc}>
+        <Harness client={client} thread={thread} />
+      </QueryClientProvider>,
+    )
+
+    await waitFor(() => expect(batchAction).toHaveBeenCalledTimes(1))
+    await waitFor(() => {
+      const cached = qc.getQueryData<InfiniteData<MessageList>>(['messages', { folderRole: 'inbox' }])
+      expect(cached?.pages[0]?.messages[0]?.is_read).toBe(false)
+    })
+    expect(qc.getQueryData(['messages', 'verification-codes'])).toEqual({ codes: [{ code: '934509' }] })
+  })
 })
