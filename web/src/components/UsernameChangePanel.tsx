@@ -67,16 +67,17 @@ export function UsernameChangePanel({ client, username }: UsernameChangePanelPro
 
   return (
     <Card className="mt-6">
-      <CardHeader>
+      <CardHeader className="pb-4">
         <CardTitle className="text-base"><h2>{t('security.username.title')}</h2></CardTitle>
         <CardDescription>{t('security.username.intro')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-5">
+        {/* 当前用户名放在内凹暖釉槽里：与下方可编辑瓷槽区分“只读事实 / 可改表单”。 */}
         {username ? (
-          <p className="text-sm text-muted-foreground">
-            {t('security.username.current')}{' '}
-            <span className="font-mono text-foreground">{username}</span>
-          </p>
+          <div className="flex flex-wrap items-baseline gap-2 rounded-md border border-porcelain-rim/70 bg-muted/40 px-3 py-2 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]">
+            <span className="text-xs text-muted-foreground">{t('security.username.current')}</span>
+            <span className="font-mono text-sm text-foreground">{username}</span>
+          </div>
         ) : null}
 
         <form className="space-y-4" onSubmit={submit} noValidate>
@@ -100,7 +101,8 @@ export function UsernameChangePanel({ client, username }: UsernameChangePanelPro
             />
           </div>
           <p className="text-xs text-muted-foreground">{t('security.username.hint')}</p>
-          <Button type="submit" disabled={change.isPending || !nextUsername.trim() || !password}>
+          {/* 本表单唯一深钴蓝主按钮：改名是这张白瓷卡的拍板动作。 */}
+          <Button type="submit" className="w-full sm:w-auto" disabled={change.isPending || !nextUsername.trim() || !password}>
             {change.isPending ? <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" /> : null}
             {change.isPending ? t('security.username.submitting') : t('security.username.submit')}
           </Button>
@@ -109,7 +111,7 @@ export function UsernameChangePanel({ client, username }: UsernameChangePanelPro
         {notice ? (
           <Alert role="status" className="border-success/40 bg-success-soft text-success">{notice}</Alert>
         ) : null}
-        {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+        {error ? <Alert variant="destructive">{error}</Alert> : null}
       </CardContent>
     </Card>
   )
