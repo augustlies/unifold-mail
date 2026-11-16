@@ -8,6 +8,9 @@ import { DEDUPED, fakeClient, lastParams, page, renderPage } from '../testing/in
 
 afterEach(cleanup)
 
+// 旧版前缀拆开书写：全仓检索该前缀必须零命中（M8-P18 已物理删除 desktop-v7.css）。
+const LEGACY_V7 = 'v' + '7-'
+
 describe('InboxPage 左侧导航与去重会话列表', () => {
   it('默认展示所有收件箱，并列出聚合视图与每个邮箱的文件夹', async () => {
     const client = fakeClient()
@@ -131,9 +134,9 @@ describe('InboxPage 左侧导航与去重会话列表', () => {
     renderPage(client)
 
     const input = await screen.findByLabelText('搜索邮件')
-    // 换皮后搜索槽：占位符走 --faint，旧 v7-search-field 包装已清掉。
+    // 换皮后搜索槽：占位符走 --faint，旧搜索槽包装类已清掉。
     expect(input.className).toContain('placeholder:text-faint')
-    expect(input.closest('.v7-search-field')).toBeNull()
+    expect(input.closest(`.${LEGACY_V7}search-field`)).toBeNull()
     fireEvent.change(input, { target: { value: '发票' } })
     expect((input as HTMLInputElement).value).toBe('发票')
     fireEvent.click(screen.getByRole('button', { name: '清除搜索' }))

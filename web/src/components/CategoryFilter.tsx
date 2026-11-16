@@ -25,7 +25,8 @@ export function CategoryFilter({ value, onChange }: {
           <button key={item.labelKey} type="button" aria-pressed={active}
             onClick={() => onChange(item.category)}
             className={cn(
-              'shrink-0 rounded-full border px-2.5 py-1 text-[12.5px] leading-5 transition-[color,background-color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              // 触控收口（M8-P18）：手机端胶囊抬到 40px 触控高，桌面（lg）保持 30px 紧凑外观。
+              'inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border px-2.5 py-1 text-[12.5px] leading-5 transition-[color,background-color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0',
               active
                 ? 'border-transparent bg-porcelain-raised font-semibold text-foreground shadow-porcelain-btn'
                 : 'border-input/70 bg-card/60 text-muted-foreground hover:border-input hover:bg-card hover:text-foreground',

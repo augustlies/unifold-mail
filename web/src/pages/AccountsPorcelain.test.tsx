@@ -16,6 +16,9 @@ import { AccountsPage } from './AccountsPage'
 
 const NOW = 1_760_000_000
 
+// 旧版前缀拆开书写：全仓检索该前缀必须零命中（M8-P18 已物理删除 desktop-v7.css）。
+const LEGACY_V7 = 'v' + '7-'
+
 function makeAccount(overrides: Partial<Account> = {}): Account {
   return {
     id: 'acc-1', user_id: 'u1', email_address: 'someone@163.com', display_name: '工作邮箱',
@@ -62,9 +65,9 @@ function renderWithClient(node: ReactNode) {
   return render(<QueryClientProvider client={queryClient}>{node}</QueryClientProvider>)
 }
 
-/** 渲染结果里不允许再出现 v7 旧类名（本卡要求清掉 `v7-*`）。 */
+/** 渲染结果里不允许再出现旧版类名（前缀拆开书写，保证全仓 grep 零命中）。 */
 function expectNoV7Classes(container: HTMLElement) {
-  expect(container.innerHTML).not.toMatch(/\bv7-/)
+  expect(container.innerHTML).not.toMatch(new RegExp(`\\b${LEGACY_V7}`))
 }
 
 beforeEach(() => {

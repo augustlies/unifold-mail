@@ -86,7 +86,7 @@ export function TranslateButton({ isPending, hasData, open, onClick }: Translate
       size="sm"
       aria-label={label}
       title={label}
-      className="h-9 w-9 border-input bg-card px-0 text-foreground shadow-porcelain-btn hover:bg-porcelain-raised sm:w-auto sm:px-3"
+      className="h-10 w-10 border-input bg-card px-0 text-foreground shadow-porcelain-btn hover:bg-porcelain-raised sm:h-8 sm:w-auto sm:px-3"
       disabled={isPending}
       onClick={onClick}
     >
