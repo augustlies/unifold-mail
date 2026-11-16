@@ -190,3 +190,119 @@ describe('authStore 登录与两步验证', () => {
     expect(cleared).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('authStore 凭据清理与晚到回写', () => {
+  /** 等到条件成立（最多 50 个宏任务），避免依赖微任务顺序。 */
+  async function until(check: () => boolean): Promise<void> {
+    for (let i = 0; i < 50 && !check(); i += 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  it('登出后晚到的令牌写入会被丢弃，并在写完后补一次清除', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const saved: StoredSession[] = [];
+    const cleared = jest.fn();
+    const store = createAuthStore({
+      fetch: (async () => ok({ access_token: 'late-access', refresh_token: 'late-refresh' })) as unknown as typeof globalThis.fetch,
+      load: async () => null,
+      save: async (session) => {
+        saved.push(session);
+        await gate;
+      },
+      clear: async () => {
+        cleared();
+      },
+      retryDelayMs: 0,
+    });
+
+    const login = store.getState().login({ serverUrl: BASE, username: 'ada', password: 'pw' });
+    await until(() => saved.length === 1);
+    const logout = store.getState().logout();
+    release();
+    await Promise.all([login, logout]);
+
+    expect(saved).toHaveLength(1); // 写入确实发生过（晚到的那次）
+    expect(cleared.mock.calls.length).toBeGreaterThanOrEqual(2); // forget 一次 + 写后补清一次
+    expect(store.getState()).toMatchObject({ phase: 'anonymous', client: null, busy: false });
+  });
+
+  it('清除失败时仍回 anonymous，但把错误显示出来', async () => {
+    const store = createAuthStore({
+      fetch: (async () => fail('FORBIDDEN', 403)) as unknown as typeof globalThis.fetch,
+      load: async () => STORED,
+      save: async () => {},
+      clear: async () => {
+        throw new Error('keystore delete failed');
+      },
+      retryDelayMs: 0,
+    });
+
+    await store.getState().checkSession();
+    expect(store.getState()).toMatchObject({ phase: 'anonymous', client: null, error: 'login.errorGeneric' });
+  });
+
+  it('登出时清除失败也回 anonymous 并给出错误键', async () => {
+    const store = createAuthStore({
+      fetch: (async () => ok({ access_token: 'a5' })) as unknown as typeof globalThis.fetch,
+      load: async () => null,
+      save: async () => {},
+      clear: async () => {
+        throw new Error('keystore delete failed');
+      },
+      retryDelayMs: 0,
+    });
+
+    await store.getState().login({ serverUrl: BASE, username: 'ada', password: 'pw' });
+    await store.getState().logout();
+    expect(store.getState()).toMatchObject({ phase: 'anonymous', client: null, error: 'login.errorGeneric' });
+  });
+
+  it('刷新请求在途时登出、清除完成后刷新才返回，SecureStore 不会再出现令牌', async () => {
+    let releaseRefresh: () => void = () => {};
+    const refreshGate = new Promise<void>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    let sessionCalls = 0;
+    const saved: StoredSession[] = [];
+    const cleared = jest.fn();
+    const store = createAuthStore({
+      fetch: (async (url: string) => {
+        const path = url.replace(BASE, '');
+        if (path === '/api/v1/auth/refresh') {
+          await refreshGate;
+          return ok({ access_token: 'late-fresh-access', refresh_token: 'late-fresh-refresh' });
+        }
+        if (path === '/api/v1/auth/logout') return ok({ revoked: true });
+        sessionCalls += 1;
+        return sessionCalls === 1 ? ok(SESSION) : fail('UNAUTHORIZED', 401);
+      }) as unknown as typeof globalThis.fetch,
+      load: async () => STORED,
+      save: async (session) => {
+        saved.push(session);
+      },
+      clear: async () => {
+        cleared();
+      },
+      retryDelayMs: 0,
+    });
+
+    await store.getState().checkSession();
+    const inflight = store.getState().client!.getSession().catch(() => undefined);
+    await until(() => sessionCalls === 2);
+
+    await store.getState().logout();
+    expect(cleared).toHaveBeenCalledTimes(1);
+    expect(store.getState().phase).toBe('anonymous');
+
+    releaseRefresh();
+    await inflight;
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    expect(saved).toEqual([]);
+    expect(store.getState()).toMatchObject({ phase: 'anonymous', client: null });
+  });
+});
