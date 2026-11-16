@@ -103,6 +103,9 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
         </div>
       </header>
 
+      {/* 阅读区左右内距只走这里的 `lg:px-10`（40px），必须与主题无关：
+          旧桌面样式表把内距写在 `:root:not(.dark)` 作用域里，墨釉下没有兜底 padding，
+          正文就贴到阅读板左边缘（M8-P20 回归）。该表已在 M8-P18 删除，守卫见 MailPaneLayout.test.tsx。 */}
       <div className="flex min-h-0 flex-1 flex-col pb-10 lg:overflow-y-auto lg:px-10 lg:pb-10 lg:pt-7">
         <div key={threadId} className={cn(
           'flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-150 ease-out motion-reduce:animate-none',

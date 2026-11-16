@@ -52,21 +52,26 @@ function categoryLabel(message: MessageSummary): string {
   return key ? t(key) : ''
 }
 
-/** 去重后的邮件可能同时出现在多个邮箱/文件夹，用颜色胶囊逐条标出（邮箱颜色点保留）。 */
+/**
+ * 去重后的邮件可能同时出现在多个邮箱/文件夹，用颜色胶囊逐条标出（邮箱颜色点保留）。
+ * 多邮箱会话（如 GitHub [30]）的标签会挤爆行宽：容器 `min-w-0` 允许收缩，胶囊内文字 `truncate`
+ * 单行截断，完整内容放 `title`（手机端仍 `flex-wrap` 换行，换行后也不越出卡片右边界）。
+ */
 function LocationPills({ message, accounts }: { message: MessageSummary; accounts: Account[] }) {
   const locations = message.locations ?? []
   if (locations.length === 0) return null
   return (
-    <span className="flex flex-wrap items-center gap-1 lg:flex-nowrap lg:justify-end lg:gap-2">
+    <span className="flex min-w-0 flex-wrap items-center gap-1 lg:flex-nowrap lg:justify-end lg:gap-2">
       {locations.map((location) => {
         const account = accounts.find((item) => item.id === location.account_id)
         const label = account?.display_name || account?.email_address || location.account_id
+        const text = `${label} · ${roleLabel(location.folder_role)}`
         return (
-          <span key={`${location.account_id}:${location.folder_id}`} data-testid="location-pill"
-            className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
+          <span key={`${location.account_id}:${location.folder_id}`} data-testid="location-pill" title={text}
+            className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
             <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full lg:h-[5px] lg:w-[5px]"
               style={{ backgroundColor: accountDotColor(location.account_id) }} />
-            <span className="truncate">{label} · {roleLabel(location.folder_role)}</span>
+            <span className="min-w-0 truncate">{text}</span>
           </span>
         )
       })}
@@ -164,7 +169,8 @@ export function MessageRow({
           aria-label={`${senderName(message)} — ${message.subject || t('mail.list.noSubject')}`}
           data-testid="message-select-checkbox"
           className={cn(
-            'absolute left-3 top-[13px] z-10 h-4 w-4 bg-card transition-opacity duration-150 focus-visible:opacity-100 group-hover/row:opacity-100 lg:left-[6px] lg:top-[15px]',
+            // 勾选框占自己的一格：桌面左移 4px，行内容左内距同步加到 32px，两者留 12px 间距不压字。
+            'absolute left-3 top-[13px] z-10 h-4 w-4 bg-card transition-opacity duration-150 focus-visible:opacity-100 group-hover/row:opacity-100 lg:left-1 lg:top-[15px]',
             selected || selectionActive ? 'opacity-100' : 'opacity-0',
           )}
         />
@@ -176,7 +182,7 @@ export function MessageRow({
         className={cn(
           'relative grid min-h-[68px] w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 rounded-row px-4 py-2.5 text-left font-sans',
           'transition-[transform,background-color,box-shadow] [transition-duration:var(--duration-lift)] [transition-timing-function:var(--ease-lift)] motion-reduce:translate-y-0 motion-reduce:transition-none',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:block lg:pl-6',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:block lg:pl-8',
           active
             ? '-translate-y-[1.5px] bg-porcelain-raised shadow-porcelain-raised'
             : selected
@@ -222,10 +228,10 @@ export function MessageRow({
           </span>
           <span className="mt-px flex items-center justify-between gap-2 lg:mt-[5px]">
             <span className={cn('min-w-0 flex-1 truncate text-[13px] leading-5 text-muted-foreground lg:text-[12px] lg:leading-[1.4]', unread && 'lg:text-foreground/80')}>{message.snippet}</span>
-            <span className="flex shrink-0 items-center gap-1.5">
+            <span className="flex min-w-0 items-center gap-1.5">
               {category ? (
                 <span data-testid="category-badge"
-                  className="inline-flex items-center rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
+                  className="inline-flex shrink-0 items-center rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
                   {category}
                 </span>
               ) : null}
