@@ -187,7 +187,6 @@ describe('通知点击直达', () => {
     vi.doMock('../pages/SecuritySettingsPage', () => ({ SecuritySettingsPage: () => <p>security-page</p> }))
     vi.doMock('../pages/LoginPage', () => ({ LoginPage: () => <p>login-page</p> }))
     vi.doMock('../components/LanguageSwitcher', () => ({ LanguageSwitcher: () => null }))
-    vi.doMock('../components/InstallAppButton', () => ({ InstallAppButton: () => null }))
     const requestPermission = vi.fn().mockResolvedValue('granted')
     vi.stubGlobal('Notification', { permission: 'default', requestPermission })
     window.history.replaceState({}, '', '/?view=security&tab=approvals')

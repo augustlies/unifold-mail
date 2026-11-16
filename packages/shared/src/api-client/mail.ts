@@ -24,7 +24,7 @@ export interface ListMessagesParams {
   accountId?: string;
   folderRole?: string;
   folderId?: string;
-  category?: 'important' | 'promo' | 'billing' | 'otp';
+  category?: 'important' | 'promo' | 'billing' | 'otp' | 'other';
   unreadOnly?: boolean;
   q?: string;
   remote?: boolean;

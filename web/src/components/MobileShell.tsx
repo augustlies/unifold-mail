@@ -3,7 +3,6 @@ import { type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { type useNewMailNotifications } from '../hooks/useNewMailNotifications'
 import { cn } from '../lib/utils'
-import { InstallAppButton } from './InstallAppButton'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { PendingCountBadge } from './PendingApprovals'
 import { Button } from './ui/button'
@@ -64,7 +63,7 @@ export interface DeviceToolsProps {
 }
 
 /**
- * 浏览器/设备相关工具：新邮件通知授权、安装到桌面/iPhone 提示、界面语言切换。
+ * 浏览器/设备相关工具：新邮件通知授权与界面语言切换。
  * 桌面端放顶栏（header）；手机端收进设置页「账户」标签（settings）。
  */
 export function DeviceTools({ client, notifications, layout }: DeviceToolsProps) {
@@ -85,7 +84,6 @@ export function DeviceTools({ client, notifications, layout }: DeviceToolsProps)
     return (
       <>
         {notificationButton}
-        <InstallAppButton />
         <LanguageSwitcher client={client} />
       </>
     )
@@ -95,10 +93,6 @@ export function DeviceTools({ client, notifications, layout }: DeviceToolsProps)
     <Card className="mb-6">
       <CardContent className="flex flex-col gap-3 py-4">
         {notificationButton}
-        {/* InstallAppButton 不可安装时渲染 null，empty:hidden 让空格子不占位 */}
-        <div className="flex min-h-10 items-center empty:hidden">
-          <InstallAppButton />
-        </div>
         <div className="flex min-h-10 items-center empty:hidden">
           <LanguageSwitcher client={client} />
         </div>

@@ -1,7 +1,7 @@
 import type { Account, Folder, UnifoldClient } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { Archive, Bookmark, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, KeyRound, Receipt, RefreshCw, Send, ShieldAlert, SquarePen, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
+import { Archive, Bookmark, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Inbox, KeyRound, Layers, Receipt, RefreshCw, Send, ShieldAlert, SquarePen, Star, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { useCollapsedSections } from '../hooks/useCollapsedSections'
 import { useCompose } from '../hooks/useCompose'
@@ -22,15 +22,19 @@ export const AGGREGATE_VIEWS = [
   { role: 'archive', labelKey: 'mail.sidebar.viewArchive' },
   { role: 'junk', labelKey: 'mail.sidebar.viewJunk' },
   { role: 'trash', labelKey: 'mail.sidebar.viewTrash' },
-  { role: 'codes', labelKey: 'mail.codes.title' },
 ] as const
 
-export type SmartCategory = 'important' | 'promo' | 'billing'
+export type SmartCategory = 'important' | 'promo' | 'billing' | 'otp' | 'other'
 
-export const SMART_CATEGORIES: ReadonlyArray<{ category: SmartCategory; labelKey: string; icon: LucideIcon }> = [
-  { category: 'important', labelKey: 'mail.smart.important', icon: Bookmark },
-  { category: 'promo', labelKey: 'mail.smart.promo', icon: Tag },
-  { category: 'billing', labelKey: 'mail.smart.billing', icon: Receipt },
+/** 智能分类组：前四项与卡片菜单同名同序，验证码仍打开近 24 小时取码页。 */
+export const SMART_ENTRIES: ReadonlyArray<{
+  key: string; labelKey: string; icon: LucideIcon; category?: SmartCategory; role?: string
+}> = [
+  { key: 'important', category: 'important', labelKey: 'mail.smart.important', icon: Bookmark },
+  { key: 'promo', category: 'promo', labelKey: 'mail.smart.promo', icon: Tag },
+  { key: 'billing', category: 'billing', labelKey: 'mail.smart.billing', icon: Receipt },
+  { key: 'otp', role: 'codes', labelKey: 'mail.codes.title', icon: KeyRound },
+  { key: 'other', category: 'other', labelKey: 'mail.smart.other', icon: Layers },
 ]
 
 /** v7 低饱和账号识别色点（最多 4 色，按 accountId 稳定映射）。 */
@@ -267,13 +271,17 @@ export function Sidebar({ client, accounts, selection, onSelect, hideCompose = f
           collapsed={smartCollapsed} onToggle={() => toggle('smart')} />
         {!smartCollapsed ? (
           <ul id="sidebar-section-smart" className="space-y-0.5">
-            {SMART_CATEGORIES.map((item) => {
-              const active = isSelected(selection, 'all', '', '', item.category)
+            {SMART_ENTRIES.map((item) => {
+              const active = item.role
+                ? isSelected(selection, 'all', item.role)
+                : isSelected(selection, 'all', '', '', item.category)
               const Icon = item.icon
               return (
-                <li key={item.category}>
+                <li key={item.key}>
                   <button type="button" className={rowClass(active)} aria-pressed={active}
-                    onClick={() => onSelect({ accountId: 'all', folderRole: '', folderId: '', category: item.category })}>
+                    onClick={() => onSelect(item.role
+                      ? { accountId: 'all', folderRole: item.role, folderId: '' }
+                      : { accountId: 'all', folderRole: '', folderId: '', category: item.category })}>
                     <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', active ? 'text-accent' : 'text-muted-foreground')} strokeWidth={1.75} />
                     <span className="min-w-0 truncate">{t(item.labelKey)}</span>
                   </button>

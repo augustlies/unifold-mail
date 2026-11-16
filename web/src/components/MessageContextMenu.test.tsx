@@ -76,6 +76,9 @@ describe('MessageContextMenu 右键改分类与记住规则', () => {
     fireEvent.contextMenu(rowBtn, { clientX: 120, clientY: 160 })
 
     expect(await screen.findByText('改分类')).toBeTruthy()
+    expect(screen.getByText('移动到')).toBeTruthy()
+    const items = screen.getAllByRole('menuitem').map((el) => el.textContent?.trim())
+    expect(items).toEqual(['重要', '订阅推广', '账单订单', '验证码', '其他', '垃圾邮件'])
     const checkbox = screen.getByRole('menuitemcheckbox', { name: /sender@example\.com/ })
     expect(checkbox.getAttribute('aria-checked')).toBe('true')
 

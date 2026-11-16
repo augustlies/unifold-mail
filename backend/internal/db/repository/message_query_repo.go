@@ -49,7 +49,7 @@ const messageQueryColumns = `m.id, m.user_id, m.account_id, m.folder_id,
 	m.remote_uid, m.modseq, m.message_id, m.x_gm_msgid, m.x_gm_thrid,
 	m.thread_id, m.in_reply_to, m.references_header, m.subject, m.from_name,
 	m.from_address, m.to_json, m.cc_json, m.bcc_json, m.reply_to_json,
-	m.snippet, m.body_fetched, m.is_read, m.is_starred, m.is_answered,
+	m.snippet, m.ai_category, m.body_fetched, m.is_read, m.is_starred, m.is_answered,
 	m.is_draft, m.has_attachments, m.attachment_names, m.size_bytes,
 	m.sent_at, m.received_at, m.created_at, m.updated_at,
 	f.role, ` + dedupKeySQL
@@ -134,7 +134,7 @@ func (r *Repository) messageFilterClause(ctx context.Context, userID string, fil
 		}
 	}
 	if cat := strings.ToLower(strings.TrimSpace(filter.Category)); cat != "" {
-		if !isValidAICategory(cat) || cat == AICategoryOther {
+		if !isValidAICategory(cat) {
 			return "", nil, fmt.Errorf("%w: invalid category %q", ErrInvalidArgument, filter.Category)
 		}
 		clauses = append(clauses, "m.ai_category = ?")

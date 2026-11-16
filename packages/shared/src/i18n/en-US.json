@@ -124,8 +124,6 @@
     "saveFailed": "Could not save language preference; applied to this browser only."
   },
   "pwa": {
-    "install": "Install app",
-    "iosInstallHint": "On iPhone or iPad, tap Share → Add to Home Screen to install",
     "enableNotifications": "Enable new mail notifications",
     "notificationsDenied": "Notifications are blocked. Allow them in your browser settings.",
     "newMailTitle": "New mail",
@@ -154,11 +152,21 @@
       "otp": "Codes",
       "other": "Other",
       "junk": "Junk",
+      "moveTo": "Move to",
       "remember": "Always do this for mail from {{address}}",
       "done": "Changed to \"{{target}}\"",
       "doneWithRule": "Changed to \"{{target}}\"; future mail from {{address}} will follow this rule",
       "noJunkFolder": "This mailbox has no Junk folder on the server",
       "failed": "Failed to change category: {{reason}}"
+    },
+    "categoryFilter": {
+      "label": "Category filter",
+      "all": "All",
+      "important": "Important",
+      "promo": "Promotions",
+      "billing": "Bills",
+      "otp": "Codes",
+      "other": "Other"
     },
     "sidebar": {
       "navLabel": "Mailbox navigation",
@@ -317,6 +325,7 @@
       "promo": "Promotions",
       "billing": "Bills & orders",
       "otp": "Verification codes",
+      "other": "Other",
       "needsAi": "Configure AI service to classify automatically",
       "openSettings": "Open settings",
       "empty": "No messages in this category yet"
