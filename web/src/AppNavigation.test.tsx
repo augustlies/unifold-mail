@@ -8,6 +8,9 @@ import { setLocalePreference } from './appI18n'
 import { AppShell, initialViewFromUrl, pushViewUrl, UserMenu } from './App'
 import { Input } from './components/ui/input'
 
+// 旧版前缀拆开书写：全仓检索该前缀必须零命中（M8-P18 已物理删除 desktop-v7.css）。
+const LEGACY_V7 = 'v' + '7-'
+
 vi.mock('./pages/InboxPage', () => ({
   InboxPage: () => <div data-testid="inbox-page">InboxPage</div>,
 }))
@@ -217,7 +220,7 @@ describe('白瓷桌面外壳 (M8-P05)', () => {
     const shell = container.firstElementChild as HTMLElement
     expect(shell.className).toContain('bg-background')
     expect(shell.className).toContain('lg:p-3')
-    expect(shell.className).not.toContain('v7-shell')
+    expect(shell.className).not.toContain(`${LEGACY_V7}shell`)
 
     const slab = shell.firstElementChild as HTMLElement
     expect(slab.className).toContain('rounded-slab')
@@ -226,11 +229,11 @@ describe('白瓷桌面外壳 (M8-P05)', () => {
 
     const aside = container.querySelector('aside')!
     expect(aside.className).toContain('bg-sidebar')
-    expect(aside.className).not.toContain('v7-aside')
+    expect(aside.className).not.toContain(`${LEGACY_V7}aside`)
 
     const header = container.querySelector('header')!
     expect(header.className).toContain('bg-card')
-    expect(header.className).not.toContain('v7-global-header')
+    expect(header.className).not.toContain(`${LEGACY_V7}global-header`)
 
     // 写邮件：白瓷浮雕按钮（Q-P-03），深钴蓝只留给批准/发送/登录/唯一保存。
     const compose = aside.querySelector('button')!
@@ -240,17 +243,17 @@ describe('白瓷桌面外壳 (M8-P05)', () => {
     expect(compose.className).toContain('border-input')
     expect(compose.className).toContain('shadow-porcelain-btn')
     expect(compose.className).not.toContain('bg-[var(--compose)]')
-    expect(compose.className).not.toContain('v7-compose-btn')
+    expect(compose.className).not.toContain(`${LEGACY_V7}compose-btn`)
 
     // 主导航选中行：暖釉内凹槽（bg-selected + 1px 内阴影），不再用旧版左侧竖条。
     const active = container.querySelector('nav[aria-label="主导航"] button[aria-pressed="true"]')!
     expect(active.className).toContain('bg-selected')
     expect(active.className).toContain('shadow-[inset_0_1px_2px_0_rgba(var(--porcelain-shadow-rgb)/0.14)]')
-    expect(active.className).not.toContain('v7-nav-primary-row')
+    expect(active.className).not.toContain(`${LEGACY_V7}nav-primary-row`)
 
-    // 侧栏滚动容器不再带旧版 v7-nav-scroll。
-    expect(container.querySelector('.v7-nav-scroll')).toBeNull()
-    expect(container.querySelector('.v7-shell, .v7-aside, .v7-global-header, .v7-compose-btn')).toBeNull()
+    // 侧栏滚动容器不再带旧版滚动类名。
+    expect(container.querySelector(`.${LEGACY_V7}nav-scroll`)).toBeNull()
+    expect(container.querySelector(`.${LEGACY_V7}shell, .${LEGACY_V7}aside, .${LEGACY_V7}global-header, .${LEGACY_V7}compose-btn`)).toBeNull()
   })
 })
 

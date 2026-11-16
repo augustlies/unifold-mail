@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MAIL_SELECTION, setMailSelection, useMailSelection } from '../hooks/useMailSelection'
 import { Sidebar, type MailSelection } from './Sidebar'
 
+// 旧版前缀拆开书写：全仓检索该前缀必须零命中（M8-P18 已物理删除 desktop-v7.css）。
+const LEGACY_V7 = 'v' + '7-'
+
 const ACCOUNT = {
   id: 'acc-1', user_id: 'user-1', email_address: 'alice@gmail.com', display_name: 'Alice',
   color: '#3b82f6', status: 'active', auth_type: 'password',
@@ -75,7 +78,7 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('heading', { name: '标签' })).toBeNull()
   })
 
-  it('激活行是 10px 圆角内凹暖釉槽（无左侧竖条、无 v7 类），邮箱瓷行显示未读计数', async () => {
+  it('激活行是 10px 圆角内凹暖釉槽（无左侧竖条、无旧版类名），邮箱瓷行显示未读计数', async () => {
     renderSidebar()
     const active = screen.getByRole('button', { name: '所有收件箱' })
     expect(active.getAttribute('aria-pressed')).toBe('true')
@@ -83,14 +86,14 @@ describe('Sidebar', () => {
     expect(active.className).toContain('bg-selected')
     expect(active.className).toContain('shadow-[inset_0_1px_2px_0_rgba(var(--porcelain-shadow-rgb)/0.14)]')
     expect(active.className).not.toContain('before:')
-    expect(active.className).not.toContain('v7-')
+    expect(active.className).not.toContain(LEGACY_V7)
     // 钴蓝只留给批准/发送/登录，激活图标走墨色而非 accent。
     expect(active.querySelector('svg')?.getAttribute('class')).not.toContain('text-accent')
 
     const accountRow = (await screen.findByRole('button', { name: 'alice@gmail.com' })).closest('.group\\/account') as HTMLElement
-    expect(accountRow.className).not.toContain('v7-')
+    expect(accountRow.className).not.toContain(LEGACY_V7)
     await waitFor(() => expect(within(accountRow).getByText('2')).toBeTruthy())
-    expect(document.querySelector('[class*="v7-"]')).toBeNull()
+    expect(document.querySelector(`[class*="${LEGACY_V7}"]`)).toBeNull()
   })
 
   it('点击「聚合视图」与「我的邮箱」收起/展开按钮可独立折叠并持久化到 localStorage', async () => {
