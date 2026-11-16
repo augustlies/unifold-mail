@@ -127,101 +127,106 @@ export function FolderTabs({ folders, selection, onSelect, accountLabel, classNa
   }
 
   return (
-    <div className={cn('flex items-center gap-1.5 border-b border-border px-4 py-1.5', className)}>
-      <Tabs
-        value={activeFolder?.id ?? ''}
-        onValueChange={(id) => {
-          const target = primary.find((f) => f.id === id)
-          if (target) selectFolder(target)
-        }}
-        className="min-w-0 flex-1"
-      >
-        <TabsList
-          aria-label={accountLabel ? t('mail.folderTabs.label', { name: accountLabel }) : undefined}
-          className="h-auto w-full justify-start gap-1 overflow-x-auto bg-transparent p-0"
+    <div className={cn('flex items-center gap-1.5 border-b border-border/70 px-4 py-1.5', className)}>
+      {/* 内凹暖釉瓷槽：主标签与「更多」共用一条槽，激活项在槽上凸起成白瓷片。 */}
+      <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg bg-muted p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.08)]">
+        <Tabs
+          value={activeFolder?.id ?? ''}
+          onValueChange={(id) => {
+            const target = primary.find((f) => f.id === id)
+            if (target) selectFolder(target)
+          }}
+          className="min-w-0 flex-1"
         >
-          {primary.map((folder) => {
-            const active = selection.folderId === folder.id
-            const label = names.get(folder.id) ?? folder.remote_name
-            return (
-              <TabsTrigger
-                key={folder.id}
-                value={folder.id}
-                aria-current={active ? 'page' : undefined}
-                className="min-h-10 shrink-0 gap-1.5 rounded-md px-2.5 text-[13px] data-[state=active]:bg-selected data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
-              >
-                <span>{label}</span>
-                {folder.unread_count > 0 ? (
-                  <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                    {folder.unread_count > 99 ? '99+' : folder.unread_count}
-                  </span>
-                ) : null}
-              </TabsTrigger>
-            )
-          })}
-        </TabsList>
-      </Tabs>
+          <TabsList
+            aria-label={accountLabel ? t('mail.folderTabs.label', { name: accountLabel }) : undefined}
+            className="h-auto w-full justify-start gap-0.5 overflow-x-auto bg-transparent p-0 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {primary.map((folder) => {
+              const active = selection.folderId === folder.id
+              const label = names.get(folder.id) ?? folder.remote_name
+              return (
+                <TabsTrigger
+                  key={folder.id}
+                  value={folder.id}
+                  aria-current={active ? 'page' : undefined}
+                  className="min-h-10 shrink-0 gap-1.5 rounded-md px-2.5 text-[13px] data-[state=active]:font-semibold"
+                >
+                  <span>{label}</span>
+                  {folder.unread_count > 0 ? (
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                      {folder.unread_count > 99 ? '99+' : folder.unread_count}
+                    </span>
+                  ) : null}
+                </TabsTrigger>
+              )
+            })}
+          </TabsList>
+        </Tabs>
 
-      {moreFolders.length > 0 ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={cn(
-                'min-h-10 shrink-0 gap-1 px-2.5 text-[13px]',
-                activeInMore ? 'bg-selected font-semibold text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              <span>
-                {activeInMore
-                  ? `${t('mail.folderTabs.more')} · ${names.get(activeInMore.id) ?? activeInMore.remote_name}`
-                  : t('mail.folderTabs.more')}
-              </span>
-              <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-            {moreNonEmpty.map((folder) => (
-              <DropdownMenuItem
-                key={folder.id}
-                onSelect={() => selectFolder(folder)}
-                className={cn(selection.folderId === folder.id && 'bg-selected font-semibold')}
+        {moreFolders.length > 0 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  'min-h-10 shrink-0 gap-1 rounded-md px-2.5 text-[13px]',
+                  activeInMore
+                    ? 'bg-porcelain-raised font-semibold text-foreground shadow-porcelain-btn'
+                    : 'text-muted-foreground hover:bg-card/70',
+                )}
               >
-                <span className="flex-1 truncate">{names.get(folder.id) ?? folder.remote_name}</span>
-                {folder.unread_count > 0 ? (
-                  <span className="ml-2 text-xs tabular-nums text-muted-foreground">
-                    {folder.unread_count > 99 ? '99+' : folder.unread_count}
-                  </span>
-                ) : null}
-              </DropdownMenuItem>
-            ))}
-            {moreEmpty.length > 0 ? (
-              <>
-                {moreNonEmpty.length > 0 ? <DropdownMenuSeparator /> : null}
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    {t('mail.folderTabs.emptyGroup')}
-                  </DropdownMenuLabel>
-                  {moreEmpty.map((folder) => (
-                    <DropdownMenuItem
-                      key={folder.id}
-                      onSelect={() => selectFolder(folder)}
-                      className={cn(
-                        'text-muted-foreground',
-                        selection.folderId === folder.id && 'bg-selected font-semibold text-foreground',
-                      )}
-                    >
-                      <span className="flex-1 truncate">{names.get(folder.id) ?? folder.remote_name}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-              </>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+                <span>
+                  {activeInMore
+                    ? `${t('mail.folderTabs.more')} · ${names.get(activeInMore.id) ?? activeInMore.remote_name}`
+                    : t('mail.folderTabs.more')}
+                </span>
+                <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+              {moreNonEmpty.map((folder) => (
+                <DropdownMenuItem
+                  key={folder.id}
+                  onSelect={() => selectFolder(folder)}
+                  className={cn(selection.folderId === folder.id && 'bg-selected font-semibold')}
+                >
+                  <span className="flex-1 truncate">{names.get(folder.id) ?? folder.remote_name}</span>
+                  {folder.unread_count > 0 ? (
+                    <span className="ml-2 text-xs tabular-nums text-muted-foreground">
+                      {folder.unread_count > 99 ? '99+' : folder.unread_count}
+                    </span>
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+              {moreEmpty.length > 0 ? (
+                <>
+                  {moreNonEmpty.length > 0 ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                      {t('mail.folderTabs.emptyGroup')}
+                    </DropdownMenuLabel>
+                    {moreEmpty.map((folder) => (
+                      <DropdownMenuItem
+                        key={folder.id}
+                        onSelect={() => selectFolder(folder)}
+                        className={cn(
+                          'text-muted-foreground',
+                          selection.folderId === folder.id && 'bg-selected font-semibold text-foreground',
+                        )}
+                      >
+                        <span className="flex-1 truncate">{names.get(folder.id) ?? folder.remote_name}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
     </div>
   )
 }

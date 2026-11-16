@@ -18,7 +18,8 @@ export interface SearchBarProps {
 /**
  * 顶部搜索栏：任意长度关键词（1–2 字走限定范围扫描，≥3 字走 FTS5 trigram）、
  * 未读筛选，以及「未找到？穿透搜索远端服务器」入口。
- * 外观照 search-desktop 设计稿：32px 高、`--bg` 底的搜索框，前置 lucide `Search` 图标。
+ * 外观（M8-P08）：36px 内凹温润白瓷搜索槽，占位符 `--faint`（对比度 ≥ 4.5:1），
+ * 聚焦浮现 `--ring` 青花焦点环，清除按钮为柔和暖瓷小图标按钮。
  */
 export function SearchBar({
   query, unreadOnly, remoteSearch, onQueryChange, onUnreadOnlyChange, onRemoteSearch,
@@ -56,21 +57,21 @@ export function SearchBar({
         onQueryChange(trimmed)
       }}>
       <div className="flex items-center gap-2">
-        <div className="v7-search-field relative min-w-0 flex-1 lg:flex lg:items-center">
+        <div className="relative min-w-0 flex-1">
           <Search aria-hidden="true" strokeWidth={1.75}
-            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
           <Input type="search" aria-label={t('mail.search.inputLabel')} placeholder={t('mail.search.placeholder')}
             value={draft} onChange={(event) => setDraft(event.target.value)}
-            className="h-8 border-transparent bg-background pl-8 pr-7 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:border-input lg:h-full lg:border-0 lg:bg-transparent lg:focus-visible:ring-0" />
+            className="h-9 rounded-md pl-8 pr-8 text-[13px] placeholder:text-faint" />
           {draft ? (
             <button type="button" aria-label={t('mail.search.clear')}
               onClick={() => { setDraft(''); onQueryChange('') }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-faint transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <X aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
             </button>
           ) : null}
         </div>
-        <Button type="submit" variant="outline" size="sm" className="lg:h-[34px] lg:rounded-[10px] lg:px-3 lg:text-xs">
+        <Button type="submit" variant="outline" size="sm" className="h-9 shrink-0 rounded-md px-3 text-[13px]">
           {t('mail.search.submit')}
         </Button>
       </div>
