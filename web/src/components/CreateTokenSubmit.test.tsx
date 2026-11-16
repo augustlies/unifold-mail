@@ -125,6 +125,24 @@ describe('SendApprovalFields 发信确认区块', () => {
     expect(screen.getByText(/超额自动拦截/)).toBeTruthy()
   })
 
+  it('免确认风险配置整块用琥珀浅釉框提醒，人工确认区是内凹暖釉槽', () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderModal()
+    choosePermission('允许发信')
+
+    const checkbox = approvalCheckbox()
+    const fieldset = checkbox.closest('fieldset') as HTMLFieldSetElement
+    expect(fieldset.className).toContain('bg-muted/40')
+    expect(fieldset.className).toContain('border-porcelain-rim/70')
+
+    fireEvent.click(checkbox)
+    const limit = screen.getByLabelText('每日发信上限')
+    const riskBox = limit.closest('div') as HTMLElement
+    expect(riskBox.className).toContain('bg-warning-soft')
+    expect(riskBox.className).toContain('border-warning/35')
+    expect(within(riskBox).getByText(/超额自动拦截/).className).toContain('text-muted-foreground')
+  })
+
   it('风险二次确认取消时保持人工确认开启', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderModal()

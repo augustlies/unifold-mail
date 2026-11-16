@@ -132,3 +132,52 @@ describe('AgentTokensPage 创建后接入流程', () => {
     expect(screen.getByTestId('mcp-token-plaintext').textContent).toBe(PLAINTEXT)
   })
 })
+
+describe('AgentTokensPage 白瓷外观', () => {
+  it('令牌表格包在圆润白瓷容器里，页头创建用深钴蓝、行内吊销用钧红描边按钮', async () => {
+    const client = fakeClient()
+    const created: CreateAgentTokenResult = { ...makeToken({ id: 'tok-new' }), token: PLAINTEXT }
+    client.createAgentToken.mockResolvedValue(created)
+    renderPage(client)
+
+    const row = await screen.findByTestId('agent-token-row')
+    const table = row.closest('table') as HTMLTableElement
+    const frame = table.parentElement?.parentElement as HTMLElement
+    expect(frame.className).toContain('rounded-card')
+    expect(frame.className).toContain('bg-card')
+    expect(frame.className).toContain('shadow-porcelain')
+
+    const create = screen.getByRole('button', { name: '创建 AI 令牌' })
+    expect(create.className).toContain('bg-primary')
+    expect(create.className).toContain('shadow-cobalt')
+
+    const revoke = within(row).getByRole('button', { name: '吊销' })
+    expect(revoke.className).toContain('shadow-porcelain-btn')
+    expect(revoke.className).toContain('text-destructive')
+    expect(revoke.className).not.toContain('bg-primary')
+    expect(document.body.innerHTML).not.toMatch(/\bv7-/)
+  })
+
+  it('创建弹窗是厚边白瓷面板，权限可选片选中后抬升，提交用深钴蓝主按钮', async () => {
+    renderPage(fakeClient())
+    await screen.findByTestId('agent-token-row')
+
+    fireEvent.click(screen.getByRole('button', { name: '创建 AI 令牌' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.className).toContain('rounded-slab')
+    expect(dialog.className).toContain('shadow-porcelain-float')
+    expect(dialog.className).not.toContain('v7-dialog')
+
+    const readChoice = screen.getByRole('radio', { name: /只读/ }).closest('label') as HTMLElement
+    expect(readChoice.className).toContain('bg-muted/35')
+    fireEvent.click(screen.getByRole('radio', { name: /只读/ }))
+    expect(readChoice.className).toContain('bg-porcelain-raised')
+    expect(readChoice.className).toContain('shadow-porcelain-btn')
+
+    const submit = within(dialog).getByRole('button', { name: '创建 AI 令牌' })
+    expect(submit.className).toContain('bg-primary')
+    expect(submit.className).toContain('shadow-cobalt')
+    expect(within(dialog).getByRole('button', { name: '取消' }).className)
+      .toContain('shadow-porcelain-btn')
+  })
+})
