@@ -187,16 +187,17 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
   const list = tokens.data?.tokens ?? []
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <section className="v7-page space-y-6">
+      <header className="v7-page-header flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-serif text-xl font-bold tracking-tight text-foreground">
+          <h1 className="v7-page-title font-serif text-xl font-bold tracking-tight text-foreground">
             {t('tokens.page.title')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('tokens.page.subtitle')}</p>
         </div>
         <Button
           type="button"
+          className="v7-btn-primary"
           onClick={() => {
             setNotice(null)
             setError(null)
@@ -214,7 +215,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
         </Alert>
       ) : null}
       {error ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="alert" className="v7-alert-error">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -239,7 +240,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
       ) : null}
 
       {!tokens.isLoading && !tokens.isError && list.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+        <div className="v7-empty flex flex-col items-center rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
           <KeyRound className="h-8 w-8 text-muted-foreground/60" />
           <p className="mt-3 text-sm font-medium text-foreground">{t('tokens.page.emptyTitle')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('tokens.page.emptyHint')}</p>
@@ -247,8 +248,8 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
       ) : null}
 
       {list.length > 0 ? (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <Table className="min-w-[640px]">
+        <div className="v7-table-wrap overflow-x-auto rounded-lg border border-border bg-card">
+          <Table className="v7-table min-w-[640px]">
             <TableHeader>
               <TableRow>
                 <TableHead>{t('tokens.create.name')}</TableHead>

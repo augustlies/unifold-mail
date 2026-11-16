@@ -123,9 +123,9 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
   const activeFilter = APPROVAL_FILTERS.find((option) => option.value === filter)
 
   return (
-    <section className="space-y-6">
-      <header>
-        <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+    <section className="v7-page space-y-6">
+      <header className="v7-page-header">
+        <h1 className="v7-page-title font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
           {t(activeFilter ? activeFilter.labelKey : 'approvals.page.title')}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">{t('approvals.page.subtitle')}</p>
@@ -139,7 +139,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
         </Alert>
       ) : null}
       {error ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="v7-alert-error">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -169,7 +169,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
       ) : null}
 
       {!pending.isLoading && !pending.isError && list.length === 0 ? (
-        <Card data-testid="approvals-empty" className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+        <Card data-testid="approvals-empty" className="v7-empty flex flex-col items-center gap-2 px-6 py-12 text-center">
           <Inbox size={24} strokeWidth={1.75} className="text-muted-foreground" aria-hidden="true" />
           {filter === 'pending' ? (
             <>

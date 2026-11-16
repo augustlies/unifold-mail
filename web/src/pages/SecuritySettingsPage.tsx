@@ -124,7 +124,7 @@ export function SecuritySettingsPage({
 
   const totpPanel = (
     <div className="max-w-[640px]">
-      <Card>
+      <Card className="v7-card">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
           <CardTitle className="text-base"><h2>{t('security.totpName')}</h2></CardTitle>
           {enabled ? <Badge variant="success">{t('security.enabled')}</Badge> : null}
@@ -223,10 +223,10 @@ export function SecuritySettingsPage({
     SECURITY_TABS.find((item) => item.id === activeTab)?.introKey ?? 'securityTabs.accountIntro'
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+    <section className="v7-page space-y-6">
+      <header className="v7-page-header flex flex-wrap items-start justify-between gap-3 border-b pb-4">
         <div>
-          <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em]">
+          <h1 className="v7-page-title font-serif text-xl font-bold leading-7 tracking-[.01em]">
             {t('securityTabs.label')}
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">{t(activeIntroKey)}</p>
@@ -245,7 +245,7 @@ export function SecuritySettingsPage({
 
       <Dialog open={modalOpen && codes !== null} onOpenChange={setModalOpen}>
         {codes ? (
-          <DialogContent className="max-w-lg">
+          <DialogContent className="v7-dialog max-w-lg">
             <DialogHeader>
               <DialogTitle>{t('security.recoveryTitle')}</DialogTitle>
               <DialogDescription>{t('security.recoveryHint')}</DialogDescription>
@@ -263,13 +263,13 @@ export function SecuritySettingsPage({
             </ul>
 
             <DialogFooter className="flex-wrap gap-2 sm:justify-start sm:space-x-0">
-              <Button type="button" variant="outline" onClick={() => void copyCodes(codes)}>
+              <Button type="button" variant="outline" className="v7-btn-secondary" onClick={() => void copyCodes(codes)}>
                 {copied ? t('security.copied') : t('security.copy')}
               </Button>
-              <Button type="button" variant="outline" onClick={() => downloadCodes(codes)}>
+              <Button type="button" variant="outline" className="v7-btn-secondary" onClick={() => downloadCodes(codes)}>
                 {t('security.download')}
               </Button>
-              <Button type="button" className="sm:ml-auto" onClick={() => setModalOpen(false)}>
+              <Button type="button" className="v7-btn-primary sm:ml-auto" onClick={() => setModalOpen(false)}>
                 {t('security.saved')}
               </Button>
             </DialogFooter>

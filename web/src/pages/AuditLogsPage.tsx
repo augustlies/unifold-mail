@@ -68,14 +68,14 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
   const visible = actor === 'all' ? all : all.filter((entry) => entry.actor_type === actor)
 
   return (
-    <section className="space-y-6">
-      <header>
-        <h1 className="font-serif text-xl font-bold tracking-tight text-foreground">{t('audit.page.title')}</h1>
+    <section className="v7-page space-y-6">
+      <header className="v7-page-header">
+        <h1 className="v7-page-title font-serif text-xl font-bold tracking-tight text-foreground">{t('audit.page.title')}</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">{t('audit.page.subtitle')}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label={t('audit.page.actorFilterLabel')} className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label={t('audit.page.actorFilterLabel')} className="v7-tabs flex flex-wrap gap-2">
           {AUDIT_ACTOR_FILTERS.map((option) => {
             const selected = option.value === actor
             return (
@@ -99,7 +99,7 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
           placeholder={t('audit.page.keywordPlaceholder')}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
-          className="min-w-56 flex-1"
+          className="v7-field min-w-56 flex-1"
         />
       </div>
 
@@ -117,7 +117,7 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
       ) : null}
 
       {!logs.isLoading && !logs.isError && all.length === 0 && !trimmedAction ? (
-        <div className="flex flex-col items-center rounded-md border border-dashed border-border bg-card px-6 py-12 text-center">
+        <div className="v7-empty flex flex-col items-center rounded-md border border-dashed border-border bg-card px-6 py-12 text-center">
           <FileText className="mb-3 h-8 w-8 text-muted-foreground" />
           <p className="text-sm font-medium text-foreground">{t('audit.page.emptyTitle')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('audit.page.emptyHint')}</p>

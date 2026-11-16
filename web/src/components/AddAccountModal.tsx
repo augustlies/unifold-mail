@@ -126,7 +126,7 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="add-account-title"
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card text-card-foreground shadow-lg">
+        className="v7-dialog max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border bg-card text-card-foreground shadow-lg">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b bg-card px-6 py-4">
           <div>
             <h2 id="add-account-title" className="text-base font-semibold leading-tight text-foreground">

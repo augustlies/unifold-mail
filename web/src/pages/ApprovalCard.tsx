@@ -59,12 +59,12 @@ function RejectConfirmButton({ busy, disabled, onConfirm }: { busy: boolean; dis
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" className="h-10 sm:h-9" disabled={disabled}>
+        <Button type="button" variant="outline" className="v7-btn-secondary h-10 sm:h-9" disabled={disabled}>
           {busy ? <Loader2 strokeWidth={1.75} className="animate-spin" aria-hidden="true" /> : null}
           {busy ? t('approvals.card.rejecting') : t('approvals.card.reject')}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent className="v7-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('approvals.card.rejectConfirmTitle')}</AlertDialogTitle>
           <AlertDialogDescription>{t('approvals.card.rejectConfirmBody')}</AlertDialogDescription>
@@ -125,10 +125,10 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, highlight
       data-highlighted={highlighted ? 'true' : undefined}
       className={`rounded-lg transition-shadow duration-500 ${highlighted ? 'ring-2 ring-accent' : ''}`}
     >
-      <Card data-testid="approval-card" className="p-4">
+      <Card data-testid="approval-card" className="v7-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <Badge data-testid="approval-status" variant={STATUS_BADGE[item.status]} className="shrink-0">
+            <Badge data-testid="approval-status" variant={STATUS_BADGE[item.status]} className={`v7-badge shrink-0 ${item.status === 'pending' ? 'v7-badge-accent' : ''}`}>
               {approvalStatusLabel(item.status)}
             </Badge>
             <p className="min-w-0 truncate text-sm font-semibold text-foreground">
@@ -147,7 +147,7 @@ export function ApprovalCard({ client, item, busy, locked, mismatched, highlight
                 <RejectConfirmButton busy={busy === 'reject'} disabled={locked} onConfirm={() => onDecide(item, 'reject')} />
                 <Button
                   type="button"
-                  className="h-10 sm:h-9"
+                  className="v7-btn-primary h-10 sm:h-9"
                   disabled={locked || blocked}
                   aria-describedby={hint ? hintId : undefined}
                   onClick={approve}
