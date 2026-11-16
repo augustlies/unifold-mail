@@ -1056,6 +1056,23 @@
       "trashed": "已移入废纸篓",
       "replySoon": "回复界面将在后续版本接入。",
       "forwardSoon": "转发界面将在后续版本接入。"
+    },
+    "compose": {
+      "exitTitle": "保存这封草稿？",
+      "exitBody": "还有没发出的改动。可以存成草稿稍后继续，或放弃这次编辑。",
+      "saveDraft": "保存草稿",
+      "discard": "放弃",
+      "keepEditing": "继续编辑",
+      "saveFailed": "草稿保存失败，请稍后再试",
+      "loadingOriginal": "正在读取原邮件…",
+      "loadFailed": "原邮件加载失败",
+      "quoteHeader": "—— 原始邮件 ——",
+      "quoteDate": "时间",
+      "senderSheetTitle": "选择发件邮箱",
+      "changeSender": "更换发件邮箱",
+      "recipientInvalid": "「{{value}}」不是有效的邮箱地址",
+      "removeRecipient": "移除 {{address}}",
+      "bodyPlaceholder": "写点什么…"
     }
   }
 }

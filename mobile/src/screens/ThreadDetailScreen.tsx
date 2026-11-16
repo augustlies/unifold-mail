@@ -12,7 +12,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { ActivityIndicator, LayoutAnimation, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { Archive, ArrowLeft, ChevronDown, ChevronUp, Forward, Reply, Star, Tag, Trash2 } from 'lucide-react-native';
+import { Archive, ArrowLeft, ChevronDown, ChevronUp, Forward, Reply, ReplyAll, Star, Tag, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UnifoldApiError, type BatchActionType, type MessageDetail, type RecategorizeTarget, type UnifoldClient } from '@unifold/shared';
@@ -132,10 +132,12 @@ export interface ThreadDetailScreenProps {
   onBack?: () => void;
   /** 首帧打开改分类面板（深链与预览截图用）。 */
   initialSheetOpen?: boolean;
+  /** 回复 / 全部回复 / 转发：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
+  onCompose?: (mode: 'reply' | 'replyAll' | 'forward', messageId: string) => void;
 }
 
 /** 对话串阅读页。 */
-export function ThreadDetailScreen({ threadId, client: injected, category, embedded = false, onBack, initialSheetOpen = false }: ThreadDetailScreenProps) {
+export function ThreadDetailScreen({ threadId, client: injected, category, embedded = false, onBack, initialSheetOpen = false, onCompose }: ThreadDetailScreenProps) {
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
@@ -160,6 +162,13 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
     ids.forEach((id) => marked.current.add(id));
     void client.batchAction(ids, 'mark_read').catch(() => ids.forEach((id) => marked.current.delete(id)));
   }, [client, messages]);
+
+  // 回复/转发入口：有原邮件 id 才可用；没接导航时保留「后续版本」提示。
+  const compose = useCallback((mode: 'reply' | 'replyAll' | 'forward') => {
+    if (!latestId) return;
+    if (onCompose) onCompose(mode, latestId);
+    else showSnackbar({ message: t(mode === 'forward' ? 'mobile.thread.forwardSoon' : 'mobile.thread.replySoon') });
+  }, [latestId, onCompose]);
 
   const toggle = useCallback((id: string, expanded: boolean) => {
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -241,8 +250,9 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
       )}
 
       <View style={[styles.quickBar, { backgroundColor: colors.surface, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs, paddingLeft: insets.left, paddingRight: insets.right }]}>
-        <QuickAction testID="thread-reply" label={t('compose.title.reply')} onPress={() => showSnackbar({ message: t('mobile.thread.replySoon') })}><Reply size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-forward" label={t('compose.title.forward')} onPress={() => showSnackbar({ message: t('mobile.thread.forwardSoon') })}><Forward size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-reply" label={t('compose.title.reply')} onPress={() => compose('reply')}><Reply size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-reply-all" label={t('compose.title.reply_all')} onPress={() => compose('replyAll')}><ReplyAll size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-forward" label={t('compose.title.forward')} onPress={() => compose('forward')}><Forward size={22} color={colors.text} /></QuickAction>
         <QuickAction testID="thread-recategorize" label={t('mail.recategorize.menuLabel')} onPress={() => setSheet((prev) => ({ ...prev, open: true }))}><Tag size={22} color={colors.text} /></QuickAction>
         <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} onPress={archive}><Archive size={22} color={colors.text} /></QuickAction>
         <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} onPress={trash}><Trash2 size={22} color={colors.destructive} /></QuickAction>

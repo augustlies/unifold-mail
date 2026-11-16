@@ -1056,6 +1056,23 @@
       "trashed": "Moved to trash",
       "replySoon": "The reply screen arrives in a later update.",
       "forwardSoon": "The forward screen arrives in a later update."
+    },
+    "compose": {
+      "exitTitle": "Save this draft?",
+      "exitBody": "You have unsent changes. Keep them as a draft, or discard this edit.",
+      "saveDraft": "Save draft",
+      "discard": "Discard",
+      "keepEditing": "Keep editing",
+      "saveFailed": "Could not save the draft, try again later",
+      "loadingOriginal": "Loading the original message…",
+      "loadFailed": "Could not load the original message",
+      "quoteHeader": "—— Original message ——",
+      "quoteDate": "Date",
+      "senderSheetTitle": "Choose a sending mailbox",
+      "changeSender": "Change sending mailbox",
+      "recipientInvalid": "\"{{value}}\" is not a valid email address",
+      "removeRecipient": "Remove {{address}}",
+      "bodyPlaceholder": "Write something…"
     }
   }
 }

@@ -8,6 +8,8 @@
  */
 import type { LinkingOptions } from '@react-navigation/native';
 
+import type { ComposeMode } from '../screens/ComposeScreen';
+
 /** 四个主目的地（Material 3 Navigation Bar / Rail 的条目）。 */
 export type MainTabId = 'inbox' | 'approvals' | 'gateway' | 'settings';
 
@@ -19,6 +21,8 @@ export type RootStackParamList = {
   Main: { tab?: MainTabId } | undefined;
   /** 搜索页：带上从收件箱进来的当前邮箱；缺省搜全部邮箱。 */
   Search: { accountId?: string } | undefined;
+  /** 写信页：新建 / 回复 / 全部回复 / 转发；回复与转发带原邮件 id。 */
+  Compose: { mode: ComposeMode; messageId?: string };
 };
 
 /** 判断深链或路由参数里的值是不是合法目的地。 */

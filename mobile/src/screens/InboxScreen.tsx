@@ -68,12 +68,14 @@ export interface InboxScreenProps {
   client?: UnifoldClient | null;
   /** 顶栏搜索按钮：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
   onSearch?: () => void;
+  /** 写信 FAB：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
+  onCompose?: () => void;
   /** 首屏分类筛选（深链 `unifold://inbox?category=` 与预览用），缺省「全部」。 */
   initialCategory?: SmartCategory;
 }
 
 /** 统一收件箱主屏。 */
-export function InboxScreen({ client: injected, initialCategory, onSearch }: InboxScreenProps) {
+export function InboxScreen({ client: injected, initialCategory, onSearch, onCompose }: InboxScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -255,7 +257,7 @@ export function InboxScreen({ client: injected, initialCategory, onSearch }: Inb
           </View>
         ) : null}
       </View>
-      <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') })} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}>
+      <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}>
         <Pencil size={18} color={colors.onPrimary} />
         <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('mobile.inbox.compose')}</Text>
       </Pressable>

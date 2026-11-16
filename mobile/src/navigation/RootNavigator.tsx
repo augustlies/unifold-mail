@@ -10,7 +10,7 @@
  * 导航主题跟随 `useTheme()`，深浅色与 App 其余部分一致。
  */
 import { NavigationContainer, type Theme } from '@react-navigation/native';
-import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import { useAuthStore, type AuthStore } from '../auth/authStore';
 import { BrandMark } from '../components/BrandMark';
 import { SnackbarHost } from '../components/SnackbarHost';
 import { t } from '../i18n/mobileI18n';
+import { ComposeScreen } from '../screens/ComposeScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SearchScreen } from '../screens/SearchScreen';
@@ -84,10 +85,11 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
     (accountId?: string) => navigation.navigate('Search', accountId ? { accountId } : undefined),
     [navigation],
   );
+  const openCompose = useCallback(() => navigation.navigate('Compose', { mode: 'new' }), [navigation]);
   return (
     <View style={styles.shell}>
       <AdaptiveScaffold activeTab={tab} onSelectTab={setTab}>
-        {tab === 'inbox' ? <InboxScreen onSearch={openSearch} /> : <TabPlaceholder tab={tab} />}
+        {tab === 'inbox' ? <InboxScreen onSearch={openSearch} onCompose={openCompose} /> : <TabPlaceholder tab={tab} />}
       </AdaptiveScaffold>
       <SnackbarHost />
     </View>
@@ -95,8 +97,12 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
 }
 
 /** 对话串阅读页：返回按钮与系统返回手势都走原生堆栈 `goBack`。 */
-function ThreadRoute({ route, navigation }: { route: { params?: { threadId?: string; category?: 'important' | 'promo' | 'billing' | 'otp' } }; navigation: { goBack: () => void } }) {
-  return <ThreadDetailScreen threadId={route.params?.threadId ?? ''} category={route.params?.category} onBack={navigation.goBack} />;
+function ThreadRoute({ route, navigation }: { route: { params?: { threadId?: string; category?: 'important' | 'promo' | 'billing' | 'otp' } }; navigation: NativeStackNavigationProp<RootStackParamList> }) {
+  return <ThreadDetailScreen threadId={route.params?.threadId ?? ''} category={route.params?.category} onBack={navigation.goBack} onCompose={(mode, messageId) => navigation.navigate('Compose', { mode, messageId })} />;
+}
+
+function ComposeRoute({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Compose'>) {
+  return <ComposeScreen mode={route.params.mode} messageId={route.params.messageId} onClose={navigation.goBack} backGuard={navigation} />;
 }
 
 /** 搜索页：顶栏返回按钮与系统返回手势都走原生堆栈 `goBack`（不自己猜历史）。 */
@@ -149,6 +155,7 @@ export function RootNavigator({ store }: RootNavigatorProps) {
         <Stack.Screen name="Main" component={MainShell} />
         <Stack.Screen name="Search" component={SearchRoute} />
         <Stack.Screen name={'ThreadDetail' as never} component={ThreadRoute as never} />
+        <Stack.Screen name="Compose" component={ComposeRoute} />
       </Stack.Navigator>
     </NavigationContainer>
   );

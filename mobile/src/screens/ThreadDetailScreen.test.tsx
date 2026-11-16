@@ -20,7 +20,7 @@ import { ThreadDetailScreen } from './ThreadDetailScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('lucide-react-native', () => {
-  const icons = ['Archive', 'ArrowLeft', 'ChevronDown', 'ChevronUp', 'Copy', 'Download', 'Forward', 'KeyRound', 'Paperclip', 'Reply', 'Star', 'Tag', 'Trash2'];
+  const icons = ['Archive', 'ArrowLeft', 'ChevronDown', 'ChevronUp', 'Copy', 'Download', 'Forward', 'KeyRound', 'Paperclip', 'Reply', 'ReplyAll', 'Star', 'Tag', 'Trash2'];
   return Object.fromEntries(icons.map((name) => [name, () => null]));
 });
 jest.mock('react-native-webview', () => {
@@ -234,5 +234,26 @@ describe('ThreadDetailScreen：附件流式下载与分享', () => {
     await fireEvent.press(view.getByTestId('attachment-att1'));
     await waitFor(() => expect(view.getByText('这台设备没有可用的分享面板')).toBeTruthy());
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('ThreadDetailScreen：回复 / 全部回复 / 转发入口', () => {
+  const thread = [makeDetail('m1'), makeDetail('m3')];
+
+  it('三个入口都把最新一封的 id 与模式交给写信页', async () => {
+    const onCompose = jest.fn();
+    const view = await renderThread(makeClient(thread), LIGHT, { onCompose });
+    await waitFor(() => expect(view.getByText('正文 m3')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('thread-reply'));
+    await fireEvent.press(view.getByTestId('thread-reply-all'));
+    await fireEvent.press(view.getByTestId('thread-forward'));
+    expect(onCompose.mock.calls).toEqual([['reply', 'm3'], ['replyAll', 'm3'], ['forward', 'm3']]);
+  });
+
+  it('没接写信页时仍提示后续版本接入', async () => {
+    const view = await renderThread(makeClient(thread));
+    await waitFor(() => expect(view.getByText('正文 m3')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('thread-reply'));
+    await waitFor(() => expect(view.getByText('回复界面将在后续版本接入。')).toBeTruthy());
   });
 });
