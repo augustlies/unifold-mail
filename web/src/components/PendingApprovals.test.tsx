@@ -30,6 +30,15 @@ describe('PendingCountBadge', () => {
     rerender(<PendingCountBadge count={150} />)
     expect(screen.getByText('99+')).toBeTruthy()
   })
+
+  it('角标为琥珀浅釉胶囊 + 滚动数字（M8-P05），不再是旧版 v7 强调色块', () => {
+    render(<PendingCountBadge count={3} />)
+    const badge = screen.getByLabelText('3 条待审批')
+    expect(badge.className).toContain('bg-warning-soft')
+    expect(badge.className).toContain('text-warning')
+    expect(badge.className).not.toContain('v7-approval-badge')
+    expect(badge.querySelector('.tabular-nums')).toBeTruthy()
+  })
 })
 
 describe('usePendingApprovalCount', () => {

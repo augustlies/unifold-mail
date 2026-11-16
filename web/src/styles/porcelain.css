@@ -174,12 +174,12 @@ body::before {
   .desktop-list-surface { background-color: hsl(var(--card)); }
   .desktop-list-surface [role="toolbar"] { background-color: transparent; border-bottom-color: hsl(var(--border) / 0.75); }
   :root:not(.dark):not(.theme-cream) .desktop-compose-btn {
-    background: hsl(var(--foreground));
-    border-color: hsl(var(--foreground));
-    color: hsl(var(--background));
+    background: hsl(var(--card));
+    border-color: hsl(var(--input));
+    color: hsl(var(--foreground));
     box-shadow: var(--shadow-porcelain-btn);
   }
-  :root:not(.dark):not(.theme-cream) .desktop-compose-btn:hover { background: hsl(var(--foreground)); border-color: hsl(var(--foreground)); opacity: 0.92; }
+  :root:not(.dark):not(.theme-cream) .desktop-compose-btn:hover { background: hsl(var(--porcelain-raised)); border-color: hsl(var(--input)); opacity: 1; }
 }
 
 /* 过渡期 .v7-* 变量桥接：只换色值，不动旧布局；M8-P18 清零 v7 类后删除。 */
