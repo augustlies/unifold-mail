@@ -256,7 +256,9 @@
       "loading": "Loading conversation…",
       "loadFailed": "Could not load the conversation. Try again later.",
       "unnamedAttachment": "Unnamed attachment",
-      "emptyValue": "—"
+      "emptyValue": "—",
+      "verificationCode": "Verification code",
+      "copyCode": "Copy"
     },
     "thread": {
       "slow": "Loading is taking longer than expected. You can retry.",

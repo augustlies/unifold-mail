@@ -256,7 +256,9 @@
       "loading": "正在加载对话…",
       "loadFailed": "对话加载失败，请稍后重试。",
       "unnamedAttachment": "未命名附件",
-      "emptyValue": "—"
+      "emptyValue": "—",
+      "verificationCode": "验证码",
+      "copyCode": "复制"
     },
     "thread": {
       "slow": "加载较慢，可以重试",

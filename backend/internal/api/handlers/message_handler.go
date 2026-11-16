@@ -38,6 +38,8 @@ type MessageDetail struct {
 	BodyPlain   string                        `json:"body_plain"`
 	BodyHTML    string                        `json:"body_html"`
 	Attachments []repository.AttachmentRecord `json:"attachments"`
+	// VerificationCode 是规则识别出的验证码，识别不出为空串（阅读区一键复制用）。
+	VerificationCode string `json:"verification_code"`
 }
 
 // ThreadDetail is one conversation, oldest message first.
@@ -187,7 +189,8 @@ func (h *MessageHandler) Get(w http.ResponseWriter, r *http.Request) *apiError {
 	msg.BodyFetched = true
 	scope.audit(agentAuditReadMessage, "message", messageID, map[string]any{"account_id": msg.AccountID})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{"message": WrapAgentMessageBody(r, MessageDetail{
-		Message: *msg, BodyPlain: plain, BodyHTML: html, Attachments: attachments})})
+		Message: *msg, BodyPlain: plain, BodyHTML: html, Attachments: attachments,
+		VerificationCode: verificationCodeFor(*msg, plain, html)})})
 	return nil
 }
 
@@ -215,7 +218,7 @@ func (h *MessageHandler) Thread(w http.ResponseWriter, r *http.Request) *apiErro
 	}
 	scope.audit(agentAuditReadThread, "thread", threadID, map[string]any{"returned": len(details)})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{"thread": ThreadDetail{
-		ThreadID: threadID, Messages: WrapAgentThreadBody(r, details)}})
+		ThreadID: threadID, Messages: WrapAgentThreadBody(r, fillThreadVerificationCodes(details))}})
 	return nil
 }
 
