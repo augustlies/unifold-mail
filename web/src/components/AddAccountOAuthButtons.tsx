@@ -68,17 +68,21 @@ export function AddAccountOAuthButtons({ client, email, onError }: AddAccountOAu
 
   return (
     <div className="space-y-3" data-testid="oauth2-buttons">
-      {error && !onError ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+      {error && !onError ? <Alert variant="destructive">{error}</Alert> : null}
       <div className="flex flex-col gap-2">
         {ordered.map((provider) => {
+          // 白瓷厚边浮雕按钮（M8-P12）：深钴蓝留给「保存/发送」等唯一确认动作，
+          // 匹配到的服务商抬高一层凸起瓷面，其余保持次级白瓷。
           const primary = provider === matched
           return (
             <Button
               key={provider}
               type="button"
               size={primary ? 'lg' : 'default'}
-              variant={primary ? 'default' : 'outline'}
-              className={primary ? 'w-full font-semibold' : 'w-full'}
+              variant="outline"
+              className={primary
+                ? 'w-full bg-porcelain-raised font-semibold shadow-porcelain-raised hover:bg-card'
+                : 'w-full text-muted-foreground hover:text-foreground'}
               disabled={busy !== null}
               onClick={() => void handleAuthorize(provider)}
             >

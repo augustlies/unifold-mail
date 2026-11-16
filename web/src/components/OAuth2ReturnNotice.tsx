@@ -49,13 +49,14 @@ export function OAuth2ReturnNotice() {
 
   if (!notice) return null
 
+  // 白瓷提示条（M8-P12）：成功走龙泉绿浅釉、失败走钧红浅釉，只声明一次瓷边阴影，不叠裸边框。
   return (
     <div className="px-6 pt-4">
       <Alert
         variant={notice.kind === 'error' ? 'destructive' : 'default'}
         className={notice.kind === 'success'
-          ? 'flex items-center justify-between gap-3 border-success/50 bg-success-soft text-success'
-          : 'flex items-center justify-between gap-3 bg-destructive-soft'}
+          ? 'flex items-center justify-between gap-3 border-success/40 bg-success-soft text-success shadow-porcelain-btn'
+          : 'flex items-center justify-between gap-3 shadow-porcelain-btn'}
       >
         <span>{notice.message}</span>
         <Button type="button" variant="ghost" size="icon" className="h-6 w-6 shrink-0"
