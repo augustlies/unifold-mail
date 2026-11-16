@@ -19,14 +19,14 @@ const INACTIVE_SELECTION: MailSelection = {
   folderId: '',
 }
 
-/** 邮箱列表加载中：与侧栏邮箱行同高（44px）的 Skeleton。 */
+/** 邮箱列表加载中：与侧栏邮箱瓷行同高（44px）的 Skeleton，圆片与服务商图标同尺寸。 */
 function SidebarSkeleton() {
   return (
-    <div aria-hidden="true" className="space-y-1 px-2 py-1">
+    <div aria-hidden="true" className="space-y-0.5 px-2 py-1">
       {[0, 1].map((key) => (
         <div key={key} className="flex h-11 items-center gap-2.5">
-          <Skeleton className="h-7 w-7 rounded-full" />
-          <Skeleton className="h-3.5 flex-1" />
+          <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
+          <Skeleton className="h-3.5 flex-1 rounded-sm" />
         </div>
       ))}
     </div>
@@ -48,9 +48,9 @@ export function MailNavPanel({ client, highlight, hideCompose = false, inlineScr
   }
 
   return (
-    <div className={inlineScroll ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}>
+    <div className={inlineScroll ? 'flex min-w-0 flex-col' : 'flex min-h-0 min-w-0 flex-1 flex-col'}>
       {accounts.isError ? (
-        <p role="alert" className="px-2 py-1 text-xs text-destructive">
+        <p role="alert" className="px-2 pb-1 pt-0.5 text-xs text-destructive">
           {t('mail.inbox.accountsLoadFailed')}
         </p>
       ) : null}

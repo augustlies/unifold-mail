@@ -87,7 +87,8 @@ describe('收件箱外观（M6-U02）', () => {
     expect(screen.getAllByTitle('Gmail')).toHaveLength(2)
 
     const badge = await screen.findByText('7')
-    expect(badge.className).toContain('tabular-nums')
+    // 白瓷未读徽章用 RollingNumber：等宽数字在数字外层容器上，内层只做垂直微滚。
+    expect(badge.closest('.tabular-nums')).toBeTruthy()
   })
 
   it('未读邮件有墨蓝圆点并加粗，已读没有；选中行 aria-pressed 并带选中底', async () => {
