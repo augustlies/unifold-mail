@@ -1,7 +1,9 @@
 import type { CreateAgentTokenResult } from '@unifold/shared'
-import { AlertTriangle, Check, Copy, X } from 'lucide-react'
-import { useState } from 'react'
+import { AlertTriangle, X } from 'lucide-react'
+import { motion } from 'motion/react'
 import { t } from '../appI18n'
+import { usePorcelainMotion } from '../lib/motion'
+import { PorcelainCopyButton } from './cult/PorcelainCopyButton'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 import { Button } from './ui/button'
 
@@ -60,15 +62,9 @@ export function buildMcpInstructions(origin?: string): string {
   ].join('\n')
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (!navigator.clipboard) throw new Error('clipboard unavailable')
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
-}
+/** 等宽代码块：内凹暖釉实底，完整展开不限高，由弹窗整体滚动。 */
+const codeBlock =
+  'break-all rounded-md border border-porcelain-rim/70 bg-muted/60 px-3 py-2 font-mono text-foreground [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]'
 
 export interface McpConfigSnippetModalProps {
   /** 创建接口返回的一次性明文令牌；null 表示弹窗关闭。 */
@@ -81,18 +77,11 @@ export interface McpConfigSnippetModalProps {
  * 明文只在这里显示一次，关闭需二次确认（关闭后只能重新创建）。
  */
 export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModalProps) {
-  const [copied, setCopied] = useState<'token' | 'instructions' | null>(null)
-  const [copyError, setCopyError] = useState(false)
+  const { panel, reduced } = usePorcelainMotion()
 
   if (!created) return null
 
   const instructions = buildMcpInstructions()
-
-  async function copy(kind: 'token' | 'instructions', text: string) {
-    const ok = await copyText(text)
-    setCopyError(!ok)
-    setCopied(ok ? kind : null)
-  }
 
   function requestClose() {
     const ok = window.confirm(t('tokens.mcp.closeConfirm'))
@@ -100,16 +89,20 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-      <div
+    // 暖墨磨砂遮罩 + 厚边白瓷弹窗：代码块完整展开，滚动交给弹窗整体。
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1C1A17]/45 p-4 backdrop-blur-[3px] dark:bg-[#0A0908]/60">
+      <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="mcp-snippet-title"
-        className="v7-dialog max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-card shadow-lg"
+        initial={{ opacity: 0, y: reduced ? 0 : 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={panel}
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-slab border border-[color:var(--glass-border)] bg-card text-card-foreground shadow-porcelain-float"
       >
-        <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-border bg-card px-5 py-4">
+        <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border/70 bg-card px-5 py-4">
           <div>
-            <h2 id="mcp-snippet-title" className="text-lg font-semibold text-foreground">
+            <h2 id="mcp-snippet-title" className="text-base font-semibold leading-tight text-foreground">
               {t('tokens.mcp.title')}
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">{t('tokens.mcp.subtitle')}</p>
@@ -126,27 +119,25 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
         </header>
 
         <div className="space-y-5 px-5 py-5">
-          <Alert>
+          <Alert className="border-warning/35 bg-warning-soft">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>{t('tokens.mcp.warningTitle')}</AlertTitle>
+            <AlertTitle className="text-warning">{t('tokens.mcp.warningTitle')}</AlertTitle>
             <AlertDescription className="space-y-2">
               <p>{t('tokens.mcp.warningBody', { name: created.name })}</p>
               <p
                 data-testid="mcp-token-plaintext"
-                className="break-all rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm text-foreground"
+                className={`${codeBlock} text-sm`}
               >
                 {created.token}
               </p>
-              <div className="flex items-center gap-3 pt-1">
-                <Button type="button" size="sm" onClick={() => void copy('token', created.token)}>
-                  {copied === 'token' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {t('tokens.mcp.copyToken')}
-                </Button>
-                {copied === 'token' ? (
-                  <span role="status" className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    {t('tokens.mcp.copied')}
-                  </span>
-                ) : null}
+              <div className="pt-1">
+                <PorcelainCopyButton
+                  value={created.token}
+                  label={t('tokens.mcp.copyToken')}
+                  copiedLabel={t('tokens.mcp.copied')}
+                  failedLabel={t('tokens.mcp.copyFailed')}
+                  size="sm"
+                />
               </div>
             </AlertDescription>
           </Alert>
@@ -155,33 +146,18 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
             <h3 className="text-sm font-medium text-foreground">{t('tokens.mcp.instructionsLabel')}</h3>
             <pre
               data-testid="mcp-setup-instructions"
-              className="overflow-x-auto whitespace-pre-wrap rounded-lg border border-border bg-muted px-3 py-2 font-mono text-xs leading-relaxed text-foreground"
+              className={`${codeBlock} whitespace-pre-wrap text-xs leading-relaxed`}
             >
               {instructions}
             </pre>
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void copy('instructions', instructions)}
-              >
-                {copied === 'instructions' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                {t('tokens.mcp.copyInstructions')}
-              </Button>
-              {copied === 'instructions' ? (
-                <span role="status" className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                  {t('tokens.mcp.copied')}
-                </span>
-              ) : null}
-            </div>
+            <PorcelainCopyButton
+              value={instructions}
+              label={t('tokens.mcp.copyInstructions')}
+              copiedLabel={t('tokens.mcp.copied')}
+              failedLabel={t('tokens.mcp.copyFailed')}
+              size="sm"
+            />
           </section>
-
-          {copyError ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{t('tokens.mcp.copyFailed')}</AlertDescription>
-            </Alert>
-          ) : null}
 
           <div className="flex justify-end">
             <Button type="button" onClick={requestClose}>
@@ -189,7 +165,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
             </Button>
           </div>
         </div>
-      </div>
+      </motion.div>
     </div>
   )
 }

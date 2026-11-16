@@ -46,7 +46,7 @@ function dailyLimitHintCount(raw: string): number {
 /**
  * 「AI 发信需人工确认（默认开启）」/「免确认直发 + 每日上限封数」区块。
  * 关闭人工确认属于高风险设置，勾选时先弹一次风险二次确认。
- * 外观用 shadcn `Checkbox`/`Label`/`Input`，说明文字 `muted-foreground`。
+ * 外观（M8-P13）：内凹暖釉槽承载青花蓝勾选；免确认风险配置整体换琥珀浅釉框提醒。
  */
 export function SendApprovalFields({ value, editable, onChange, error }: SendApprovalFieldsProps) {
   const baseId = useId()
@@ -62,7 +62,7 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
   }
 
   return (
-    <fieldset className="rounded-md border border-border px-3 py-3">
+    <fieldset className="rounded-md border border-porcelain-rim/70 bg-muted/40 px-3.5 py-3 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.05)]">
       <legend className="px-1 text-xs font-medium text-muted-foreground">{t('tokens.sendApproval.legend')}</legend>
       <div className="mt-1 flex items-start gap-2">
         <Checkbox
@@ -84,8 +84,9 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
       </div>
 
       {!value.requireApproval ? (
-        <div className="mt-3 space-y-1.5">
-          <Label htmlFor="daily-send-limit" className="block text-xs text-muted-foreground">
+        // 免确认直发是高风险档位：整块换琥珀浅釉框，边框与警示文字同色。
+        <div className="mt-3 space-y-1.5 rounded-md border border-warning/35 bg-warning-soft px-3 py-2.5">
+          <Label htmlFor="daily-send-limit" className="block text-xs font-medium text-warning">
             {t('tokens.sendApproval.dailyLimitLabel')}
           </Label>
           <Input
@@ -100,14 +101,14 @@ export function SendApprovalFields({ value, editable, onChange, error }: SendApp
             className="tabular-nums"
             onChange={(event) => onChange({ ...value, dailyLimit: event.target.value })}
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs font-medium text-warning">
             {t('tokens.sendApproval.noApprovalWarning')}
           </p>
           <p className="text-xs text-muted-foreground">
             {t('tokens.sendApproval.dailyLimitHint', { count: dailyLimitHintCount(value.dailyLimit) })}
           </p>
           {error ? (
-            <p role="alert" className="text-xs text-destructive">{error}</p>
+            <p role="alert" className="text-xs font-medium text-destructive">{error}</p>
           ) : null}
         </div>
       ) : null}

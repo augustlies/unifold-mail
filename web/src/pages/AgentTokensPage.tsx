@@ -33,11 +33,14 @@ const PERMISSION_HINT_KEYS: Record<AgentPermissionLevel, string> = {
   organize: 'tokens.permission.organizeHint',
   send: 'tokens.permission.sendHint',
 }
-const PERMISSION_VARIANTS: Record<AgentPermissionLevel, 'secondary' | 'outline' | 'default'> = {
+// 三档权限用素雅窑彩徽章区分：只读中性、整理描边、发信琥珀浅釉（提醒这是能代你发信的档位）。
+const PERMISSION_VARIANTS: Record<AgentPermissionLevel, 'secondary' | 'outline' | 'warning'> = {
   read: 'secondary',
   organize: 'outline',
-  send: 'default',
+  send: 'warning',
 }
+/** 表格行上下内边距 12px：令牌信息多，行间要留出可扫读的呼吸感。 */
+const cellPad = 'px-3 py-3'
 
 function describeError(error: unknown): string {
   if (error instanceof UnifoldApiError) {
@@ -79,7 +82,7 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
   const revoked = token.revoked_at > 0
   return (
     <TableRow data-testid="agent-token-row" className={revoked ? 'bg-muted/40 opacity-75' : undefined}>
-      <TableCell className="align-top">
+      <TableCell className={`${cellPad} align-top`}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-foreground">{token.name}</span>
           {revoked ? (
@@ -90,7 +93,7 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
           {maskPrefix(token.token_prefix)}
         </p>
       </TableCell>
-      <TableCell className="whitespace-nowrap align-top">
+      <TableCell className={`${cellPad} whitespace-nowrap align-top`}>
         <Badge
           className="whitespace-nowrap"
           variant={PERMISSION_VARIANTS[token.permission_level]}
@@ -99,27 +102,29 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
           {t(PERMISSION_LABEL_KEYS[token.permission_level])}
         </Badge>
       </TableCell>
-      <TableCell className="max-w-[200px] whitespace-nowrap align-top text-xs text-muted-foreground">
+      <TableCell className={`${cellPad} max-w-[200px] whitespace-nowrap align-top text-xs text-muted-foreground`}>
         <div className="whitespace-normal break-all text-foreground">{accountScope(token)}</div>
         <Badge
-          variant={token.require_send_approval ? 'secondary' : 'outline'}
+          variant={token.require_send_approval ? 'secondary' : 'warning'}
           className="mt-1 whitespace-nowrap"
         >
           {approvalLabel(token)}
         </Badge>
       </TableCell>
-      <TableCell className="whitespace-nowrap align-top text-xs tabular-nums text-muted-foreground">
+      <TableCell className={`${cellPad} whitespace-nowrap align-top text-xs tabular-nums text-muted-foreground`}>
         {formatTime(token.last_used_at, 'tokens.row.neverUsed')}
       </TableCell>
-      <TableCell className="whitespace-nowrap align-top text-xs tabular-nums text-muted-foreground">
+      <TableCell className={`${cellPad} whitespace-nowrap align-top text-xs tabular-nums text-muted-foreground`}>
         {formatTime(token.expires_at, 'tokens.row.neverExpires')}
       </TableCell>
-      <TableCell className="text-right align-top">
+      <TableCell className={`${cellPad} text-right align-top`}>
+        {/* 吊销是行内唯一的破坏性动作：钧红描边白瓷按钮，不抢页头深钴蓝主按钮的焦点。 */}
         <Button
           type="button"
-          variant="destructive"
+          variant="outline"
           size="sm"
           disabled={revoked || revoking}
+          className="text-destructive"
           onClick={() => onRevoke(token)}
         >
           {revoking
@@ -187,24 +192,24 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
   const list = tokens.data?.tokens ?? []
 
   return (
-    <section className="v7-page space-y-6">
-      <header className="v7-page-header flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="v7-page-title font-serif text-xl font-bold tracking-tight text-foreground">
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1.5">
+          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
             {t('tokens.page.title')}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('tokens.page.subtitle')}</p>
+          <p className="text-sm text-muted-foreground">{t('tokens.page.subtitle')}</p>
         </div>
+        {/* 页头唯一主按钮：深钴蓝釉。 */}
         <Button
           type="button"
-          className="v7-btn-primary"
           onClick={() => {
             setNotice(null)
             setError(null)
             setCreating(true)
           }}
         >
-          <Plus className="h-4 w-4" />
+          <Plus strokeWidth={1.75} />
           {t('tokens.page.create')}
         </Button>
       </header>
@@ -215,7 +220,7 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
         </Alert>
       ) : null}
       {error ? (
-        <Alert variant="destructive" role="alert" className="v7-alert-error">
+        <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
@@ -240,24 +245,26 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
       ) : null}
 
       {!tokens.isLoading && !tokens.isError && list.length === 0 ? (
-        <div className="v7-empty flex flex-col items-center rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
-          <KeyRound className="h-8 w-8 text-muted-foreground/60" />
+        <div className="flex flex-col items-center rounded-card bg-card px-6 py-12 text-center shadow-porcelain">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground shadow-porcelain-btn">
+            <KeyRound aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
+          </span>
           <p className="mt-3 text-sm font-medium text-foreground">{t('tokens.page.emptyTitle')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('tokens.page.emptyHint')}</p>
         </div>
       ) : null}
 
       {list.length > 0 ? (
-        <div className="v7-table-wrap overflow-x-auto rounded-lg border border-border bg-card">
-          <Table className="v7-table min-w-[640px]">
+        <div className="overflow-x-auto rounded-card bg-card shadow-porcelain">
+          <Table className="min-w-[640px]">
             <TableHeader>
               <TableRow>
-                <TableHead>{t('tokens.create.name')}</TableHead>
-                <TableHead>{t('tokens.create.permission')}</TableHead>
-                <TableHead>{t('tokens.row.scope')}</TableHead>
-                <TableHead>{t('tokens.columns.lastUsed')}</TableHead>
-                <TableHead>{t('tokens.columns.expires')}</TableHead>
-                <TableHead className="text-right">{t('tokens.columns.actions')}</TableHead>
+                <TableHead className="px-3">{t('tokens.create.name')}</TableHead>
+                <TableHead className="px-3">{t('tokens.create.permission')}</TableHead>
+                <TableHead className="px-3">{t('tokens.row.scope')}</TableHead>
+                <TableHead className="px-3">{t('tokens.columns.lastUsed')}</TableHead>
+                <TableHead className="px-3">{t('tokens.columns.expires')}</TableHead>
+                <TableHead className="px-3 text-right">{t('tokens.columns.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
