@@ -33,12 +33,12 @@ function selectionTitle(selection: MailSelection): string {
   return roleLabel(selection.folderRole)
 }
 
-/** 加载占位：三行与列表行同高的 Skeleton。 */
+/** 加载占位：三行与列表行同高的暖瓷骨架（14px 圆角，与凸起瓷砖同槽）。 */
 function ListSkeleton() {
   return (
-    <div role="status" aria-label={t('mail.list.loading')} className="divide-y divide-border">
+    <div role="status" aria-label={t('mail.list.loading')} className="flex flex-col gap-1.5 px-2.5 py-2">
       {[0, 1, 2].map((key) => (
-        <div key={key} className="grid min-h-[68px] grid-cols-[16px_minmax(0,1fr)_auto] gap-x-2 px-4 py-2.5">
+        <div key={key} className="grid min-h-[68px] grid-cols-[16px_minmax(0,1fr)_auto] gap-x-2 rounded-row px-4 py-2.5">
           <span />
           <span className="space-y-2">
             <Skeleton className="h-3.5 w-1/3" />
@@ -125,13 +125,14 @@ export function MessageList({
         <p role="alert" className="px-4 py-6 text-sm text-destructive">{t('mail.list.loadFailed')}</p>
       ) : null}
       {!query.isLoading && !query.isError && messages.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-          <Inbox aria-hidden="true" className="h-6 w-6 text-muted-foreground" strokeWidth={1.75} />
+        <div className="mx-2.5 mt-2 flex flex-col items-center gap-2 rounded-row bg-muted/40 px-4 py-12 text-center">
+          <Inbox aria-hidden="true" className="h-6 w-6 text-faint" strokeWidth={1.75} />
           <p className="text-sm text-muted-foreground">{selection.category && !searchQuery ? t('mail.smart.empty') : t('mail.list.empty')}</p>
         </div>
       ) : null}
 
-      <ul className="v7-msg-list flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border lg:border-t-0">
+      {/* 滚动槽留出 px-2.5 py-2：凸起选中瓷砖的暖灰落影不被滚动容器裁切。 */}
+      <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-t border-border/70 px-2.5 py-2 lg:border-t-0">
         {messages.map((message) => (
           <MessageRow key={message.id} message={message} accounts={accounts}
             active={activeThreadId !== null && message.thread_id === activeThreadId}
@@ -152,7 +153,7 @@ export function MessageList({
       />
 
       {query.hasNextPage ? (
-        <div className="border-t border-border p-2 text-center">
+        <div className="border-t border-border/70 p-2 text-center">
           <Button type="button" variant="outline" size="sm" disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}>
             {query.isFetchingNextPage ? t('mail.list.loadingMore') : t('mail.list.loadMore')}

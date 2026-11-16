@@ -101,7 +101,9 @@ describe('收件箱外观（M6-U02）', () => {
     const row = unreadSender.closest('button') as HTMLButtonElement
     fireEvent.click(row)
     await waitFor(() => expect(row.getAttribute('aria-pressed')).toBe('true'))
-    expect(row.className).toContain('bg-selected')
+    // 选中行抬升为凸起白瓷瓷砖（M8-P07）。
+    expect(row.className).toContain('bg-porcelain-raised')
+    expect(row.className).toContain('shadow-porcelain-raised')
   })
 
   it('页面标题用衬线字体；MailNavPanel 与 InboxPage 协同渲染邮箱导航', async () => {
