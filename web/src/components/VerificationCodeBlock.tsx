@@ -1,8 +1,7 @@
-import { Check, Copy, KeyRound } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { KeyRound } from 'lucide-react'
 import { t } from '../appI18n'
 import { cn } from '../lib/utils'
-import { Button } from './ui/button'
+import { PorcelainCopyButton } from './cult/PorcelainCopyButton'
 
 export interface VerificationCodeBlockProps {
   /** 后端按规则识别出的验证码，空串时不渲染。 */
@@ -10,74 +9,34 @@ export interface VerificationCodeBlockProps {
   className?: string
 }
 
-type CopyStatus = 'idle' | 'copied' | 'failed'
-
-const COPY_FEEDBACK_MS = 2000
-
 /**
- * 阅读区验证码块：大号显示识别出的码，整块可点，点击即复制到剪贴板并给出反馈。
- * 外观沿用桌面 v7 的 `--accent` / `--accent-soft` 语义令牌与等宽数字。
+ * 阅读区验证码铭牌（M8-P09）：温润青花细边白瓷牌，大号等宽数字 + 右侧白瓷复制按钮。
+ * 复制反馈（已复制 / 复制失败）交给 PorcelainCopyButton 的对勾切换与 aria-live 播报。
  */
 export function VerificationCodeBlock({ code, className }: VerificationCodeBlockProps) {
-  const [status, setStatus] = useState<CopyStatus>('idle')
-  const timerRef = useRef<number | null>(null)
-
-  useEffect(() => () => {
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-  }, [])
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setStatus('copied')
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
-      timerRef.current = window.setTimeout(() => setStatus('idle'), COPY_FEEDBACK_MS)
-    } catch {
-      setStatus('failed')
-    }
-  }
-
   if (!code) return null
 
-  const hint = status === 'copied'
-    ? t('mail.codes.copied')
-    : status === 'failed'
-      ? t('mail.codes.copyFailed')
-      : t('mail.reader.copyCode')
-
   return (
-    <Button
-      type="button"
-      variant="outline"
+    <div
       data-testid="reader-verification-code"
-      aria-label={t('mail.codes.copyCode', { code })}
-      onClick={() => void handleCopy()}
       className={cn(
-        'h-auto w-full justify-start gap-3 whitespace-normal rounded-lg border-accent/40 bg-accent-soft px-4 py-3 text-left hover:bg-accent-soft/80',
+        'flex flex-wrap items-center gap-3 rounded-lg border border-accent/35 bg-porcelain-raised px-4 py-3 [box-shadow:inset_0_1px_0_0_var(--porcelain-highlight)]',
         className,
       )}
     >
       <KeyRound aria-hidden="true" className="h-5 w-5 shrink-0 text-accent" strokeWidth={1.75} />
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium text-muted-foreground">
-          {t('mail.reader.verificationCode')}
-        </span>
-        <span className="block font-mono text-3xl font-bold tracking-widest tabular-nums text-foreground">
+        <span className="block text-xs font-medium text-muted-foreground">{t('mail.reader.verificationCode')}</span>
+        <span className="block font-mono text-3xl font-bold leading-tight tracking-[0.16em] tabular-nums text-foreground">
           {code}
         </span>
       </span>
-      <span
-        role="status"
-        className={cn(
-          'flex shrink-0 items-center gap-1.5 text-xs font-medium',
-          status === 'failed' ? 'text-destructive' : 'text-muted-foreground',
-        )}
-      >
-        {status === 'copied'
-          ? <Check aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-          : <Copy aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
-        {hint}
-      </span>
-    </Button>
+      <PorcelainCopyButton
+        value={code}
+        label={t('mail.reader.copyCode')}
+        aria-label={t('mail.codes.copyCode', { code })}
+        className="shrink-0"
+      />
+    </div>
   )
 }
