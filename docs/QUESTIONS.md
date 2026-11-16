@@ -57,3 +57,10 @@
   - 方案 D：把 `mobile/` 依赖降到不引入这些包的组合。不可行：Expo SDK 58 的 metro / babel 链固定带 `lightningcss` 与 `browserslist`。
   - 方案 E（顺带）：行数超限的 `maintenance_repo_test.go` 另开一张卡拆分，或在对应里程碑卡里写「350 行豁免：`backend/internal/db/repository/maintenance_repo_test.go`（原因）」。
 - **建议默认值**：方案 A（跨目录共用 + `mdn-data` CC0-1.0 单独放行）+ 另开一张卡做方案 C 的脚本修复 + 方案 E 处理行数超限。CC0-1.0 与跨目录放宽请主人明确拍板后写入 `docs/DECISIONS.md`，按主人 2026-11-16 定的默认「许可误报跑出来再记录待问」：本项先记录待问，不改脚本与例外表；安卓施工在 android-m9 分支（draft，不合并）继续，监工门禁只放过上表这些已记录项，出现新失败仍会停下。
+
+- **状态**：已决（2026-11-16 16:50 CST，主人批准）
+- **决定**（只放行以下各项，其他新许可仍拦）：
+  - `mdn-data` 的 CC0-1.0：放行，**仅限 `mobile/` 依赖树**（来自 `react-native-svg` → `css-tree`）。
+  - `lightningcss`（含 `lightningcss-linux-x64-gnu` / `-musl` 平台包，MPL-2.0）、`lru-cache`、`minimatch`（BlueOak-1.0.0）：同时出现在 `web/` 与 `mobile/` 依赖树可放行。
+  - `argparse`（Python-2.0）、`caniuse-lite`（CC-BY-4.0）：因 `expo` 是生产依赖而进入 `--prod` 依赖集，可放行。
+- **未决部分**：①脚本本身（根目录无 `package.json`、pnpm 不按目录区分）与 ②`maintenance_repo_test.go` 391 行超限仍按方案 C / E 另行处理；在那之前安卓线监工门禁（施工机本地脚本，不入仓库）按上述清单精确匹配包名+协议+失败类型放行，其余失败照常拦下。本次未改 `scripts/check-licenses.sh` 与例外表；正式写入 `docs/DECISIONS.md` / 例外表留给脚本修复卡。
