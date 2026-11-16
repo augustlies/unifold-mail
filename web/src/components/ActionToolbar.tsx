@@ -1,7 +1,9 @@
 import type { Account, BatchActionType, Folder, MessageSummary } from '@unifold/shared'
 import { useEffect, useState } from 'react'
 import { Archive, ChevronDown, MailCheck, MailOpen, Star, StarOff, Trash2, type LucideIcon } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { t } from '../appI18n'
+import { EASE_OUT_EXPO, usePorcelainMotion } from '../lib/motion'
 import { folderLabel } from './FolderTabs'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
@@ -44,15 +46,15 @@ export function isEditableElement(target: EventTarget | null): boolean {
   return contentEditable === '' || contentEditable === 'true'
 }
 
-/** 工具栏图标按钮：ghost + icon 尺寸，`aria-label` 为动作名，Tooltip 与 `title` 显示带快捷键的说明。 */
+/** 工具栏图标按钮：白瓷次级小按钮（outline），`aria-label` 为动作名，Tooltip 与 `title` 显示带快捷键的说明。 */
 function IconAction({ label, hint, icon: Icon, disabled, onClick }: {
   label: string; hint: string; icon: LucideIcon; disabled: boolean; onClick: () => void
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label={label} title={hint}
-          className="lg:h-7 lg:w-7 lg:rounded-[7px] lg:text-muted-foreground lg:hover:text-foreground"
+        <Button type="button" variant="outline" size="icon" aria-label={label} title={hint}
+          className="h-7 w-7 rounded-[7px] text-muted-foreground hover:text-foreground"
           disabled={disabled} onClick={onClick}>
           <Icon aria-hidden="true" strokeWidth={1.75} />
         </Button>
@@ -81,6 +83,7 @@ export function ActionToolbar({
   onDismissError,
 }: ActionToolbarProps) {
   const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false)
+  const { reduced } = usePorcelainMotion()
 
   const visibleIds = messages.map((m) => m.id)
   const selectedSet = new Set(selectedIds)
@@ -168,19 +171,25 @@ export function ActionToolbar({
   return (
     <TooltipProvider delayDuration={300}>
       <div role="toolbar" aria-label={t('mail.toolbar.regionLabel')}
-        className="v7-batch-bar flex flex-col gap-2 border-b border-border bg-card px-4 py-2">
-        <div className="flex flex-wrap items-center gap-1 lg:gap-0.5">
-          <Button type="button" variant="ghost" size="sm" onClick={onToggleSelectAll}
-            className="lg:h-7 lg:rounded-[7px] lg:px-2 lg:text-xs"
+        className="flex flex-col gap-2 px-4 pb-2">
+        {/* 暖瓷槽：勾选后批量操作条在槽内平滑显现（只驱动 opacity 与 transform，不动高度）。 */}
+        <div className="flex flex-wrap items-center gap-1 rounded-md bg-muted/45 p-1 lg:gap-0.5">
+          <Button type="button" variant="outline" size="sm" onClick={onToggleSelectAll}
+            className="h-7 rounded-[7px] px-2 text-xs"
             disabled={visibleIds.length === 0 || disabled} aria-pressed={allSelected}>
             {allSelected ? t('mail.toolbar.deselectAll') : t('mail.toolbar.selectAll')}
           </Button>
 
-          {selectedIds.length > 0 ? (
-            <span data-testid="selected-count" className="px-1 text-xs font-medium tabular-nums text-muted-foreground">
-              {t('mail.toolbar.selectedCount', { count: selectedIds.length })}
-            </span>
-          ) : null}
+          <AnimatePresence initial={false}>
+            {selectedIds.length > 0 ? (
+              <motion.span key="selected-count" data-testid="selected-count"
+                initial={{ opacity: 0, y: -2 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -2 }}
+                transition={reduced ? { duration: 0.12 } : { duration: 0.18, ease: EASE_OUT_EXPO }}
+                className="px-1 text-xs font-medium tabular-nums text-muted-foreground">
+                {t('mail.toolbar.selectedCount', { count: selectedIds.length })}
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
 
           {actions.map(([action, key, icon]) => (
             <IconAction key={action} label={t(`mail.toolbar.${key}`)} hint={t(`mail.toolbar.${key}Title`)}
@@ -191,7 +200,7 @@ export function ActionToolbar({
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="outline" size="sm" aria-label={t('mail.toolbar.moveToFolder')}
                 disabled={blocked || folders.length === 0}
-                className="h-8 gap-1 px-2 text-xs font-normal lg:ml-auto lg:h-[26px] lg:rounded-[8px] lg:px-2.5">
+                className="h-7 gap-1 rounded-[7px] px-2 text-xs font-normal lg:ml-auto">
                 <span>{t('mail.toolbar.moveToFolderPlaceholder')}</span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
               </Button>
@@ -215,7 +224,7 @@ export function ActionToolbar({
           {canPermanentDelete ? (
             !confirmPermanentDelete ? (
               <Button type="button" variant="destructive" size="sm" disabled={blocked}
-                onClick={() => setConfirmPermanentDelete(true)}>
+                className="h-7 rounded-[7px]" onClick={() => setConfirmPermanentDelete(true)}>
                 {t('mail.toolbar.deletePermanently')}
               </Button>
             ) : (

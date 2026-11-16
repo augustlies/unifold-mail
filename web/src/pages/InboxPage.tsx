@@ -50,8 +50,7 @@ interface BatchVariables {
 function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: string | null }) {
   if (threadId) return <ThreadReader client={client} threadId={threadId} />
   return (
-    <aside aria-label={t('mail.reader.regionLabel')}
-      className="flex min-h-full flex-col items-center justify-center gap-3 px-10 py-16 text-center">
+    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-full flex-col items-center justify-center gap-3 px-10 py-16 text-center">
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
         <MailOpen aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
       </span>
@@ -125,12 +124,7 @@ export function InboxPage({ client }: InboxPageProps) {
     }
   }
 
-  const batchMutation = useMutation<
-    unknown,
-    Error,
-    BatchVariables,
-    { snapshot: OptimisticBatchSnapshot }
-  >({
+  const batchMutation = useMutation<unknown, Error, BatchVariables, { snapshot: OptimisticBatchSnapshot }>({
     mutationFn: ({ ids, action, targetFolderId }) => {
       if (typeof client.batchAction !== 'function') {
         return Promise.reject(new Error(t('mail.inbox.batchUnavailable')))
@@ -231,8 +225,8 @@ export function InboxPage({ client }: InboxPageProps) {
   }
 
   const listControls = (
-    <div className="v7-list-controls flex shrink-0 flex-col gap-2.5 lg:gap-2">
-      <div className="shrink-0 px-4 lg:px-0">
+    <div className="flex shrink-0 flex-col gap-2.5 lg:gap-2">
+      <div className="shrink-0 px-4">
         <SearchBar query={searchQuery} unreadOnly={unreadOnly} remoteSearch={remoteSearch}
           onQueryChange={(next) => { setSearchQuery(next); setRemoteSearch(false) }}
           onUnreadOnlyChange={setUnreadOnly} onRemoteSearch={() => setRemoteSearch(true)} />
@@ -265,38 +259,36 @@ export function InboxPage({ client }: InboxPageProps) {
   return (
     <>
       {selection.folderRole === 'codes' ? (
-        <div className="desktop-inbox-frame v7-inbox-frame flex min-h-0 flex-1 flex-col bg-card lg:h-full">
-          <VerificationCodesView
-            client={client}
-            accounts={accounts.data?.accounts ?? []}
+        <div className="flex min-h-0 flex-1 flex-col bg-card lg:h-full">
+          <VerificationCodesView client={client} accounts={accounts.data?.accounts ?? []}
             onOpenThread={(tid) => {
               pendingThreadRef.current = tid
               setSelection({ accountId: 'all', folderRole: 'inbox', folderId: '' })
-            }}
-          />
+            }} />
         </div>
       ) : (
-        <div className="desktop-inbox-frame v7-inbox-frame grid min-h-0 bg-background lg:h-full lg:grid-cols-[336px_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)] min-[1440px]:grid-cols-[396px_minmax(0,1fr)] 2xl:grid-cols-[424px_minmax(0,1fr)]">
+        <div className="grid min-h-0 bg-card lg:h-full lg:grid-cols-[336px_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)] min-[1440px]:grid-cols-[396px_minmax(0,1fr)] 2xl:grid-cols-[424px_minmax(0,1fr)]">
 
-      <div className="desktop-list-surface v7-list-lane flex min-h-0 min-w-0 flex-col bg-card">
-        <div className="v7-list-topbar flex shrink-0 items-baseline justify-between gap-2 px-4 pb-2 pt-3.5 lg:items-center lg:pb-0 lg:pt-0">
+      {/* 左栏：平整白瓷列表栏（--card 实底 + 暖灰细右缘，零玻璃零纹理）。 */}
+      <div className="flex min-h-0 min-w-0 flex-col bg-card lg:border-r lg:border-border/70">
+        <div className="flex shrink-0 items-baseline justify-between gap-2 px-4 pb-2 pt-3.5 lg:h-[54px] lg:items-center lg:border-b lg:border-border/70 lg:px-5 lg:py-0">
           {selectedAccount ? (
             <>
-              <h1 className="v7-list-title truncate font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+              <h1 className="truncate font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
                 {activeFolderName}
               </h1>
-              <span className="truncate font-mono text-xs text-muted-foreground">
+              <span className="truncate font-mono text-xs text-faint">
                 {selectedAccount.email_address}
               </span>
             </>
           ) : (
-            <h1 className="v7-list-title font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
               {selection.accountId === 'all' && selection.category ? t(`mail.smart.${selection.category}`) : t('nav.inbox')}
             </h1>
           )}
         </div>
         {selection.accountId === 'all' && selection.category && aiSettings.data && !aiSettings.data.classify.configured ? (
-          <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
+          <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-md bg-warning-soft px-3 py-1.5 text-xs text-warning">
             <span>{t('mail.smart.needsAi')}</span>
             <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs"
               onClick={() => { openSecurityTab('ai'); pushViewUrl('security', { tab: 'ai' }) }}>
@@ -332,7 +324,8 @@ export function InboxPage({ client }: InboxPageProps) {
         />
       </div>
 
-      <div className="v7-reading-pane relative z-[1] flex min-h-0 min-w-0 flex-col overflow-y-auto bg-card shadow-pane lg:overflow-hidden">
+      {/* 右栏：阅读大瓷板（--porcelain-reading 纯实底，内缩成一块厚边瓷板）。 */}
+      <div className="relative z-[1] flex min-h-0 min-w-0 flex-col overflow-y-auto bg-porcelain-reading lg:m-2.5 lg:ml-0 lg:overflow-hidden lg:rounded-slab lg:shadow-porcelain">
         <ThreadPanel client={client} threadId={activeThreadId} />
       </div>
         </div>

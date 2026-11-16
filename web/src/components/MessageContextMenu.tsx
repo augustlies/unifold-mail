@@ -107,7 +107,8 @@ export function MessageContextMenu({
           style={point ? { left: point.x, top: point.y } : undefined}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60">
+      {/* 磨砂玻璃浮层（.porcelain-glass 来自 ui/dropdown-menu）+ 150ms 柔和缩放入场。 */}
+      <DropdownMenuContent align="start" className="w-60 data-[state=open]:[animation-duration:150ms]">
         <DropdownMenuLabel>{t('mail.recategorize.menuLabel')}</DropdownMenuLabel>
         {TARGET_OPTIONS.map((target) => (
           <DropdownMenuItem
@@ -142,7 +143,7 @@ export function MessageContextMenu({
           }}
           className="flex items-center justify-between"
         >
-          <span>{t('mail.recategorize.junk')}</span>
+          <span className="text-destructive">{t('mail.recategorize.junk')}</span>
           {folderRole === 'junk' ? <Check aria-hidden="true" className="h-4 w-4 text-accent" /> : null}
         </DropdownMenuItem>
       </DropdownMenuContent>

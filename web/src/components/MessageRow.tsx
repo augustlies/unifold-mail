@@ -63,7 +63,7 @@ function LocationPills({ message, accounts }: { message: MessageSummary; account
         const label = account?.display_name || account?.email_address || location.account_id
         return (
           <span key={`${location.account_id}:${location.folder_id}`} data-testid="location-pill"
-            className="v7-source-pill inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
+            className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
             <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full lg:h-[5px] lg:w-[5px]"
               style={{ backgroundColor: accountDotColor(location.account_id) }} />
             <span className="truncate">{label} · {roleLabel(location.folder_role)}</span>
@@ -85,7 +85,10 @@ export interface MessageRowProps {
   onOpenContextMenu: (message: MessageSummary, point: { x: number; y: number }) => void
 }
 
-/** 列表行：支持悬停/多选复选框（独立兄弟控件）、未读圆点、选中胶囊底、标星与来源点。 */
+/**
+ * 列表行：普通行安静平铺 + 暖灰细底线；`active` 时抬升为凸起白瓷瓷砖（14px 圆角 + 釉面厚边阴影 + 1.5px 轻浮起）。
+ * 性能红线：行内严禁 `backdrop-filter`，浮起只驱动 `transform` 与 `box-shadow`，不改行高与间距。
+ */
 export function MessageRow({
   message, accounts, active, selected = false, selectionActive = false, onSelect, onToggleSelect, onOpenContextMenu,
 }: MessageRowProps) {
@@ -153,7 +156,7 @@ export function MessageRow({
   }
 
   return (
-    <li className="group/row relative border-b border-border last:border-b-0 lg:border-b-0">
+    <li className={cn('group/row relative border-b border-border/70 last:border-b-0', active && 'z-10 border-transparent')}>
       {onToggleSelect ? (
         <Checkbox
           checked={selected}
@@ -161,7 +164,7 @@ export function MessageRow({
           aria-label={`${senderName(message)} — ${message.subject || t('mail.list.noSubject')}`}
           data-testid="message-select-checkbox"
           className={cn(
-            'v7-row-checkbox absolute left-3 top-[13px] z-10 h-4 w-4 bg-card transition-opacity duration-150 focus-visible:opacity-100 group-hover/row:opacity-100 lg:left-[6px] lg:top-[15px]',
+            'absolute left-3 top-[13px] z-10 h-4 w-4 bg-card transition-opacity duration-150 focus-visible:opacity-100 group-hover/row:opacity-100 lg:left-[6px] lg:top-[15px]',
             selected || selectionActive ? 'opacity-100' : 'opacity-0',
           )}
         />
@@ -169,14 +172,16 @@ export function MessageRow({
       <button type="button" onClick={handleClick} onContextMenu={handleContextMenu}
         onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}
         onTouchEnd={clearTouchTimer} onTouchCancel={clearTouchTimer}
-        onKeyDown={handleKeyDown} aria-pressed={active}
+        onKeyDown={handleKeyDown} aria-pressed={active} data-testid="message-row"
         className={cn(
-          'v7-msg-row relative grid min-h-[68px] w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 px-4 py-2.5 text-left font-sans transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:block',
+          'relative grid min-h-[68px] w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 rounded-row px-4 py-2.5 text-left font-sans',
+          'transition-[transform,background-color,box-shadow] [transition-duration:var(--duration-lift)] [transition-timing-function:var(--ease-lift)] motion-reduce:translate-y-0 motion-reduce:transition-none',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:block lg:pl-6',
           active
-            ? 'bg-selected before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:rounded-r-sm before:bg-accent'
+            ? '-translate-y-[1.5px] bg-porcelain-raised shadow-porcelain-raised'
             : selected
               ? 'bg-muted/70'
-              : 'hover:bg-muted lg:hover:bg-muted/70',
+              : 'hover:bg-muted/70',
         )}>
         <span
           role={unread ? 'img' : undefined}
@@ -184,7 +189,7 @@ export function MessageRow({
           aria-label={unread ? t('mail.list.unreadDot') : undefined}
           title={unread ? t('mail.list.unreadDot') : undefined}
           data-testid={unread ? 'unread-dot' : undefined}
-          className={cn('mt-[7px] h-1.5 w-1.5 rounded-full lg:absolute lg:left-2.5 lg:top-[19px] lg:mt-0', unread ? 'v7-unread-dot bg-accent' : 'bg-transparent')} />
+          className={cn('mt-[7px] h-1.5 w-1.5 rounded-full lg:absolute lg:left-2.5 lg:top-[19px] lg:mt-0', unread ? 'bg-accent' : 'bg-transparent')} />
         <span className="min-w-0 lg:block">
           <span className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
@@ -204,7 +209,8 @@ export function MessageRow({
                 </span>
               ) : null}
               {message.is_starred ? (
-                <Star aria-hidden="true" className="v7-msg-star h-3 w-3 shrink-0" strokeWidth={1.5} />
+                <Star aria-hidden="true" data-testid="starred-mark"
+                  className="h-3 w-3 shrink-0 fill-warning-dot text-warning-dot" strokeWidth={1.5} />
               ) : null}
             </span>
             <span className={cn('whitespace-nowrap text-right text-xs leading-4 tabular-nums lg:text-[11.5px]', unread ? 'font-medium text-foreground lg:font-semibold' : 'text-muted-foreground')}>
