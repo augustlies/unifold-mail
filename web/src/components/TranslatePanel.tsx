@@ -86,7 +86,7 @@ export function TranslateButton({ isPending, hasData, open, onClick }: Translate
       size="sm"
       aria-label={label}
       title={label}
-      className="h-9 w-9 px-0 sm:w-auto sm:px-3"
+      className="h-9 w-9 border-input bg-card px-0 text-foreground shadow-porcelain-btn hover:bg-porcelain-raised sm:w-auto sm:px-3"
       disabled={isPending}
       onClick={onClick}
     >
@@ -105,13 +105,14 @@ export function TranslateErrorAlert({ error, onRetry }: { error: unknown; onRetr
 
   if (status === 409) {
     return (
-      <Alert variant="destructive">
+      <Alert variant="destructive" className="rounded-card">
         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
           <span>{t('mail.translate.notConfigured')}</span>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="border-input bg-card text-foreground shadow-porcelain-btn hover:bg-porcelain-raised"
             onClick={() => {
               openSecurityTab('ai')
               pushViewUrl('security', { tab: 'ai' })
@@ -126,7 +127,7 @@ export function TranslateErrorAlert({ error, onRetry }: { error: unknown; onRetr
 
   if (status === 429) {
     return (
-      <Alert variant="destructive">
+      <Alert variant="destructive" className="rounded-card">
         <AlertDescription>{t('mail.translate.limit')}</AlertDescription>
       </Alert>
     )
@@ -134,10 +135,16 @@ export function TranslateErrorAlert({ error, onRetry }: { error: unknown; onRetr
 
   const reason = error instanceof Error ? error.message : String(error)
   return (
-    <Alert variant="destructive">
+    <Alert variant="destructive" className="rounded-card">
       <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
         <span>{t('mail.translate.failed', { reason })}</span>
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="border-input bg-card text-foreground shadow-porcelain-btn hover:bg-porcelain-raised"
+          onClick={onRetry}
+        >
           {t('mail.translate.retry')}
         </Button>
       </AlertDescription>
