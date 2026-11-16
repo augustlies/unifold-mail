@@ -38,7 +38,7 @@
 - `docs/design/web/` 网页版界面定稿（截图、HTML、`shared.css`、`logo.svg`、`TOKENS.md` 设计令牌）；网页前端卡以此为准
 - `DESIGN.md`（仓库根）设计令牌与前端视觉规矩：`docs/design/web/` 在 `web/` 的落地版（颜色 HSL/hex 浅深两套、字体、圆角、按钮/表单/空状态、禁用清单、页面 ↔ 设计稿对照）；与 `TOKENS.md` 不一致时以 TOKENS.md 为准；前端卡必须遵守（AGENTS.md 铁律 10）
 - `web/src/components/ui/` shadcn/ui 组件（`pnpm dlx shadcn@2.3.0 add` 生成，配置 `web/components.json`）；前端卡只用这里的基础组件，不自写同类组件
-- `mobile/`（M9 起）Expo / React Native 安卓端工程：`app.config.ts` 应用配置（名称「归一」、slug `unifold-mobile`、scheme `unifold`、包名 `dev.unifold.mobile`、`userInterfaceStyle: 'automatic'` 跟随系统深浅色、`softwareKeyboardLayoutMode: 'resize'`、无 `ios` 段；Expo SDK 55 起恒为 edge-to-edge，`android.edgeToEdgeEnabled` 已从配置类型移除故不再写）、`index.ts` 入口（`registerRootComponent(App)`，M9-T01b 起）、`src/` 界面代码、`src/smoke.test.ts` 冒烟测试（`jest-expo/android` 预设下验证 `@unifold/shared` 的客户端与词典可正常引用）、`tsconfig.json`（extends `expo/tsconfig.base` + strict）、`babel.config.js`（`babel-preset-expo`）
+- `mobile/`（M9 起）Expo / React Native 安卓端工程：`app.config.ts` 应用配置（名称「归一」、slug `unifold-mobile`、scheme `unifold`、包名 `dev.unifold.mobile`、`userInterfaceStyle: 'automatic'` 跟随系统深浅色、`softwareKeyboardLayoutMode: 'resize'`、无 `ios` 段；Expo SDK 55 起恒为 edge-to-edge，`android.edgeToEdgeEnabled` 已从配置类型移除故不再写）、`index.ts` 入口（`registerRootComponent(App)`，M9-T01b 起）、`src/` 界面代码、`src/App.tsx` 根组件（M9-T01b 起：`GestureHandlerRootView` + `SafeAreaProvider` 打底，占位首页按 `useSafeAreaInsets` 避让状态栏/手势栏、按 `useColorScheme` 取 DESIGN.md 浅深两套 hex）、`src/App.test.tsx` 根组件渲染测试（`jest-expo/android` 下用 `react-native-safe-area-context` 官方 jest mock 提供 insets）、`src/smoke.test.ts` 冒烟测试（`jest-expo/android` 预设下验证 `@unifold/shared` 的客户端与词典可正常引用）、`tsconfig.json`（extends `expo/tsconfig.base` + strict）、`babel.config.js`（`babel-preset-expo`）
 
 ## 二、公共函数/工具在哪
 
@@ -300,5 +300,6 @@
 - AI 新增/编辑配置弹窗（服务商从 `/api/v1/ai/catalog` 选（`AIProviderPicker`），自定义接口选协议；不再写死厂商）→ web/src/components/AIProfileDialog.tsx : `AIProfileDialog`、`AIProfileDialogProps`；web/src/components/AIProviderPicker.tsx（搜索用 `containsFilter`）: `AIProviderPicker`、`AIProviderPickerProps`、`protocolLabel`
 
 DONE
+- 安卓根组件与唯一入口（M9-T01b）→ mobile/src/App.tsx : `App`（`GestureHandlerRootView` + `SafeAreaProvider` 包裹的占位首页，后续卡在此挂主题与路由）；mobile/index.ts : `registerRootComponent(App)`
 - cmdk 搜索过滤（包含匹配，替代默认模糊匹配）→ web/src/lib/commandFilter.ts : `containsFilter`
 - 启动时修旧坏摘要 → backend/internal/api/runtime_mail_autostart.go : 私有 `repairCodeSnippets`（新建管理器补同步后，把像代码的旧摘要、以及空摘要且没存正文的信按正文重算，没正文先 BODY.PEEK 取回；两类各最多 500 条、间隔 200ms、整轮 20 分钟上限，只记计数）

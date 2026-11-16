@@ -27,3 +27,14 @@ dist/
 
 # --- Generated API types (make gen-api; never committed) ---
 packages/shared/src/types/
+
+# --- Expo / React Native 安卓端（M9）：CNG 生成目录、构建产物与签名密钥不入库 ---
+mobile/.expo/
+mobile/android/
+mobile/dist/
+mobile/screenshots/
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties

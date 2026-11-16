@@ -18,6 +18,7 @@ help: ## 显示可用命令
 test: test-backend ## 跑通全部自动化测试（后端 + 已初始化的前端包）
 	@if [ -f packages/shared/package.json ]; then $(PNPM) --filter @unifold/shared test; else echo "skip @unifold/shared tests (not initialised yet)"; fi
 	@if [ -f $(WEB_DIR)/package.json ]; then $(PNPM) --filter @unifold/web test; else echo "skip @unifold/web tests (not initialised yet)"; fi
+	@if [ -f mobile/package.json ]; then $(PNPM) --filter @unifold/mobile test; else echo "skip @unifold/mobile tests (not initialised yet)"; fi
 
 test-backend: ## 后端单元测试（含竞态检测）
 	cd $(BACKEND_DIR) && $(GO) test -v -race ./...
@@ -41,6 +42,7 @@ lint: license-check ## 协议与行数检查 + 后端 go vet + 前端类型检�
 	cd $(BACKEND_DIR) && $(GO) vet ./...
 	@if [ -f packages/shared/package.json ]; then $(PNPM) --filter @unifold/shared typecheck; else echo "skip @unifold/shared typecheck (not initialised yet)"; fi
 	@if [ -f $(WEB_DIR)/package.json ]; then $(PNPM) --filter @unifold/web typecheck; else echo "skip @unifold/web typecheck (not initialised yet)"; fi
+	@if [ -f mobile/package.json ]; then $(PNPM) --filter @unifold/mobile typecheck; else echo "skip @unifold/mobile typecheck (not initialised yet)"; fi
 	bash scripts/check-personal-info.sh
 
 gen-api: ## 由 docs/openapi.yaml 生成共享 TypeScript 类型
