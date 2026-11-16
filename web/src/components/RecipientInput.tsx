@@ -50,8 +50,9 @@ function normalize(email: string): string {
   return email.trim().toLowerCase()
 }
 
-/** 收件人片：shadcn `Badge`（secondary 浅底），地址用等宽字体（DESIGN.md：邮箱地址用 font-mono）。 */
-const chipClass = 'max-w-full gap-1 px-2 py-0.5 font-mono text-xs font-normal hover:bg-secondary'
+/** 收件人片：shadcn `Badge`（secondary 暖釉底），圆润小瓷片 + 顶部釉光瓷边（`shadow-porcelain-btn`），
+ * 地址用等宽字体（DESIGN.md：邮箱地址用 font-mono）。 */
+const chipClass = 'max-w-full gap-1 rounded-full border-input/60 bg-muted px-2 py-0.5 font-mono text-xs font-normal shadow-porcelain-btn hover:bg-porcelain-raised'
 
 /**
  * 收件人（To/Cc/Bcc）复用的多邮箱胶囊标签输入：
@@ -219,8 +220,10 @@ export function RecipientInput({
         data-testid={`recipient-field-${label}`}
         onClick={() => inputRef.current?.focus()}
         className={cn(
-          'mt-1 flex min-h-9 flex-wrap items-center gap-1 rounded-md border bg-transparent px-2 py-1 transition-colors focus-within:ring-1 focus-within:ring-ring',
-          fieldInvalid ? 'border-destructive' : 'border-input',
+          'mt-1 flex min-h-9 flex-wrap items-center gap-1 rounded-md border bg-card px-2 py-1 transition-colors',
+          '[box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.07)]',
+          'focus-within:border-ring focus-within:ring-2 focus-within:ring-ring',
+          fieldInvalid ? 'border-destructive/60 bg-destructive-soft' : 'border-input',
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >
@@ -275,7 +278,7 @@ export function RecipientInput({
           id={listId}
           role="listbox"
           aria-label={t('compose.suggestions')}
-          className="absolute left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+          className="absolute left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto porcelain-glass p-1 text-sm text-popover-foreground"
         >
           {options.map((item, index) => (
             <li
