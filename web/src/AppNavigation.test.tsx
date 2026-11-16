@@ -201,10 +201,10 @@ describe('AppShell 响应式布局与导航集成测试 (M6-F19)', () => {
     expect(aside?.textContent).toContain('我的邮箱')
   })
 
-  it('Input 默认带 border-faint/60 与 bg-card 类，保证浅色背景下边框清晰', () => {
+  it('Input 默认带 border-input 与 bg-card 类，保证浅色背景下瓷槽边清晰（M8-P02）', () => {
     render(<Input aria-label="测试输入框" />)
     const input = screen.getByLabelText('测试输入框')
-    expect(input.className).toContain('border-faint/60')
+    expect(input.className).toContain('border-input')
     expect(input.className).toContain('bg-card')
   })
 })

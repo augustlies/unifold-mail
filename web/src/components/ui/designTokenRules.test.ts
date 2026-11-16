@@ -34,43 +34,74 @@ const OVERLAY_FILES = new Set([
 // select.tsx 里只有 SelectContent（浮层）可带阴影。
 const SELECT_OVERLAY_MARK = 'bg-popover'
 
-const SHADOW = /(?:^|[\s"':])shadow(?:-(?:sm|md|lg|xl|2xl|inner))?(?=[\s"'])/
+// M8-P02 白瓷阴影：非浮层组件只允许令牌阴影类（DESIGN.md「层级与阴影」）。
+const TOKEN_SHADOWS = new Set([
+  'shadow-porcelain',
+  'shadow-porcelain-raised',
+  'shadow-porcelain-float',
+  'shadow-porcelain-btn',
+  'shadow-cobalt',
+  // 阅读区左缘唯一非令牌阴影（DESIGN.md）。
+  'shadow-pane',
+])
 
-function shadowLines(src: string): string[] {
-  return src.split('\n').filter((line) => SHADOW.test(line))
+// 裸阴影类（shadow / shadow-sm / md / lg / xl / 2xl / inner）一律禁止；
+// 任意值写法（[box-shadow:inset_...]）是输入框内凹瓷槽，不是高度声明，不算裸阴影类。
+function shadowClassTokens(src: string): string[] {
+  return src
+    .split(/[\s"'`]+/)
+    .map((token) => token.replace(/^.*:/, ''))
+    .filter((token) => /^shadow(-|$)/.test(token))
+}
+
+function bareShadowOffenders(src: string): string[] {
+  return shadowClassTokens(src).filter((token) => !TOKEN_SHADOWS.has(token) && token !== 'shadow-none')
 }
 
 function classOf(el: Element): string[] {
   return el.className.toString().split(/\s+/)
 }
 
-function expectNoShadow(el: Element) {
-  expect(classOf(el).filter((c) => /^shadow(-|$)/.test(c) && c !== 'shadow-pane')).toEqual([])
+function shadowsOf(el: Element): string[] {
+  return classOf(el).filter((c) => /^shadow(-|$)/.test(c))
 }
 
-describe('阴影只留给浮层', () => {
+function expectNoShadow(el: Element) {
+  expect(shadowsOf(el)).toEqual([])
+}
+
+describe('阴影只留给浮层与白瓷令牌', () => {
   it('源码扫描到了全部 ui 组件', () => {
     expect(Object.keys(sources).length).toBeGreaterThanOrEqual(24)
   })
 
-  it('非浮层组件源码里没有任何 shadow 工具类', () => {
+  it('非浮层组件源码里没有裸阴影类，只允许 shadow-porcelain* / shadow-cobalt 令牌阴影', () => {
     const offenders = Object.entries(sources)
       .filter(([file]) => !OVERLAY_FILES.has(file))
-      .flatMap(([file, src]) => shadowLines(src).map((line) => `${file}: ${line.trim()}`))
+      .flatMap(([file, src]) => bareShadowOffenders(src).map((token) => `${file}: ${token}`))
     expect(offenders).toEqual([])
   })
 
   it('select.tsx 只有下拉内容（bg-popover）带阴影，触发器不带', () => {
-    const lines = shadowLines(sources['./select.tsx'] ?? '')
+    const lines = (sources['./select.tsx'] ?? '')
+      .split('\n')
+      .filter((line) => shadowClassTokens(line).length > 0)
     expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) expect(line).toContain(SELECT_OVERLAY_MARK)
   })
 
   it.each([
-    ['Button default', () => h(Button, null, '主')],
-    ['Button outline', () => h(Button, { variant: 'outline' }, '主')],
+    ['Button default', () => h(Button, null, '主'), 'shadow-cobalt'],
+    ['Button outline', () => h(Button, { variant: 'outline' }, '主'), 'shadow-porcelain-btn'],
+    ['Button secondary', () => h(Button, { variant: 'secondary' }, '主'), 'shadow-porcelain-btn'],
+  ] as const)('%s 只挂令牌阴影', (_name, make, expected) => {
+    render(make())
+    expect(shadowsOf(screen.getByText('主'))).toEqual([expected])
+  })
+
+  it.each([
     ['Button destructive', () => h(Button, { variant: 'destructive' }, '主')],
-    ['Button secondary', () => h(Button, { variant: 'secondary' }, '主')],
+    ['Button ghost', () => h(Button, { variant: 'ghost' }, '主')],
     ['Badge default', () => h(Badge, null, '主')],
     ['Badge destructive', () => h(Badge, { variant: 'destructive' }, '主')],
   ] as const)('%s 渲染后不带阴影', (_name, make) => {
@@ -97,13 +128,22 @@ describe('阴影只留给浮层', () => {
 })
 
 describe('Card', () => {
-  it('只有 1px 边框、6px 圆角（rounded-lg = --radius），不加阴影', () => {
+  it('16px 圆角 + 单次 shadow-porcelain，不再叠 1px 裸边框', () => {
     render(h(Card, { 'data-testid': 'card' } as Parameters<typeof Card>[0]))
     const cls = classOf(screen.getByTestId('card'))
-    expect(cls).toContain('border')
-    expect(cls).toContain('rounded-lg')
-    expect(cls).not.toContain('rounded-xl')
-    expectNoShadow(screen.getByTestId('card'))
+    expect(cls).toContain('rounded-card')
+    expect(cls).toContain('bg-card')
+    expect(cls).toContain('shadow-porcelain')
+    expect(cls).not.toContain('border')
+    expect(cls).not.toContain('rounded-lg')
+  })
+
+  it('raised 态换成凸起瓷砖底与更厚的 porcelain-raised 阴影', () => {
+    render(h(Card, { 'data-testid': 'card', raised: true } as Parameters<typeof Card>[0]))
+    const cls = classOf(screen.getByTestId('card'))
+    expect(cls).toContain('bg-porcelain-raised')
+    expect(cls).toContain('shadow-porcelain-raised')
+    expect(cls).not.toContain('shadow-porcelain')
   })
 })
 
