@@ -105,7 +105,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
         role="dialog"
         aria-modal="true"
         aria-labelledby="mcp-snippet-title"
-        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-card shadow-lg"
+        className="v7-dialog max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-border bg-card shadow-lg"
       >
         <header className="sticky top-0 flex items-start justify-between gap-4 border-b border-border bg-card px-5 py-4">
           <div>

@@ -117,8 +117,8 @@ function EditAccountForm({ client, account, onSaved, onCancel }: EditFormProps) 
         </div>
       </div>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel}>{t('accounts.edit.cancel')}</Button>
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="button" variant="outline" className="v7-btn-secondary" onClick={onCancel}>{t('accounts.edit.cancel')}</Button>
+        <Button type="submit" className="v7-btn-primary" disabled={save.isPending}>
           {save.isPending ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
           {save.isPending ? t('accounts.edit.saving') : t('accounts.edit.save')}
         </Button>
@@ -143,7 +143,7 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
   const look = STATUS_STYLES[status] ?? FALLBACK_STATUS
   return (
     <li>
-      <Card className="p-4">
+      <Card className="v7-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <ProviderIcon email={account.email_address} size={32} />
@@ -175,9 +175,9 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${look.dot}`} />
               {STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status}
             </Badge>
-            <Button type="button" variant="outline" size="sm" onClick={onEdit}>{t('accounts.card.edit')}</Button>
+            <Button type="button" variant="outline" size="sm" className="v7-btn-secondary" onClick={onEdit}>{t('accounts.card.edit')}</Button>
             <Button type="button" variant="outline" size="sm" onClick={onDelete}
-              className="text-destructive hover:bg-destructive-soft hover:text-destructive">
+              className="v7-btn-danger text-destructive hover:bg-destructive-soft hover:text-destructive">
               {t('accounts.card.delete')}
             </Button>
           </div>
@@ -223,17 +223,17 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
   const list = accounts.data?.accounts ?? []
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <section className="v7-page space-y-6">
+      <header className="v7-page-header flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+          <h1 className="v7-page-title font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
             {t('accounts.page.title')}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">{t('accounts.page.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           {username ? <span className="hidden text-sm text-muted-foreground sm:inline">{username}</span> : null}
-          <Button type="button" variant="outline" size="sm" onClick={() => void onSignOut()}>
+          <Button type="button" variant="outline" size="sm" className="v7-btn-secondary" onClick={() => void onSignOut()}>
             {t('accounts.page.signOut')}
           </Button>
         </div>
@@ -243,15 +243,15 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
         <p className="text-sm tabular-nums text-muted-foreground">
           {t('accounts.page.boundCount', { count: accounts.data?.total ?? 0 })}
         </p>
-        <Button type="button" onClick={() => { setError(null); setAdding(true) }}>
+        <Button type="button" className="v7-btn-primary" onClick={() => { setError(null); setAdding(true) }}>
           <Plus aria-hidden="true" strokeWidth={1.75} />
           {t('accounts.page.add')}
         </Button>
       </div>
 
-      {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+      {error ? <Alert variant="destructive" className="v7-alert-error bg-destructive-soft">{error}</Alert> : null}
       {accounts.isError ? (
-        <Alert variant="destructive" className="bg-destructive-soft">{describeError(accounts.error)}</Alert>
+        <Alert variant="destructive" className="v7-alert-error bg-destructive-soft">{describeError(accounts.error)}</Alert>
       ) : null}
 
       {accounts.isLoading ? (
@@ -269,7 +269,7 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
       ) : null}
 
       {!accounts.isLoading && !accounts.isError && list.length === 0 ? (
-        <Card className="flex flex-col items-center px-6 py-12 text-center">
+        <Card className="v7-empty flex flex-col items-center px-6 py-12 text-center">
           <MailPlus aria-hidden="true" size={24} strokeWidth={1.75} className="text-muted-foreground" />
           <p className="mt-3 text-sm font-medium text-foreground">{t('accounts.page.emptyTitle')}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t('accounts.page.emptyHint')}</p>

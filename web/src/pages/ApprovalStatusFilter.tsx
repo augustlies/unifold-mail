@@ -65,7 +65,7 @@ export function ApprovalStatusFilter({ value, onChange }: ApprovalStatusFilterPr
     <div
       role="tablist"
       aria-label={t('approvals.filter.label')}
-      className="flex flex-wrap gap-2"
+      className="v7-tabs flex flex-wrap gap-2"
       onKeyDown={onKeyDown}
     >
       {APPROVAL_FILTERS.map((option, index) => {
