@@ -993,5 +993,16 @@
       "linkCancel": "取消",
       "linkInvalid": "只支持 http、https 或 mailto 开头的链接"
     }
+  },
+  "mobile": {
+    "login": {
+      "serverUrl": "服务器地址",
+      "serverUrlHint": "例如 https://mail.example.com",
+      "serverUrlInvalid": "请填写以 http:// 或 https:// 开头的服务器地址。",
+      "showPassword": "显示密码",
+      "hidePassword": "隐藏密码",
+      "account": "账号",
+      "backToAccount": "返回重填账号"
+    }
   }
 }

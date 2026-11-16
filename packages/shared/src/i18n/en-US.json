@@ -993,5 +993,16 @@
       "linkCancel": "Cancel",
       "linkInvalid": "Only links starting with http, https or mailto are allowed"
     }
+  },
+  "mobile": {
+    "login": {
+      "serverUrl": "Server URL",
+      "serverUrlHint": "e.g. https://mail.example.com",
+      "serverUrlInvalid": "Enter a server URL that starts with http:// or https://.",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "account": "Account",
+      "backToAccount": "Back to account"
+    }
   }
 }

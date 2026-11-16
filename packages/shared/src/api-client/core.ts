@@ -57,6 +57,11 @@ export interface UnifoldClientOptions {
   onSession?: (session: SessionState) => void;
   /** Called when a request stays unauthorized after one refresh attempt. */
   onUnauthorized?: () => void;
+  /**
+   * Called after a refresh exchanged the tokens, so mobile can persist the new
+   * pair in SecureStore (web keeps the httpOnly cookie and ignores this).
+   */
+  onSessionUpdate?: (session: { accessToken: string; refreshToken?: string }) => void;
 }
 
 /** Error thrown for every non-2xx response, carrying the backend's code. */
@@ -110,6 +115,7 @@ export class UnifoldTransport {
   protected readonly fetcher: typeof globalThis.fetch;
   protected readonly onSession?: (session: SessionState) => void;
   protected readonly onUnauthorized?: () => void;
+  protected readonly onSessionUpdate?: (session: { accessToken: string; refreshToken?: string }) => void;
   protected token?: string;
   protected refreshToken?: string;
   protected csrfToken?: string;
@@ -127,6 +133,7 @@ export class UnifoldTransport {
     this.csrfToken = options.csrfToken;
     this.onSession = options.onSession;
     this.onUnauthorized = options.onUnauthorized;
+    this.onSessionUpdate = options.onSessionUpdate;
   }
 
   /** Replaces the in-memory tokens, e.g. after a page reload restored them. */
@@ -214,6 +221,9 @@ export class UnifoldTransport {
       '/api/v1/auth/refresh', 'POST', { refresh_token: refreshToken }, false,
     );
     this.applySession(payload);
+    if (payload.access_token) {
+      this.onSessionUpdate?.({ accessToken: payload.access_token, refreshToken: this.refreshToken });
+    }
     return payload;
   }
 }
