@@ -41,6 +41,8 @@ type ThreadMessageDetail struct {
 	BodyPlain   string                        `json:"body_plain"`
 	BodyHTML    string                        `json:"body_html"`
 	Attachments []repository.AttachmentRecord `json:"attachments"`
+	// VerificationCode 由 handler 层按规则从正文里取出，识别不出为空串。
+	VerificationCode string `json:"verification_code"`
 }
 
 // BodyFetcher is the worker connection the on-demand reader fetches through. It
