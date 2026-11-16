@@ -111,12 +111,13 @@ export function LoginPage({
   }
 
   return (
-    <div className="v7-login flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10 sm:py-14">
       <div className="w-full max-w-sm">
-        <Card className="v7-card">
+        {/* 登录主卡是独立焦点卡：凸起厚白瓷 + 唯一深钴蓝满宽主按钮（DESIGN.md「登录」）。 */}
+        <Card raised>
           <CardHeader className="items-center space-y-3 text-center">
             <BrandLogo size={40} />
-            <h1 className="v7-page-title font-serif text-xl font-bold leading-7 tracking-[.01em]">
+            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
               {phase === 'totp' ? t('login.totpTitle') : t('login.title')}
             </h1>
             <CardDescription>
@@ -128,7 +129,7 @@ export function LoginPage({
             <form className="space-y-5" onSubmit={onSubmit} noValidate>
               {phase === 'totp' ? (
                 <>
-                  <div className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-sm">
+                  <div className="flex items-center justify-between gap-3 rounded-md border border-porcelain-rim/70 bg-muted px-3 py-2 text-sm [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]">
                     <span className="truncate font-mono text-muted-foreground">{username.trim()}</span>
                     <Button type="button" variant="link" className={linkClass} onClick={backToPassword}>
                       {t('login.back')}
@@ -149,14 +150,14 @@ export function LoginPage({
                       placeholder={useRecovery ? 'A1B2-C3D4' : '000000'}
                       value={code}
                       onChange={(event) => setCode(event.target.value)}
-                      className="v7-field h-11 text-center font-mono text-lg tabular-nums tracking-[0.35em] md:text-lg"
+                      className="h-11 text-center font-mono text-lg tabular-nums tracking-[0.35em] md:text-lg"
                     />
                     <p className="text-xs text-muted-foreground">
                       {useRecovery ? t('login.recoveryHint') : t('login.totpHint')}
                     </p>
                   </div>
 
-                  <Button type="submit" className="v7-btn-primary w-full" disabled={busy || !canSubmit}>
+                  <Button type="submit" className="h-10 w-full" disabled={busy || !canSubmit}>
                     {verify.isPending ? spinner : null}
                     {verify.isPending ? t('login.verifying') : t('login.verify')}
                   </Button>
@@ -200,7 +201,7 @@ export function LoginPage({
                     />
                   </div>
 
-                  <Button type="submit" className="w-full" disabled={busy || !canSubmit}>
+                  <Button type="submit" className="h-10 w-full" disabled={busy || !canSubmit}>
                     {login.isPending ? spinner : null}
                     {login.isPending ? t('login.submitting') : t('login.submit')}
                   </Button>
@@ -208,7 +209,7 @@ export function LoginPage({
               )}
             </form>
 
-            {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
+            {error ? <Alert variant="destructive">{error}</Alert> : null}
             <div className="flex justify-center pt-1">
               <LanguageSwitcher authenticated={false} />
             </div>

@@ -124,7 +124,7 @@ export function SecuritySettingsPage({
 
   const totpPanel = (
     <div className="max-w-[640px]">
-      <Card className="v7-card">
+      <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
           <CardTitle className="text-base"><h2>{t('security.totpName')}</h2></CardTitle>
           {enabled ? <Badge variant="success">{t('security.enabled')}</Badge> : null}
@@ -141,15 +141,16 @@ export function SecuritySettingsPage({
             </Alert>
           ) : setup ? (
             <div className="grid gap-6 sm:grid-cols-[auto_1fr] sm:items-start">
-              {/* 二维码在深浅色下都固定浅底深码（#FFFCF8 / #1A1816），扫码器才认得出。 */}
-              <div className="mx-auto rounded-md border bg-[#FFFCF8] p-3">
+              {/* 二维码是独立纯白瓷片：深浅色下都固定纯白底 #FFFFFF + 深墨码 #1A1816，
+                  瓷片自带一层釉光边，手机相机在任何主题下都能秒扫。 */}
+              <div className="mx-auto rounded-lg bg-white p-3 shadow-porcelain-btn">
                 <QRCodeSVG
                   value={setup.otpauth_uri}
                   size={168}
                   level="M"
                   marginSize={2}
                   fgColor="#1A1816"
-                  bgColor="#FFFCF8"
+                  bgColor="#FFFFFF"
                 />
               </div>
 
@@ -158,7 +159,7 @@ export function SecuritySettingsPage({
 
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">{t('security.manual')}</p>
-                  <code className="mt-1 block break-all rounded-md bg-muted px-3 py-2 font-mono text-xs">
+                  <code className="mt-1 block break-all rounded-md border border-porcelain-rim/70 bg-muted px-3 py-2 font-mono text-xs [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]">
                     {setup.secret}
                   </code>
                 </div>
@@ -223,10 +224,10 @@ export function SecuritySettingsPage({
     SECURITY_TABS.find((item) => item.id === activeTab)?.introKey ?? 'securityTabs.accountIntro'
 
   return (
-    <section className="v7-page space-y-6">
-      <header className="v7-page-header flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="v7-page-title font-serif text-xl font-bold leading-7 tracking-[.01em]">
+          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
             {t('securityTabs.label')}
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">{t(activeIntroKey)}</p>
@@ -245,7 +246,7 @@ export function SecuritySettingsPage({
 
       <Dialog open={modalOpen && codes !== null} onOpenChange={setModalOpen}>
         {codes ? (
-          <DialogContent className="v7-dialog max-w-lg">
+          <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>{t('security.recoveryTitle')}</DialogTitle>
               <DialogDescription>{t('security.recoveryHint')}</DialogDescription>
@@ -255,7 +256,7 @@ export function SecuritySettingsPage({
               {codes.map((item) => (
                 <li
                   key={item}
-                  className="rounded-md border bg-muted px-3 py-2 text-center font-mono text-sm tracking-wider"
+                  className="rounded-sm bg-porcelain-raised px-3 py-2 text-center font-mono text-sm tracking-wider shadow-porcelain-btn"
                 >
                   {item}
                 </li>
@@ -263,13 +264,13 @@ export function SecuritySettingsPage({
             </ul>
 
             <DialogFooter className="flex-wrap gap-2 sm:justify-start sm:space-x-0">
-              <Button type="button" variant="outline" className="v7-btn-secondary" onClick={() => void copyCodes(codes)}>
+              <Button type="button" variant="outline" onClick={() => void copyCodes(codes)}>
                 {copied ? t('security.copied') : t('security.copy')}
               </Button>
-              <Button type="button" variant="outline" className="v7-btn-secondary" onClick={() => downloadCodes(codes)}>
+              <Button type="button" variant="outline" onClick={() => downloadCodes(codes)}>
                 {t('security.download')}
               </Button>
-              <Button type="button" className="v7-btn-primary sm:ml-auto" onClick={() => setModalOpen(false)}>
+              <Button type="button" className="sm:ml-auto" onClick={() => setModalOpen(false)}>
                 {t('security.saved')}
               </Button>
             </DialogFooter>

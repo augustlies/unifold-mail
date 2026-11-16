@@ -14,6 +14,7 @@ import { PorcelainToaster } from './components/cult/PorcelainToaster'
 import { useIsDesktop } from './components/MobileMailNav'
 import { DeviceTools, MobileTabBar } from './components/MobileShell'
 import { Button } from './components/ui/button'
+import { readThemePreference, shouldUseDark } from './components/ThemePicker'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from './components/ui/dropdown-menu'
@@ -110,15 +111,19 @@ const MAIN_VIEWS: ReadonlyArray<{ id: MainView; labelKey: string; icon: LucideIc
 ]
 
 /**
- * 跟随系统深浅色：系统为深色时给 `<html>` 加 `.dark`（让 Tailwind `dark:` 变体生效），
- * 切回浅色时去掉；`<html>` 带 `.light`（强制浅色）时不加。
+ * 深浅色：外观三档（跟随系统 / 白瓷浅色 / 墨釉深色）由 `ThemePicker` 落成 `<html>` 的
+ * `.light` / `.dark` 类；这里只在系统深浅色变化时重新判定，手动档位优先于系统。
  */
 function useSystemColorScheme() {
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
     const query = window.matchMedia('(prefers-color-scheme: dark)')
     const root = document.documentElement
-    const apply = () => root.classList.toggle('dark', query.matches && !root.classList.contains('light'))
+    const apply = () => {
+      const preference = readThemePreference()
+      root.classList.toggle('light', preference === 'light')
+      root.classList.toggle('dark', shouldUseDark(preference))
+    }
     apply()
     query.addEventListener?.('change', apply)
     return () => query.removeEventListener?.('change', apply)

@@ -1,6 +1,8 @@
 import type { UnifoldClient } from '@unifold/shared'
+import { motion } from 'motion/react'
 import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { t } from '../appI18n'
+import { usePorcelainMotion } from '../lib/motion'
 import { AgentTokensPage } from '../pages/AgentTokensPage'
 import { ApprovalsPage } from '../pages/ApprovalsPage'
 import { AuditLogsPage } from '../pages/AuditLogsPage'
@@ -85,6 +87,7 @@ export function SecuritySettingsTabs({
   totpPanel,
   onTabChange,
 }: SecuritySettingsTabsProps) {
+  const { tabPill } = usePorcelainMotion()
   const [active, setActive] = useState<SecurityTabId>(() =>
     readSecurityTab(typeof window === 'undefined' ? '' : window.location.search),
   )
@@ -155,9 +158,10 @@ export function SecuritySettingsTabs({
       orientation="vertical"
       className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8"
     >
+      {/* 内凹暖釉槽 + 凸起白瓷激活块：手机端保持横向不换行滚动，桌面端折成竖排槽。 */}
       <TabsList
         aria-label={t('securityTabs.label')}
-        className="h-auto max-w-full flex-row flex-nowrap items-stretch justify-start gap-0.5 overflow-x-auto bg-transparent p-0 pt-1 md:flex-col md:self-start md:overflow-visible"
+        className="h-auto max-w-full flex-row flex-nowrap items-stretch justify-start gap-1 overflow-x-auto rounded-lg bg-muted p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)] md:flex-col md:self-start md:overflow-visible"
       >
         {SECURITY_TABS.map((tab) => (
           <TabsTrigger
@@ -168,9 +172,17 @@ export function SecuritySettingsTabs({
             tabIndex={active === tab.id ? 0 : -1}
             onClick={() => select(tab.id)}
             onKeyDown={onKeyDown}
-            className="h-8 shrink-0 justify-start whitespace-nowrap px-2 text-[13px] font-normal text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground data-[state=active]:bg-selected data-[state=active]:font-bold data-[state=active]:text-foreground"
+            className="relative h-8 shrink-0 justify-start whitespace-nowrap rounded-md px-2.5 text-[13px] font-normal text-muted-foreground transition-colors duration-150 ease-out hover:bg-transparent hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
           >
-            {t(tab.labelKey)}
+            {active === tab.id ? (
+              <motion.span
+                layoutId="security-tab-pill"
+                aria-hidden="true"
+                transition={tabPill}
+                className="absolute inset-0 rounded-md bg-porcelain-raised shadow-porcelain-btn"
+              />
+            ) : null}
+            <span className="relative z-10">{t(tab.labelKey)}</span>
           </TabsTrigger>
         ))}
       </TabsList>

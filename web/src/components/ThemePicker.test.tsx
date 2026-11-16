@@ -8,71 +8,118 @@ import { fileURLToPath } from 'node:url'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../appI18n'
-import { readLightTheme, THEME_STORAGE_KEY, ThemePicker } from './ThemePicker'
+import { readThemePreference, THEME_STORAGE_KEY, ThemePicker } from './ThemePicker'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VITE_CONFIG_PATH = path.resolve(HERE, '../../vite.config.ts')
 const PORCELAIN_CSS_PATH = path.resolve(HERE, '../styles/porcelain.css')
 
+/** jsdom 没有 matchMedia：按需注入系统深浅色。 */
+function mockSystemDark(dark: boolean) {
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: query === '(prefers-color-scheme: dark)' ? dark : false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as unknown as typeof window.matchMedia
+}
+
+function resetRootClasses() {
+  document.documentElement.classList.remove('dark', 'light', 'theme-cream')
+}
+
 afterEach(() => {
   cleanup()
-  document.documentElement.classList.remove('theme-cream')
+  resetRootClasses()
   window.localStorage.clear()
   vi.restoreAllMocks()
+  delete (window as { matchMedia?: unknown }).matchMedia
 })
 
-describe('ThemePicker', () => {
-  it('defaults to white when localStorage is empty', () => {
+const option = (name: string) => screen.getByRole('button', { name })
+
+describe('ThemePicker 三档外观', () => {
+  it('无存储值时默认跟随系统，三档瓷片齐全且不写存储', () => {
     render(<ThemePicker />)
-    const whiteBtn = screen.getByRole('button', { name: '纯白' })
-    const creamBtn = screen.getByRole('button', { name: '米色' })
-    expect(whiteBtn.getAttribute('aria-pressed')).toBe('true')
-    expect(creamBtn.getAttribute('aria-pressed')).toBe('false')
-    expect(document.documentElement.classList.contains('theme-cream')).toBe(false)
-  })
-
-  it('switches to cream and back to white', () => {
-    render(<ThemePicker />)
-    const whiteBtn = screen.getByRole('button', { name: '纯白' })
-    const creamBtn = screen.getByRole('button', { name: '米色' })
-
-    fireEvent.click(creamBtn)
-    expect(document.documentElement.classList.contains('theme-cream')).toBe(true)
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('cream')
-    expect(creamBtn.getAttribute('aria-pressed')).toBe('true')
-    expect(whiteBtn.getAttribute('aria-pressed')).toBe('false')
-
-    fireEvent.click(whiteBtn)
-    expect(document.documentElement.classList.contains('theme-cream')).toBe(false)
+    expect(option('跟随系统').getAttribute('aria-pressed')).toBe('true')
+    expect(option('白瓷（浅色）').getAttribute('aria-pressed')).toBe('false')
+    expect(option('墨釉（深色）').getAttribute('aria-pressed')).toBe('false')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
-    expect(whiteBtn.getAttribute('aria-pressed')).toBe('true')
-    expect(creamBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
 
-  it('reads pre-seeded cream from localStorage', () => {
+  it('切到墨釉加 .dark 并写 dark，切到白瓷改 .light 并写 light', () => {
+    render(<ThemePicker />)
+
+    fireEvent.click(option('墨釉（深色）'))
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.classList.contains('light')).toBe(false)
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(option('墨釉（深色）').getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(option('白瓷（浅色）'))
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.classList.contains('light')).toBe(true)
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+    expect(option('白瓷（浅色）').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('切回跟随系统时清掉存储值与手动档位类', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+    render(<ThemePicker />)
+    expect(option('墨釉（深色）').getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(option('跟随系统'))
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.classList.contains('light')).toBe(false)
+  })
+
+  it('跟随系统时按系统深浅色落 .dark', () => {
+    mockSystemDark(true)
+    render(<ThemePicker />)
+    fireEvent.click(option('跟随系统'))
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.classList.contains('light')).toBe(false)
+  })
+
+  it('手动白瓷在系统深色下仍保持浅色', () => {
+    mockSystemDark(true)
+    render(<ThemePicker />)
+    fireEvent.click(option('白瓷（浅色）'))
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.classList.contains('light')).toBe(true)
+  })
+
+  it('历史 cream 存储值平滑视为白瓷浅色', () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'cream')
-    expect(readLightTheme()).toBe('cream')
+    expect(readThemePreference()).toBe('light')
 
     render(<ThemePicker />)
-    expect(screen.getByRole('button', { name: '米色' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: '纯白' }).getAttribute('aria-pressed')).toBe('false')
+    expect(option('白瓷（浅色）').getAttribute('aria-pressed')).toBe('true')
+    expect(option('跟随系统').getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('falls back to white when localStorage throws', () => {
+  it('存储不可用时回退跟随系统', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('storage blocked')
     })
-    expect(readLightTheme()).toBe('white')
+    expect(readThemePreference()).toBe('system')
     render(<ThemePicker />)
-    expect(screen.getByRole('button', { name: '纯白' }).getAttribute('aria-pressed')).toBe('true')
+    expect(option('跟随系统').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('keeps porcelain light default and cream storage compatibility', () => {
+  it('首帧内联脚本认 light/dark/cream 三种存储值，令牌仍兼容 theme-cream', () => {
     const config = fs.readFileSync(VITE_CONFIG_PATH, 'utf8')
     const tokens = fs.readFileSync(PORCELAIN_CSS_PATH, 'utf8')
-    expect(tokens).toContain(':root, :root.theme-cream {')
-    expect(tokens).toContain('--background: 40 23.1% 93.1%')
-    expect(config).toContain("=== 'cream'")
     expect(config).toContain('unifold.web.theme')
+    expect(config).toContain("s === 'dark'")
+    expect(config).toContain("s === 'light'")
+    expect(config).toContain("s === 'cream'")
+    expect(tokens).toContain(':root, :root.theme-cream {')
   })
 })

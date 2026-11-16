@@ -830,9 +830,10 @@
   },
   "appearance": {
     "title": "Appearance",
-    "intro": "Background tone in light mode; dark mode and follow-system are unaffected.",
-    "white": "White",
-    "cream": "Cream"
+    "intro": "Porcelain light and ink-glaze dark surfaces; follow system to track your OS setting.",
+    "system": "Follow system",
+    "light": "Porcelain (light)",
+    "dark": "Ink glaze (dark)"
   },
   "ai": {
     "settings": {

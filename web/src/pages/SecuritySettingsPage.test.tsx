@@ -87,7 +87,7 @@ describe('SecuritySettingsPage 设置页子导航', () => {
     // 账户标签里同时看到改用户名、改密码、主题、退出登录
     expect(screen.getByRole('button', { name: '修改用户名' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '修改登录密码' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: '纯白' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '白瓷（浅色）' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '退出登录' })).toBeTruthy()
 
     // 未切换的面板不挂载，也就不会发起令牌/审批/审计请求。
