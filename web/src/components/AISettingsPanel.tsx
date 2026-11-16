@@ -64,11 +64,11 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="pb-4">
         <CardTitle>{t('ai.settings.title')}</CardTitle>
         <CardDescription>{t('ai.settings.intro')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-7">
         {isLoading ? (
           <div className="space-y-3" role="status" aria-label={t('ai.settings.loading')}>
             <Skeleton className="h-6 w-40" />
@@ -82,16 +82,17 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
         ) : (
           <>
             <section className="space-y-4">
-              <div>
-                <h3 className="text-sm font-semibold">{t('ai.settings.classifyGroup')}</h3>
-                <p className="text-xs text-muted-foreground">{t('ai.settings.classifyGroupHint')}</p>
+              <div className="border-b border-border/70 pb-3">
+                <h3 className="text-sm font-semibold text-foreground">{t('ai.settings.classifyGroup')}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">{t('ai.settings.classifyGroupHint')}</p>
               </div>
               <AIProfileList
                 group="classify"
                 client={client}
                 onSettingsChanged={() => void queryClient.invalidateQueries({ queryKey: AI_SETTINGS_QUERY_KEY })}
               />
-              <div className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
+              {/* 分类开关放在内凹暖釉子分组里：不套第二张白瓷卡。 */}
+              <div className="flex flex-col gap-2 rounded-lg border border-porcelain-rim/70 bg-muted/35 p-4 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)] sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-0.5">
                   <span id="ai-classify-enabled-label" className="text-sm font-medium leading-none">
                     {t('ai.settings.classify')}
@@ -99,7 +100,7 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
                   <p className="text-xs text-muted-foreground">
                     {data.classify.configured ? t('ai.settings.classifyHint') : t('ai.settings.classifyNeedsConfig')}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground tabular-nums">
                     {data.classify_enabled
                       ? t('ai.settings.classifyStatusOn', { count: data.used_today })
                       : t('ai.settings.classifyStatusOff')}
@@ -116,12 +117,12 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
               <AIReclassifyPanel client={client} configured={data.classify.configured} />
             </section>
 
-            <Separator />
+            <Separator className="bg-border/70" />
 
             <section className="space-y-4">
-              <div>
-                <h3 className="text-sm font-semibold">{t('ai.settings.translateGroup')}</h3>
-                <p className="text-xs text-muted-foreground">{t('ai.settings.translateGroupHint')}</p>
+              <div className="border-b border-border/70 pb-3">
+                <h3 className="text-sm font-semibold text-foreground">{t('ai.settings.translateGroup')}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">{t('ai.settings.translateGroupHint')}</p>
               </div>
               <AIProfileList
                 group="translate"
@@ -130,10 +131,10 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
               />
             </section>
 
-            <Separator />
+            <Separator className="bg-border/70" />
 
             <section className="space-y-3">
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground tabular-nums">
                 {t('ai.settings.usedToday', { count: data.used_today })}
               </p>
               {errMsg ? <Alert variant="destructive"><AlertDescription>{errMsg}</AlertDescription></Alert> : null}
