@@ -179,21 +179,21 @@ export function RichTextEditor({ initialHtml = '', onChange, label, disabled = f
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={toolbarRef} role="toolbar" aria-label={t('compose.toolbar.label')} onKeyDown={handleToolbarKey}
-        className="flex flex-wrap items-center gap-0.5 border-b border-border py-1">
+        className="flex flex-wrap items-center gap-1 border-b border-border/70 bg-muted/40 px-1 py-1.5">
         {TOOLS.map(([id, Icon, key], index) => (
           <Button key={id} type="button" variant="ghost" size="icon"
             aria-label={t(`compose.toolbar.${key}`)} title={t(`compose.toolbar.${key}`)}
             aria-pressed={id === 'clear' ? undefined : Boolean(pressed[id])} aria-disabled={disabled || undefined}
             tabIndex={index === focusIndex ? 0 : -1}
             onMouseDown={(event) => event.preventDefault()} onFocus={() => setFocusIndex(index)} onClick={() => runTool(id)}
-            className="h-8 w-8 aria-pressed:bg-selected">
+            className="h-8 w-8 rounded-md text-muted-foreground hover:bg-porcelain-raised hover:text-foreground aria-pressed:bg-porcelain-raised aria-pressed:text-foreground aria-pressed:shadow-porcelain-btn">
             <Icon aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
           </Button>
         ))}
       </div>
 
       {link ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/70 bg-muted/40 px-2 py-2 text-sm">
           <Input type="url" autoFocus placeholder="https://" aria-label={t('compose.toolbar.linkPrompt')}
             value={link.value} aria-invalid={link.error}
             onChange={(event) => setLink({ value: event.target.value, error: false })}
@@ -205,7 +205,7 @@ export function RichTextEditor({ initialHtml = '', onChange, label, disabled = f
               } else if (event.key === 'Escape') setLink(null)
             }}
             className="h-8 w-auto min-w-[12rem] flex-1" />
-          <Button type="button" size="sm" onClick={applyLink}>{t('compose.toolbar.linkApply')}</Button>
+          <Button type="button" size="sm" variant="secondary" onClick={applyLink}>{t('compose.toolbar.linkApply')}</Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setLink(null)}>{t('compose.toolbar.linkCancel')}</Button>
           {link.error ? <p role="alert" className="w-full text-xs text-destructive">{t('compose.toolbar.linkInvalid')}</p> : null}
         </div>
@@ -214,7 +214,7 @@ export function RichTextEditor({ initialHtml = '', onChange, label, disabled = f
       <div ref={editorRef} role="textbox" aria-multiline="true" aria-label={label} aria-disabled={disabled || undefined}
         contentEditable={!disabled} suppressContentEditableWarning
         onInput={emit} onPaste={handlePaste} onKeyUp={refreshState} onMouseUp={refreshState}
-        className="min-h-[200px] flex-1 overflow-y-auto py-4 text-[15px] leading-[26px] text-foreground focus-visible:outline-none [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6" />
+        className="min-h-[200px] flex-1 overflow-y-auto bg-porcelain-reading px-3 py-4 text-[15px] leading-[26px] text-foreground focus-visible:outline-none [&_a]:text-accent [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6" />
     </div>
   )
 }
