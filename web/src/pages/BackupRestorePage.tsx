@@ -74,8 +74,8 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <Card aria-labelledby="backup-transfer-title" className="shadow-none">
+    <div className="v7-page space-y-6">
+      <Card aria-labelledby="backup-transfer-title" className="v7-card shadow-none">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
             <h2 id="backup-transfer-title">{t('backup.page.transferTitle')}</h2>
@@ -87,7 +87,7 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
         </CardContent>
       </Card>
 
-      <Card aria-labelledby="backup-snapshot-title" className="shadow-none">
+      <Card aria-labelledby="backup-snapshot-title" className="v7-card shadow-none">
         <CardHeader>
           <CardTitle className="text-base font-semibold">
             <h2 id="backup-snapshot-title">{t('backup.page.snapshotTitle')}</h2>
@@ -109,13 +109,14 @@ export function BackupRestorePage({ client }: BackupRestorePageProps) {
                 id="snapshot-password"
                 type="password"
                 autoComplete="current-password"
+                className="v7-field"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
               />
               <p className="text-xs text-muted-foreground">{t('backup.page.passwordHint')}</p>
             </div>
-            <Button type="submit" variant="outline" disabled={busy || password.length === 0}>
+            <Button type="submit" variant="outline" className="v7-btn-secondary" disabled={busy || password.length === 0}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {busy ? t('backup.page.snapshotBusy') : t('backup.page.snapshotDownload')}
             </Button>
