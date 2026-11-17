@@ -49,9 +49,9 @@ interface BatchVariables {
 }
 
 /** 右侧阅读面板：选中会话时接入 ThreadReader，否则按 DESIGN.md 空状态提示选择邮件。 */
-function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: string | null }) {
+function ThreadPanel({ client, threadId, summary }: { client: UnifoldClient; threadId: string | null; summary?: MessageSummary | null }) {
   const haunted = useSkin() === 'kiroween'
-  if (threadId) return <ThreadReader client={client} threadId={threadId} />
+  if (threadId) return <ThreadReader client={client} threadId={threadId} summary={summary} />
   if (haunted) return <KiroweenReaderPlaceholder />
   return (
     <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-full flex-col items-center justify-center gap-3 px-10 py-16 text-center">
@@ -330,7 +330,7 @@ export function InboxPage({ client }: InboxPageProps) {
 
       {/* 右栏：阅读大瓷板（--porcelain-reading 纯实底，内缩成一块厚边瓷板）。 */}
       <div className="relative z-[1] flex min-h-0 min-w-0 flex-col overflow-y-auto bg-porcelain-reading lg:m-2.5 lg:ml-0 lg:overflow-hidden lg:rounded-slab lg:shadow-porcelain">
-        <ThreadPanel client={client} threadId={activeThreadId} />
+        <ThreadPanel client={client} threadId={activeThreadId} summary={activeMessage} />
       </div>
         </div>
       )}

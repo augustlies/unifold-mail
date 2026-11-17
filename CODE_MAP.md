@@ -33,6 +33,7 @@
 - `web/src/`（根文件）`App.tsx` 路由壳与应用外壳（M8-P05 白瓷外壳：暖象牙画布 `lg:p-3` 内包一块 `rounded-slab` + `shadow-porcelain` 的白瓷大工作台，内含左侧 288px `bg-sidebar` 瓷盘（`BrandLogo withWordmark` + 主导航（lucide 18px + 文字、36px 行、选中为 `bg-selected` 内凹暖釉圆槽，已去掉旧版左侧细竖条）+ 邮箱导航挂载点）与右侧顶部栏（通知/安装/语言/用户菜单 `UserMenu`）+ 内容区；挂载 `MasterKeyWarningBanner` 与 `PorcelainToaster`；`initialViewFromUrl`/`pushViewUrl`/`MainView`；跟随系统深浅色给 `<html>` 加/去 `.dark`，带 `.light` 时不加）、`auth.ts` 登录状态与全局 `api` 实例（启动时 `checkSession()` 调 `GET /api/v1/auth/session` 决定登录态（`checking` → `authenticated`/`anonymous`），不再用 sessionStorage）、`appI18n.ts` 翻译函数
 - `web/src/components/` 界面组件：侧栏、邮件列表、线程阅读器、沙箱 iframe、工具栏、收件人输入、添加账号弹窗、搜索栏
 - `web/src/hooks/` 实时事件订阅与 React Query 缓存的乐观更新/回滚
+- `web/src/lib/threadPrefetch.ts` 邮件秒开预取与有上限缓存：`canPrefetch`、`enforceThreadCacheLimit`（LRU 上限 60 条）、`prefetchThread`（并发 ≤ 2）、`prefetchFirstScreen`（首屏 12 条）、`prefetchAdjacentThreads`（相邻上一封/下一封）、常量 `THREAD_STALE_TIME_MS`/`THREAD_GC_TIME_MS`/`MAX_THREAD_CACHE_ENTRIES`/`MAX_CONCURRENT_PREFETCH`/`PREFETCH_HOVER_DELAY_MS`/`FIRST_SCREEN_PREFETCH_COUNT`
 - `web/src/pages/` 页面：登录、收件箱、账号管理、安全设置、AI 令牌管理
 - `docs/` 蓝图、决定、问题、OpenAPI 契约；`docs/milestones/` M1–M6 任务卡
 - `docs/design/porcelain/TOKENS.md` **白瓷/墨釉设计令牌权威源**（M8-P 起）：双主题颜色 HSL/hex、WCAG 对比度实算、圆角、阴影、动效令牌与浏览器原生表面；数值冲突时以它为准
