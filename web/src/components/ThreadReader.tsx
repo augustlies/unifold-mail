@@ -23,20 +23,18 @@ export interface ThreadReaderProps {
 
 const SLOW_LOAD_MS = 15_000
 
-/** 加载对话时的占位：标题与两行发件人头的 Skeleton。 */
+/** 加载对话时的正文占位：多行不同宽度的文本骨架，避免与头部发件人重复且减少高度跳动。 */
 function ThreadSkeleton() {
   return (
-    <div role="status" aria-label={t('mail.reader.loading')} className="space-y-4 py-2">
+    <div role="status" aria-label={t('mail.reader.loading')} className="min-h-[14rem] space-y-3 py-3">
       <span className="sr-only">{t('mail.reader.loading')}</span>
-      {[0, 1].map((key) => (
-        <div key={key} className="flex items-center gap-3">
-          <Skeleton className="h-9 w-9 rounded-full" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-3.5 w-1/3" />
-            <Skeleton className="h-3 w-2/3" />
-          </div>
-        </div>
-      ))}
+      <Skeleton className="h-3.5 w-11/12" />
+      <Skeleton className="h-3.5 w-full" />
+      <Skeleton className="h-3.5 w-5/6" />
+      <Skeleton className="h-3.5 w-4/5" />
+      <div className="pt-2" />
+      <Skeleton className="h-3.5 w-full" />
+      <Skeleton className="h-3.5 w-2/3" />
     </div>
   )
 }
