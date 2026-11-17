@@ -153,7 +153,7 @@ function useNavigationTheme(): Theme {
       colors: {
         primary: colors.accent,
         background: colors.background,
-        card: colors.surface,
+        card: colors.background,
         text: colors.text,
         border: colors.outline,
         notification: colors.accent,

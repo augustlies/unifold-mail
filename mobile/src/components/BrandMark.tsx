@@ -12,6 +12,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { useTheme } from '../theme/ThemeProvider';
+import { shadows as shadowTokens } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { favicon, markColor, markOnDark, type BrandArtwork } from './brandPaths';
 
@@ -115,6 +116,7 @@ export interface ProviderAvatarProps {
 }
 export function ProviderAvatar({ email, size = 28, accessibilityLabel }: ProviderAvatarProps) {
   const { colors, scheme } = useTheme();
+  const shadows = shadowTokens[scheme];
   const provider = providerForEmail(email);
   const glyph = size <= 24 ? 16 : size <= 28 ? 18 : 20;
   const at = email.lastIndexOf('@');
@@ -122,14 +124,18 @@ export function ProviderAvatar({ email, size = 28, accessibilityLabel }: Provide
   const local = at < 0 ? email.trim() : email.slice(0, at);
   const label = accessibilityLabel ?? (provider ? PROVIDER_LABELS[provider] : domain);
   const initial = (Array.from(local.trim())[0] ?? '?').toUpperCase();
-  // 首字母头像：浅色是米白底 + 墨色字，深色换成深底 + 浅字。深色下若沿用 `logoTile`（浅米底）
-  // 再配 `text`（浅字）首字母几乎看不见；两套组合的对比度都在 4.5:1 以上（只用主题令牌）。
+  // 首字母头像：浅色是白瓷圆瓷底 + 墨色字，深色换成内凹深底 + 浅字。深色下若沿用 `logoTile`
+  // （墨釉的 `#E4E0D9` 浅米底）再配 `text`（浅字）首字母只有 1.12:1，几乎看不见；
+  // 两套组合的对比度都在 4.5:1 以上（只用主题令牌，不写死 hex）。
   const tileColor = scheme === 'dark' ? colors.surfaceVariant : colors.logoTile;
   return (
     <View
       accessibilityRole="image"
       accessibilityLabel={label}
-      style={[styles.tile, { width: size, height: size, borderRadius: size / 2, backgroundColor: tileColor, borderColor: colors.outline }]}
+      style={[
+        styles.tile,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: tileColor, borderColor: colors.rim, boxShadow: shadows.porcelainBtn },
+      ]}
     >
       {provider ? <ProviderGlyph provider={provider} size={glyph} /> : (
         <Text style={[typeScale.labelMedium, { color: colors.text, fontSize: Math.round(glyph * 0.72) }]}>{initial}</Text>

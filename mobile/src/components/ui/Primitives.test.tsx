@@ -1,16 +1,23 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { ProviderAvatar, providerForEmail } from '../BrandMark';
-import { AppBadge, AppButton, AppInput, FilterChip } from './Primitives';
+import { AppBadge, AppButton, AppCard, AppInput, FilterChip } from './Primitives';
 import { ThemeContext, type ThemeContextValue } from '../../theme/ThemeProvider';
-import { light } from '../../theme/tokens';
+import { dark, light } from '../../theme/tokens';
 
 // 直接用固定主题值包一层：不走 ThemeProvider 的 SystemUI / 无障碍副作用，测试稳定。
 const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const darkTheme: ThemeContextValue = { mode: 'dark', scheme: 'dark', colors: dark, reduceMotion: false, setMode: () => {} };
 
-function renderThemed(ui: ReactElement) {
-  return render(<ThemeContext.Provider value={theme}>{ui}</ThemeContext.Provider>);
+function renderThemed(ui: ReactElement, value: ThemeContextValue = theme) {
+  return render(<ThemeContext.Provider value={value}>{ui}</ThemeContext.Provider>);
+}
+
+/** 取渲染后节点的扁平样式（Pressable 的 style 函数已被 RN 解析成数组）。 */
+function paintOf(node: { props: { style?: unknown } }) {
+  return StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
 }
 
 describe('AppButton', () => {
@@ -75,6 +82,87 @@ describe('AppBadge 与 AppInput', () => {
     expect(getByText('邮箱授权码')).toBeTruthy();
     expect(getByText('授权码不正确，请重新输入')).toBeTruthy();
     expect(getByLabelText('邮箱授权码').props.accessibilityHint).toBe('授权码不正确，请重新输入');
+  });
+});
+
+describe('白瓷 / 墨釉外观', () => {
+  it('filled 是钴蓝主按钮：钴蓝底 + 反白字，禁用换成低饱和瓷色', async () => {
+    const view = await renderThemed(<AppButton label="批准" testID="primary-action" />);
+    const paint = paintOf(view.getByTestId('primary-action'));
+    expect(paint.backgroundColor).toBe(light.primary);
+    expect(paint.borderRadius).toBe(10);
+    expect(paint.boxShadow).toBeTruthy();
+    expect(paintOf(view.getByText('批准')).color).toBe(light.onPrimary);
+
+    const disabled = await renderThemed(<AppButton label="批准" testID="primary-action" disabled />);
+    const disabledPaint = paintOf(disabled.getByTestId('primary-action'));
+    expect(disabledPaint.backgroundColor).toBe(light.primaryDisabled);
+    expect(disabledPaint.boxShadow).toBeUndefined();
+    expect(paintOf(disabled.getByText('批准')).color).toBe(light.onPrimaryDisabled);
+  });
+
+  it('outlined 是白瓷次级按钮：浅瓷底 + 瓷边', async () => {
+    const view = await renderThemed(<AppButton label="驳回" variant="outlined" testID="secondary-action" />);
+    const paint = paintOf(view.getByTestId('secondary-action'));
+    expect(paint.backgroundColor).toBe(light.secondaryButton);
+    expect(paint.borderColor).toBe(light.inputBorder);
+  });
+
+  it('destructive 浅色用钧红实底，墨釉改用软底 + 钧红字（实底反白字只有 2.39:1）', async () => {
+    const lightView = await renderThemed(<AppButton label="删除" variant="destructive" testID="danger-action" />);
+    expect(paintOf(lightView.getByTestId('danger-action')).backgroundColor).toBe(light.destructive);
+
+    const darkView = await renderThemed(<AppButton label="删除" variant="destructive" testID="danger-action" />, darkTheme);
+    expect(paintOf(darkView.getByTestId('danger-action')).backgroundColor).toBe(dark.destructiveSoft);
+    expect(paintOf(darkView.getByText('删除')).color).toBe(dark.destructive);
+  });
+
+  it('AppCard 默认是静止瓷卡，raised 是凸起瓷砖', async () => {
+    const view = await renderThemed(
+      <>
+        <AppCard testID="card-flat">{null}</AppCard>
+        <AppCard testID="card-raised" raised>{null}</AppCard>
+      </>,
+    );
+    const flat = paintOf(view.getByTestId('card-flat'));
+    const raised = paintOf(view.getByTestId('card-raised'));
+    expect(flat.backgroundColor).toBe(light.surface);
+    expect(flat.borderRadius).toBe(16);
+    expect(flat.boxShadow).toContain('inset');
+    expect(raised.backgroundColor).toBe(light.raised);
+    expect(raised.boxShadow).not.toBe(flat.boxShadow);
+  });
+
+  it('徽章用 7dp 小圆角；destructive 走软底 + 钧红字', async () => {
+    const view = await renderThemed(<AppBadge label="可疑" variant="destructive" testID="badge" />);
+    const paint = paintOf(view.getByTestId('badge'));
+    expect(paint.borderRadius).toBe(7);
+    expect(paint.backgroundColor).toBe(light.destructiveSoft);
+    expect(paintOf(view.getByText('可疑')).color).toBe(light.destructive);
+  });
+
+  it('筛选芯片未选是内凹槽，选中是凸起小瓷片', async () => {
+    const view = await renderThemed(
+      <>
+        <FilterChip label="全部" testID="chip-off" />
+        <FilterChip label="验证码" selected testID="chip-on" />
+      </>,
+    );
+    const off = paintOf(view.getByTestId('chip-off'));
+    const on = paintOf(view.getByTestId('chip-on'));
+    expect(off.backgroundColor).toBe('transparent');
+    expect(off.boxShadow).toBeUndefined();
+    expect(on.backgroundColor).toBe(light.raised);
+    expect(on.boxShadow).toContain('inset');
+  });
+
+  it('输入框是内凹瓷槽，聚焦换成青花蓝焦点环', async () => {
+    const view = await renderThemed(<AppInput label="服务器地址" testID="server-input" value="" onChangeText={() => {}} />);
+    const slot = paintOf(view.getByTestId('server-input').parent!);
+    expect(slot.backgroundColor).toBe(light.surfaceVariant);
+    expect(slot.borderColor).toBe(light.inputBorder);
+    await fireEvent(view.getByTestId('server-input'), 'focus');
+    expect(paintOf(view.getByTestId('server-input').parent!).borderColor).toBe(light.ring);
   });
 });
 

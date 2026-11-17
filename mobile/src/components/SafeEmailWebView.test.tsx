@@ -128,24 +128,25 @@ describe('SafeEmailWebView：高度上报', () => {
 });
 
 describe('SafeEmailWebView：主题自适应', () => {
-  it('浅色用白底深字', async () => {
+  it('浅色用白瓷正文底 + 墨字', async () => {
     const { webview } = await renderBody();
     const html = String(webview.props.source.html);
-    expect(html).toContain(`background:${light.surface}`);
+    // 阅读正文一律纯实底（`reading`），不是卡片底。
+    expect(html).toContain(`background:${light.reading}`);
     expect(html).toContain(`color:${light.text}`);
   });
 
   it('深色用暗底亮字，容器底色同步，不出现刺眼白块', async () => {
     const { webview } = await renderBody({}, DARK);
     const html = String(webview.props.source.html);
-    expect(html).toContain(`background:${dark.surface}`);
+    expect(html).toContain(`background:${dark.reading}`);
     expect(html).toContain(`color:${dark.text}`);
     expect(html).not.toContain('background:#FFFFFF');
-    expect(StyleSheet.flatten(webview.parent?.props.style as never)?.backgroundColor).toBe(dark.surface);
+    expect(StyleSheet.flatten(webview.parent?.props.style as never)?.backgroundColor).toBe(dark.reading);
   });
 
   it('深色下邮件自带的近白底被改写', async () => {
     const { webview } = await renderBody({ html: '<table><tr><td bgcolor="#FFFFFF">x</td></tr></table>' }, DARK);
-    expect(String(webview.props.source.html)).toContain(`bgcolor="${dark.surface}"`);
+    expect(String(webview.props.source.html)).toContain(`bgcolor="${dark.reading}"`);
   });
 });

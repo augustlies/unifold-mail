@@ -25,7 +25,7 @@ import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, AppInput } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 
 /** 写信模式：新建、回复、全部回复、转发。 */
@@ -78,7 +78,7 @@ export interface ComposeScreenProps {
 }
 
 export function ComposeScreen({ mode, messageId, client: injected, onClose, initialFocus, initialSenderOpen = false, backGuard }: ComposeScreenProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, reduceMotion, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
@@ -243,7 +243,7 @@ export function ComposeScreen({ mode, messageId, client: injected, onClose, init
           <AppInput label={t('compose.subject')} value={subject} onChangeText={setSubject} placeholder={t('compose.subject')} testID="compose-subject" containerStyle={styles.field} />
           <View style={styles.field}>
             <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('compose.body')}</Text>
-            <TextInput testID="compose-body" accessibilityLabel={t('compose.body')} value={body} onChangeText={setBody} placeholder={t('mobile.compose.bodyPlaceholder')} placeholderTextColor={colors.textFaint} multiline textAlignVertical="top" autoFocus={initialFocus === 'body'} style={[typeScale.bodyLarge, styles.bodyInput, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.surface }]} />
+            <TextInput testID="compose-body" accessibilityLabel={t('compose.body')} value={body} onChangeText={setBody} placeholder={t('mobile.compose.bodyPlaceholder')} placeholderTextColor={colors.textFaint} multiline textAlignVertical="top" autoFocus={initialFocus === 'body'} style={[typeScale.bodyLarge, styles.bodyInput, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.reading }]} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -252,7 +252,9 @@ export function ComposeScreen({ mode, messageId, client: injected, onClose, init
 
       <Modal visible={exitOpen} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setExitOpen(false)}>
         <View style={styles.dialogRoot}>
-          <View testID="compose-exit-dialog" style={[styles.dialog, { backgroundColor: colors.surface }]}>
+          <View testID="compose-exit-dialog" style={[styles.dialog, {
+            backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
+          }]}>
             <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('mobile.compose.exitTitle')}</Text>
             <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('mobile.compose.exitBody')}</Text>
             <View style={styles.dialogActions}>
@@ -275,12 +277,12 @@ const styles = StyleSheet.create({
   appBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, borderBottomWidth: 1 },
   appBarText: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xs },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },
-  sendButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, height: 40, minWidth: 64, paddingHorizontal: space.md, borderRadius: RADIUS },
+  sendButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, height: 40, minWidth: 64, paddingHorizontal: space.md, borderRadius: radius.control },
   form: { gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm },
   senderRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE + space.xs, borderBottomWidth: 1 },
   field: { gap: space.xs },
-  bodyInput: { minHeight: 240, borderWidth: 1, borderRadius: RADIUS, paddingHorizontal: space.md, paddingVertical: space.sm },
+  bodyInput: { minHeight: 240, borderWidth: 1, borderRadius: radius.card, paddingHorizontal: space.md, paddingVertical: space.sm },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, backgroundColor: 'rgba(0,0,0,0.4)' },
-  dialog: { width: '100%', maxWidth: 420, gap: space.sm, padding: space.lg, borderRadius: RADIUS * 3 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.sm, padding: space.lg, borderRadius: radius.card, borderWidth: 1 },
   dialogActions: { alignItems: 'flex-end', gap: space.xs, marginTop: space.xs },
 });

@@ -51,7 +51,8 @@ export function SafeEmailWebView({
         scheme: scheme === 'dark' ? 'dark' : 'light',
         plainText,
         palette: {
-          background: colors.surface, surface: colors.surface, text: colors.text,
+          // 阅读正文一律纯实底（reading），零透明零纹理。
+          background: colors.reading, surface: colors.reading, text: colors.text,
           link: colors.accent, muted: colors.textMuted, border: colors.outline,
         },
       }),

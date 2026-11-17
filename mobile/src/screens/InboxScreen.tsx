@@ -29,15 +29,14 @@ import { AppButton, FilterChip } from '../components/ui/Primitives';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useWideLayout } from '../navigation/AdaptiveScaffold';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { ThreadDetailScreen } from './ThreadDetailScreen';
 
-/** 双栏（列表 + 阅读位）的最小窗口宽度；左列宽度；每页条数；FAB 圆角（M3 取 16dp）。 */
+/** 双栏（列表 + 阅读位）的最小窗口宽度；左列宽度；每页条数。 */
 export const TWO_PANE_MIN_WIDTH = 840;
 const LIST_PANE_WIDTH = 400;
 const PAGE_SIZE = 30;
-const FAB_RADIUS = 16;
 const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 const CATEGORY_FILTERS: { category?: SmartCategory; labelKey: MobileTranslationKey }[] = [
@@ -341,5 +340,5 @@ const styles = StyleSheet.create({
   state: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xl },
   stateText: { textAlign: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg },
-  fab: { position: 'absolute', right: space.lg, minHeight: MIN_TOUCH_SIZE + space.xs, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: FAB_RADIUS },
+  fab: { position: 'absolute', right: space.lg, minHeight: MIN_TOUCH_SIZE + space.xs, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.card },
 });

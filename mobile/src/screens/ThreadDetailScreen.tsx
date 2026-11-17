@@ -27,7 +27,7 @@ import { t } from '../i18n/mobileI18n';
 export type ThreadCategory = 'important' | 'promo' | 'billing' | 'otp';
 import { extractOtpCode } from '../security/sanitizeEmailHtml';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 
 /** 改分类面板的目标顺序（与网页端一致）。 */
@@ -138,7 +138,7 @@ export interface ThreadDetailScreenProps {
 
 /** 对话串阅读页。 */
 export function ThreadDetailScreen({ threadId, client: injected, category, embedded = false, onBack, initialSheetOpen = false, onCompose }: ThreadDetailScreenProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, reduceMotion, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const paint = switchPaint(colors);
   const storeClient = useAuthStore((state) => state.client);
@@ -262,7 +262,11 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
       <Modal visible={sheet.open} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={() => setSheet((prev) => ({ ...prev, open: false }))}>
         <View style={styles.sheetRoot}>
           <Pressable testID="recategorize-scrim" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.close')} onPress={() => setSheet((prev) => ({ ...prev, open: false }))} style={[StyleSheet.absoluteFill, styles.scrim, { backgroundColor: colors.text }]} />
-          <View testID="recategorize-sheet" style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.md }]}>
+          {/* 大浮层用磨砂：半透明底 + 高光外缘（安卓不做真模糊，靠半透明与釉边表达）。 */}
+          <View testID="recategorize-sheet" style={[styles.sheet, {
+            backgroundColor: colors.glassBg, borderColor: colors.glassBorder,
+            boxShadow: shadowTokens[scheme].float, paddingBottom: insets.bottom + space.md,
+          }]}>
             <View style={[styles.handle, { backgroundColor: colors.outline }]} />
             <Text accessibilityRole="header" style={[typeScale.titleMedium, styles.sheetTitle, { color: colors.text }]}>{t('mail.recategorize.menuLabel')}</Text>
             {TARGETS.map((target) => (
@@ -301,10 +305,10 @@ const styles = StyleSheet.create({
   quickAction: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   scrim: { opacity: 0.4 },
-  sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: space.sm, paddingHorizontal: space.sm },
+  sheet: { borderTopLeftRadius: radius.slab, borderTopRightRadius: radius.slab, borderTopWidth: 1, paddingTop: space.sm, paddingHorizontal: space.sm },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2 },
   sheetTitle: { paddingHorizontal: space.md, paddingVertical: space.sm },
-  sheetRow: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: RADIUS },
+  sheetRow: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.control },
   rememberRow: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   rememberText: { flex: 1 },
 });

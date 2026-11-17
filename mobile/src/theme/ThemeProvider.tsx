@@ -1,8 +1,9 @@
 /**
  * 归一（Unifold）安卓主题引擎。
  *
- * `system | light | cream | dark` 四种模式；`system` 用 `useColorScheme()`
- * 跟随系统深浅色。生效主题通过 Context 下发语义色，同时：
+ * `system | light | dark` 三种模式（`cream` 保留为白瓷的兼容别名）；`system` 用
+ * `useColorScheme()` 跟随系统深浅色。生效主题通过 Context 下发语义色（阴影令牌按 `scheme`
+ * 直接从 `tokens.ts` 的 `shadows` 取），同时：
  * - `expo-system-ui` 同步根视图底色（系统栏背后的窗口底色）；
  * - `expo-status-bar` 同步状态栏图标亮暗（深色底用浅色图标）；
  * - 监听 `AccessibilityInfo.isReduceMotionEnabled`，供动效按系统设置降级。

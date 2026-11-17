@@ -10,7 +10,7 @@ import type { Account, AgentPermissionLevel, CreateAgentTokenInput } from '@unif
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { AppButton, AppInput, FilterChip, switchPaint } from './ui/Primitives';
 
@@ -89,7 +89,7 @@ interface FormErrors { name?: string; permission?: string; accounts?: string; da
 
 /** 「创建 AI 令牌」全屏表单：校验通过后把请求体交给 onSubmit，由父组件接收一次性明文。 */
 export function CreateTokenModal({ open, accounts, submitting = false, submitError, onClose, onSubmit }: CreateTokenModalProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, reduceMotion, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const paint = switchPaint(colors);
   const [name, setName] = useState('');
@@ -221,7 +221,9 @@ export function CreateTokenModal({ open, accounts, submitting = false, submitErr
           <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmDisable(false)}>
             <View style={styles.dialogRoot}>
               <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-              <View testID="disable-approval-dialog" accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+              <View testID="disable-approval-dialog" accessibilityViewIsModal style={[styles.dialog, {
+                backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
+              }]}>
                 <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('tokens.sendApproval.legend')}</Text>
                 <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('tokens.sendApproval.disableConfirm')}</Text>
                 <View style={styles.dialogActions}>
@@ -243,18 +245,18 @@ const styles = StyleSheet.create({
   appBarText: { flex: 1, gap: space.xs, paddingTop: space.sm },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
   form: { padding: space.md, gap: space.lg, paddingBottom: space.xl }, section: { gap: space.sm },
-  choice: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, minHeight: MIN_TOUCH_SIZE, padding: space.md, borderRadius: RADIUS, borderWidth: 1 },
+  choice: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, minHeight: MIN_TOUCH_SIZE, padding: space.md, borderRadius: radius.control, borderWidth: 1 },
   choiceText: { flex: 1, gap: 2 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
-  accountBox: { borderRadius: RADIUS, borderWidth: 1, paddingHorizontal: space.sm },
-  accountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.xs, borderRadius: RADIUS },
+  accountBox: { borderRadius: radius.control, borderWidth: 1, paddingHorizontal: space.sm },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.xs, borderRadius: radius.control },
   accountLabel: { flex: 1 }, checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  approvalBox: { gap: space.sm, padding: space.md, borderRadius: RADIUS, borderWidth: 1 },
+  approvalBox: { gap: space.sm, padding: space.md, borderRadius: radius.control, borderWidth: 1 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE },
-  switchText: { flex: 1, gap: 2 }, warning: { padding: space.sm, borderRadius: RADIUS, overflow: 'hidden' },
+  switchText: { flex: 1, gap: 2 }, warning: { padding: space.sm, borderRadius: radius.control, overflow: 'hidden' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.sm, borderTopWidth: 1, paddingTop: space.md },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: RADIUS, borderWidth: 1 }, dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.control, borderWidth: 1 }, dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

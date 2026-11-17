@@ -106,7 +106,7 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
           <Text style={[typeScale.bodyMedium, styles.center, { color: colors.textMuted }]}>{t('app.tagline')}</Text>
         </View>
 
-        <AppCard style={styles.card}>
+        <AppCard raised style={styles.card}>
           {phase === 'totp_required' ? (
             <>
               <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>

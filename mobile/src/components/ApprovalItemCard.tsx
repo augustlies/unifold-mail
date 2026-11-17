@@ -13,7 +13,7 @@ import type { ApprovalListItem, ApprovalStatus, UnifoldClient } from '@unifold/s
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space, type ThemeColors } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space, type ThemeColors } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { ApprovalDetailBody } from './ApprovalDetailBody';
 import { ProviderAvatar } from './BrandMark';
@@ -100,7 +100,7 @@ export interface ApprovalItemCardProps {
 function ConfirmDialog({ kind, item, onCancel, onConfirm }: {
   kind: ApprovalDecision; item: ApprovalListItem; onCancel: () => void; onConfirm: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const approve = kind === 'approve';
   const count = item.to.length + item.cc.length + item.bcc.length;
   const body = approve
@@ -113,7 +113,9 @@ function ConfirmDialog({ kind, item, onCancel, onConfirm }: {
       <View style={styles.dialogRoot}>
         <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
         <View testID="approval-confirm-dialog" accessibilityViewIsModal
-          style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+          style={[styles.dialog, {
+            backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
+          }]}>
           <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>
             {approve ? t('approvals.card.approveConfirmTitle') : t('approvals.card.rejectConfirmTitle')}
           </Text>
@@ -163,7 +165,7 @@ export function ApprovalItemCard({
       : needRead && !ready ? t('approvals.card.readFirst') : null;
 
   return (
-    <AppCard testID={`approval-card-${item.id}`}
+    <AppCard testID={`approval-card-${item.id}`} raised={item.status === 'pending'}
       style={highlighted ? { borderColor: colors.accent, borderWidth: 2 } : undefined}>
       <View style={styles.row}>
         <View style={[styles.dot, { backgroundColor: colors[DOT_ROLE[item.status]] }]} />
@@ -207,10 +209,10 @@ export function ApprovalItemCard({
               label={expanded ? t('approvals.card.collapse') : t('approvals.card.expand')}
               onPress={() => setExpanded((value) => !value)} />
             <View style={styles.spacer} />
-            <AppButton testID="approval-reject" variant="outlined" loading={busy === 'reject'} disabled={locked}
+            <AppButton testID="approval-reject" variant="outlined" pill loading={busy === 'reject'} disabled={locked}
               label={busy === 'reject' ? t('approvals.card.rejecting') : t('approvals.card.reject')}
               onPress={() => setConfirm('reject')} />
-            <AppButton testID="approval-approve" loading={busy === 'approve'} disabled={locked || blocked}
+            <AppButton testID="approval-approve" pill loading={busy === 'approve'} disabled={locked || blocked}
               label={busy === 'approve' ? t('approvals.card.approving') : t('approvals.card.approve')}
               onPress={approve} />
           </View>
@@ -253,11 +255,11 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', gap: space.xs },
   metaValue: { flexShrink: 1 },
   recipientList: { flex: 1, gap: 2 },
-  failure: { padding: space.sm, borderRadius: RADIUS },
+  failure: { padding: space.sm, borderRadius: radius.control },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   spacer: { flex: 1 },
-  preview: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: RADIUS },
+  preview: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.control },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: RADIUS, borderWidth: 1 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.card, borderWidth: 1 },
   dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

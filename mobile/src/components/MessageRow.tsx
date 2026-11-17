@@ -16,7 +16,7 @@ import type { MessageSummary } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { space } from '../theme/tokens';
+import { radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 import { AppBadge } from './ui/Primitives';
 
@@ -70,7 +70,7 @@ export interface MessageRowProps {
 }
 
 function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, onPress, onArchive, onToggleRead }: MessageRowProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const translateX = useRef(new Animated.Value(0)).current;
   const unread = !message.is_read;
   const sender = message.from_name || message.from_address || t('mail.list.unknownSender');
@@ -106,7 +106,11 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
     .join(', ');
 
   return (
-    <View style={[styles.row, { backgroundColor: selected ? colors.selected : colors.surface }]}>
+    <View style={[styles.row, {
+      backgroundColor: selected ? colors.raised : colors.reading,
+      // 阴影挂在外层（内层被 `overflow: hidden` 裁掉，阴影会看不见）。
+      boxShadow: selected ? shadowTokens[scheme].raised : undefined,
+    }]}>
       <View style={styles.backdrop} pointerEvents="none">
         <View style={[styles.actionLayer, styles.actionLeft, { backgroundColor: colors.selected }]}>
           {unread ? <Mail size={18} color={colors.text} /> : <MailOpen size={18} color={colors.text} />}
@@ -139,7 +143,8 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
           onPress={() => onPress(message)}
           style={({ pressed }) => [
             styles.pressable,
-            { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.selected : colors.surface },
+            // 列表行是纯实底（reading），选中行换成凸起信件瓷砖（raised，阴影在外层）。
+            { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.raised : colors.reading },
           ]}
         >
           <View style={[styles.dot, { backgroundColor: unread ? colors.accent : 'transparent' }]} />
@@ -192,13 +197,14 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
 export const MessageRow = memo(MessageRowBase);
 
 const styles = StyleSheet.create({
-  row: { overflow: 'hidden' },
+  row: { overflow: 'hidden', borderRadius: radius.row, marginHorizontal: space.sm, marginBottom: space.xs },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-between' },
   actionLayer: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.lg },
   actionLeft: { flex: 1, justifyContent: 'flex-start' },
   actionRight: { flex: 1, justifyContent: 'flex-end' },
   pressable: {
     minHeight: MESSAGE_ROW_MIN_HEIGHT,
+    borderRadius: radius.row,
     flexDirection: 'row',
     gap: space.md,
     paddingHorizontal: space.lg,

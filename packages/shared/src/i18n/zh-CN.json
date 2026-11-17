@@ -1156,6 +1156,13 @@
       "recipientInvalid": "「{{value}}」不是有效的邮箱地址",
       "removeRecipient": "移除 {{address}}",
       "bodyPlaceholder": "写点什么…"
+    },
+    "appearance": {
+      "title": "外观",
+      "intro": "跟随系统，或锁定白瓷（浅色）与墨釉（深色）。",
+      "system": "跟随系统",
+      "porcelain": "白瓷",
+      "inkGlaze": "墨釉"
     }
   }
 }

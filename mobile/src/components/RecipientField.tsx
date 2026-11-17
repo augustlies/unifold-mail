@@ -13,7 +13,7 @@ import type { ContactSuggestion, UnifoldClient } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 
 /** 联系人补全的防抖间隔（毫秒）。 */
@@ -39,7 +39,7 @@ export interface RecipientFieldProps {
 }
 
 export function RecipientField({ label, value, onChange, client = null, autoFocus = false, placeholder, testID }: RecipientFieldProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
@@ -122,7 +122,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
       </View>
       {error ? <Text accessibilityLiveRegion="polite" style={[typeScale.bodySmall, { color: colors.destructive }]}>{error}</Text> : null}
       {suggestions.length > 0 ? (
-        <View style={[styles.suggestions, { borderColor: colors.outline, backgroundColor: colors.surface }]}>
+        <View style={[styles.suggestions, { borderColor: colors.rim, backgroundColor: colors.popover, boxShadow: shadowTokens[scheme].float }]}>
           <Text style={[typeScale.labelSmall, styles.suggestionsTitle, { color: colors.textFaint }]}>{t('compose.suggestions')}</Text>
           {suggestions.map((suggestion) => (
             <Pressable key={suggestion.address} testID={`${testID ?? 'recipient'}-suggestion-${suggestion.address}`}
@@ -140,11 +140,11 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
 
 const styles = StyleSheet.create({
   field: { gap: space.xs },
-  frame: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: RADIUS },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%', minHeight: 32, paddingHorizontal: space.sm, borderRadius: RADIUS },
+  frame: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.control },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%', minHeight: 32, paddingHorizontal: space.sm, borderRadius: radius.control },
   chipText: { flexShrink: 1 },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 120, minHeight: MIN_TOUCH_SIZE - space.sm, paddingVertical: space.xs },
-  suggestions: { borderWidth: 1, borderRadius: RADIUS, overflow: 'hidden' },
+  suggestions: { borderWidth: 1, borderRadius: radius.control, overflow: 'hidden' },
   suggestionsTitle: { paddingHorizontal: space.md, paddingTop: space.xs },
   suggestion: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md, paddingVertical: space.xs },
 });

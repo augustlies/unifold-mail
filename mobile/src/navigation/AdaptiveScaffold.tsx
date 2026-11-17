@@ -120,7 +120,7 @@ function TabButton({ item, selected, badgeCount, layout, onPress }: {
       <View style={[styles.iconPill, { backgroundColor: selected ? colors.selected : 'transparent' }]}>
         <Icon size={ICON_SIZE} strokeWidth={selected ? 2 : 1.75} color={selected ? colors.accent : colors.textMuted} />
         {badge ? (
-          <View testID={`nav-badge-${item.id}`} style={[styles.badge, { backgroundColor: colors.accent, borderColor: colors.surface }]}>
+          <View testID={`nav-badge-${item.id}`} style={[styles.badge, { backgroundColor: colors.accent, borderColor: colors.sidebar }]}>
             <Text numberOfLines={1} style={[typeScale.labelSmall, styles.badgeText, { color: colors.onAccent }]}>
               {badge}
             </Text>
@@ -155,7 +155,7 @@ function NavigationStrip({ wide, activeTab, onSelectTab, badgeCount }: {
   ));
   if (wide) {
     return (
-      <View testID="nav-rail" accessibilityRole="tablist" style={[styles.rail, { backgroundColor: colors.surface, borderRightColor: colors.outline, paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.md }]}>
+      <View testID="nav-rail" accessibilityRole="tablist" style={[styles.rail, { backgroundColor: colors.sidebar, borderRightColor: colors.outline, paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.md }]}>
         <View style={styles.railBrand}>
           <BrandMark size={24} />
         </View>
@@ -167,7 +167,7 @@ function NavigationStrip({ wide, activeTab, onSelectTab, badgeCount }: {
     );
   }
   return (
-    <View testID="nav-bar" accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs }]}>
+    <View testID="nav-bar" accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.sidebar, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs }]}>
       {items}
     </View>
   );

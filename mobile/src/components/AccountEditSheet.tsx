@@ -19,7 +19,7 @@ import { UnifoldApiError, type Account, type PatchAccountRequest, type UnifoldCl
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { showSnackbar } from './SnackbarHost';
 import { AppButton, AppInput, FilterChip, switchPaint } from './ui/Primitives';
@@ -84,7 +84,7 @@ export interface AccountEditSheetProps {
 }
 
 export function AccountEditSheet({ account, client, credentialOpen = false, onClose, onChanged }: AccountEditSheetProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, reduceMotion, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const [displayName, setDisplayName] = useState('');
   const [color, setColor] = useState(ACCOUNT_COLORS[0]);
@@ -137,7 +137,11 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
       <StatusBar style="light" />
       <View style={styles.root}>
         <Pressable testID="account-edit-scrim" accessibilityRole="button" accessibilityLabel={t('mobile.accounts.close')} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.4 }]} />
-        <View testID="account-edit-sheet" style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.md }]}>
+        {/* 大浮层用磨砂：半透明底 + 高光外缘（安卓不做真模糊，靠半透明与釉边表达）。 */}
+        <View testID="account-edit-sheet" style={[styles.sheet, {
+          backgroundColor: colors.glassBg, borderColor: colors.glassBorder,
+          boxShadow: shadowTokens[scheme].float, paddingBottom: insets.bottom + space.md,
+        }]}>
           <View style={[styles.handle, { backgroundColor: colors.outline }]} />
           <View style={styles.header}>
             <View style={styles.headerText}>
@@ -186,7 +190,9 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
           <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmRemove(false)}>
             <View style={styles.dialogRoot}>
               <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-              <View testID="account-remove-dialog" accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+              <View testID="account-remove-dialog" accessibilityViewIsModal style={[styles.dialog, {
+                backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
+              }]}>
                 <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('mobile.accounts.removeTitle')}</Text>
                 <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('accounts.card.deleteConfirm', { email })}</Text>
                 <View style={styles.dialogActions}>
@@ -204,12 +210,12 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '88%', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: space.sm },
+  sheet: { maxHeight: '88%', borderTopLeftRadius: radius.slab, borderTopRightRadius: radius.slab, borderTopWidth: 1, paddingTop: space.sm },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
   headerText: { flex: 1, gap: 2 },
   email: { fontFamily: fontFamily.mono },
-  closeButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS },
+  closeButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
   form: { padding: space.lg, gap: space.lg, paddingBottom: space.md },
   section: { gap: space.sm },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
@@ -219,6 +225,6 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: RADIUS, borderWidth: 1 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.card, borderWidth: 1 },
   dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

@@ -14,7 +14,7 @@ import type { Account } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { ProviderAvatar } from './BrandMark';
 
@@ -33,7 +33,7 @@ export interface SenderIdentityPickerProps {
 }
 
 export function SenderIdentityPicker({ visible, accounts, selectedId, onSelect, onClose }: SenderIdentityPickerProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const sendable = sendableAccounts(accounts);
   return (
@@ -48,7 +48,10 @@ export function SenderIdentityPicker({ visible, accounts, selectedId, onSelect, 
         />
         <View
           testID="sender-sheet"
-          style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.md }]}
+          style={[styles.sheet, {
+            backgroundColor: colors.glassBg, borderColor: colors.glassBorder,
+            boxShadow: shadowTokens[scheme].float, paddingBottom: insets.bottom + space.md,
+          }]}
         >
           <View style={[styles.handle, { backgroundColor: colors.outline }]} />
           <Text accessibilityRole="header" style={[typeScale.titleMedium, styles.title, { color: colors.text }]}>
@@ -95,7 +98,7 @@ export function SenderIdentityPicker({ visible, accounts, selectedId, onSelect, 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   scrim: { opacity: 0.4 },
-  sheet: { borderTopLeftRadius: RADIUS * 3, borderTopRightRadius: RADIUS * 3, paddingTop: space.sm, maxHeight: '70%' },
+  sheet: { borderTopLeftRadius: radius.slab, borderTopRightRadius: radius.slab, borderTopWidth: 1, paddingTop: space.sm, maxHeight: '70%' },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2, marginBottom: space.sm },
   title: { paddingHorizontal: space.lg, paddingBottom: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.lg, paddingVertical: space.xs },

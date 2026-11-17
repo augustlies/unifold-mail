@@ -1156,6 +1156,13 @@
       "recipientInvalid": "\"{{value}}\" is not a valid email address",
       "removeRecipient": "Remove {{address}}",
       "bodyPlaceholder": "Write something…"
+    },
+    "appearance": {
+      "title": "Appearance",
+      "intro": "Follow the system, or lock Porcelain (light) or Ink Glaze (dark).",
+      "system": "System",
+      "porcelain": "Porcelain",
+      "inkGlaze": "Ink Glaze"
     }
   }
 }

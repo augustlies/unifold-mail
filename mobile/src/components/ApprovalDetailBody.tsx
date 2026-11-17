@@ -18,7 +18,7 @@ import { UnifoldApiError, type ApprovalDetail, type UnifoldClient } from '@unifo
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { SafeEmailWebView } from './SafeEmailWebView';
 import { AppButton } from './ui/Primitives';
@@ -147,7 +147,7 @@ export function ApprovalDetailBody({
         onPress={() => setChecked((value) => !value)}
         style={[styles.readRow, {
           borderColor: checked ? colors.accent : colors.inputBorder,
-          backgroundColor: checked ? colors.accentSoft : colors.surface,
+          backgroundColor: checked ? colors.accentSoft : colors.reading,
         }]}
       >
         <View style={[styles.checkBox, {
@@ -179,13 +179,13 @@ export function ApprovalDetailBody({
             {showPlain ? <ChevronUp size={18} color={colors.accent} /> : <ChevronDown size={18} color={colors.accent} />}
           </Pressable>
           {showPlain ? (
-            <Text testID="approval-body-text" selectable style={[styles.mono, { backgroundColor: colors.surfaceVariant, color: colors.text }]}>
+            <Text testID="approval-body-text" selectable style={[styles.mono, { backgroundColor: colors.reading, borderColor: colors.rim, color: colors.text }]}>
               {data.body_text || t('approvals.card.noBody')}
             </Text>
           ) : null}
         </>
       ) : (
-        <Text testID="approval-body-text" selectable style={[styles.mono, { backgroundColor: colors.surfaceVariant, color: colors.text }]}>
+        <Text testID="approval-body-text" selectable style={[styles.mono, { backgroundColor: colors.reading, borderColor: colors.rim, color: colors.text }]}>
           {data.body_text || t('approvals.card.noBody')}
         </Text>
       )}
@@ -196,11 +196,11 @@ export function ApprovalDetailBody({
 const styles = StyleSheet.create({
   root: { gap: space.sm },
   loading: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md },
-  errorBox: { gap: space.sm, padding: space.md, borderRadius: RADIUS, borderWidth: 1 },
-  readRow: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: RADIUS, borderWidth: 1 },
+  errorBox: { gap: space.sm, padding: space.md, borderRadius: radius.control, borderWidth: 1 },
+  readRow: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.control, borderWidth: 1 },
   checkBox: { width: 24, height: 24, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   readText: { flex: 1 },
-  alert: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.md, borderRadius: RADIUS, borderWidth: 1 },
+  alert: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.md, borderRadius: radius.control, borderWidth: 1 },
   alertText: { flex: 1 },
   groups: { gap: space.sm },
   group: { flexDirection: 'row', gap: space.sm },
@@ -208,5 +208,5 @@ const styles = StyleSheet.create({
   groupList: { flex: 1, gap: 2 },
   address: { fontFamily: fontFamily.mono, fontSize: 13, lineHeight: 20 },
   plainToggle: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  mono: { fontFamily: fontFamily.mono, fontSize: 13, lineHeight: 20, padding: space.md, borderRadius: RADIUS },
+  mono: { fontFamily: fontFamily.mono, fontSize: 13, lineHeight: 20, padding: space.md, borderRadius: radius.row, borderWidth: 1 },
 });

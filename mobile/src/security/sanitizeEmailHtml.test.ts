@@ -160,10 +160,10 @@ describe('sanitizeEmailHtml：主题自适应与相对字号', () => {
   it('浅色注入白底黑字，深色注入暗底亮字', () => {
     const light = sanitizeEmailHtml('<p>正文</p>', { scheme: 'light' });
     const dark = sanitizeEmailHtml('<p>正文</p>', { scheme: 'dark' });
-    expect(light.palette.background).toBe('#FFFFFF');
-    expect(dark.palette.background).toBe('#121110');
-    expect(light.html).toContain('background:#FFFFFF;color:#1A1816');
-    expect(dark.html).toContain('background:#121110;color:#EDEDED');
+    expect(light.palette.background).toBe('#FCFBF8');
+    expect(dark.palette.background).toBe('#1A1816');
+    expect(light.html).toContain('background:#FCFBF8;color:#1C1A17');
+    expect(dark.html).toContain('background:#1A1816;color:#F0ECE4');
   });
 
   it('深色下邮件自带的近白底改成暗底、近黑字改成亮字，避免刺眼白块', () => {
@@ -171,7 +171,7 @@ describe('sanitizeEmailHtml：主题自适应与相对字号', () => {
       '<td bgcolor="#FFFFFF" style="background:#fff;color:#000">x</td><td style="background:#2E2963">y</td>',
       { scheme: 'dark' },
     ).html);
-    expect(body).toBe('<td bgcolor="#181716" style="background:#181716;color:#EDEDED">x</td><td style="background:#2E2963">y</td>');
+    expect(body).toBe('<td bgcolor="#1A1816" style="background:#1A1816;color:#F0ECE4">x</td><td style="background:#2E2963">y</td>');
   });
 
   it('浅色下不改写邮件自带的颜色', () => {

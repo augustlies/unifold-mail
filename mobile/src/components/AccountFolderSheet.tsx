@@ -17,7 +17,7 @@ import type { Account, Folder, ListMessagesParams, UnifoldClient } from '@unifol
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 import { ProviderAvatar } from './BrandMark';
 
@@ -56,8 +56,7 @@ const ROLE_ITEMS: { role: string; labelKey: MobileTranslationKey; Icon: IconComp
   { role: 'trash', labelKey: 'mail.list.roleTrash', Icon: Trash2 },
 ];
 
-/** M3 底部面板顶部圆角（DESIGN.md 的 6px 管卡片与按钮，浮层按 M3 取 16dp）。 */
-const SHEET_RADIUS = 16;
+/** 底部面板顶角取白瓷大瓷板圆角（`radius.slab`），与网页浮层一致。 */
 
 interface SheetRowProps {
   icon?: ReactNode;
@@ -107,7 +106,7 @@ function SheetRow({ icon, avatarEmail, label, sublabel, count, selected, onPress
 
 /** 邮箱与文件夹切换面板本体。 */
 export function AccountFolderSheet({ visible, onClose, accounts, client, selection, onSelect }: AccountFolderSheetProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const folderQueries = useQueries({
     queries: accounts.map((account) => ({
@@ -144,7 +143,14 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.4 }]}
         />
-        <View testID="account-sheet" style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.md }]}>
+        {/* 大浮层用磨砂：半透明底 + 高光外缘（安卓不做真模糊，靠半透明与釉边表达）。 */}
+        <View
+          testID="account-sheet"
+          style={[styles.sheet, {
+            backgroundColor: colors.glassBg, borderColor: colors.glassBorder, boxShadow: shadowTokens[scheme].float,
+            paddingBottom: insets.bottom + space.md,
+          }]}
+        >
           <View style={[styles.handle, { backgroundColor: colors.outline }]} />
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>
@@ -207,12 +213,12 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '80%', borderTopLeftRadius: SHEET_RADIUS, borderTopRightRadius: SHEET_RADIUS, paddingTop: space.sm },
+  sheet: { maxHeight: '80%', borderTopLeftRadius: radius.slab, borderTopRightRadius: radius.slab, borderTopWidth: 1, paddingTop: space.sm },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
-  closeButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS },
+  closeButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },
   list: { paddingHorizontal: space.sm, paddingBottom: space.sm },
-  row: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: RADIUS },
+  row: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.control },
   rowText: { flex: 1, gap: 2 },
   section: { paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.xs },
 });

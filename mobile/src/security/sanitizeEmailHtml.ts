@@ -9,6 +9,8 @@
  */
 import * as Crypto from 'expo-crypto';
 import { parseDocument } from 'htmlparser2';
+
+import { dark as inkGlaze, light as porcelain } from '../theme/tokens';
 const ALLOWED_TAGS = new Set(( // 白名单外的标签连子内容一起丢
   'a abbr address article aside b big blockquote br caption center cite code col colgroup dd del div dl dt ' +
   'em figcaption figure font footer h1 h2 h3 h4 h5 h6 header hr i img ins li main ol p pre q s section ' +
@@ -20,13 +22,19 @@ const TAG_ATTRS: Record<string, readonly string[]> = { // 按标签追加的属�
   a: ['href'], img: ['src', 'alt', 'border'], table: ['border', 'cellpadding', 'cellspacing'],
   td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan'], ol: ['start', 'type'], ul: ['type'],
   li: ['value'], font: ['face', 'size'] };
-/** 正文配色：浅色/深色两列都取 DESIGN.md 的 hex。 */
+/** 正文配色：缺省取白瓷 / 墨釉令牌（`SafeEmailWebView` 会传当前主题的同一批角色）。 */
 export interface EmailPalette {
   background: string; surface: string; text: string; link: string; muted: string; border: string;
 }
 const PALETTES: Record<'light' | 'dark', EmailPalette> = {
-  light: { background: '#FFFFFF', surface: '#FFFFFF', text: '#1A1816', link: '#2E2963', muted: '#5C5854', border: '#E8E4DE' },
-  dark: { background: '#121110', surface: '#181716', text: '#EDEDED', link: '#A9A3E0', muted: '#A39E98', border: '#2C2A28' },
+  light: {
+    background: porcelain.reading, surface: porcelain.reading, text: porcelain.text,
+    link: porcelain.accent, muted: porcelain.textMuted, border: porcelain.outline,
+  },
+  dark: {
+    background: inkGlaze.reading, surface: inkGlaze.reading, text: inkGlaze.text,
+    link: inkGlaze.accent, muted: inkGlaze.textMuted, border: inkGlaze.outline,
+  },
 };
 const MAX_INPUT_CHARS = 2_000_000; const MAX_DEPTH = 64; // 输入上限；嵌套深度上限（防打爆递归）
 /** 内联样式里出现这些片段就整条丢弃（可外链、可执行、可覆盖整页）。 */

@@ -18,7 +18,7 @@ import { useAuthStore } from '../auth/authStore';
 import { formatDateTime } from '../i18n/formatDateTime';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { fontFamily, tabularNums, typeScale } from '../theme/typography';
 import { CreateTokenModal } from '../components/CreateTokenModal';
 import { showSnackbar } from '../components/SnackbarHost';
@@ -129,7 +129,7 @@ export interface AgentTokensViewProps {
 
 /** 控制台「AI 钥匙」页：列表 + 创建 + 一次性明文 + 吊销。 */
 export function AgentTokensView({ client: injected, serverUrl: injectedUrl }: AgentTokensViewProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const storeClient = useAuthStore((state) => state.client);
@@ -196,7 +196,9 @@ export function AgentTokensView({ client: injected, serverUrl: injectedUrl }: Ag
         <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setRevokeTarget(null)}>
           <View style={styles.dialogRoot}>
             <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-            <View testID="token-revoke-dialog" accessibilityViewIsModal style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+            <View testID="token-revoke-dialog" accessibilityViewIsModal style={[styles.dialog, {
+              backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
+            }]}>
               <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('mobile.gateway.revokeTitle')}</Text>
               <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('tokens.page.revokeConfirm', { name: revokeTarget.name })}</Text>
               <View style={styles.dialogActions}>
@@ -221,13 +223,13 @@ const styles = StyleSheet.create({
   metaLabel: { width: META_LABEL_WIDTH, flexShrink: 0 },
   metaValue: { flex: 1 },
   revokedCard: { opacity: 0.72 },
-  revoke: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, borderRadius: RADIUS, alignSelf: 'flex-start', paddingHorizontal: space.md },
+  revoke: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, borderRadius: radius.control, alignSelf: 'flex-start', paddingHorizontal: space.md },
   state: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },
   stateText: { textAlign: 'center' },
   skeletonList: { gap: space.sm, paddingTop: space.xs },
-  skeletonCard: { gap: space.sm, padding: space.lg, borderRadius: RADIUS, borderWidth: 1 },
-  skeletonBar: { height: 12, borderRadius: RADIUS },
+  skeletonCard: { gap: space.sm, padding: space.lg, borderRadius: radius.control, borderWidth: 1 },
+  skeletonBar: { height: 12, borderRadius: radius.control },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: RADIUS, borderWidth: 1 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.control, borderWidth: 1 },
   dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

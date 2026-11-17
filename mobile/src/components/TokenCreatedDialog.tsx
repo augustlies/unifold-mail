@@ -15,7 +15,7 @@ import type { CreateAgentTokenResult } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { RADIUS, space } from '../theme/tokens';
+import { radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { showSnackbar } from './SnackbarHost';
 import { AppButton } from './ui/Primitives';
@@ -61,7 +61,7 @@ export interface TokenCreatedDialogProps {
  * 明文只留在组件状态与剪贴板里，关闭即丢，不做任何持久化。
  */
 export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreatedDialogProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors, reduceMotion, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState<'token' | 'mcp' | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -85,7 +85,7 @@ export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreated
         <View
           testID="token-created-dialog"
           accessibilityViewIsModal
-          style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outline }]}
+          style={[styles.card, { backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float }]}
         >
           <ScrollView contentContainerStyle={styles.body}>
             <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>{t('tokens.mcp.title')}</Text>
@@ -106,7 +106,7 @@ export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreated
             <AppButton
               testID="copy-token"
               label={t('tokens.mcp.copyToken')}
-              variant={copied === 'token' ? 'tonal' : 'filled'}
+              variant={copied === 'token' ? 'tonal' : 'outlined'}
               onPress={() => void copy('token', created.token)}
               fullWidth
             />
@@ -131,7 +131,7 @@ export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreated
             <View
               testID="token-close-dialog"
               accessibilityViewIsModal
-              style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.outline }]}
+              style={[styles.dialog, { backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float }]}
             >
               <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('tokens.mcp.warningTitle')}</Text>
               <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('tokens.mcp.closeConfirm')}</Text>
@@ -149,13 +149,13 @@ export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreated
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
-  card: { width: '100%', maxWidth: 460, maxHeight: '100%', borderRadius: RADIUS, borderWidth: 1 },
+  card: { width: '100%', maxWidth: 460, maxHeight: '100%', borderRadius: radius.control, borderWidth: 1 },
   body: { gap: space.md, padding: space.lg },
-  warning: { gap: space.xs, padding: space.md, borderRadius: RADIUS },
+  warning: { gap: space.xs, padding: space.md, borderRadius: radius.control },
   warningHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   warningTitle: { flex: 1 },
-  token: { fontFamily: fontFamily.mono, padding: space.md, borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
+  token: { fontFamily: fontFamily.mono, padding: space.md, borderRadius: radius.control, borderWidth: 1, overflow: 'hidden' },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: RADIUS, borderWidth: 1 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.control, borderWidth: 1 },
   dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

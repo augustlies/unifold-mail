@@ -26,24 +26,24 @@ const config: ExpoConfig = {
     softwareKeyboardLayoutMode: 'resize',
     // 系统预测性返回手势随时可用（安卓 13+）。
     predictiveBackGestureEnabled: true,
-    // 安卓自适应图标：前景/单色图已按 108dp 画布中心 66% 安全区留白，底色用 USAGE.md 的纸白。
+    // 安卓自适应图标：前景/单色图已按 108dp 画布中心 66% 安全区留白，底色取白瓷画布 `background`。
     adaptiveIcon: {
       foregroundImage: './assets/brand/adaptive-foreground-1024.png',
       monochromeImage: './assets/brand/adaptive-monochrome-1024.png',
-      backgroundColor: '#F6F4F0',
+      backgroundColor: '#F2EFE9',
     },
   },
-  // 启动屏只配安卓：浅色纸白底 + 彩色主标，深色墨黑底 + ondark 主标。
+  // 启动屏只配安卓：白瓷底（`background` #F2EFE9）+ 彩色主标，墨釉底（#141311）+ ondark 主标。
   plugins: [
     [
       'expo-splash-screen',
       {
         android: {
           image: './assets/brand/mark-color-1024.png',
-          backgroundColor: '#F6F4F0',
+          backgroundColor: '#F2EFE9',
           imageWidth: 160,
           resizeMode: 'contain',
-          dark: { image: './assets/brand/mark-ondark-1024.png', backgroundColor: '#171717' },
+          dark: { image: './assets/brand/mark-ondark-1024.png', backgroundColor: '#141311' },
         },
       },
     ],
