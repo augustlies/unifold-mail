@@ -2,7 +2,7 @@ package imapengine
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"sync"
 	"time"
 
@@ -35,6 +35,7 @@ type BodyBackfiller struct {
 	RateInterval         time.Duration
 	BatchSize            int
 	BatchPause           time.Duration
+	IdleWait             time.Duration
 	CacheRefreshInterval time.Duration
 
 	mu        sync.Mutex
@@ -80,6 +81,13 @@ func (b *BodyBackfiller) batchPause() time.Duration {
 		return b.BatchPause
 	}
 	return 5 * time.Second
+}
+
+func (b *BodyBackfiller) idleWait() time.Duration {
+	if b.IdleWait > 0 {
+		return b.IdleWait
+	}
+	return 5 * time.Minute
 }
 
 func (b *BodyBackfiller) cacheRefreshInterval() time.Duration {
@@ -217,21 +225,7 @@ func (b *BodyBackfiller) BackfillAccountOnce(ctx context.Context, userID, accoun
 
 func (b *BodyBackfiller) fetchOne(ctx context.Context, userID string, fetcher BodyFetcher, folder *repository.Folder, msg *repository.MessageHeader) error {
 	return fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
-		if _, err := client.Select(folder.RemoteName, nil).Wait(); err != nil {
-			return fmt.Errorf("imapengine: select %s: %w", folder.RemoteName, err)
-		}
-		uid := imap.UID(msg.RemoteUID)
-		buffers, err := client.Fetch(imap.UIDSetNum(uid), &imap.FetchOptions{
-			UID:           true,
-			BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
-		}).Collect()
-		if err != nil {
-			return fmt.Errorf("imapengine: fetch body structure: %w", err)
-		}
-		if len(buffers) == 0 || buffers[0] == nil {
-			return fmt.Errorf("imapengine: message %d is gone", msg.RemoteUID)
-		}
-		plain, html, err := fetchMessageText(client, uid, buffers[0].BodyStructure, BackfillBodyLimit)
+		plain, html, err := fetchStoredText(client, folder.RemoteName, imap.UID(msg.RemoteUID), BackfillBodyLimit)
 		if err != nil {
 			return err
 		}
@@ -240,7 +234,7 @@ func (b *BodyBackfiller) fetchOne(ctx context.Context, userID string, fetcher Bo
 }
 
 // RunAccount runs the delayed, rate-limited background backfill loop for one
-// account until ctx is cancelled.
+// account until ctx is cancelled or the account no longer exists.
 func (b *BodyBackfiller) RunAccount(ctx context.Context, userID, accountID string, startupDelay time.Duration) {
 	if b == nil || b.MaxCacheMB <= 0 {
 		return
@@ -253,7 +247,10 @@ func (b *BodyBackfiller) RunAccount(ctx context.Context, userID, accountID strin
 		if ctx.Err() != nil {
 			return
 		}
-		_, more, _ := b.BackfillAccountOnce(ctx, userID, accountID)
+		_, more, err := b.BackfillAccountOnce(ctx, userID, accountID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return
+		}
 		if ctx.Err() != nil {
 			return
 		}
@@ -263,7 +260,7 @@ func (b *BodyBackfiller) RunAccount(ctx context.Context, userID, accountID strin
 			}
 			continue
 		}
-		timer := time.NewTimer(5 * time.Minute)
+		timer := time.NewTimer(b.idleWait())
 		select {
 		case <-ctx.Done():
 			timer.Stop()

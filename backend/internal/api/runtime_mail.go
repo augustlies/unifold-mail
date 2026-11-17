@@ -22,15 +22,18 @@ import (
 // sync mutexes and the default M2 services when Options leaves them nil.
 type runtimeMailServices struct {
 	*repository.Repository
-	repo      *repository.Repository
-	kek       []byte
-	cache     *imapengine.AttachmentCache
-	mu        sync.Mutex
-	managers  map[string]*imapengine.AccountConnManager
-	syncLocks map[string]*sync.Mutex
-	events     *events.Hub       // nil: IDLE-triggered syncs publish nothing
-	oauth      *mailoauth.Source // nil: OAuth2 mailboxes cannot connect
-	backfiller *imapengine.BodyBackfiller
+	repo            *repository.Repository
+	kek             []byte
+	cache           *imapengine.AttachmentCache
+	lifeCtx         context.Context
+	lifeCancel      context.CancelFunc
+	mu              sync.Mutex
+	managers        map[string]*imapengine.AccountConnManager
+	syncLocks       map[string]*sync.Mutex
+	backfillCancels map[string]context.CancelFunc
+	events          *events.Hub       // nil: IDLE-triggered syncs publish nothing
+	oauth           *mailoauth.Source // nil: OAuth2 mailboxes cannot connect
+	backfiller      *imapengine.BodyBackfiller
 }
 
 func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMailServices {
@@ -39,12 +42,16 @@ func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMai
 		slog.Warn("invalid UNIFOLD_BODY_CACHE_MAX_MB, using default", "error", err)
 		maxMB = config.DefaultBodyCacheMaxMB
 	}
+	lifeCtx, lifeCancel := context.WithCancel(context.Background())
 	r := &runtimeMailServices{
 		Repository: repo, repo: repo,
-		kek:       append([]byte(nil), kek...),
-		cache:     imapengine.NewDefaultAttachmentCache(repo),
-		managers:  make(map[string]*imapengine.AccountConnManager),
-		syncLocks: make(map[string]*sync.Mutex),
+		kek:             append([]byte(nil), kek...),
+		cache:           imapengine.NewDefaultAttachmentCache(repo),
+		lifeCtx:         lifeCtx,
+		lifeCancel:      lifeCancel,
+		managers:        make(map[string]*imapengine.AccountConnManager),
+		syncLocks:       make(map[string]*sync.Mutex),
+		backfillCancels: make(map[string]context.CancelFunc),
 	}
 	r.backfiller = &imapengine.BodyBackfiller{
 		Repo: repo,
@@ -93,12 +100,16 @@ func (r *runtimeMailServices) syncLock(accountID string) *sync.Mutex {
 }
 
 func (r *runtimeMailServices) Close() error {
+	if r.lifeCancel != nil {
+		r.lifeCancel()
+	}
 	r.mu.Lock()
 	mgrs := make([]*imapengine.AccountConnManager, 0, len(r.managers))
 	for _, m := range r.managers {
 		mgrs = append(mgrs, m)
 	}
 	r.managers = make(map[string]*imapengine.AccountConnManager)
+	r.backfillCancels = make(map[string]context.CancelFunc)
 	r.mu.Unlock()
 	for _, m := range mgrs {
 		_ = m.Close()

@@ -2,6 +2,8 @@ package imapengine
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"path/filepath"
 	"sync"
@@ -199,8 +201,21 @@ func TestBodyBackfillerFailureBackoffAndGoneStop(t *testing.T) {
 		t.Fatalf("expected retryable at +60s, got %d err=%v", len(cands), err)
 	}
 
-	// 3 "gone" failures -> stopped from backfill AND excluded from ListEmptySnippetMessages.
-	for i := 0; i < repository.MaxGoneBodyFetchAttempts; i++ {
+	// First "gone" failure (2nd total attempt) -> backed off for 2m, not retried immediately.
+	if err := repo.RecordBodyFetchFailure(ctx, uid, msg.ID, repository.BodyFetchErrorGone, nowMs); err != nil {
+		t.Fatalf("record gone 0: %v", err)
+	}
+	cands, err = repo.ListBackfillCandidates(ctx, uid, aid, nowMs+30_000, 10)
+	if err != nil || len(cands) != 0 {
+		t.Fatalf("expected gone backoff at +30s, got %d err=%v", len(cands), err)
+	}
+	cands, err = repo.ListBackfillCandidates(ctx, uid, aid, nowMs+120_000, 10)
+	if err != nil || len(cands) != 1 {
+		t.Fatalf("expected gone retryable at +120s, got %d err=%v", len(cands), err)
+	}
+
+	// Remaining "gone" failures -> stopped from backfill AND excluded from ListEmptySnippetMessages.
+	for i := 1; i < repository.MaxGoneBodyFetchAttempts; i++ {
 		if err := repo.RecordBodyFetchFailure(ctx, uid, msg.ID, repository.BodyFetchErrorGone, nowMs); err != nil {
 			t.Fatalf("record gone %d: %v", i, err)
 		}
@@ -212,5 +227,114 @@ func TestBodyBackfillerFailureBackoffAndGoneStop(t *testing.T) {
 	emptyIDs, err := repo.ListEmptySnippetMessages(ctx, uid, aid, 10)
 	if err != nil || len(emptyIDs) != 0 {
 		t.Fatalf("expected gone message excluded from ListEmptySnippetMessages, got %v err=%v", emptyIDs, err)
+	}
+}
+
+func TestBodyBackfiller_CapReachedStopsBackfill(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo, uid, aid, fid := openBackfillTestRepo(t)
+	if _, err := repo.InsertMessage(ctx, uid, repository.MessageHeader{
+		AccountID: aid, FolderID: fid, RemoteUID: 1, ThreadID: "t1", Subject: "s", ReceivedAt: 1000,
+	}); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	// Seed an incompressible >= 1MB body so GetBodyCacheBytes >= 1MB cap.
+	raw := make([]byte, 1200<<10)
+	_, _ = rand.Read(raw)
+	big := base64.StdEncoding.EncodeToString(raw)
+	m2, err := repo.InsertMessage(ctx, uid, repository.MessageHeader{
+		AccountID: aid, FolderID: fid, RemoteUID: 2, ThreadID: "t2", Subject: "s2", ReceivedAt: 2000,
+	})
+	if err != nil {
+		t.Fatalf("insert m2: %v", err)
+	}
+	if err := repo.SaveMessageBody(ctx, uid, m2.ID, big, ""); err != nil {
+		t.Fatalf("save big body: %v", err)
+	}
+	if used, err := repo.GetBodyCacheBytes(ctx, uid); err != nil || used < 1<<20 {
+		t.Fatalf("expected >= 1MB cached, got %d err=%v", used, err)
+	}
+
+	fetcherCalls := 0
+	bf := &BodyBackfiller{
+		Repo: repo,
+		FetcherFor: func(context.Context, string, string) (BodyFetcher, error) {
+			fetcherCalls++
+			return nil, nil
+		},
+		MaxCacheMB: 1,
+	}
+	attempted, more, err := bf.BackfillAccountOnce(ctx, uid, aid)
+	if err != nil || attempted != 0 || more || fetcherCalls != 0 {
+		t.Fatalf("expected cap to skip fetch: attempted=%d more=%v err=%v calls=%d", attempted, more, err, fetcherCalls)
+	}
+}
+
+func TestBodyBackfiller_QueueNewMailWakesRunAccount(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	repo, uid, aid, _ := openBackfillTestRepo(t)
+
+	bf := &BodyBackfiller{
+		Repo:       repo,
+		FetcherFor: func(context.Context, string, string) (BodyFetcher, error) { return nil, nil },
+		MaxCacheMB: 10,
+		IdleWait:   500 * time.Millisecond,
+	}
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		bf.RunAccount(ctx, uid, aid, 0)
+	}()
+
+	time.Sleep(30 * time.Millisecond)
+	bf.QueueNewMail(aid)
+	time.Sleep(30 * time.Millisecond)
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("RunAccount did not stop after cancel")
+	}
+}
+
+func TestBodyBackfiller_RunAccountStopsOnCancelAndGoneAccount(t *testing.T) {
+	t.Parallel()
+	repo, uid, aid, _ := openBackfillTestRepo(t)
+	bf := &BodyBackfiller{
+		Repo:       repo,
+		FetcherFor: func(context.Context, string, string) (BodyFetcher, error) { return nil, nil },
+		MaxCacheMB: 10,
+		IdleWait:   50 * time.Millisecond,
+	}
+
+	// 1. Stops when ctx is cancelled.
+	ctx1, cancel1 := context.WithCancel(context.Background())
+	done1 := make(chan struct{})
+	go func() {
+		defer close(done1)
+		bf.RunAccount(ctx1, uid, aid, 0)
+	}()
+	cancel1()
+	select {
+	case <-done1:
+	case <-time.After(time.Second):
+		t.Fatal("RunAccount did not return on ctx cancel")
+	}
+
+	// 2. Stops when account no longer exists (ErrNotFound).
+	done2 := make(chan struct{})
+	go func() {
+		defer close(done2)
+		bf.RunAccount(context.Background(), uid, "missing-account", 0)
+	}()
+	select {
+	case <-done2:
+	case <-time.After(time.Second):
+		t.Fatal("RunAccount did not return for missing account")
 	}
 }
