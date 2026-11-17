@@ -1,5 +1,6 @@
-import type { Account, Folder, UnifoldClient } from '@unifold/shared'
-import { useQuery } from '@tanstack/react-query'
+import type { Account, Folder, MessageList as MessageListPage, MessageSummary, UnifoldClient } from '@unifold/shared'
+import type { InfiniteData } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Inbox, SquarePen } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
@@ -101,6 +102,7 @@ export function MobileMailNav({
   client, accounts, selection, onSelect, activeThreadId, onSelectThread,
   searchQuery = '', remoteSearch = false, unreadOnly = false, accountsError = false, toolbar,
 }: MobileMailNavProps) {
+  const queryClient = useQueryClient()
   const initial = parseMobileUrl(window.location.search)
   const [step, setStep] = useState<MobileStep>(initial.step)
   const [accountId, setAccountId] = useState<string>(initial.legacyAccountId ?? (selection.accountId !== 'all' ? selection.accountId : ''))
@@ -233,12 +235,20 @@ export function MobileMailNav({
   const isSingleAccount = Boolean(accountId && accountId !== 'all')
   const folderHeaderTitle = isSingleAccount ? (currentAccount?.email_address ?? resolvedFolderTitle) : resolvedFolderTitle
 
+  let activeSummary: MessageSummary | null = null
+  if (threadId) {
+    for (const [, data] of queryClient.getQueriesData<InfiniteData<MessageListPage>>({ queryKey: ['messages'] })) {
+      const found = data?.pages.flatMap((p) => p.messages).find((m) => m.thread_id === threadId || m.id === threadId)
+      if (found) { activeSummary = found; break }
+    }
+  }
+
   return (
     <div data-testid="mobile-mail-nav" className="flex min-h-0 flex-1 flex-col bg-sidebar">
       {threadId ? (
         <div key={`thread:${threadId}`} className={cn(slideClass, 'bg-card')}>
           <MobileBackHeader title={resolvedFolderTitle} onBack={() => stepBack(false)} />
-          <ThreadReader client={client} threadId={threadId} />
+          <ThreadReader client={client} threadId={threadId} summary={activeSummary} />
         </div>
       ) : step === 'mailboxes' ? (
         <div key="mailboxes" className={cn(slideClass, 'bg-sidebar')}>

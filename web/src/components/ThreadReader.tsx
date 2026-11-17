@@ -1,8 +1,9 @@
-import type { ThreadDetail, UnifoldClient } from '@unifold/shared'
-import { useQuery } from '@tanstack/react-query'
+import type { MessageSummary, ThreadDetail, UnifoldClient } from '@unifold/shared'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { t } from '../appI18n'
 import { useMarkThreadRead } from '../hooks/useMarkThreadRead'
+import { THREAD_GC_TIME_MS, THREAD_STALE_TIME_MS, enforceThreadCacheLimit } from '../lib/threadPrefetch'
 import { cn } from '../lib/utils'
 import { ReplyActions } from './ReplyActions'
 import { ThreadEntry } from './ThreadEntry'
@@ -17,6 +18,7 @@ export { formatMoment, formatRecipients, formatSize } from './ThreadEntry'
 export interface ThreadReaderProps {
   client: UnifoldClient
   threadId: string
+  summary?: MessageSummary | null
 }
 
 const SLOW_LOAD_MS = 15_000
@@ -44,23 +46,29 @@ function ThreadSkeleton() {
  * 阅读面是 `--porcelain-reading` 纯实底（零纹理零玻璃），正文列 70ch（14px 正文 ≈ 65~75 字符），
  * 标题走衬线，换信时 150ms 淡入；HTML 正文仍只经 EmailSandboxFrame 渲染。
  */
-export function ThreadReader({ client, threadId }: ThreadReaderProps) {
+export function ThreadReader({ client, threadId, summary }: ThreadReaderProps) {
+  const queryClient = useQueryClient()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const [slowLoading, setSlowLoading] = useState(false)
-  const [retryTick, setRetryTick] = useState(0)
 
   const query = useQuery({
-    queryKey: ['thread', threadId, retryTick],
+    queryKey: ['thread', threadId],
     queryFn: () => client.getThread(threadId),
     enabled: Boolean(threadId),
+    staleTime: THREAD_STALE_TIME_MS,
+    gcTime: THREAD_GC_TIME_MS,
   })
+
+  useEffect(() => {
+    if (query.data) enforceThreadCacheLimit(queryClient)
+  }, [query.data, queryClient])
 
   useEffect(() => {
     setSlowLoading(false)
     if (!query.isLoading) return
     const timer = setTimeout(() => setSlowLoading(true), SLOW_LOAD_MS)
     return () => clearTimeout(timer)
-  }, [query.isLoading, threadId, retryTick])
+  }, [query.isLoading, threadId])
 
   const thread: ThreadDetail | undefined = query.data
   useMarkThreadRead(client, thread)
@@ -70,16 +78,32 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
   const translation = useMessageTranslation(client, latestId)
   const showTranslated = Boolean(latestId && translation.open && translation.data)
 
+  const displayCount = thread
+    ? messages.length
+    : summary
+      ? Math.max(1, summary.thread_count ?? 1)
+      : null
+  const displaySender = latestDetail
+    ? latestDetail.message.from_name || latestDetail.message.from_address
+    : summary
+      ? summary.from_name || summary.from_address
+      : ''
+  const displaySubject = thread
+    ? messages[0]?.message.subject || t('mail.thread.noSubject')
+    : summary?.subject || '\u00A0'
+
   return (
     <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-0 flex-1 flex-col px-4 pb-6 pt-4 lg:h-full lg:px-0 lg:pb-0 lg:pt-0">
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3 lg:mb-0 lg:h-[54px] lg:shrink-0 lg:flex-nowrap lg:px-7 lg:pb-0">
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground lg:text-[12.5px]">
-          <span className="shrink-0 tabular-nums">{t('mail.reader.messageCount', { count: messages.length })}</span>
-          {latestDetail && (latestDetail.message.from_name || latestDetail.message.from_address) ? (
+          {displayCount !== null ? (
+            <span className="shrink-0 tabular-nums">{t('mail.reader.messageCount', { count: displayCount })}</span>
+          ) : null}
+          {displaySender ? (
             <>
-              <span aria-hidden="true" className="hidden lg:inline">·</span>
+              {displayCount !== null ? <span aria-hidden="true" className="hidden lg:inline">·</span> : null}
               <span className="hidden truncate font-semibold text-foreground lg:inline">
-                {latestDetail.message.from_name || latestDetail.message.from_address}
+                {displaySender}
               </span>
             </>
           ) : null}
@@ -111,8 +135,8 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
           'flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-150 ease-out motion-reduce:animate-none',
           showTranslated ? 'mx-auto w-full max-w-[1320px]' : 'mx-auto w-full max-w-[70ch] text-[14px]',
         )}>
-          <h2 className="mb-3 w-full break-words font-serif text-[19px] font-bold leading-[1.35] tracking-[.01em] text-foreground [overflow-wrap:anywhere] lg:mb-4 lg:text-[21px]">
-            {messages[0]?.message.subject || t('mail.thread.noSubject')}
+          <h2 className="mb-3 min-h-[1.35em] w-full break-words font-serif text-[19px] font-bold leading-[1.35] tracking-[.01em] text-foreground [overflow-wrap:anywhere] lg:mb-4 lg:text-[21px]">
+            {displaySubject}
           </h2>
 
           {translation.error && !translation.open ? (
@@ -127,7 +151,7 @@ export function ThreadReader({ client, threadId }: ThreadReaderProps) {
               {slowLoading ? (
                 <Alert className="mb-4 flex items-center justify-between gap-3">
                   <AlertDescription>{t('mail.thread.slow')}</AlertDescription>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setRetryTick((n) => n + 1)}>{t('mail.thread.retry')}</Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void queryClient.resetQueries({ queryKey: ['thread', threadId], exact: true })}>{t('mail.thread.retry')}</Button>
                 </Alert>
               ) : null}
             </>
