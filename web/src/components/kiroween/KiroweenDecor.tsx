@@ -22,11 +22,11 @@ export function KiroweenHeaderDecor() {
     >
       <KiroweenSpiderweb size={40} className="absolute left-0 top-0" />
       <KiroweenDanglingSpider length={14} className="absolute left-6 top-0" />
-      <span className="kw-drift absolute inset-x-0 top-1.5 inline-block">
-        <span className="kw-flutter inline-block"><KiroweenBat size={30} /></span>
+      <span className="kw-drift absolute inset-x-0 top-2 inline-block">
+        <span className="kw-flutter inline-block"><KiroweenBat size={56} /></span>
       </span>
-      <span className="kw-drift kw-drift-slow absolute inset-x-0 top-1 inline-block">
-        <span className="kw-float inline-block"><KiroweenGhost size={22} /></span>
+      <span className="kw-drift kw-drift-slow absolute inset-x-0 top-1.5 inline-block">
+        <span className="kw-float inline-block"><KiroweenGhost size={26} /></span>
       </span>
       <KiroweenMoon size={24} className="absolute right-3 top-1/2 -translate-y-1/2 opacity-90" />
     </div>

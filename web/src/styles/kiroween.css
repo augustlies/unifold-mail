@@ -259,14 +259,18 @@
 :root[data-theme="kiroween"] [data-shell="app"] { isolation: isolate; }
 
 /* KW-03 未读南瓜：同一个 6px 圆点换成南瓜剪影（遮罩），南瓜身用 --accent（各表面 ≥ 4.5:1），瓜梗用 --kw-pumpkin-stem；
-   只用 transform 放大，尺寸、外边距与绝对定位不变，所以不挪版。role/aria-label/title 不动。 */
+   只用 transform 放大（KW-04：6px × 2.334 ≈ 14px，眼嘴挖得更大才认得出脸；桌面中心在行左 13px，放大后占 6–20px，
+   离行边 6px、离发件人文字（pl-8 = 32px）12px），尺寸、外边距与绝对定位不变，所以不挪版。role/aria-label/title 不动。 */
 :root[data-theme="kiroween"] [data-dot="unread"] {
   border-radius: 0;
   background: linear-gradient(to bottom, hsl(var(--kw-pumpkin-stem)) 0 26%, hsl(var(--accent)) 26%);
-  -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMCAyMCc+PHBhdGggZmlsbC1ydWxlPSdldmVub2RkJyBkPSdNOSA1LjIgOS40IDEuNWgxLjhsLS42IDMuN2MxLS40IDIuNC0uNiAzLjYtLjEgMi44IDEuMiAzLjggMy42IDMuOCA2LjZzLTEuOSA2LjMtNSA2LjhjLTEuMy4yLTIuNS0uMS0zLjUtLjYtMSAuNS0yLjIuOC0zLjUuNi0zLjEtLjUtNS0zLjYtNS02LjhzMS4xLTUuNCAzLjktNi42QzYuMiA0LjYgNy45IDQuNyA5IDUuMnpNNS42IDEwLjZsMS42LTIuNiAxLjYgMi42ek0xMS4yIDEwLjZsMS42LTIuNiAxLjYgMi42ek01LjQgMTNxNC42IDMuMiA5LjIgMC00LjYgMS43LTkuMiAweicvPjwvc3ZnPg==") center / contain no-repeat;
-  mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMCAyMCc+PHBhdGggZmlsbC1ydWxlPSdldmVub2RkJyBkPSdNOSA1LjIgOS40IDEuNWgxLjhsLS42IDMuN2MxLS40IDIuNC0uNiAzLjYtLjEgMi44IDEuMiAzLjggMy42IDMuOCA2LjZzLTEuOSA2LjMtNSA2LjhjLTEuMy4yLTIuNS0uMS0zLjUtLjYtMSAuNS0yLjIuOC0zLjUuNi0zLjEtLjUtNS0zLjYtNS02LjhzMS4xLTUuNCAzLjktNi42QzYuMiA0LjYgNy45IDQuNyA5IDUuMnpNNS42IDEwLjZsMS42LTIuNiAxLjYgMi42ek0xMS4yIDEwLjZsMS42LTIuNiAxLjYgMi42ek01LjQgMTNxNC42IDMuMiA5LjIgMC00LjYgMS43LTkuMiAweicvPjwvc3ZnPg==") center / contain no-repeat;
-  transform: scale(1.75);
+  -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMCAyMCc+PHBhdGggZmlsbC1ydWxlPSdldmVub2RkJyBkPSdNOSA1LjIgOS40IDEuNWgxLjhsLS42IDMuN2MxLS40IDIuNC0uNiAzLjYtLjEgMi44IDEuMiAzLjggMy42IDMuOCA2LjZzLTEuOSA2LjMtNSA2LjhjLTEuMy4yLTIuNS0uMS0zLjUtLjYtMSAuNS0yLjIuOC0zLjUuNi0zLjEtLjUtNS0zLjYtNS02LjhzMS4xLTUuNCAzLjktNi42QzYuMiA0LjYgNy45IDQuNyA5IDUuMnpNNC44IDExIDcuMSA3LjIgOS40IDExek0xMC42IDExIDEyLjkgNy4yIDE1LjIgMTF6TTQuOCAxMi42UTEwIDE5IDE1LjIgMTIuNlExMCAxNSA0LjggMTIuNnonLz48L3N2Zz4=") center / contain no-repeat;
+  mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMCAyMCc+PHBhdGggZmlsbC1ydWxlPSdldmVub2RkJyBkPSdNOSA1LjIgOS40IDEuNWgxLjhsLS42IDMuN2MxLS40IDIuNC0uNiAzLjYtLjEgMi44IDEuMiAzLjggMy42IDMuOCA2LjZzLTEuOSA2LjMtNSA2LjhjLTEuMy4yLTIuNS0uMS0zLjUtLjYtMSAuNS0yLjIuOC0zLjUuNi0zLjEtLjUtNS0zLjYtNS02LjhzMS4xLTUuNCAzLjktNi42QzYuMiA0LjYgNy45IDQuNyA5IDUuMnpNNC44IDExIDcuMSA3LjIgOS40IDExek0xMC42IDExIDEyLjkgNy4yIDE1LjIgMTF6TTQuOCAxMi42UTEwIDE5IDE1LjIgMTIuNlExMCAxNSA0LjggMTIuNnonLz48L3N2Zz4=") center / contain no-repeat;
+  transform: scale(2.334);
 }
+
+/* KW-04 登录页墓园坡地：浅色羊皮纸上整块实心坡太重，只把坡地调淡（墓碑、枯树、栅栏仍是实色，≥ 3:1）。 */
+:root[data-theme="kiroween"]:not(.dark) .kw-hill { opacity: 0.45; }
 
 /* KW-03 按钮悬停/键盘聚焦微光：在原有釉面阴影与焦点环之后再叠一层带下偏移与模糊的南瓜光，焦点环保留。 */
 :root[data-theme="kiroween"] [data-slot="button"]:not([data-variant="link"]):not(:disabled):is(:hover, :focus-visible) {
