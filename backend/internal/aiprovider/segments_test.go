@@ -56,7 +56,7 @@ func TestTranslateSegments_ValidJSONAndPromptFrame(t *testing.T) {
 func TestTranslateSegments_StripsJSONCodeFence(t *testing.T) {
 	payload, _ := json.Marshal(segmentPayload{
 		Subject:  "主题",
-		Segments: []string{"段落一", "段落二"},
+		Segments: map[string]string{"1": "段落一", "2": "段落二"},
 	})
 	fc := &fakeSegmentCompleter{
 		reply: "```json\n" + string(payload) + "\n```",
@@ -75,6 +75,7 @@ func TestTranslateSegments_StripsJSONCodeFence(t *testing.T) {
 func TestTranslateSegments_CountMismatchOrInvalidJSONReturnsBadResponse(t *testing.T) {
 	for _, reply := range []string{
 		`{"subject":"s","segments":["only-one"]}`,
+		`{"subject":"s","segments":{"7":"nowhere"}}`,
 		`not json at all`,
 	} {
 		fc := &fakeSegmentCompleter{reply: reply}
@@ -106,5 +107,22 @@ func TestSegmentBatch_Boundaries(t *testing.T) {
 	}
 	if len(batches[2]) != 2 || batches[2][0] != 3 || batches[2][1] != 4 {
 		t.Fatalf("batch 2 = %#v", batches[2])
+	}
+}
+
+func TestTranslateSegments_KeyedReplyAlignsAndKeepsMissing(t *testing.T) {
+	fc := &fakeSegmentCompleter{
+		reply: "Sure! Here is the JSON:\n```json\n{\"subject\":\"开始\",\"segments\":{\"3\":\"第三\",\"1\":\"第一\",\"9\":\"多余\"}}\n```\nDone.",
+	}
+	tr := &chatTranslator{completer: fc}
+	subj, out, err := tr.TranslateSegments(context.Background(), "Start", []string{"One", "Two", "Three"}, "简体中文")
+	if err != nil {
+		t.Fatalf("TranslateSegments error: %v", err)
+	}
+	if subj != "开始" || len(out) != 3 || out[0] != "第一" || out[1] != "Two" || out[2] != "第三" {
+		t.Fatalf("got subj=%q out=%#v", subj, out)
+	}
+	if !strings.Contains(fc.lastUser, `"segments":{"1":"One","2":"Two","3":"Three"}`) {
+		t.Fatalf("request should key segments by position: %s", fc.lastUser)
 	}
 }
