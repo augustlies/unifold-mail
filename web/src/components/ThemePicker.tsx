@@ -7,7 +7,7 @@ import { SkinPicker } from './SkinPicker'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 
-/** 外观三档：跟随系统 / 白瓷（浅色）/ 墨釉（深色）。 */
+/** 亮暗三档：跟随系统 / 浅色 / 深色（白瓷、万圣节是皮肤名，这里不再用瓷名，免得混淆）。 */
 export type ThemePreference = 'system' | 'light' | 'dark'
 
 export const THEME_STORAGE_KEY = 'unifold.web.theme'
@@ -102,15 +102,16 @@ export function ThemePicker({ compact = false, labelledBy }: ThemePickerProps = 
                 onClick={() => select(option.value)}
                 className={cn(
                   'relative h-8 gap-2 rounded-full px-3 text-xs font-medium transition-colors duration-150 ease-out hover:bg-transparent',
-                  active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  active ? 'font-semibold text-accent' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
+                {/* 选中态：凸起瓷片 + accent 内描边与文字（深色下瓷片与槽底亮度几乎一样，靠描边区分，≥3:1）。 */}
                 {active ? (
                   <motion.span
                     layoutId="theme-preference-pill"
                     aria-hidden="true"
                     transition={tabPill}
-                    className="absolute inset-0 rounded-full bg-porcelain-raised shadow-porcelain-btn"
+                    className="absolute inset-0 rounded-full bg-porcelain-raised shadow-porcelain-btn ring-2 ring-inset ring-accent"
                   />
                 ) : null}
                 <span

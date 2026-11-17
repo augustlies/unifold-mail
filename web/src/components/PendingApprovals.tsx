@@ -12,12 +12,16 @@ const APPROVAL_EVENTS = new Set([
   'approval.failed',
 ])
 
+/** 待审批计数的 react-query key 与请求（设置页「发信审批记录」行共用缓存，不另订阅事件）。 */
+export const PENDING_APPROVAL_COUNT_KEY = ['approvals', 'list', 'pending-count'] as const
+export const PENDING_APPROVAL_COUNT_LIMIT = 200
+
 export function usePendingApprovalCount(client: UnifoldClient, enabled = true): number {
   const queryClient = useQueryClient()
 
   const query = useQuery({
-    queryKey: ['approvals', 'list', 'pending-count'],
-    queryFn: () => client.listApprovals({ status: 'pending', limit: 200 }),
+    queryKey: PENDING_APPROVAL_COUNT_KEY,
+    queryFn: () => client.listApprovals({ status: 'pending', limit: PENDING_APPROVAL_COUNT_LIMIT }),
     enabled,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,

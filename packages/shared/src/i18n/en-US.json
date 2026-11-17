@@ -831,9 +831,9 @@
   "appearance": {
     "title": "Appearance",
     "intro": "Porcelain light and ink-glaze dark surfaces; follow system to track your OS setting.",
-    "system": "Follow system",
-    "light": "Porcelain (light)",
-    "dark": "Ink glaze (dark)",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
     "skin": {
       "title": "Skin",
       "intro": "A theme skin layered on top of light or dark mode; Kiroween has both a light and a dark variant.",
@@ -1108,7 +1108,12 @@
       "notifyOn": "On",
       "notifyOff": "Off",
       "notifyDenied": "Blocked by the browser",
-      "notifyUnsupported": "Not supported in this browser"
+      "notifyUnsupported": "Not supported in this browser",
+      "ruleCount": "Rules: {{count}}",
+      "tokenCount": "Active: {{count}}",
+      "pendingCount": "Pending: {{count}}",
+      "pendingMany": "Pending: {{count}}+",
+      "noPending": "None pending"
     }
   }
 }
