@@ -7,7 +7,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { KiroweenBackdrop, KiroweenSidebarDecor } from './KiroweenAtmosphere'
 import { KiroweenHeaderDecor, KiroweenLoginScene } from './KiroweenDecor'
+import { KiroweenEmptyArt } from './KiroweenEmptyArt'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -21,6 +23,8 @@ function renderBoth() {
     <>
       <KiroweenHeaderDecor />
       <KiroweenLoginScene />
+      <KiroweenBackdrop />
+      <KiroweenSidebarDecor />
     </>,
   )
 }
@@ -34,7 +38,7 @@ describe('Kiroween 装饰', () => {
   it('万圣节皮肤下渲染，整块 aria-hidden 且不拦截点击', () => {
     document.documentElement.setAttribute('data-theme', 'kiroween')
     renderBoth()
-    for (const id of ['kiroween-header-decor', 'kiroween-login-scene']) {
+    for (const id of ['kiroween-header-decor', 'kiroween-login-scene', 'kiroween-backdrop', 'kiroween-sidebar-decor']) {
       const node = screen.getByTestId(id)
       expect(node.getAttribute('aria-hidden')).toBe('true')
       expect(node.className).toContain('kw-decor')
@@ -47,6 +51,20 @@ describe('Kiroween 装饰', () => {
     // 登录场景在登录卡之下（z-0），窄屏不出现；顶部栏装饰占弹性空白、不脱离布局。
     expect(screen.getByTestId('kiroween-login-scene').className).toMatch(/\bz-0\b.*\bhidden\b.*\bmd:block\b/)
     expect(screen.getByTestId('kiroween-header-decor').className).toContain('flex-1')
+    // KW-03：外壳夜空在所有外壳内容之下（负层级，靠根节点 isolation），侧栏装饰占品牌行右侧留白。
+    expect(screen.getByTestId('kiroween-backdrop').className).toMatch(/\bfixed\b.*-z-10/)
+    expect(screen.getByTestId('kiroween-sidebar-decor').className).toContain('ml-auto')
+  })
+
+  it('KW-03 空状态插画三种都 aria-hidden、不可聚焦', () => {
+    for (const kind of ['inbox', 'search', 'approvals'] as const) {
+      const { container, unmount } = render(<KiroweenEmptyArt kind={kind} />)
+      const node = screen.getByTestId(`kiroween-empty-${kind}`)
+      expect(node.getAttribute('aria-hidden')).toBe('true')
+      expect(container.querySelectorAll('svg').length).toBeGreaterThan(0)
+      expect(container.querySelectorAll('button, a, input, [tabindex]').length).toBe(0)
+      unmount()
+    }
   })
 
   it('跟着 <html data-theme> 切换出现与消失', async () => {
@@ -59,7 +77,7 @@ describe('Kiroween 装饰', () => {
   })
 
   it('装饰源码不写死颜色，只用 --kw-* 变量', () => {
-    for (const file of ['KiroweenArt.tsx', 'KiroweenDecor.tsx']) {
+    for (const file of ['KiroweenArt.tsx', 'KiroweenDecor.tsx', 'KiroweenNightArt.tsx', 'KiroweenAtmosphere.tsx', 'KiroweenEmptyArt.tsx']) {
       const source = fs.readFileSync(path.join(HERE, file), 'utf8')
       expect(source, file).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/)
     }

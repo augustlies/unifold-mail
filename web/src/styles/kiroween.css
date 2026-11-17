@@ -84,6 +84,13 @@
   --kw-ghost-eye: 274.3 43.8% 12.5%;
   --kw-web: 36 21.4% 45.9%;
   --kw-witch: 274 52% 37%;
+  /* KW-03 夜景：月亮（填色 + 描边，描边 ≥ 3:1）、墓园剪影（≥ 3:1）、雾、按钮微光色 */
+  --kw-moon: 42 90% 80%;
+  --kw-moon-edge: 28 45% 40%;
+  --kw-grave: 272 24% 40%;
+  --kw-fog: 270 30% 72%;
+  --kw-fog-alpha: 0.22;
+  --kw-glow: 22 88% 46%;
   /* 首字母头像圆底：浅色与 --logo-tile 同值（浅色本来就看得清，不变） */
   --kw-avatar: 41.5 100% 97.5%;
   color-scheme: light;
@@ -158,6 +165,12 @@
   --kw-ghost-eye: 265.7 61.4% 11.2%;
   --kw-web: 262.2 30% 57.5%;
   --kw-witch: 274 66% 60%;
+  --kw-moon: 45 90% 88%;
+  --kw-moon-edge: 44 45% 72%;
+  --kw-grave: 266 28% 52%;
+  --kw-fog: 262 40% 78%;
+  --kw-fog-alpha: 0.14;
+  --kw-glow: 24.2 100% 54.7%;
   /* KW-02：首字母头像圆底。白瓷/墨釉的 --logo-tile 深色下是浅瓷色（给服务商彩色图形垫底），
      而字母用 --foreground（浅色字），两者只有约 1.1:1；皮肤下只给首字母头像换成女巫紫深底。 */
   --kw-avatar: 269.6 48.3% 29.6%;
@@ -189,10 +202,88 @@
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
   50% { transform: translate(3px, -3px) rotate(-4deg); }
 }
+
+/* KW-03 动效：吊丝蜘蛛上下晃（身体平移 + 丝同步拉长）、顶部栏里蝙蝠与幽灵横向飘过、雾带缓慢漂移。
+   只动 transform / opacity；静止位置写在动画外，减少动效时停在那里。 */
+@keyframes kw-dangle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+@keyframes kw-dangle-thread {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(var(--kw-thread-stretch, 1.2)); }
+}
+@keyframes kw-drift {
+  0% { transform: translateX(-40px); opacity: 0; }
+  8%, 88% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+@keyframes kw-fog {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-25%); }
+}
+.kw-dangle-thread { transform-box: fill-box; transform-origin: 50% 0; }
+.kw-drift { transform: translateX(3.25rem); }
+.kw-drift-slow { transform: translateX(6rem); }
+.kw-moon-glow { background: radial-gradient(circle, hsl(var(--kw-moon) / 0.45), transparent 65%); }
+.kw-backdrop { background: radial-gradient(ellipse 60% 45% at 100% 0%, hsl(var(--kw-witch) / 0.16), transparent 70%); }
+.kw-fog-a {
+  background:
+    radial-gradient(ellipse 18% 60% at 12% 90%, hsl(var(--kw-fog) / var(--kw-fog-alpha)), transparent 70%),
+    radial-gradient(ellipse 16% 50% at 38% 95%, hsl(var(--kw-fog) / var(--kw-fog-alpha)), transparent 70%),
+    radial-gradient(ellipse 20% 55% at 64% 88%, hsl(var(--kw-fog) / var(--kw-fog-alpha)), transparent 70%),
+    radial-gradient(ellipse 16% 50% at 90% 95%, hsl(var(--kw-fog) / var(--kw-fog-alpha)), transparent 70%);
+}
+.kw-fog-b {
+  opacity: 0.8;
+  background:
+    radial-gradient(ellipse 22% 60% at 25% 100%, hsl(var(--kw-fog) / var(--kw-fog-alpha)), transparent 70%),
+    radial-gradient(ellipse 22% 55% at 75% 100%, hsl(var(--kw-fog) / var(--kw-fog-alpha)), transparent 70%);
+}
 @media (prefers-reduced-motion: no-preference) {
   .kw-float { animation: kw-float 4.8s ease-in-out infinite; }
   .kw-flutter { animation: kw-flutter 3.6s ease-in-out infinite; }
+  .kw-dangle { animation: kw-dangle 5.2s ease-in-out infinite; }
+  .kw-dangle-thread { animation: kw-dangle-thread 5.2s ease-in-out infinite; }
+  .kw-drift { animation: kw-drift 22s linear infinite; }
+  .kw-drift-slow { animation-duration: 31s; animation-delay: -12s; }
+  .kw-fog-a { animation: kw-fog 70s ease-in-out infinite alternate; }
+  .kw-fog-b { animation: kw-fog 95s ease-in-out infinite alternate-reverse; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kw-float, .kw-flutter { animation: none; }
+  .kw-float, .kw-flutter, .kw-dangle, .kw-dangle-thread, .kw-drift, .kw-fog-a, .kw-fog-b { animation: none; }
+}
+
+/* KW-03 外壳夜空：App 根节点（data-shell="app"）成为独立层叠上下文，背景层 z-index:-10 画在根底色之上、
+   外壳内容之下；对话框/菜单/提示挂在 body，不受影响。白瓷皮肤下不渲染背景层，也没有这条规则。 */
+:root[data-theme="kiroween"] [data-shell="app"] { isolation: isolate; }
+
+/* KW-03 未读南瓜：同一个 6px 圆点换成南瓜剪影（遮罩），南瓜身用 --accent（各表面 ≥ 4.5:1），瓜梗用 --kw-pumpkin-stem；
+   只用 transform 放大，尺寸、外边距与绝对定位不变，所以不挪版。role/aria-label/title 不动。 */
+:root[data-theme="kiroween"] [data-dot="unread"] {
+  border-radius: 0;
+  background: linear-gradient(to bottom, hsl(var(--kw-pumpkin-stem)) 0 26%, hsl(var(--accent)) 26%);
+  -webkit-mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMCAyMCc+PHBhdGggZmlsbC1ydWxlPSdldmVub2RkJyBkPSdNOSA1LjIgOS40IDEuNWgxLjhsLS42IDMuN2MxLS40IDIuNC0uNiAzLjYtLjEgMi44IDEuMiAzLjggMy42IDMuOCA2LjZzLTEuOSA2LjMtNSA2LjhjLTEuMy4yLTIuNS0uMS0zLjUtLjYtMSAuNS0yLjIuOC0zLjUuNi0zLjEtLjUtNS0zLjYtNS02LjhzMS4xLTUuNCAzLjktNi42QzYuMiA0LjYgNy45IDQuNyA5IDUuMnpNNS42IDEwLjZsMS42LTIuNiAxLjYgMi42ek0xMS4yIDEwLjZsMS42LTIuNiAxLjYgMi42ek01LjQgMTNxNC42IDMuMiA5LjIgMC00LjYgMS43LTkuMiAweicvPjwvc3ZnPg==") center / contain no-repeat;
+  mask: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyMCAyMCc+PHBhdGggZmlsbC1ydWxlPSdldmVub2RkJyBkPSdNOSA1LjIgOS40IDEuNWgxLjhsLS42IDMuN2MxLS40IDIuNC0uNiAzLjYtLjEgMi44IDEuMiAzLjggMy42IDMuOCA2LjZzLTEuOSA2LjMtNSA2LjhjLTEuMy4yLTIuNS0uMS0zLjUtLjYtMSAuNS0yLjIuOC0zLjUuNi0zLjEtLjUtNS0zLjYtNS02LjhzMS4xLTUuNCAzLjktNi42QzYuMiA0LjYgNy45IDQuNyA5IDUuMnpNNS42IDEwLjZsMS42LTIuNiAxLjYgMi42ek0xMS4yIDEwLjZsMS42LTIuNiAxLjYgMi42ek01LjQgMTNxNC42IDMuMiA5LjIgMC00LjYgMS43LTkuMiAweicvPjwvc3ZnPg==") center / contain no-repeat;
+  transform: scale(1.75);
+}
+
+/* KW-03 按钮悬停/键盘聚焦微光：在原有釉面阴影与焦点环之后再叠一层带下偏移与模糊的南瓜光，焦点环保留。 */
+:root[data-theme="kiroween"] [data-slot="button"]:not([data-variant="link"]):not(:disabled):is(:hover, :focus-visible) {
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), 0 4px 14px -3px hsl(var(--kw-glow) / 0.55);
+}
+
+/* KW-03 待审批数徽章：墓碑轮廓（圆顶方底）。 */
+:root[data-theme="kiroween"] [data-badge="pending"] { border-radius: 9px 9px 3px 3px; }
+
+/* KW-03 主题指针：一般界面是带小蝙蝠的紫色箭头（热点在箭尖，退回 auto），可点的是南瓜色箭头（退回 pointer），
+   文字输入保持 text 光标；:disabled 与显式写了 cursor-grab/-default/-not-allowed 的元素不覆盖，原来的 not-allowed 照旧。指针图读不到 CSS 变量，所以只有这里写色值。 */
+:root[data-theme="kiroween"] body {
+  cursor: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNCcgaGVpZ2h0PScyNCcgdmlld0JveD0nMCAwIDI0IDI0Jz48cGF0aCBkPSdNMyAydjE3bDQuNS00IDMgNi41IDIuNS0xLjEtMi44LTYuNEgxNnonIGZpbGw9JyMyQTE0MzgnIHN0cm9rZT0nI0Y3RUJEMycgc3Ryb2tlLXdpZHRoPScxLjMnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnLz48cGF0aCBkPSdNMTMuNSAxOS41cTIuMi0xLjggNC4yLjMgMi0yLjEgNC4zLS4zbC0xLjMgMi40LTEuNS0uOS0xLjUgMS43LTEuNS0xLjctMS41Ljl6JyBmaWxsPScjRTg1OTBDJyBzdHJva2U9JyMyQTE0MzgnIHN0cm9rZS13aWR0aD0nLjcnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnLz48L3N2Zz4=") 3 2, auto;
+}
+:root[data-theme="kiroween"] :is(a[href], button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="checkbox"], [role="switch"], summary, select, label[for], input[type="checkbox"], input[type="radio"]):not(:disabled, .cursor-grab, .cursor-grabbing, .cursor-default, .cursor-not-allowed) {
+  cursor: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNCcgaGVpZ2h0PScyNCcgdmlld0JveD0nMCAwIDI0IDI0Jz48cGF0aCBkPSdNMyAydjE3bDQuNS00IDMgNi41IDIuNS0xLjEtMi44LTYuNEgxNnonIGZpbGw9JyNFODU5MEMnIHN0cm9rZT0nIzJBMTQzOCcgc3Ryb2tlLXdpZHRoPScxLjMnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnLz48cGF0aCBkPSdNMTQuNSAxMy4ybC42LTIuNmgxLjZsLS44IDIuNnonIGZpbGw9JyMzRTdBMkUnLz48L3N2Zz4=") 3 2, pointer;
+}
+:root[data-theme="kiroween"] :is(textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"], [type="file"])):not(:disabled) {
+  cursor: text;
 }

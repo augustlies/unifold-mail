@@ -105,7 +105,10 @@ const UI_PAIRS: Array<[string, string]> = ['input', 'ring'].flatMap((fg) =>
 
 /** KW-02：装饰剪影是非文字图形，对画布与卡片（顶部栏底）≥ 3:1 才看得出。幽灵靠描边成形，所以查描边。 */
 const DECOR_PAIRS: Array<[string, string]> = ['kw-bat', 'kw-web', 'kw-ghost-outline'].flatMap((fg) =>
-  ['background', 'card'].map((bg): [string, string] => [fg, bg]))
+  ['background', 'card'].map((bg): [string, string] => [fg, bg])).concat(
+  // KW-03：月亮描边与墓园/墓碑剪影落在画布、卡片、空状态底、侧栏与凸起瓷面上。
+  ['kw-moon-edge', 'kw-grave'].flatMap((fg) =>
+    ['background', 'card', 'muted', 'sidebar', 'porcelain-raised'].map((bg): [string, string] => [fg, bg])))
 
 describe.each(Object.entries(VARIANTS))('Kiroween %s', (_name, { tokens, base }) => {
   it.each(TEXT_PAIRS)('文字 %s 在 %s 上 ≥ 4.5:1', (fg, bg) => {
@@ -160,7 +163,7 @@ describe('Kiroween 皮肤只是变量覆盖', () => {
   it('除字体与装饰外的规则都挂在 data-theme="kiroween" 下', () => {
     for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{[^{}]*\}/g)) {
       const selector = (m[1] ?? '').trim()
-      if (/^(@font-face|@keyframes|@media|0%|50%|\.kw-)/.test(selector) || selector === '') continue
+      if (/^(@font-face|@keyframes|@media|\d+%|\.kw-)/.test(selector) || selector === '') continue
       expect(selector).toContain('[data-theme="kiroween"]')
     }
   })
@@ -200,5 +203,40 @@ describe('Kiroween 字体', () => {
   it('装饰动效只在允许动效时生效，减少动效时关掉', () => {
     expect(block(css, '@media (prefers-reduced-motion: reduce) {')).toContain('animation: none')
     expect(block(css, '.kw-decor {')).toContain('pointer-events: none')
+  })
+
+  it('KW-03 新动效全部在减少动效时关掉，且只动 transform / opacity', () => {
+    const reduce = block(css, '@media (prefers-reduced-motion: reduce) {')
+    for (const cls of ['.kw-float', '.kw-flutter', '.kw-dangle', '.kw-dangle-thread', '.kw-drift', '.kw-fog-a', '.kw-fog-b']) {
+      expect(reduce, cls).toContain(cls)
+    }
+    for (const m of css.matchAll(/@keyframes ([\w-]+) \{([\s\S]*?)\n\}/g)) {
+      const props = [...(m[2] ?? '').matchAll(/([\w-]+):/g)].map((p) => p[1])
+      expect(props.every((p) => p === 'transform' || p === 'opacity'), m[1]).toBe(true)
+    }
+    expect(css).not.toMatch(/feTurbulence|url\((?!"data:image\/svg\+xml;base64,|'\/fonts\/kiroween\/)/)
+  })
+
+  it('KW-03 指针：文字输入保持 text，自定义指针都有系统指针兜底，禁用控件不覆盖', () => {
+    expect(css).toMatch(/:is\(textarea, \[contenteditable\][^{]*\{\s*cursor: text;/)
+    const cursors = [...css.matchAll(/cursor: url\([^)]*\) \d+ \d+, (\w+);/g)].map((m) => m[1])
+    expect(cursors).toEqual(['auto', 'pointer'])
+    for (const m of css.matchAll(/([^{}]+)\{\s*cursor: url/g)) {
+      if (!(m[1] ?? '').includes(' body')) expect(m[1]).toContain(':not(:disabled')
+    }
+  })
+
+  it('KW-03 按钮微光保留原有阴影与焦点环，并带下偏移与模糊', () => {
+    const glow = block(css, '[data-slot="button"]:not([data-variant="link"]):not(:disabled):is(:hover, :focus-visible) {')
+    expect(glow).toContain('var(--tw-ring-shadow, 0 0 #0000)')
+    expect(glow).toContain('var(--tw-shadow, 0 0 #0000)')
+    expect(glow).toMatch(/0 4px 14px -3px hsl\(var\(--kw-glow\)/)
+  })
+
+  it('KW-03 未读南瓜只用 transform 放大，不改尺寸与位置', () => {
+    const dot = block(css, ':root[data-theme="kiroween"] [data-dot="unread"] {')
+    expect(dot).toContain('transform: scale(')
+    expect(dot).not.toMatch(/\b(width|height|margin|top|left|position):/)
+    expect(dot).toContain('hsl(var(--accent))')
   })
 })
