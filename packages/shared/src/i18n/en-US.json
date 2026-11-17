@@ -1180,6 +1180,10 @@
     "realtime": {
       "approvalPending": "{{count}} AI mail awaiting approval",
       "view": "View"
+    },
+    "offline": {
+      "banner": "You're offline — showing cached content",
+      "writeHint": "Archiving and sending need a connection. Try again once you're back online."
     }
   }
 }

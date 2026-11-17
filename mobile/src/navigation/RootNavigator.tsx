@@ -14,10 +14,11 @@ import { NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthStore, type AuthStore } from '../auth/authStore';
 import { BrandMark } from '../components/BrandMark';
+import { OfflineBannerView, useOfflineBannerVisible } from '../components/OfflineBanner';
 import { SnackbarHost } from '../components/SnackbarHost';
 import { t } from '../i18n/mobileI18n';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
@@ -174,11 +175,37 @@ export interface RootNavigatorProps {
   store?: AuthStore;
 }
 
+/**
+ * 登录后的导航壳：离线提示条贴在顶部（压栈的阅读页也看得到）；提示条可见时它自己吃掉
+ * 状态栏 inset，这里把内容区的 `top` 归零，避免出现双层留白。
+ */
+function AuthenticatedShell({ theme }: { theme: Theme }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bannerVisible = useOfflineBannerVisible();
+  const contentInsets = useMemo(() => (bannerVisible ? { ...insets, top: 0 } : insets), [bannerVisible, insets]);
+  return (
+    <View style={[styles.shell, { backgroundColor: colors.background }]}>
+      <OfflineBannerView visible={bannerVisible} />
+      <SafeAreaInsetsContext.Provider value={contentInsets}>
+        <NavigationContainer theme={theme} linking={linkingConfig} onReady={() => markNavigationReady(true)}>
+          <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+            <Stack.Screen name="Main" component={MainShell} />
+            <Stack.Screen name="Search" component={SearchRoute} />
+            <Stack.Screen name="ThreadDetail" component={ThreadRoute} />
+            <Stack.Screen name="Compose" component={ComposeRoute} />
+            <Stack.Screen name="AddAccount" component={AddAccountRoute} />
+          </Stack.Navigator>
+        </NavigationContainer>
+      </SafeAreaInsetsContext.Provider>
+    </View>
+  );
+}
+
 export function RootNavigator({ store }: RootNavigatorProps) {
   // 无条件调用同一个 hook：注入的 store 只决定读哪一份状态，不改变 hook 顺序。
   const activeStore = store ?? useAuthStore;
   const phase = activeStore((state) => state.phase);
-  const { colors } = useTheme();
   const theme = useNavigationTheme();
 
   useEffect(() => {
@@ -187,17 +214,7 @@ export function RootNavigator({ store }: RootNavigatorProps) {
 
   if (phase === 'checking') return <StartupSplash />;
   if (phase !== 'authenticated') return <LoginScreen store={activeStore} />;
-  return (
-    <NavigationContainer theme={theme} linking={linkingConfig} onReady={() => markNavigationReady(true)}>
-      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Screen name="Main" component={MainShell} />
-        <Stack.Screen name="Search" component={SearchRoute} />
-        <Stack.Screen name="ThreadDetail" component={ThreadRoute} />
-        <Stack.Screen name="Compose" component={ComposeRoute} />
-        <Stack.Screen name="AddAccount" component={AddAccountRoute} />
-      </Stack.Navigator>
-    </NavigationContainer>
-  );
+  return <AuthenticatedShell theme={theme} />;
 }
 
 const styles = StyleSheet.create({

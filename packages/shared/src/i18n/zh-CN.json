@@ -1180,6 +1180,10 @@
     "realtime": {
       "approvalPending": "有 {{count}} 封 AI 待确认发信",
       "view": "查看"
+    },
+    "offline": {
+      "banner": "当前处于离线状态，正在显示已缓存内容",
+      "writeHint": "归档、发送等操作需要联网，恢复网络后再试。"
     }
   }
 }

@@ -16,8 +16,15 @@ jest.mock('react-native-webview', () => {
 jest.mock('lucide-react-native', () => {
   const { View } = jest.requireActual('react-native');
   const Icon = () => <View />;
-  return { Eye: Icon, EyeOff: Icon, Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon };
+  return { Eye: Icon, EyeOff: Icon, Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon, WifiOff: Icon };
 });
+// 邮件缓存持久化与网络状态各依赖一个原生模块：用官方 jest mock 换成内存实现。
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('@react-native-community/netinfo', () =>
+  jest.requireActual('@react-native-community/netinfo/jest/netinfo-mock'),
+);
 
 // 通知/后台任务依赖原生模块，jest 里换成可断言的假实现（本测试只验登录落地页）。
 jest.mock('expo-notifications', () => ({

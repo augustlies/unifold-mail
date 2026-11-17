@@ -4,10 +4,14 @@
  * 启动即跑登录状态机的 `checkSession()`（读 SecureStore 并校验会话），由
  * `RootNavigator` 按 `checking | anonymous | totp_required | authenticated` 选画面。
  * `QueryClient` 只建一次：默认重试 1 次、30 秒内不重复拉取，移动端没有「窗口聚焦」
- * 事件故关掉 `refetchOnWindowFocus`。登录后挂前台 SSE 订阅、通知点击监听与后台兜底
- * 轮询；登出时注销后台任务并清掉旧账号的通知状态。本文件不打日志、不落任何凭据。
+ * 事件故关掉 `refetchOnWindowFocus`。登录确认后升级为 `PersistQueryClientProvider`，从
+ * AsyncStorage 恢复上一份邮件缓存（白名单见 `offline/queryPersistence.ts`），并把 NetInfo
+ * 的在线状态同步给 React Query；登出 / 401 先停持久化再清内存与磁盘。登录后挂前台 SSE
+ * 订阅、通知点击监听与后台兜底轮询；登出时注销后台任务并清掉旧账号的通知状态。
+ * 本文件不打日志、不落任何凭据。
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useMemo, useRef } from 'react';
 import { Linking, StyleSheet } from 'react-native';
@@ -20,6 +24,8 @@ import { useMobileRealtime } from './hooks/useMobileRealtime';
 import { t } from './i18n/mobileI18n';
 import { RootNavigator } from './navigation/RootNavigator';
 import { isNotificationDeepLink, whenNavigationReady } from './navigation/types';
+import { activateMailCache, mailCachePersistOptions, purgeLocalMailCache } from './offline/queryPersistence';
+import { useNetworkStatus } from './offline/useNetworkStatus';
 import {
   currentMobileNotificationPermission, registerMobileBackgroundPoll, registerMobileNotificationChannels,
   requestMobileNotificationPermission, resetMobileNotifications, shouldOfferNotificationPermission,
@@ -69,11 +75,16 @@ export function App() {
   const checkSession = useAuthStore((state) => state.checkSession);
   const phase = useAuthStore((state) => state.phase);
   const client = useAuthStore((state) => state.client);
+  const serverUrl = useAuthStore((state) => state.serverUrl);
+  const username = useAuthStore((state) => state.username);
   const wasAuthenticated = useRef(false);
 
   useEffect(() => {
     void checkSession();
   }, [checkSession]);
+
+  // 网络状态同步给 React Query：断网暂停请求，恢复后自动静默刷新活跃查询。
+  useNetworkStatus();
 
   const queryClient = useMemo(
     () =>
@@ -82,6 +93,14 @@ export function App() {
       }),
     [],
   );
+
+  // 磁盘缓存只在登录确认后才恢复：未登录时退回普通 Provider，绝不读上一个账号的缓存。
+  const scope = useMemo(
+    () => (phase === 'authenticated' && serverUrl && username ? { serverUrl, username } : null),
+    [phase, serverUrl, username],
+  );
+  const cache = useMemo(() => (scope ? activateMailCache(scope) : null), [scope]);
+  const persistOptions = useMemo(() => (cache ? mailCachePersistOptions(cache) : null), [cache]);
 
   useMobileRealtime({ client, queryClient, enabled: phase === 'authenticated' });
 
@@ -105,16 +124,26 @@ export function App() {
     if (!wasAuthenticated.current) return;
     wasAuthenticated.current = false;
     void resetMobileNotifications();
-  }, [phase]);
+    // 登出 / 401：先停持久化与在途查询，再清内存与磁盘，防止旧账号的信件被写回。
+    void purgeLocalMailCache(queryClient);
+  }, [phase, queryClient]);
+
+  const shell = (
+    <ThemeProvider>
+      <RootNavigator />
+    </ThemeProvider>
+  );
 
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <ThemeProvider>
-            <RootNavigator />
-          </ThemeProvider>
-        </QueryClientProvider>
+        {persistOptions ? (
+          <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+            {shell}
+          </PersistQueryClientProvider>
+        ) : (
+          <QueryClientProvider client={queryClient}>{shell}</QueryClientProvider>
+        )}
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
