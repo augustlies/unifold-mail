@@ -130,3 +130,80 @@ Semantic hue spacing: warning is a candle yellow (≈48°), not amber, so it sta
 - `skin.test.ts`: env default, stored-wins, invalid values, storage failure, attribute/storage effects,
   inline-script contract. `SkinPicker.test.tsx`: UI toggling and orthogonality with dark mode.
   `KiroweenDecor.test.tsx`: nothing in porcelain, aria-hidden/non-focusable, live toggle, no hex colors.
+
+---
+
+# v2 design: haunted atmosphere (KW-03)
+
+## 7. Components (all in `web/src/components/kiroween/`, render `null` unless `useSkin() === 'kiroween'`)
+
+| Component | File | Where | Content |
+| --- | --- | --- | --- |
+| `KiroweenMoon`, `KiroweenGraveyard`, `KiroweenTombstone`, `KiroweenCauldron`, `KiroweenDanglingSpider` | `KiroweenNightArt.tsx` | art only | hand-written paths, colors from `--kw-*` |
+| `KiroweenBackdrop` | `KiroweenAtmosphere.tsx` | first child of the App root (`data-shell="app"`) | moon + glow + 2 fog bands |
+| `KiroweenSidebarDecor` | `KiroweenAtmosphere.tsx` | `ml-auto` in the sidebar brand row | top-right cobweb + dangling spider |
+| `KiroweenHeaderDecor` (extended) | `KiroweenDecor.tsx` | top-bar `flex-1` gap | + dangling spider, drifting bat and ghost |
+| `KiroweenLoginScene` (extended) | `KiroweenDecor.tsx` | login page | + moon, fog, graveyard |
+| `KiroweenEmptyArt` | `KiroweenEmptyArt.tsx` | MessageList / ApprovalsPage empty states | `kind`: `inbox` tombstone+ghost, `search` jack-o'-lantern, `approvals` cauldron |
+
+`useKiroweenCopy()` is not needed: callers branch on `useSkin()` and pick `kiroween.empty.*` keys.
+
+## 8. CSS approach (all in `kiroween.css`)
+
+- **Backdrop z-order.** `[data-theme="kiroween"] [data-shell="app"] { isolation: isolate }` makes the App root
+  a stacking context; the backdrop is `position: fixed; inset: 0; z-index: -10` (`-z-10`), so it paints above the root's
+  `bg-background` and below every shell element (sidebar, slab, header, list, reading pane). Dialogs, menus and
+  toasts portal to `<body>`, outside the root, so they stay above. On desktop the backdrop shows in the 12 px
+  canvas frame around the slab (moonlight bleeding round the top-right corner, fog along the bottom); on
+  mobile it shows wherever the canvas is uncovered. Porcelain never renders the backdrop, and the
+  `data-shell` hook has no rule outside the skin.
+- **Login.** The scene keeps `fixed inset-0 z-0` under the `relative z-10` card; new layers are ordered moon →
+  fog → graveyard → existing art.
+- **Fog.** Two `.kw-fog` bands: `radial-gradient` ellipses of `hsl(var(--kw-fog) / α)` (α 0.22 light, 0.14
+  dark), 200 % wide, drifting with `translateX` over 70 s / 95 s (alternate). No noise filters.
+- **Moon.** SVG disk `--kw-moon` with `--kw-moon-edge` rim and craters; glow is a `radial-gradient` halo.
+- **Spider bob.** Inside `KiroweenDanglingSpider` the body group gets `.kw-dangle` (`translateY` 0 → 6 px,
+  5.2 s ease-in-out) and the thread line gets `.kw-dangle-thread` (`scaleY` 1 → (L+6)/L with
+  `transform-box: fill-box; transform-origin: top`), same duration and easing, so the thread stays attached.
+- **Drift.** `.kw-drift`: `translateX(-40px → 100% of the gap)` with opacity fade at the ends, 22 s / 31 s
+  linear infinite; the container is `overflow-hidden` so nothing leaves the gap.
+- **Unread pumpkin.** MessageRow's dot gets neutral `data-dot="unread"`. Skin rule: `border-radius: 0`,
+  `background: linear-gradient(stem 0 30%, accent 30%)`, `mask` = inline SVG pumpkin silhouette with eye
+  holes (evenodd), `transform: scale(1.75)`; size, margin and absolute position unchanged → no layout shift.
+- **Glow.** Button gets neutral `data-slot="button"` + `data-variant`. Skin rule on
+  `:hover:not(:disabled)` / `:focus-visible`: `box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000),
+  var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000), 0 4px 14px -3px hsl(var(--kw-glow) / .55)`,
+  so the existing porcelain bevel and the focus ring stay and the glow has offset + blur.
+- **Cursor.** Inline SVG data-URI cursors (24 px, hex colours are allowed here only because cursors cannot
+  read CSS variables): bat-tailed witch-purple arrow with bone outline (hotspot 3 2, `auto`), pumpkin arrow
+  (hotspot 3 2, `pointer`). Text inputs / textarea / `[contenteditable]` → `cursor: text`; `:disabled`
+  excluded so `cursor-not-allowed` survives.
+- **Badge.** `PendingCountBadge` gets `data-badge="pending"`; skin rule `border-radius: 9px 9px 3px 3px`.
+
+## 9. Motion
+
+All new keyframes (`kw-dangle`, `kw-drift`, `kw-fog`) are attached only inside
+`@media (prefers-reduced-motion: no-preference)` and reset to `animation: none` in the `reduce` block,
+matching KW-01. Only `transform` and `opacity` animate; at most 2 spiders, 2 drifting figures, 2 fog bands
+in the app shell at once.
+
+## 10. New tokens and measured contrast (≥ 3:1, non-text)
+
+| Token | Light | on bg / card / muted / sidebar / raised | Dark | on bg / card / muted / sidebar / raised |
+| --- | --- | --- | --- | --- |
+| `--kw-moon-edge` | `28 45% 40%` #946338 | 4.28 / 4.71 / 3.99 / 4.44 / 4.96 | `44 45% 72%` #D8C797 | 11.08 / 10.31 / 9.84 / 10.78 / 9.40 |
+| `--kw-grave` | `272 24% 40%` #684E7E | 5.90 / 6.48 / 5.49 / 6.11 / 6.82 | `266 28% 52%` #8062A7 | 3.73 / 3.47 / 3.31 / 3.63 / 3.17 |
+| `--kw-moon` (fill, edge carries the shape) | `42 90% 80%` | — | `45 90% 88%` | 16.07 on bg |
+
+`--kw-fog` (light `270 30% 72%`, dark `262 40% 78%`) and `--kw-glow` (pumpkin) are atmosphere only. The
+pumpkin unread glyph uses `--accent`, already ≥ 4.5:1 on every surface. Empty-state copy uses
+`--foreground` / `--muted-foreground` on `--card` / `--muted`, already guarded.
+
+## 11. Testing (v2)
+
+- `kiroweenContrast.test.ts`: new DECOR_PAIRS for `kw-moon-edge`, `kw-grave` on 5 surfaces; rule-shape checks
+  (reduced-motion block disables `.kw-dangle`, `.kw-drift`, `.kw-fog`; cursor rules keep `text` for inputs and
+  have `auto`/`pointer` fallbacks; glow keeps `--tw-ring-shadow`).
+- `KiroweenDecor.test.tsx` (extended): backdrop, sidebar decor and the three empty-state arts are null under porcelain, `aria-hidden`, `.kw-decor`, no focusable nodes, no hex colours.
+- `KiroweenSkinIsolation.test.tsx`: MessageList/ApprovalsPage empty states and MessageRow dot under porcelain
+  vs kiroween (copy, art, attributes); no stylesheet other than `kiroween.css` targets the hook attributes.

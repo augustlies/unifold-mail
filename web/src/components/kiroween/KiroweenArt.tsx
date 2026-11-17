@@ -10,9 +10,12 @@ export interface KiroweenArtProps {
   className?: string
 }
 
-const color = (name: string) => `hsl(var(--kw-${name}))`
+/** `--kw-<name>` 装饰色（其他 kiroween 组件共用）。 */
+export const kwColor = (name: string) => `hsl(var(--kw-${name}))`
+const color = kwColor
 
-function decorative(size: number, ratio: number, className?: string): SVGProps<SVGSVGElement> {
+/** 装饰 SVG 的公共属性：宽高、`aria-hidden`、不可聚焦（其他 kiroween 组件共用）。 */
+export function decorativeSvg(size: number, ratio: number, className?: string): SVGProps<SVGSVGElement> {
   return {
     width: size,
     height: Math.round(size * ratio),
@@ -26,7 +29,7 @@ function decorative(size: number, ratio: number, className?: string): SVGProps<S
 /** 展翅蝙蝠：两片扇贝形翅膀 + 椭圆身体 + 尖耳，眼睛是南瓜橙小点。 */
 export function KiroweenBat({ size = 40, className }: KiroweenArtProps) {
   return (
-    <svg viewBox="0 0 64 32" {...decorative(size, 0.5, className)}>
+    <svg viewBox="0 0 64 32" {...decorativeSvg(size, 0.5, className)}>
       <g fill={color('bat')}>
         <path d="M27 14C20 6 10 6 2 12c4 1 6 4 6 7 3-3 6-2 8 1 2-3 6-3 11 1z" />
         <path d="M37 14c7-8 17-8 25-2-4 1-6 4-6 7-3-3-6-2-8 1-2-3-6-3-11 1z" />
@@ -42,7 +45,7 @@ export function KiroweenBat({ size = 40, className }: KiroweenArtProps) {
 /** 小幽灵：圆顶、波浪下摆、两只椭圆眼睛与一张「哦」形嘴。 */
 export function KiroweenGhost({ size = 32, className }: KiroweenArtProps) {
   return (
-    <svg viewBox="0 0 48 56" {...decorative(size, 56 / 48, className)}>
+    <svg viewBox="0 0 48 56" {...decorativeSvg(size, 56 / 48, className)}>
       <path
         d="M8 26C8 12 16 4 24 4s16 8 16 22v24l-5-5-5 6-6-6-6 6-5-6-5 5z"
         fill={color('ghost')}
@@ -62,7 +65,7 @@ export function KiroweenGhost({ size = 32, className }: KiroweenArtProps) {
 /** 南瓜灯：三瓣椭圆叠出的南瓜、弯梗、三角眼与锯齿嘴。 */
 export function KiroweenPumpkin({ size = 96, className }: KiroweenArtProps) {
   return (
-    <svg viewBox="0 0 96 88" {...decorative(size, 88 / 96, className)}>
+    <svg viewBox="0 0 96 88" {...decorativeSvg(size, 88 / 96, className)}>
       <path d="M46 20c0-7 2-12 8-15l2 3c-4 2-6 6-5 12z" fill={color('pumpkin-stem')} />
       <ellipse cx="31" cy="54" rx="22" ry="29" fill={color('pumpkin-shade')} />
       <ellipse cx="65" cy="54" rx="22" ry="29" fill={color('pumpkin-shade')} />
@@ -105,7 +108,7 @@ export interface KiroweenSpiderwebProps extends KiroweenArtProps {
 /** 角落蛛网：从左上角扇开的四分之一圆网；放到别的角落时由外层用 CSS 翻转。 */
 export function KiroweenSpiderweb({ size = 120, className, spider = false }: KiroweenSpiderwebProps) {
   return (
-    <svg viewBox="0 0 120 120" {...decorative(size, 1, className)}>
+    <svg viewBox="0 0 120 120" {...decorativeSvg(size, 1, className)}>
       <g fill="none" stroke={color('web')} strokeWidth="1" strokeLinecap="round" opacity="0.75">
         {SPOKES.map((deg) => {
           const [x, y] = point(118, deg)

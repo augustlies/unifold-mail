@@ -110,3 +110,79 @@ reload.
    SHALL ask the agent to run the contrast test when style files change.
 2. `DESIGN.md` SHALL get a short "Kiroween skin" section; `TOKENS.md` SHALL get a new token table with
    measured ratios (existing values untouched); `CODE_MAP.md` SHALL list each new export.
+
+---
+
+# v2: Haunted atmosphere (KW-03)
+
+> Card: KW-03 (Kiroween "Costume Contest"). The KW-01 skin was too subtle. Add clearly more Halloween
+> atmosphere while the app stays usable. Scope: `web/` and `packages/shared` i18n only; settings page files
+> (`SecuritySettingsPage`, `SecuritySettingsTabs`, `ThemePicker`, `SkinPicker`), backend and `mobile/` are
+> out of scope. No new npm deps, fonts or downloaded art.
+
+## R8 Isolation from porcelain
+
+**User story**: As a porcelain user, I want nothing to change when the skin is off.
+
+1. WHEN `data-theme` is not `kiroween` THEN every new decoration component SHALL render nothing, empty states
+   SHALL show their existing icon and copy, and the unread dot SHALL keep its existing classes.
+2. Every new CSS rule SHALL live in `kiroween.css` under `[data-theme="kiroween"]` (keyframes and `.kw-*`
+   utility classes used only by kiroween components excepted); no other stylesheet SHALL target the neutral
+   hook attributes (`data-shell`, `data-dot`, `data-slot`, `data-badge`).
+3. A test SHALL assert R8.1 and R8.2.
+
+## R9 Cobwebs and dangling spiders
+
+**User story**: As a Kiroween user, I want cobwebs with spiders hanging from the sidebar and top bar.
+
+1. WHILE the skin is on, the desktop sidebar SHALL show a cobweb fanning from its top-right corner with a
+   spider on a thread in the empty space right of the brand and compose button; the top bar SHALL show a
+   dangling spider next to its existing cobweb.
+2. WHERE motion is allowed, spiders SHALL bob vertically (transform only, ≥ 4 s period).
+
+## R10 Drifting ghosts, bats, moon and fog
+
+**User story**: As a Kiroween user, I want a night sky behind the app and the richest scene on login.
+
+1. WHILE the skin is on, the app SHALL paint a backdrop behind the shell (below every shell element): a moon
+   with a soft glow and two drifting fog bands, from CSS gradients and hand-written SVG only (no images, no
+   `feTurbulence`).
+2. The top bar SHALL have one bat and one ghost drifting slowly across its empty gap (≥ 18 s per pass).
+3. The login scene SHALL add a moon, drifting fog and a graveyard silhouette (tombstones, bare tree, fence)
+   to the existing cobweb, pumpkin, bats and ghost; it SHALL stay below the login card.
+
+## R11 Haunted empty states
+
+**User story**: As a Kiroween user, I want empty states to have a Halloween illustration and copy.
+
+1. WHILE the skin is on, the mail list empty state SHALL show a tombstone-and-ghost illustration with
+   "这里静得像墓地……一封信都没有" / "Quiet as a graveyard… no mail here"; WHEN a search query is active it SHALL
+   show a jack-o'-lantern with search-specific copy; the approvals "no pending" state SHALL show a cauldron with
+   "没有待审批的咒语" / "No spells awaiting approval" style copy.
+2. Copy SHALL come from i18n keys `kiroween.empty.*` in both `zh-CN.json` and `en-US.json`.
+3. WHEN the skin is off THEN existing copy and icons SHALL be shown (R8.1).
+
+## R12 Pumpkin unread indicator
+
+1. WHILE the skin is on, the unread dot SHALL render as a small pumpkin glyph in `--accent` with a
+   `--kw-pumpkin-stem` stem, at the same position, scaled with `transform` so layout does not move.
+2. Its role, accessible name and `title` SHALL be unchanged.
+
+## R13 Eerie glow and themed cursor
+
+1. WHILE the skin is on, buttons (except the link variant) SHALL gain a pumpkin glow shadow with a vertical
+   offset and blur on hover and `focus-visible`, added to their existing shadow and focus ring (ring stays).
+2. WHILE the skin is on, general UI SHALL use a bat-tailed arrow cursor (hotspot at the tip, `auto`
+   fallback); links, buttons, tabs, menu items, labels and selects SHALL use a pumpkin arrow (`pointer`
+   fallback); text inputs, textareas and `contenteditable` SHALL keep `cursor: text`; disabled controls keep
+   their own cursor.
+3. The pending-approval count badge SHALL take a tombstone outline (rounded top, square base).
+
+## R14 Safety, motion and contrast
+
+1. Every decoration SHALL be `aria-hidden="true"`, `pointer-events: none`, never above text or controls,
+   below dialogs/menus/toasts; the mail list rows, reading pane and forms SHALL get no decorations.
+2. WHEN `prefers-reduced-motion: reduce` THEN every new animation SHALL be off.
+3. New decoration tokens (`--kw-moon-edge`, `--kw-grave`) SHALL be ≥ 3:1 on background, card, muted,
+   sidebar and raised in both variants; the guard test SHALL include them.
+4. Steering, `DESIGN.md` and `CODE_MAP.md` SHALL describe the v2 additions.

@@ -1010,5 +1010,21 @@
       "linkCancel": "取消",
       "linkInvalid": "只支持 http、https 或 mailto 开头的链接"
     }
+  },
+  "kiroween": {
+    "empty": {
+      "inbox": {
+        "title": "这里静得像墓地……",
+        "hint": "一封信都没有，连幽灵都没来敲门。"
+      },
+      "search": {
+        "title": "南瓜灯照遍了每个角落",
+        "hint": "没有找到匹配的邮件，换个咒语（关键词）再试试？"
+      },
+      "approvals": {
+        "title": "没有待审批的咒语",
+        "hint": "坩埚安安静静。AI 助手提交发信后，会在这里冒泡等你确认。"
+      }
+    }
   }
 }
