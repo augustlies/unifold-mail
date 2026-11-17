@@ -7,6 +7,7 @@ import type { AuthPhase } from '../App'
 import { useLocale } from '../appI18n'
 import { BrandLogo } from '../components/BrandLogo'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
+import { KiroweenLoginScene } from '../components/kiroween/KiroweenDecor'
 import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '../components/ui/card'
@@ -111,8 +112,9 @@ export function LoginPage({
   }
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10 sm:py-14">
-      <div className="w-full max-w-sm">
+    <div className="relative flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10 sm:py-14">
+      <KiroweenLoginScene />
+      <div className="relative z-10 w-full max-w-sm">
         {/* 登录主卡是独立焦点卡：凸起厚白瓷 + 唯一深钴蓝满宽主按钮（DESIGN.md「登录」）。 */}
         <Card raised>
           <CardHeader className="items-center space-y-3 text-center">

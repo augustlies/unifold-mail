@@ -147,3 +147,119 @@
 - 数字：正文与表格统一 `font-variant-numeric: tabular-nums`。
 - 画布纹理：`body::before` 单层静态 SVG 点阵平铺，`opacity: var(--porcelain-grain-opacity)`（≤ 0.03），`pointer-events: none`；**阅读正文、邮件列表行与抽屉内部禁用纹理与 `backdrop-filter`**。
 - 磨砂玻璃只用于弹窗、下拉、右键菜单等浮层（`.porcelain-glass`），移动端仅底部固定导航栏允许轻磨砂。
+
+## 8. Kiroween 万圣节皮肤令牌（KW-01，可切换皮肤，不改上面任何数值）
+
+> 开关 `<html data-theme="kiroween">`，与 `.light` / `.dark` 正交，所以有**浅色（骨白羊皮纸 + 焦橙）**与
+> **深色（墓园紫黑 + 南瓜橙，女巫紫点缀）**两套。落地在 `web/src/styles/kiroween.css`，只覆盖第 2 节已有变量：
+> 浅色 `:root[data-theme="kiroween"]:not(.dark)`，深色 `:root.dark[data-theme="kiroween"]`。
+> 用户选择存 `unifold.web.skin`；没选过时用构建参数 `VITE_DEFAULT_SKIN`（`''` 白瓷 / `kiroween`）。
+> 守卫测试：`web/src/styles/kiroweenContrast.test.ts`（WCAG 相对亮度实算，两套都跑）。
+> 未列出的阴影/玻璃变量（`--shadow-*`、`--glass-*`、`--pane-shadow`、`--porcelain-shadow-rgb` 等）同名覆盖为紫褐/紫黑调，
+> 数值见 `kiroween.css`；`--compose*`、`--card-foreground` 等别名规则与第 2 节相同。
+
+### 8.1 颜色令牌
+
+| 令牌变量 | 浅色（Kiroween 羊皮纸） | 深色（Kiroween 墓园） |
+| :--- | :--- | :--- |
+| `--background` | `39.1 46.9% 90.4%` (`#F2EADB`) | `265.7 61.4% 11.2%` (`#1A0B2E`) |
+| `--sidebar` | `39 50% 92.2%` (`#F5EEE1`) | `264.3 56.9% 12.7%` (`#1D0E33`) |
+| `--card` | `41.3 61.5% 94.9%` (`#FAF5EA`) | `264 52.6% 14.9%` (`#22123A`) |
+| `--porcelain-raised` | `41.5 100% 97.5%` (`#FFFBF2`) | `264.5 50.5% 19%` (`#2C1849`) |
+| `--porcelain-reading` | `40 66.7% 96.5%` (`#FCF8F0`) | `263.7 55.9% 13.3%` (`#1E0F35`) |
+| `--popover` | `41.5 100% 97.5%` (`#FFFBF2`) | `264.5 50.5% 19%` (`#2C1849`) |
+| `--muted` | `38.6 42.4% 87.1%` (`#ECE2D0`) | `263.5 52.3% 17.3%` (`#271543`) |
+| `--selected` | `37.7 40.2% 82.9%` (`#E5D8C2`) | `264 43.9% 22.4%` (`#342052`) |
+| `--border` | `37.7 37.6% 81.8%` (`#E2D5BF`) | `263.5 40.2% 24.9%` (`#3A2659`) |
+| `--porcelain-rim` | `37.1 33.9% 75.7%` (`#D6C6AC`) | `263.4 38.1% 30.4%` (`#47306B`) |
+| `--input` | `36 21.4% 45.9%` (`#8E7A5C`) | `262.2 30% 57.5%` (`#8A72B3`) |
+| `--foreground` | `274.3 43.8% 12.5%` (`#22122E`) | `261.2 100% 96.7%` (`#F4EEFF`) |
+| `--muted-foreground` | `282.9 13% 31.6%` (`#55465B`) | `261.7 36.7% 80.8%` (`#C9BCE0`) |
+| `--faint` | `288.6 10.9% 37.8%` (`#67566B`) | `262.2 30.7% 70.6%` (`#AE9DCB`) |
+| `--primary` | `20.9 88.8% 34.9%` (`#A8410A`) | `24.2 100% 54.7%` (`#FF7518`) |
+| `--primary-foreground` | `35.3 100% 96.7%` (`#FFF8EE`) | `265.7 61.4% 11.2%` (`#1A0B2E`) |
+| `--primary-hover` | `20.6 89.5% 30%` (`#913708`) | `24.1 100% 62.4%` (`#FF8C3F`) |
+| `--primary-active` | `20.7 90.6% 25.1%` (`#7A2E06`) | `24.1 87.9% 48.4%` (`#E8660F`) |
+| `--primary-disabled` | `31.9 44.4% 85.9%` (`#EBDCCB`) | `263.5 40.2% 24.9%` (`#3A2659`) |
+| `--primary-disabled-foreground` | `28.3 19.6% 36.1%` (`#6E5B4A`) | `262.2 30.7% 70.6%` (`#AE9DCB`) |
+| `--accent` | `21.2 91.3% 31.6%` (`#9A3B07`) | `25.6 100% 60%` (`#FF8A33`) |
+| `--accent-foreground` | `35.3 100% 96.7%` (`#FFF8EE`) | `265.7 61.4% 11.2%` (`#1A0B2E`) |
+| `--accent-soft` | `272.3 61.9% 91.8%` (`#EBDDF7`) | `269.6 48.3% 29.6%` (`#4B2770`) |
+| `--ring` | `23.1 85.6% 41%` (`#C2540F`) | `26 100% 65.1%` (`#FF9A4D`) |
+| `--destructive` | `353.1 67.2% 38.2%` (`#A3202F`) | `349.9 100% 72%` (`#FF7088`) |
+| `--destructive-foreground` | `35.3 100% 96.7%` (`#FFF8EE`) | `265.7 61.4% 11.2%` (`#1A0B2E`) |
+| `--destructive-soft` | `354.8 62.2% 92.7%` (`#F8E1E3`) | `330.7 50.6% 15.9%` (`#3D1428`) |
+| `--warning` | `48.2 100% 21%` (`#6B5600`) | `47.8 86.5% 62.2%` (`#F2D04B`) |
+| `--warning-soft` | `48.3 71.9% 87.5%` (`#F6EDC8`) | `41.5 58.2% 13.1%` (`#35290E`) |
+| `--warning-dot` | `46.6 77.1% 44.5%` (`#C9A21A`) | `46.9 79.1% 56.9%` (`#E8C23A`) |
+| `--success` | `124 39% 30.2%` (`#2F6B33`) | `129.3 61% 68.8%` (`#7FE08E`) |
+| `--success-soft` | `112.9 36.2% 90.8%` (`#E1F0DF`) | `144 45.5% 12.9%` (`#12301E`) |
+| `--success-dot` | `124.7 32.8% 45.5%` (`#4E9A54`) | `131.1 49.5% 57.3%` (`#5CC870`) |
+| `--logo-tile` | `41.5 100% 97.5%` (`#FFFBF2`) | `264.7 51.5% 93.5%` (`#EDE6F7`) |
+| `--brand-ink` | `269.6 48.3% 29.6%` (`#4B2770`) | `259.7 60.3% 77.3%` (`#B9A2E8`) |
+| `--card-foreground` | `274.3 43.8% 12.5%` (`#22122E`) | `261.2 100% 96.7%` (`#F4EEFF`) |
+| `--popover-foreground` | `274.3 43.8% 12.5%` (`#22122E`) | `261.2 100% 96.7%` (`#F4EEFF`) |
+| `--sidebar-foreground` | `274.3 43.8% 12.5%` (`#22122E`) | `261.2 100% 96.7%` (`#F4EEFF`) |
+| `--secondary` | `38.6 42.4% 87.1%` (`#ECE2D0`) | `263.5 52.3% 17.3%` (`#271543`) |
+| `--secondary-foreground` | `274.3 43.8% 12.5%` (`#22122E`) | `261.2 100% 96.7%` (`#F4EEFF`) |
+| `--kw-pumpkin` | `22 88% 46%` (`#DD5A0E`) | `24.2 100% 54.7%` (`#FF7518`) |
+| `--kw-pumpkin-shade` | `20.9 88.8% 34.9%` (`#A8410A`) | `22 90% 42%` (`#CB510B`) |
+| `--kw-pumpkin-stem` | `124 39% 30.2%` (`#2F6B33`) | `131.1 49.5% 45%` (`#3AAC4F`) |
+| `--kw-pumpkin-face` | `274.3 43.8% 12.5%` (`#22122E`) | `265.7 61.4% 11.2%` (`#1A0B2E`) |
+| `--kw-bat` | `274.3 43.8% 18%` (`#311A42`) | `270 30% 4%` (`#0A070D`) |
+| `--kw-ghost` | `41.5 100% 99%` (`#FFFDFA`) | `264.7 51.5% 93.5%` (`#EDE6F7`) |
+| `--kw-ghost-outline` | `36 21.4% 45.9%` (`#8E7A5C`) | `262.2 30% 57.5%` (`#8A72B3`) |
+| `--kw-ghost-eye` | `274.3 43.8% 12.5%` (`#22122E`) | `265.7 61.4% 11.2%` (`#1A0B2E`) |
+| `--kw-web` | `36 21.4% 45.9%` (`#8E7A5C`) | `262.2 30% 57.5%` (`#8A72B3`) |
+| `--kw-witch` | `274 52% 37%` (`#652D8F`) | `274 66% 60%` (`#A256DC`) |
+
+`--kw-*` 只给 `web/src/components/kiroween/` 的手绘装饰用（南瓜、蝙蝠、幽灵、蛛网、女巫紫），不承载文字。
+
+### 8.2 WCAG 2.2 AA 对比度实算
+
+正文/次要/弱文字/链接与按钮文字 ≥ 4.5:1，输入框边界与焦点环 ≥ 3:1（WCAG 1.4.11）。大标题用 `--foreground`，比值同第一行。
+测试还覆盖 8 种表面 × 4 级文字（含 `--muted`、`--sidebar`、`--porcelain-raised`、`--popover`）全部组合，下表是摘要。
+
+| 前景 | 背景 | 浅色 | 深色 | 门槛 |
+| :--- | :--- | :--- | :--- | :--- |
+| `--foreground` | `--background` | 14.71 : 1 | 16.37 : 1 | ≥ 4.5:1 |
+| `--foreground` | `--card` | 16.18 : 1 | 15.24 : 1 | ≥ 4.5:1 |
+| `--foreground` | `--porcelain-reading` | 16.60 : 1 | 15.76 : 1 | ≥ 4.5:1 |
+| `--foreground` | `--selected` | 12.51 : 1 | 12.56 : 1 | ≥ 4.5:1 |
+| `--muted-foreground` | `--background` | 7.28 : 1 | 10.39 : 1 | ≥ 4.5:1 |
+| `--muted-foreground` | `--card` | 8.00 : 1 | 9.67 : 1 | ≥ 4.5:1 |
+| `--muted-foreground` | `--selected` | 6.19 : 1 | 7.97 : 1 | ≥ 4.5:1 |
+| `--faint` | `--background` | 5.63 : 1 | 7.50 : 1 | ≥ 4.5:1 |
+| `--faint` | `--card` | 6.19 : 1 | 6.98 : 1 | ≥ 4.5:1 |
+| `--faint` | `--selected` | 4.79 : 1 | 5.75 : 1 | ≥ 4.5:1 |
+| `--accent` | `--background` | 5.85 : 1 | 7.90 : 1 | ≥ 4.5:1 |
+| `--accent` | `--card` | 6.43 : 1 | 7.35 : 1 | ≥ 4.5:1 |
+| `--accent` | `--porcelain-reading` | 6.60 : 1 | 7.60 : 1 | ≥ 4.5:1 |
+| `--accent` | `--selected` | 4.97 : 1 | 6.06 : 1 | ≥ 4.5:1 |
+| `--primary-foreground` | `--primary` | 5.81 : 1 | 6.90 : 1 | ≥ 4.5:1 |
+| `--primary-foreground` | `--primary-hover` | 7.23 : 1 | 8.02 : 1 | ≥ 4.5:1 |
+| `--primary-foreground` | `--primary-active` | 8.97 : 1 | 5.60 : 1 | ≥ 4.5:1 |
+| `--primary-disabled-foreground` | `--primary-disabled` | 4.80 : 1 | 5.30 : 1 | ≥ 4.5:1 |
+| `--accent-foreground` | `--accent` | 6.63 : 1 | 7.90 : 1 | ≥ 4.5:1 |
+| `--destructive-foreground` | `--destructive` | 7.10 : 1 | 7.01 : 1 | ≥ 4.5:1 |
+| `--foreground` | `--accent-soft` | 13.58 : 1 | 10.16 : 1 | ≥ 4.5:1 |
+| `--destructive` | `--destructive-soft` | 6.01 : 1 | 5.96 : 1 | ≥ 4.5:1 |
+| `--warning` | `--warning-soft` | 6.04 : 1 | 9.42 : 1 | ≥ 4.5:1 |
+| `--success` | `--success-soft` | 5.42 : 1 | 8.83 : 1 | ≥ 4.5:1 |
+| `--destructive` | `--card` | 6.89 : 1 | 6.52 : 1 | ≥ 4.5:1 |
+| `--warning` | `--card` | 6.53 : 1 | 11.43 : 1 | ≥ 4.5:1 |
+| `--success` | `--card` | 5.90 : 1 | 10.66 : 1 | ≥ 4.5:1 |
+| `--input` | `--card` | 3.80 : 1 | 4.23 : 1 | ≥ 3:1 |
+| `--input` | `--background` | 3.45 : 1 | 4.54 : 1 | ≥ 3:1 |
+| `--ring` | `--background` | 3.85 : 1 | 8.82 : 1 | ≥ 3:1 |
+| `--ring` | `--card` | 4.23 : 1 | 8.21 : 1 | ≥ 3:1 |
+
+语义色可区分：钧红→「血红」`--destructive`（可疑）、琥珀→「烛黄」`--warning`（提醒）、龙泉→「黏液绿」`--success`（正常），
+两两之间及与南瓜橙 `--accent` 的色相差都 ≥ 20°（浅色最小 27°：烛黄 48° vs 焦橙 21°；深色最小 22°：烛黄 48° vs 南瓜橙 26°），旁边一定有文字。
+
+### 8.3 字体与装饰
+
+- 标题：Creepster（SIL OFL 1.1，D-26，自托管 `web/public/fonts/kiroween/Creepster-Regular.woff2` + 原文 `OFL.txt`，`font-display: swap`），
+  只用于 `h1.font-serif`（页面大标题、登录主标题），栈为 `'Creepster', "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", STSong, serif`，中文落到衬线回退。
+- 装饰：手绘 SVG（蝙蝠、幽灵、南瓜、蛛网），只在皮肤开启时渲染；`aria-hidden` + `pointer-events: none`；只动 `transform`
+  （`kw-float` 4.8s 上下 4px、`kw-flutter` 3.6s 轻摆 3px/-4deg），`prefers-reduced-motion: reduce` 下不动。

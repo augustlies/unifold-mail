@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from 'tailwindcss'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 const CSS_ID = 'virtual:unifold.css'
 
@@ -74,7 +74,15 @@ const CSS_CODE = `@tailwind base;
   }
 }`
 
-function shell(body: string): string {
+/**
+ * 构建默认皮肤（KW-01）：只认 `VITE_DEFAULT_SKIN=kiroween`，其他值一律白瓷（空串）。
+ * 与 web/src/lib/skin.ts 的 `defaultSkin` 同一规则；存过的选择永远优先。
+ */
+function buildDefaultSkin(value: string | undefined): '' | 'kiroween' {
+  return value === 'kiroween' ? 'kiroween' : ''
+}
+
+function shell(body: string, defaultSkin: '' | 'kiroween'): string {
   return `<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -92,6 +100,7 @@ function shell(body: string): string {
     <meta name="description" content="归一 Unifold —— 自托管多邮箱聚合与 AI Agent 安全网关" />
     <title>归一 Unifold</title>
     <script>try { var r = document.documentElement, s = localStorage.getItem('unifold.web.theme'); if (s === 'cream') r.classList.add('theme-cream'); if (s === 'light' || s === 'cream' || s === 'white') { r.classList.add('light') } else if (s === 'dark') { r.classList.add('dark') } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) { r.classList.add('dark') } } catch (e) {}</script>
+    <script>(function () { var k = ${JSON.stringify(defaultSkin)}; try { var v = localStorage.getItem('unifold.web.skin'); if (v === 'kiroween' || v === 'porcelain') k = v } catch (e) {} if (k === 'kiroween') document.documentElement.setAttribute('data-theme', 'kiroween') })()</script>
   </head>
   <body>
     <div id="root"></div>
@@ -102,7 +111,7 @@ ${body}
 `
 }
 
-function appShell(): Plugin {
+function appShell(defaultSkin: '' | 'kiroween'): Plugin {
   return {
     name: 'unifold-app-shell',
     resolveId(id) {
@@ -120,7 +129,7 @@ function appShell(): Plugin {
           return
         }
         void server
-          .transformIndexHtml(url, shell('    <script type="module" src="/src/App.tsx"></script>'))
+          .transformIndexHtml(url, shell('    <script type="module" src="/src/App.tsx"></script>', defaultSkin))
           .then((html) => {
             res.setHeader('Content-Type', 'text/html; charset=utf-8')
             res.end(html)
@@ -141,13 +150,15 @@ function appShell(): Plugin {
         ...cssFiles.map((name) => `    <link rel="stylesheet" href="/${name}" />`),
         ...(entryFile ? [`    <script type="module" src="/${entryFile}"></script>`] : []),
       ]
-      this.emitFile({ type: 'asset', fileName: 'index.html', source: shell(tags.join('\n')) })
+      this.emitFile({ type: 'asset', fileName: 'index.html', source: shell(tags.join('\n'), defaultSkin) })
     },
   }
 }
 
-export default defineConfig({
-  plugins: [react(), appShell()],
+const WEB_DIR = fileURLToPath(new URL('.', import.meta.url))
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), appShell(buildDefaultSkin(loadEnv(mode, WEB_DIR, 'VITE_').VITE_DEFAULT_SKIN))],
   css: {
     postcss: {
       plugins: [tailwindcss({ config: fileURLToPath(new URL('./tailwind.config.ts', import.meta.url)) })],
@@ -178,4 +189,4 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: { input: 'src/App.tsx' },
   },
-})
+}))
