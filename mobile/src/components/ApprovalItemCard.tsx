@@ -46,7 +46,7 @@ const DOT_ROLE: Record<ApprovalStatus, keyof ThemeColors> = {
  * 完整收件人（To + Cc + Bcc 全列，不折叠、不省略密送）。
  * 每个地址单独一行、作为一个整体：放得下就整行显示，放不下用中间省略（保住开头与域名
  * 结尾），并把完整地址挂到 accessibilityLabel 让读屏念全址——绝不出现「截掉一半又没有
- * 省略号」的哑截断。
+ * 省略号」的哑截断。M9-FIX3b：地址行一律不传 `selectable`（安卓可选中时不画省略号）。
  */
 function RecipientList({ item }: { item: ApprovalListItem }) {
   const { colors } = useTheme();
@@ -57,7 +57,7 @@ function RecipientList({ item }: { item: ApprovalListItem }) {
   return (
     <View testID="approval-card-recipients" style={styles.recipientList}>
       {all.map((address) => (
-        <AddressText key={address} address={address} selectable style={[styles.address, { color: colors.text }]} />
+        <AddressText key={address} address={address} style={[styles.address, { color: colors.text }]} />
       ))}
     </View>
   );
@@ -171,7 +171,7 @@ export function ApprovalItemCard({
           {item.from_account.display_name ? (
             <Text style={[typeScale.bodyMedium, { color: colors.text }]}>{item.from_account.display_name}</Text>
           ) : null}
-          <AddressText address={item.from_account.email_address} selectable style={[styles.address, { color: colors.textMuted }]} />
+          <AddressText address={item.from_account.email_address} style={[styles.address, { color: colors.textMuted }]} />
         </View>
       </View>
 

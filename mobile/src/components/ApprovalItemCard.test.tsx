@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -149,6 +149,8 @@ describe('ApprovalItemCard 收件人地址', () => {
       expect(node.props.numberOfLines).toBe(1);
       expect(node.props.ellipsizeMode).toBe('middle');
       expect(node.props.accessibilityLabel).toBe(address);
+      // M9-FIX3b：安卓 TextView 可选中时不画省略号，地址行一律不可选中。
+      expect(node.props.selectable).not.toBe(true);
     }
   });
 
@@ -170,5 +172,25 @@ describe('ApprovalItemCard 收件人地址', () => {
     const from = view.getByText('ada@example.test', { exact: true });
     expect(from.props.ellipsizeMode).toBe('middle');
     expect(from.props.accessibilityLabel).toBe('ada@example.test');
+    expect(from.props.selectable).not.toBe(true);
+  });
+
+  it('展开全文后的收件人地址同样不可选中（否则省略号失效）', async () => {
+    const long = 'team-engineering-all-hands@example.test';
+    const item = makeApproval({ to: [long], cc: ['ops-weekly-digest@example.test'], bcc: [] });
+    const fake = fakeClient(item);
+    const view = await renderCard({ item, client: fake.client, initialExpanded: true });
+
+    await waitFor(() => expect(view.getByTestId('approval-recipients-to')).toBeTruthy());
+    for (const [group, address] of [
+      ['approval-recipients-to', long],
+      ['approval-recipients-cc', 'ops-weekly-digest@example.test'],
+    ] as const) {
+      const node = within(view.getByTestId(group)).getByText(address, { exact: true });
+      expect(node.props.numberOfLines).toBe(1);
+      expect(node.props.ellipsizeMode).toBe('middle');
+      expect(node.props.accessibilityLabel).toBe(address);
+      expect(node.props.selectable).not.toBe(true);
+    }
   });
 });

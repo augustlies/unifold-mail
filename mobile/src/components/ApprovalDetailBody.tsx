@@ -6,7 +6,8 @@
  *
  * M9-FIX2：「内容不一致」只在这一处（详情顶部）出现一条醒目警告条，卡片顶部与勾选框旁不再重复；
  * 收件人地址逐条成块、禁止从中间断行。M9-FIX3：地址统一走 `AddressText`（单行 + 中间省略 +
- * 读屏全址），长地址不会再被父级硬裁成「…all-hands@example」这种哑截断。
+ * 读屏全址），长地址不会再被父级硬裁成「…all-hands@example」这种哑截断。M9-FIX3b：收件人地址
+ * 行不再传 `selectable`（安卓 TextView 可选中时不画省略号，省略号会失效）。
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -60,7 +61,7 @@ function RecipientGroups({ detail }: { detail: ApprovalDetail }) {
           <Text style={[typeScale.labelMedium, styles.groupLabel, { color: colors.textMuted }]}>{group.label}</Text>
           <View style={styles.groupList}>
             {group.list.map((address) => (
-              <AddressText key={address} address={address} selectable style={[styles.address, { color: colors.text }]} />
+              <AddressText key={address} address={address} style={[styles.address, { color: colors.text }]} />
             ))}
           </View>
         </View>
