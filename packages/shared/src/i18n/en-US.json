@@ -1176,7 +1176,10 @@
       "intro": "Follow the system, or lock Porcelain (light) or Ink Glaze (dark).",
       "system": "System",
       "porcelain": "Porcelain",
-      "inkGlaze": "Ink Glaze"
+      "inkGlaze": "Ink Glaze",
+      "skinTitle": "Skin",
+      "skinPorcelain": "Porcelain",
+      "skinKiroween": "Kiroween"
     },
     "settings": {
       "subtitle": "Account security, AI and sender rules, notifications and cache.",

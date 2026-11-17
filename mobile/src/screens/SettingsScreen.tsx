@@ -28,7 +28,7 @@ import {
 } from '../notifications/mobileNotifications';
 import { purgeLocalMailCache } from '../offline/queryPersistence';
 import { useTheme } from '../theme/ThemeProvider';
-import { space, THEME_MODES, type ThemeMode } from '../theme/tokens';
+import { space, THEME_MODES, THEME_SKINS, type ThemeMode, type ThemeSkin } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 
 const THEME_LABELS: Record<ThemeMode, MobileTranslationKey> = {
@@ -36,6 +36,11 @@ const THEME_LABELS: Record<ThemeMode, MobileTranslationKey> = {
   light: 'mobile.appearance.porcelain',
   cream: 'mobile.appearance.porcelain',
   dark: 'mobile.appearance.inkGlaze',
+};
+
+const SKIN_LABELS: Record<ThemeSkin, MobileTranslationKey> = {
+  porcelain: 'mobile.appearance.skinPorcelain',
+  kiroween: 'mobile.appearance.skinKiroween',
 };
 
 const LOCALES: { value: LocalePreference; labelKey: MobileTranslationKey }[] = [
@@ -62,7 +67,7 @@ export function SettingsScreen({ client: injected, serverUrl: serverUrlProp, use
   initialTotpOpen, initialTotpRecoveryCodes, initialRevokeAllOpen }: SettingsScreenProps) {
   // 订阅语言变化：切换后整页（含子分区）立即用新语言重渲染。
   useTranslation();
-  const { colors, mode, setMode } = useTheme();
+  const { colors, mode, skin = 'porcelain', setMode, setSkin } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const storeClient = useAuthStore((state) => state.client);
@@ -157,6 +162,15 @@ export function SettingsScreen({ client: injected, serverUrl: serverUrlProp, use
             {THEME_MODES.map((value) => (
               <FilterChip key={value} testID={`theme-${value}`} label={t(THEME_LABELS[value])}
                 selected={mode === value} onPress={() => setMode(value)} />
+            ))}
+          </View>
+          <Text style={[typeScale.labelMedium, { color: colors.textMuted, marginTop: space.sm }]}>
+            {t('mobile.appearance.skinTitle')}
+          </Text>
+          <View style={styles.chips}>
+            {THEME_SKINS.map((value) => (
+              <FilterChip key={value} testID={`skin-${value}`} label={t(SKIN_LABELS[value])}
+                selected={skin === value} onPress={() => setSkin?.(value)} />
             ))}
           </View>
         </AppCard>

@@ -219,6 +219,80 @@ export const dark: ThemeColors = {
 /** 两套调色板（`cream` 已并入白瓷，不再是独立调色板）。 */
 export const palettes: Record<ResolvedScheme, ThemeColors> = { light, dark };
 
+/** 皮肤标识：`porcelain` 为默认白瓷/墨釉，`kiroween` 为万圣节皮肤（与深浅色正交）。 */
+export type ThemeSkin = 'porcelain' | 'kiroween';
+
+/** 皮肤选项（设置页共用）。 */
+export const THEME_SKINS: readonly ThemeSkin[] = ['porcelain', 'kiroween'];
+
+/** Kiroween 装饰色（只给手绘插画/氛围组件用，不作正文/控件底色）。 */
+export interface KiroweenDecorColors {
+  pumpkin: string;
+  pumpkinShade: string;
+  pumpkinStem: string;
+  bat: string;
+  ghost: string;
+  witch: string;
+  moon: string;
+}
+
+/** Kiroween 浅色（羊皮纸 + 焦橙 + 女巫紫墨字）。 */
+export const kiroweenLight: ThemeColors = {
+  background: '#F2EADB', sidebar: '#F5EEE1', surface: '#FAF5EA', raised: '#FFFBF2',
+  reading: '#FCF8F0', popover: '#FFFBF2', surfaceVariant: '#ECE2D0', selected: '#E5D8C2',
+  outline: '#E2D5BF', rim: '#D6C6AC', inputBorder: '#8E7A5C', secondaryButton: '#F5EEE1',
+  highlight: 'rgba(255,252,244,0.92)', bevel: 'rgba(168,146,112,0.45)', shadowRgb: '74,46,30',
+  text: '#22122E', textMuted: '#55465B', textFaint: '#67566B',
+  primary: '#A8410A', onPrimary: '#FFF8EE', primaryPressed: '#913708',
+  primaryDisabled: '#EBDCCB', onPrimaryDisabled: '#6E5B4A',
+  accent: '#9A3B07', onAccent: '#FFF8EE', accentSoft: '#EBDDF7', ring: '#C2540F',
+  destructive: '#A3202F', onDestructive: '#FFF8EE', destructiveSoft: '#F8E1E3',
+  warning: '#6B5600', warningSoft: '#F6EDC8', warningDot: '#C9A21A',
+  success: '#2F6B33', successSoft: '#E1F0DF', successDot: '#4E9A54',
+  glassBg: 'rgba(250,245,234,0.80)', glassBorder: 'rgba(255,251,242,0.75)',
+  scrim: 'rgba(34,18,46,0.32)', logoTile: '#FFFBF2', brandInk: '#4B2770',
+};
+
+/** Kiroween 深色（墓园紫黑 + 南瓜橙 + 亮紫白字）。 */
+export const kiroweenDark: ThemeColors = {
+  background: '#1A0B2E', sidebar: '#1D0E33', surface: '#22123A', raised: '#2C1849',
+  reading: '#1E0F35', popover: '#2C1849', surfaceVariant: '#271543', selected: '#342052',
+  outline: '#3A2659', rim: '#47306B', inputBorder: '#8A72B3', secondaryButton: '#271543',
+  highlight: 'rgba(236,222,255,0.09)', bevel: 'rgba(6,2,14,0.60)', shadowRgb: '6,2,14',
+  text: '#F4EEFF', textMuted: '#C9BCE0', textFaint: '#AE9DCB',
+  primary: '#FF7518', onPrimary: '#1A0B2E', primaryPressed: '#FF8C3F',
+  primaryDisabled: '#3A2659', onPrimaryDisabled: '#AE9DCB',
+  accent: '#FF8A33', onAccent: '#1A0B2E', accentSoft: '#4B2770', ring: '#FF9A4D',
+  destructive: '#FF7088', onDestructive: '#1A0B2E', destructiveSoft: '#3D1428',
+  warning: '#F2D04B', warningSoft: '#35290E', warningDot: '#E8C23A',
+  success: '#7FE08E', successSoft: '#12301E', successDot: '#5CC870',
+  glassBg: 'rgba(34,18,58,0.82)', glassBorder: 'rgba(236,222,255,0.12)',
+  scrim: 'rgba(6,2,14,0.55)', logoTile: '#EDE6F7', brandInk: '#B9A2E8',
+};
+
+/** Kiroween 装饰色（浅/深）。 */
+export const kiroweenDecor: Record<ResolvedScheme, KiroweenDecorColors> = {
+  light: {
+    pumpkin: '#DD5A0E', pumpkinShade: '#A8410A', pumpkinStem: '#2F6B33',
+    bat: '#311A42', ghost: '#FFFDFA', witch: '#652D8F', moon: '#FADE9E',
+  },
+  dark: {
+    pumpkin: '#FF7518', pumpkinShade: '#CC550B', pumpkinStem: '#3AA951',
+    bat: '#825DAC', ghost: '#EDE6F7', witch: '#A256DC', moon: '#FCEEC5',
+  },
+};
+
+/** 按皮肤与深浅色索引调色板。 */
+export const skinPalettes: Record<ThemeSkin, Record<ResolvedScheme, ThemeColors>> = {
+  porcelain: palettes,
+  kiroween: { light: kiroweenLight, dark: kiroweenDark },
+};
+
+/** 根据皮肤与生效深浅色解析调色板。 */
+export function resolvePalette(skin: ThemeSkin, scheme: ResolvedScheme): ThemeColors {
+  return skinPalettes[skin][scheme];
+}
+
 /** 主题模式选项（设置页与预览页共用）：跟随系统 / 白瓷 / 墨釉。 */
 export const THEME_MODES: readonly ThemeMode[] = ['system', 'light', 'dark'];
 

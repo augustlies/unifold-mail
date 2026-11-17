@@ -1176,7 +1176,10 @@
       "intro": "跟随系统，或锁定白瓷（浅色）与墨釉（深色）。",
       "system": "跟随系统",
       "porcelain": "白瓷",
-      "inkGlaze": "墨釉"
+      "inkGlaze": "墨釉",
+      "skinTitle": "皮肤",
+      "skinPorcelain": "白瓷",
+      "skinKiroween": "万圣节 Kiroween"
     },
     "settings": {
       "subtitle": "账户安全、AI 与发件人规则、通知与缓存。",
