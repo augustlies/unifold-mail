@@ -64,11 +64,14 @@ func ExtractSegments(rawHTML string, maxSegments, maxRunes int) (*SegmentDoc, []
 		}
 		if n.Type == html.ElementNode {
 			tag := strings.ToLower(n.Data)
-			if skipExtractTags[tag] || hasHiddenAttr(n) || IsHiddenOrDeceptiveNode(n) {
+			if skipExtractTags[tag] || hasHiddenAttr(n) || hiddenExceptFontSize(n) {
 				return
 			}
 		}
 		if n.Type == html.TextNode {
+			if textFontSizeHidden(n) { // font-size is inherited: judge the text, not the layout cell
+				return
+			}
 			leading, core, trailing := splitSurroundingSpace(n.Data)
 			if isTranslatableSegment(core) {
 				rc := utf8.RuneCountInString(core)
