@@ -124,6 +124,14 @@
 - 浏览器自带部分按令牌主题化：选中文字（`::selection` 用 `--accent-soft` 底）、光标（`caret-color: --accent`）、滚动条（`--input` 滑块、悬停 `--faint`）、焦点环（`--ring`）、数字（`tabular-nums`）。
 - 画布微纹理只挂在 `body::before`，`opacity ≤ 0.03`；阅读正文与列表行不铺纹理。
 
+## Kiroween 皮肤（KW-01，可切换）
+
+- 万圣节皮肤叠在白瓷/墨釉之上：`<html data-theme="kiroween">`，与 `.light` / `.dark` 正交，浅色是骨白羊皮纸 + 焦橙，深色是墓园紫黑 `#1A0B2E` + 南瓜橙 `#FF7518`（女巫紫只作点缀与选中晕染）。决定见 `docs/DECISIONS.md` D-26，令牌与对比度实算见 `docs/design/porcelain/TOKENS.md` 第 8 节，规矩见 `.kiro/steering/kiroween-theme.md`。
+- **只覆盖令牌**：全部写在 `web/src/styles/kiroween.css`，覆盖 `porcelain.css` 已有变量，不改白瓷/墨釉任何数值，页面不加皮肤专属类名。两套都按 WCAG 2.2 AA 实算（`web/src/styles/kiroweenContrast.test.ts`）。
+- **切换**：设置 → 外观主题卡片里的「皮肤」两档：默认（白瓷）/ 万圣节 Kiroween，存 `unifold.web.skin`；没选过时用构建参数 `VITE_DEFAULT_SKIN`（空 = 白瓷，`kiroween` = 万圣节）。首帧内联脚本先落属性，不闪。
+- **字体**：本节是「仓库不打包字体文件」的唯一例外：Creepster（SIL OFL 1.1）自托管在 `web/public/fonts/kiroween/`，只给 `h1.font-serif`（页面大标题、登录主标题），后接原衬线标题栈，中文落到 Noto Serif SC 等；正文、列表行、读信主题、按钮、输入框一律不用。
+- **装饰**：`web/src/components/kiroween/` 手绘 SVG（蝙蝠、幽灵、南瓜、蛛网），只在皮肤开启时出现：顶部栏左侧空白一角（蛛网 + 蝙蝠 + 幽灵）、登录页四角（`md` 以上）。`aria-hidden`、不拦截点击、不压按钮与文字、在弹窗与提示之下；邮件列表、审批卡、阅读区不放装饰；只动 `transform`，减少动效时静止。这是「空状态不用插画」之外的皮肤专属例外，只限上述位置。
+
 ## 历史存档
 
 `docs/design/web/` 是 v2 纯白/米色方案的截图、HTML 与 `TOKENS.md`，自 M8-P 起只读保留，不再作为施工依据。白瓷方向概念图见 `docs/design/porcelain/concept.jpg`。

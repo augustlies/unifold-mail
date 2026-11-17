@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { t } from '../appI18n'
 import { usePorcelainMotion } from '../lib/motion'
 import { cn } from '../lib/utils'
+import { SkinPicker } from './SkinPicker'
 import { Button } from './ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
 
@@ -121,6 +122,7 @@ export function ThemePicker() {
             )
           })}
         </div>
+        <SkinPicker />
       </CardContent>
     </Card>
   )

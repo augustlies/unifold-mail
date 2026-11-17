@@ -4,10 +4,12 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
 import './styles/porcelain.css'
+import './styles/kiroween.css'
 import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
 import { ApprovalToastBanner } from './components/ApprovalToastBanner'
 import { BrandLogo } from './components/BrandLogo'
+import { KiroweenHeaderDecor } from './components/kiroween/KiroweenDecor'
 import { MasterKeyWarningBanner } from './components/MasterKeyWarningBanner'
 import { PorcelainToaster } from './components/cult/PorcelainToaster'
 import { useIsDesktop } from './components/MobileMailNav'
@@ -28,6 +30,7 @@ import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage'
 import { registerServiceWorker } from './pwa/registerServiceWorker'
+import { readSkin, setSkinAttribute } from './lib/skin'
 import { cn } from './lib/utils'
 
 export type { AuthPhase } from './auth'
@@ -228,6 +231,7 @@ export function AppShell() {
           <MasterKeyWarningBanner />
           <header className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:h-11 lg:justify-end lg:border-b-0 lg:bg-transparent lg:px-5">
             <div className="lg:hidden"><BrandLogo size={24} withWordmark /></div>
+            <KiroweenHeaderDecor />
             <div className="flex items-center gap-2">
               {isDesktop ? <DeviceTools client={api} notifications={notifications} layout="header" /> : null}
               <UserMenu
@@ -273,6 +277,8 @@ export default function App() {
   const locale = useLocale()
   // 只在挂载时问一次服务器「我还登录着吗」；重复调用由 checkSession 合并。
   useEffect(() => { void useAuthStore.getState().checkSession() }, [])
+  // 皮肤（KW-01）：首帧内联脚本已落属性，这里按同一规则再对齐一次（开发服或脚本被拦时兜底）。
+  useEffect(() => { setSkinAttribute(readSkin()) }, [])
   return (
     <QueryClientProvider client={queryClient}>
       <AppShell key={locale} />
