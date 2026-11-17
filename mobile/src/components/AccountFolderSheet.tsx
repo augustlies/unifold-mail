@@ -10,7 +10,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
-import { Archive, FileText, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
+import { Archive, FileText, Folder as FolderIcon, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
 
 import type { Account, Folder, ListMessagesParams, UnifoldClient } from '@unifold/shared';
 
@@ -171,7 +171,7 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                 {ROLE_ITEMS.map(({ role, labelKey, Icon }) => {
                   const folder = selectedFolders.find((item) => item.role === role);
                   if (role !== 'starred' && !folder) return null;
-                  const active = selection.folderRole === role && !selection.category;
+                  const active = selection.folderRole === role && !selection.category && (!folder || !selection.folderId || selection.folderId === folder.id);
                   const onPress = () => pick({ accountId: selection.accountId, folderRole: role, folderId: folder?.id, folderName: folder?.display_name });
                   return (
                     <SheetRow
@@ -185,6 +185,22 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                     />
                   );
                 })}
+                {selectedFolders
+                  .filter((folder) => !ROLE_ITEMS.some((item) => item.role === folder.role))
+                  .map((folder) => {
+                    const active = selection.folderId === folder.id && !selection.category;
+                    return (
+                      <SheetRow
+                        key={folder.id}
+                        testID={`account-sheet-folder-${folder.id}`}
+                        icon={<FolderIcon size={20} color={active ? colors.accent : colors.textMuted} />}
+                        label={folder.display_name}
+                        count={folder.unread_count}
+                        selected={active}
+                        onPress={() => pick({ accountId: selection.accountId, folderRole: folder.role, folderId: folder.id, folderName: folder.display_name })}
+                      />
+                    );
+                  })}
               </>
             ) : null}
           </ScrollView>

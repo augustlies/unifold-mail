@@ -16,8 +16,10 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual('react-nati
 // lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
 jest.mock('lucide-react-native', () => ({
   Archive: () => null,
+  ArrowLeft: () => null,
   ChevronDown: () => null,
   FileText: () => null,
+  Folder: () => null,
   Inbox: () => null,
   Mail: () => null,
   MailOpen: () => null,
@@ -158,12 +160,12 @@ function fakeClient(messages: MessageSummary[] = [UNREAD, READ]): FakeClient {
   return { client, listMessages, batchAction, listFolders };
 }
 
-async function renderInbox(fake: FakeClient) {
+async function renderInbox(fake: FakeClient, extra?: { initialSelection?: { accountId: string | null; folderRole: string }; onSearch?: (id?: string) => void; onBack?: () => void }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <ThemeContext.Provider value={theme}>
       <QueryClientProvider client={queryClient}>
-        <InboxScreen client={fake.client} />
+        <InboxScreen client={fake.client} {...extra} />
         <SnackbarHost />
       </QueryClientProvider>
     </ThemeContext.Provider>,
@@ -203,7 +205,7 @@ describe('InboxScreen 统一收件箱', () => {
     await fireEvent.press(view.getByTestId('account-sheet-account-a1'));
 
     await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'a1', folderRole: 'inbox' })));
-    expect(view.getByText('工作邮箱')).toBeTruthy();
+    expect(view.getByText('工作邮箱 · 收件箱')).toBeTruthy();
 
     await fireEvent.press(view.getByTestId('inbox-switch'));
     await waitFor(() => expect(view.getByTestId('account-sheet-folder-sent')).toBeTruthy());
@@ -317,5 +319,31 @@ describe('InboxScreen 大屏双栏', () => {
 
     await waitFor(() => expect(view.getByTestId('inbox-list')).toBeTruthy());
     expect(view.queryByTestId('inbox-reading-pane')).toBeNull();
+  });
+
+  it('自定义文件夹与虚拟星标带正确参数，搜索带 accountId，返回按钮回首页', async () => {
+    const fake = fakeClient();
+    (fake.listFolders as jest.Mock).mockResolvedValue({
+      folders: [
+        { id: 'f-inbox', account_id: 'a1', display_name: '收件箱', full_path: 'INBOX', role: 'inbox', unread_count: 1, total_count: 10 },
+        { id: 'f-vip', account_id: 'a1', display_name: '重要客户', full_path: 'VIP', role: 'custom', unread_count: 3, total_count: 8 },
+      ],
+    });
+    const onSearch = jest.fn();
+    const onBack = jest.fn();
+    const view = await renderInbox(fake, { initialSelection: { accountId: 'a1', folderRole: 'inbox' }, onSearch, onBack });
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId('inbox-search'));
+    expect(onSearch).toHaveBeenCalledWith('a1');
+
+    await fireEvent.press(view.getByTestId('inbox-switch'));
+    await waitFor(() => expect(view.getByTestId('account-sheet-folder-f-vip')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('account-sheet-folder-f-vip'));
+    await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'a1', folderRole: 'custom', folderId: 'f-vip' })));
+    expect(view.getByText('工作邮箱 · 重要客户')).toBeTruthy();
+
+    await fireEvent.press(view.getByTestId('inbox-back'));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

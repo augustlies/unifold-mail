@@ -67,6 +67,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
 
   const [query, setQuery] = useState(initialQuery);
   const [accountId, setAccountId] = useState<string | null>(initialAccountId);
+  useEffect(() => { setAccountId(initialAccountId); }, [initialAccountId]);
   const [remote, setRemote] = useState(initialRemote);
   const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(EMPTY_IDS);
   const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});

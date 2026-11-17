@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ChevronDown, Inbox, MailOpen, Pencil, Search } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, Inbox, MailOpen, Pencil, Search } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, ListMessagesParams, MessageSummary, UnifoldClient } from '@unifold/shared';
@@ -48,7 +48,7 @@ function roleLabel(role: string): string {
   return t(ROLE_LABELS[role] ?? 'mail.list.roleInbox');
 }
 
-/** App Bar 标题：聚合视图显示「所有收件箱」（或「未读」/「星标」），单邮箱显示邮箱名（非收件箱再带上文件夹）。 */
+/** App Bar 标题：聚合视图显示「所有收件箱」（或「未读」/「星标」），单邮箱显示「账号 · 文件夹」。 */
 export function selectionTitle(selection: InboxSelection, accounts: Account[]): string {
   const account = accounts.find((item) => item.id === selection.accountId);
   if (!account) {
@@ -57,14 +57,16 @@ export function selectionTitle(selection: InboxSelection, accounts: Account[]): 
     return t('mail.sidebar.viewInbox');
   }
   const name = account.display_name || account.email_address;
-  return selection.folderRole === 'inbox' ? name : `${name} · ${selection.folderName || roleLabel(selection.folderRole)}`;
+  return `${name} · ${selection.folderName || roleLabel(selection.folderRole)}`;
 }
 
 export interface InboxScreenProps {
   /** 缺省用登录状态机里的客户端（测试与预览可注入）。 */
   client?: UnifoldClient | null;
-  /** 顶栏搜索按钮：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
-  onSearch?: () => void;
+  /** 顶栏搜索按钮：带上当前 accountId。 */
+  onSearch?: (accountId?: string) => void;
+  /** 返回邮箱首页（宽屏先清读信选中，再回首页）。 */
+  onBack?: () => void;
   /** 写信 FAB：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
   onCompose?: () => void;
   /** 窄屏点开会话：压栈阅读页（宽屏由本屏内嵌阅读器接管，不压栈）。 */
@@ -89,6 +91,7 @@ export function InboxScreen({
   initialSheetOpen = false,
   initialScrollToEnd = false,
   onSearch,
+  onBack,
   onCompose,
   onOpenThread,
   onComposeMessage,
@@ -156,55 +159,30 @@ export function InboxScreen({
       });
   }, [messagesQuery.data, archivedIds, readOverrides]);
 
-  const unarchive = useCallback((id: string) => {
-    setArchivedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
+  const unarchive = useCallback((id: string) => setArchivedIds((prev) => { const next = new Set(prev); next.delete(id); return next; }), []);
+
+  const undoArchive = useCallback((message: MessageSummary) => {
+    unarchive(message.id);
+    if (!client || !message.folder_id) return;
+    void client.batchAction([message.id], 'move', message.folder_id).catch(() => showSnackbar({ message: t('mail.inbox.actionFailed') }));
+  }, [client, unarchive]);
+
+  const archive = useCallback((message: MessageSummary) => {
+    if (!client) return;
+    setArchivedIds((prev) => new Set(prev).add(message.id));
+    const undo = { message: t('mobile.inbox.archived'), actionLabel: t('mobile.inbox.undo'), onAction: () => undoArchive(message) };
+    void client.batchAction([message.id], 'archive').then(() => showSnackbar(undo)).catch(() => { unarchive(message.id); showSnackbar({ message: t('mail.inbox.actionFailed') }); });
+  }, [client, undoArchive, unarchive]);
+
+  const toggleRead = useCallback((message: MessageSummary) => {
+    const next = !message.is_read;
+    setReadOverrides((prev) => ({ ...prev, [message.id]: next }));
+    if (!client) return;
+    void client.batchAction([message.id], next ? 'mark_read' : 'mark_unread').catch(() => {
+      setReadOverrides((prev) => { const copy = { ...prev }; delete copy[message.id]; return copy; });
+      showSnackbar({ message: t('mail.inbox.actionFailed') });
     });
-  }, []);
-
-  const undoArchive = useCallback(
-    (message: MessageSummary) => {
-      unarchive(message.id);
-      if (!client || !message.folder_id) return;
-      void client.batchAction([message.id], 'move', message.folder_id).catch(() => showSnackbar({ message: t('mail.inbox.actionFailed') }));
-    },
-    [client, unarchive],
-  );
-
-  const archive = useCallback(
-    (message: MessageSummary) => {
-      if (!client) return;
-      setArchivedIds((prev) => new Set(prev).add(message.id));
-      const undo = { message: t('mobile.inbox.archived'), actionLabel: t('mobile.inbox.undo'), onAction: () => undoArchive(message) };
-      void client
-        .batchAction([message.id], 'archive')
-        .then(() => showSnackbar(undo))
-        .catch(() => {
-          unarchive(message.id);
-          showSnackbar({ message: t('mail.inbox.actionFailed') });
-        });
-    },
-    [client, undoArchive, unarchive],
-  );
-
-  const toggleRead = useCallback(
-    (message: MessageSummary) => {
-      const next = !message.is_read;
-      setReadOverrides((prev) => ({ ...prev, [message.id]: next }));
-      if (!client) return;
-      void client.batchAction([message.id], next ? 'mark_read' : 'mark_unread').catch(() => {
-        setReadOverrides((prev) => {
-          const copy = { ...prev };
-          delete copy[message.id];
-          return copy;
-        });
-        showSnackbar({ message: t('mail.inbox.actionFailed') });
-      });
-    },
-    [client],
-  );
+  }, [client]);
 
   // 点行：宽屏在右栏内嵌阅读页（选中行高亮），窄屏交给导航压栈。
   const openMessage = useCallback((message: MessageSummary) => {
@@ -215,12 +193,16 @@ export function InboxScreen({
   // 换邮箱/文件夹/分类后旧的选中会话不再属于当前视图，清掉选中。
   useEffect(() => setSelectedThread(null), [selection]);
 
-  // 宽屏内嵌阅读时，系统返回键先清空选中（导航壳对收件箱根页是放行的）。
+  // 宽屏内嵌阅读时，系统返回键先清空选中；否则有 onBack 时回到邮箱首页。
   useEffect(() => {
-    if (!selectedThread) return undefined;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setSelectedThread(null); return true; });
+    if (!selectedThread && !onBack) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (selectedThread) { setSelectedThread(null); return true; }
+      if (onBack) { onBack(); return true; }
+      return false;
+    });
     return () => sub.remove();
-  }, [selectedThread]);
+  }, [selectedThread, onBack]);
 
   // 预览用：内容尺寸稳定后无动画滚到最底，只滚一次（分页续拉不再抢滚动位置）。
   const handleContentSizeChange = useCallback(() => {
@@ -286,11 +268,22 @@ export function InboxScreen({
   return (
     <View testID="inbox-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top, paddingLeft: insets.left + space.sm, paddingRight: insets.right + space.sm }]}>
+        {onBack ? (
+          <Pressable
+            testID="inbox-back"
+            accessibilityRole="button"
+            accessibilityLabel={t('mobile.thread.back')}
+            onPress={() => (wide && selectedThread ? setSelectedThread(null) : onBack())}
+            style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <ArrowLeft size={20} color={colors.text} />
+          </Pressable>
+        ) : null}
         <Pressable testID="inbox-switch" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.switchMailbox', { name: title })} onPress={() => setSheetOpen(true)} style={({ pressed }) => [styles.titleButton, { opacity: pressed ? 0.7 : 1 }]}>
           <Text numberOfLines={1} style={[typeScale.headlineSmall, styles.title, { color: colors.text }]}>{title}</Text>
           <ChevronDown size={20} color={colors.textMuted} />
         </Pressable>
-        <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={onSearch ?? (() => showSnackbar({ message: t('mobile.inbox.searchComingSoon') }))} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
+        <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={() => (onSearch ? onSearch(selection.accountId ?? undefined) : showSnackbar({ message: t('mobile.inbox.searchComingSoon') }))} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <Search size={20} color={colors.text} />
         </Pressable>
       </View>
