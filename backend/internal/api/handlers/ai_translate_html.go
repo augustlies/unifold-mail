@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/unifold-project/unifold/backend/internal/aiprovider"
@@ -93,10 +94,16 @@ func translateSegmentBatches(
 			batchSubj = subject
 		}
 		translatedSubj, translatedSegs, err := tr.TranslateSegments(ctx, batchSubj, batchSegs, locale)
+		calls++
+		if isBadModelReply(err) {
+			// Small models sometimes answer one batch with broken JSON; one retry
+			// usually fixes it and costs a single extra call.
+			translatedSubj, translatedSegs, err = tr.TranslateSegments(ctx, batchSubj, batchSegs, locale)
+			calls++
+		}
 		if err != nil {
 			return "", calls, err
 		}
-		calls++
 		if bi == 0 {
 			outSubject = translatedSubj
 		}
@@ -105,6 +112,11 @@ func translateSegmentBatches(
 		}
 	}
 	return outSubject, calls, nil
+}
+
+func isBadModelReply(err error) bool {
+	var ue *aiprovider.UpstreamError
+	return errors.As(err, &ue) && ue.Kind == "bad_response"
 }
 
 func capBatches(batches [][]int) [][]int {
