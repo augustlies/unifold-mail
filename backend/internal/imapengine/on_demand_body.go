@@ -164,22 +164,9 @@ func (s *BodyService) fetchAndStore(ctx context.Context, userID string, msg *rep
 	}
 	var plain, html string
 	err = fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
-		if _, err := client.Select(folder.RemoteName, nil).Wait(); err != nil {
-			return fmt.Errorf("imapengine: select %s: %w", folder.RemoteName, err)
-		}
-		uid := imap.UID(msg.RemoteUID)
-		buffers, err := client.Fetch(imap.UIDSetNum(uid), &imap.FetchOptions{
-			UID:           true,
-			BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
-		}).Collect()
-		if err != nil {
-			return fmt.Errorf("imapengine: fetch body structure: %w", err)
-		}
-		if len(buffers) == 0 || buffers[0] == nil {
-			return fmt.Errorf("imapengine: message %d is gone", msg.RemoteUID)
-		}
-		plain, html, err = fetchMessageText(client, uid, buffers[0].BodyStructure, OnDemandBodyLimit)
-		return err
+		var fetchErr error
+		plain, html, fetchErr = fetchStoredText(client, folder.RemoteName, imap.UID(msg.RemoteUID), OnDemandBodyLimit)
+		return fetchErr
 	})
 	if err != nil {
 		if ctx.Err() == nil {
@@ -196,6 +183,23 @@ func (s *BodyService) fetchAndStore(ctx context.Context, userID string, msg *rep
 		_ = store.ClearBodyFetchState(ctx, userID, msg.ID)
 	}
 	return plain, html, nil
+}
+
+func fetchStoredText(client *imapclient.Client, folderRemoteName string, uid imap.UID, limit int64) (plain, html string, err error) {
+	if _, err := client.Select(folderRemoteName, nil).Wait(); err != nil {
+		return "", "", fmt.Errorf("imapengine: select %s: %w", folderRemoteName, err)
+	}
+	buffers, err := client.Fetch(imap.UIDSetNum(uid), &imap.FetchOptions{
+		UID:           true,
+		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
+	}).Collect()
+	if err != nil {
+		return "", "", fmt.Errorf("imapengine: fetch body structure: %w", err)
+	}
+	if len(buffers) == 0 || buffers[0] == nil {
+		return "", "", fmt.Errorf("imapengine: message %d is gone", uid)
+	}
+	return fetchMessageText(client, uid, buffers[0].BodyStructure, limit)
 }
 
 func classifyBodyFetchError(err error) string {

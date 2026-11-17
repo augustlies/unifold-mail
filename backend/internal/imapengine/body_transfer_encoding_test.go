@@ -153,8 +153,13 @@ func TestBodyTransferEncodingBackfill(t *testing.T) {
 	if err := f.worker.SyncAccount(ctx, f.userID, f.accountID); err != nil {
 		t.Fatalf("SyncAccount: %v", err)
 	}
-	if err := f.worker.BackfillRecentBodies(ctx, f.userID, f.accountID); err != nil {
-		t.Fatalf("BackfillRecentBodies: %v", err)
+	bf := &BodyBackfiller{
+		Repo:       f.repo,
+		FetcherFor: func(context.Context, string, string) (BodyFetcher, error) { return f.manager, nil },
+		MaxCacheMB: 10,
+	}
+	if _, _, err := bf.BackfillAccountOnce(ctx, f.userID, f.accountID); err != nil {
+		t.Fatalf("BackfillAccountOnce: %v", err)
 	}
 
 	gbkID, _ := storedMessage(t, f, encodedGBKID)

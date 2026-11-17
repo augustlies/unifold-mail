@@ -32,7 +32,6 @@ type SyncRepository interface {
 	InsertMessage(ctx context.Context, userID string, msg repository.MessageHeader) (*repository.MessageHeader, error)
 	ReplaceMessageAttachments(ctx context.Context, userID, messageID string, items []repository.AttachmentRecord) error
 	SaveMessageBody(ctx context.Context, userID, messageID, plainUTF8, htmlUTF8 string) error
-	ListRecentUnfetchedMessages(ctx context.Context, userID, accountID string, sinceMillis int64, limit int) ([]repository.MessageHeader, error)
 	DeleteMessagesByFolder(ctx context.Context, userID, folderID string) error
 	UpdateMessageFlagsBatch(ctx context.Context, userID, folderID string, changes []repository.UIDFlagUpdate) error
 	MatchSenderRule(ctx context.Context, userID, fromAddress string) (*repository.SenderRule, error)

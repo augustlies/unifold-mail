@@ -74,8 +74,13 @@ func assertHTMLOnlyRepaired(t *testing.T, f *syncFixture, id string) {
 func TestReviewHTMLOnlyBodyBackfillFillsEmptySnippet(t *testing.T) {
 	ctx := context.Background()
 	f, id := syncHTMLOnlyWithoutSnippet(t)
-	if err := f.worker.BackfillRecentBodies(ctx, f.userID, f.accountID); err != nil {
-		t.Fatalf("BackfillRecentBodies: %v", err)
+	bf := &BodyBackfiller{
+		Repo:       f.repo,
+		FetcherFor: func(context.Context, string, string) (BodyFetcher, error) { return f.manager, nil },
+		MaxCacheMB: 10,
+	}
+	if _, _, err := bf.BackfillAccountOnce(ctx, f.userID, f.accountID); err != nil {
+		t.Fatalf("BackfillAccountOnce: %v", err)
 	}
 	plain, html, found, err := f.repo.GetMessageBody(ctx, f.userID, id)
 	if err != nil || !found {
