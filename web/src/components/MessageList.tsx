@@ -1,9 +1,10 @@
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { Inbox } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../appI18n'
 import { useSkin } from '../lib/skin'
+import { prefetchAdjacentThreads, prefetchFirstScreen, prefetchThread } from '../lib/threadPrefetch'
 import { KiroweenEmptyArt } from './kiroween/KiroweenEmptyArt'
 import { MessageContextMenu, type MessageContextMenuFeedback } from './MessageContextMenu'
 import { MessageRow, roleLabel } from './MessageRow'
@@ -59,6 +60,7 @@ export function MessageList({
   client, accounts, selection, searchQuery, remoteSearch, unreadOnly,
   activeThreadId, selectedIds = [], onSelectThread, onToggleSelect,
 }: MessageListProps) {
+  const queryClient = useQueryClient()
   const haunted = useSkin() === 'kiroween'
   const query = useInfiniteQuery({
     queryKey: ['messages', selection, searchQuery, remoteSearch, unreadOnly],
@@ -104,6 +106,16 @@ export function MessageList({
     if (query.isLoading || query.isError) return
     window.dispatchEvent(new CustomEvent('unifold:search-empty', { detail: { empty: Boolean(searchQuery) && messages.length === 0 } }))
   }, [query.isLoading, query.isError, searchQuery, messages.length])
+
+  useEffect(() => {
+    if (query.isLoading || query.isError || messages.length === 0) return
+    prefetchFirstScreen(queryClient, client, messages)
+  }, [query.isLoading, query.isError, messages, queryClient, client])
+
+  useEffect(() => {
+    if (!activeThreadId || messages.length === 0) return
+    prefetchAdjacentThreads(queryClient, client, messages, activeThreadId)
+  }, [activeThreadId, messages, queryClient, client])
 
   return (
     <section aria-label={t('mail.list.regionLabel')} className="flex min-h-0 flex-1 flex-col bg-card lg:bg-transparent">
@@ -152,6 +164,7 @@ export function MessageList({
             selected={selectedSet.has(message.id)}
             selectionActive={selectionActive}
             onSelect={() => onSelectThread(message.thread_id || message.id)}
+            onPrefetch={() => prefetchThread(queryClient, client, message.thread_id || message.id)}
             onToggleSelect={onToggleSelect ? () => onToggleSelect(message.id) : undefined}
             onOpenContextMenu={(msg, point) => setMenuState({ message: msg, point })} />
         ))}
