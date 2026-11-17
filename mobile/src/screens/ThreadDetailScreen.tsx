@@ -7,6 +7,10 @@
  * 时给可选中文本 + 复制）与附件列表。打开即标已读（每封只发一次）；顶栏返回 + 星标，底部快捷
  * 条回复、转发、改分类、归档、移入废纸篓，改分类是 M3 底部面板（六个目标 + 「以后都这样分」）。
  * 按钮 ≥48dp、带中英文读屏标签，颜色只用主题语义角色。
+ *
+ * M9-FIX4：离线时这六个写操作全部置灰（`disabled` + `accessibilityState.disabled` +
+ * 整体 0.38 不透明度），点按不触发任何动作，恢复联网自动恢复可点；正文阅读、历史折叠与
+ * 已缓存附件不受影响。
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, LayoutAnimation, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -27,6 +31,7 @@ import { AddressText } from '../components/ui/AddressText';
 import { SheetScrim, SheetSurface } from '../components/ui/Surfaces';
 import { t } from '../i18n/mobileI18n';
 export type ThreadCategory = 'important' | 'promo' | 'billing' | 'otp';
+import { useOnlineStatus } from '../offline/useNetworkStatus';
 import { extractOtpCode } from '../security/sanitizeEmailHtml';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
@@ -35,6 +40,8 @@ import { tabularNums, typeScale } from '../theme/typography';
 /** 改分类面板的目标顺序（与网页端一致）。 */
 const TARGETS: RecategorizeTarget[] = ['important', 'promo', 'billing', 'otp', 'other', 'junk'];
 const EMPTY: MessageDetail[] = []; // 稳定引用：`?? []` 每帧换引用会把标已读的 effect 拖成每帧跑
+/** M3 禁用态不透明度（38%）。 */
+const DISABLED_OPACITY = 0.38;
 
 /** 邮件时间：MM-DD HH:mm（本地时区，跨年才带年份；后端时间戳可能是秒或毫秒）。 */
 function formatMoment(value: number): string {
@@ -118,10 +125,13 @@ const ThreadEntry = memo(function ThreadEntry({ detail, expanded, client, otpCat
   );
 });
 
-/** 底部快捷条上的一枚动作：48×48dp，只有图标，读屏念标签。 */
-function QuickAction({ testID, label, onPress, children }: { testID: string; label: string; onPress: () => void; children: ReactNode }) {
+/** 底部快捷条上的一枚动作：48×48dp，只有图标，读屏念标签；`disabled` 时整体 38% 不透明度。 */
+function QuickAction({ testID, label, onPress, disabled = false, children }: {
+  testID: string; label: string; onPress: () => void; disabled?: boolean; children: ReactNode;
+}) {
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.quickAction, { opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
+      onPress={onPress} style={({ pressed }) => [styles.quickAction, { opacity: disabled ? DISABLED_OPACITY : pressed ? 0.7 : 1 }]}>
       {children}
     </Pressable>
   );
@@ -147,6 +157,9 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
   const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const paint = switchPaint(colors);
+  // 离线时写操作一律不可点：只靠顶部提示条不够，按钮必须自己说明状态。
+  const online = useOnlineStatus();
+  const actionsDisabled = !online;
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -257,12 +270,12 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
       )}
 
       <View style={[styles.quickBar, { backgroundColor: colors.surface, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs, paddingLeft: insets.left, paddingRight: insets.right }]}>
-        <QuickAction testID="thread-reply" label={t('compose.title.reply')} onPress={() => compose('reply')}><Reply size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-reply-all" label={t('compose.title.reply_all')} onPress={() => compose('replyAll')}><ReplyAll size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-forward" label={t('compose.title.forward')} onPress={() => compose('forward')}><Forward size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-recategorize" label={t('mail.recategorize.menuLabel')} onPress={() => setSheet((prev) => ({ ...prev, open: true }))}><Tag size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} onPress={archive}><Archive size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} onPress={trash}><Trash2 size={22} color={colors.destructive} /></QuickAction>
+        <QuickAction testID="thread-reply" label={t('compose.title.reply')} disabled={actionsDisabled} onPress={() => compose('reply')}><Reply size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-reply-all" label={t('compose.title.reply_all')} disabled={actionsDisabled} onPress={() => compose('replyAll')}><ReplyAll size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-forward" label={t('compose.title.forward')} disabled={actionsDisabled} onPress={() => compose('forward')}><Forward size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-recategorize" label={t('mail.recategorize.menuLabel')} disabled={actionsDisabled} onPress={() => setSheet((prev) => ({ ...prev, open: true }))}><Tag size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} disabled={actionsDisabled} onPress={archive}><Archive size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} disabled={actionsDisabled} onPress={trash}><Trash2 size={22} color={colors.destructive} /></QuickAction>
       </View>
 
       <Modal visible={sheet.open} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={() => setSheet((prev) => ({ ...prev, open: false }))}>

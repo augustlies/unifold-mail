@@ -1,12 +1,12 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import type { AIProfileList, AISettings, SenderRule, SystemStatusPayload, UnifoldClient } from '@unifold/shared';
+import { UnifoldApiError, type AIProfileList, type AISettings, type SenderRule, type SystemStatusPayload, type UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
-import { clearPersistedMailCache } from '../offline/queryPersistence';
+import { purgeLocalMailCache } from '../offline/queryPersistence';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { SettingsScreen } from './SettingsScreen';
@@ -24,7 +24,7 @@ jest.mock('../notifications/mobileNotifications', () => ({
   currentMobileNotificationPermission: jest.fn(async () => 'undetermined'),
   requestMobileNotificationPermission: jest.fn(async () => true),
 }));
-jest.mock('../offline/queryPersistence', () => ({ clearPersistedMailCache: jest.fn(async () => undefined) }));
+jest.mock('../offline/queryPersistence', () => ({ purgeLocalMailCache: jest.fn(async () => undefined) }));
 
 setMobileLocale('zh-CN');
 
@@ -129,7 +129,12 @@ async function renderSettings(fake: FakeClient, setMode = jest.fn()) {
   return { view, setMode };
 }
 
-beforeEach(() => clearSnackbars());
+beforeEach(() => {
+  clearSnackbars();
+  jest.restoreAllMocks();
+  // 每个用例都从「清缓存成功」开始：调用记录与一次性实现不跨用例累积。
+  (purgeLocalMailCache as jest.Mock).mockReset().mockImplementation(async () => undefined);
+});
 afterEach(() => setMobileLocale('zh-CN'));
 
 describe('SettingsScreen 概览', () => {
@@ -226,17 +231,73 @@ describe('SettingsScreen 危险操作', () => {
     expect(fake.changePassword).not.toHaveBeenCalled();
   });
 
-  it('登出所有设备确认成功后清本机缓存并登出', async () => {
+  it('登出所有设备确认成功后先清内存与磁盘缓存再登出', async () => {
     const fake = fakeClient();
-    const logout = jest.spyOn(useAuthStore.getState(), 'logout').mockResolvedValue(undefined);
+    const order: string[] = [];
+    (purgeLocalMailCache as jest.Mock).mockImplementationOnce(async () => { order.push('purge'); });
+    const logout = jest.spyOn(useAuthStore.getState(), 'logout').mockImplementation(async () => { order.push('logout'); });
     const { view } = await renderSettings(fake);
     await waitFor(() => expect(view.getByTestId('revoke-all')).toBeTruthy());
     await fireEvent.press(view.getByTestId('revoke-all'));
     await waitFor(() => expect(view.getByTestId('revoke-all-confirm')).toBeTruthy());
     await fireEvent.press(view.getByTestId('revoke-all-confirm'));
     await waitFor(() => expect(fake.client.revokeAllSessions).toHaveBeenCalledTimes(1));
-    expect(clearPersistedMailCache).toHaveBeenCalledTimes(1);
+    // 清缓存在前、logout 在后：反过来旧用户的内存缓存会被节流写入重新落盘。
+    expect(order).toEqual(['purge', 'logout']);
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('登出所有设备接口报错时不清缓存也不登出', async () => {
+    const fake = fakeClient();
+    (fake.client.revokeAllSessions as jest.Mock).mockRejectedValueOnce(new UnifoldApiError('INTERNAL', 'boom', 500));
+    const logout = jest.spyOn(useAuthStore.getState(), 'logout').mockResolvedValue(undefined);
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('revoke-all')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('revoke-all'));
+    await waitFor(() => expect(view.getByTestId('revoke-all-confirm')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('revoke-all-confirm'));
+    await waitFor(() => expect(view.getByText('操作失败，请稍后再试')).toBeTruthy());
+    expect(purgeLocalMailCache).not.toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('改密码成功后先清内存与磁盘缓存再登出', async () => {
+    const fake = fakeClient();
+    const order: string[] = [];
+    (purgeLocalMailCache as jest.Mock).mockImplementationOnce(async () => { order.push('purge'); });
+    const logout = jest.spyOn(useAuthStore.getState(), 'logout').mockImplementation(async () => { order.push('logout'); });
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('password-submit')).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId('password-current'), 'old-password-123');
+    await fireEvent.changeText(view.getByTestId('password-new'), 'a-long-new-password');
+    await fireEvent.changeText(view.getByTestId('password-confirm'), 'a-long-new-password');
+    await fireEvent.press(view.getByTestId('password-submit'));
+    await waitFor(() => expect(fake.changePassword).toHaveBeenCalledTimes(1));
+    expect(order).toEqual(['purge', 'logout']);
+  });
+
+  it('改密码接口报错时不清缓存也不登出', async () => {
+    const fake = fakeClient();
+    fake.changePassword.mockRejectedValueOnce(new UnifoldApiError('INVALID_CREDENTIALS', 'bad', 403));
+    const logout = jest.spyOn(useAuthStore.getState(), 'logout').mockResolvedValue(undefined);
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('password-submit')).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId('password-current'), 'wrong-password');
+    await fireEvent.changeText(view.getByTestId('password-new'), 'a-long-new-password');
+    await fireEvent.changeText(view.getByTestId('password-confirm'), 'a-long-new-password');
+    await fireEvent.press(view.getByTestId('password-submit'));
+    await waitFor(() => expect(view.getByText('当前密码不正确')).toBeTruthy());
+    expect(purgeLocalMailCache).not.toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it('清除本机缓存走 purgeLocalMailCache（先停写闸再清内存与磁盘）', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('cache-clear')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('cache-clear'));
+    await waitFor(() => expect(purgeLocalMailCache).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(view.getByText('本机邮件缓存已清除')).toBeTruthy());
   });
 
   it('新密码不足 12 位时本地拦截', async () => {

@@ -6,8 +6,8 @@
  * 断言的是「我们交给原生层的参数」（下载 URL、Bearer 头、落盘路径、分享的 MIME），
  * 不涉及真机渲染，也不打印任何令牌或验证码。
  */
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -106,8 +106,8 @@ function makeClient(messages: MessageDetail[], overrides: Partial<UnifoldClient>
   } as unknown as UnifoldClient;
 }
 
-async function renderThread(client: UnifoldClient, theme = LIGHT, props: Partial<Parameters<typeof ThreadDetailScreen>[0]> = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+async function renderThread(client: UnifoldClient, theme = LIGHT, props: Partial<Parameters<typeof ThreadDetailScreen>[0]> = {},
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const view = await render(
     <ThemeContext.Provider value={theme}>
       <QueryClientProvider client={queryClient}>
@@ -286,5 +286,48 @@ describe('ThreadDetailScreen：回复 / 全部回复 / 转发入口', () => {
     await waitFor(() => expect(view.getByText('正文 m3')).toBeTruthy());
     await fireEvent.press(view.getByTestId('thread-reply'));
     await waitFor(() => expect(view.getByText('回复界面将在后续版本接入。')).toBeTruthy());
+  });
+});
+
+describe('ThreadDetailScreen：离线时快捷动作置灰（M9-FIX4）', () => {
+  const thread = [makeDetail('m3', {}, { is_read: false })];
+  const ACTIONS = ['thread-reply', 'thread-reply-all', 'thread-forward', 'thread-recategorize', 'thread-archive', 'thread-trash'];
+
+  afterEach(async () => { await act(() => onlineManager.setOnline(true)); });
+
+  it('离线时 6 个按钮都禁用、38% 不透明度，点按不触发任何动作', async () => {
+    await act(() => onlineManager.setOnline(false));
+    const client = makeClient(thread);
+    const onCompose = jest.fn();
+    // 真机离线时正文来自已落盘的缓存；这里用 networkMode: 'always' 模拟「缓存已在内存」。
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'always' } } });
+    const view = await renderThread(client, LIGHT, { onCompose }, queryClient);
+    await waitFor(() => expect(view.getByText('正文 m3')).toBeTruthy());
+    for (const id of ACTIONS) {
+      const button = view.getByTestId(id);
+      expect(button.props.accessibilityState.disabled).toBe(true);
+      expect(StyleSheet.flatten(button.props.style).opacity).toBe(0.38);
+      await fireEvent.press(button);
+    }
+    expect(onCompose).not.toHaveBeenCalled();
+    expect(client.batchAction).not.toHaveBeenCalledWith(['m3'], 'archive');
+    expect(client.batchAction).not.toHaveBeenCalledWith(['m3'], 'trash');
+    expect(client.recategorizeMessage).not.toHaveBeenCalled();
+    expect(view.queryByTestId('recategorize-sheet')).toBeNull();
+    // 正文阅读与历史折叠不受影响。
+    expect(view.getByTestId('thread-scroll')).toBeTruthy();
+  });
+
+  it('恢复联网后 6 个按钮自动恢复可点', async () => {
+    await act(() => onlineManager.setOnline(false));
+    const onCompose = jest.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'always' } } });
+    const view = await renderThread(makeClient(thread), LIGHT, { onCompose }, queryClient);
+    await waitFor(() => expect(view.getByTestId('thread-reply').props.accessibilityState.disabled).toBe(true));
+    await act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(view.getByTestId('thread-reply').props.accessibilityState.disabled).toBe(false));
+    for (const id of ACTIONS) expect(view.getByTestId(id).props.accessibilityState.disabled).toBe(false);
+    await fireEvent.press(view.getByTestId('thread-reply'));
+    expect(onCompose).toHaveBeenCalledWith('reply', 'm3');
   });
 });

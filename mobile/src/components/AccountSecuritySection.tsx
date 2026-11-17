@@ -4,6 +4,10 @@
  * 展示服务器地址、登录用户名与系统状态；主密钥未备份时由 `MasterKeyWarning` 在设置页
  * 最上方给红色警告（与这里共用 `system-status` 查询）。下面依次是修改用户名、修改密码、
  * 两步验证入口、退出本机与登出所有设备；后两者成功后清本机凭据与离线缓存并回登录页。
+ *
+ * M9-FIX4：改密码 / 登出所有设备成功时先 `purgeLocalMailCache(queryClient)`（停持久化 →
+ * 取消在途查询 → 清内存 → 清磁盘），再 `logout()`；顺序不能反，否则上一位用户的内存
+ * 缓存会被节流写入重新落盘。失败路径不动缓存也不登出。
  */
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native';
@@ -13,7 +17,7 @@ import { UnifoldApiError, type UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
 import { t } from '../i18n/mobileI18n';
-import { clearPersistedMailCache } from '../offline/queryPersistence';
+import { purgeLocalMailCache } from '../offline/queryPersistence';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
@@ -78,6 +82,7 @@ export interface AccountSecuritySectionProps {
 export function AccountSecuritySection({ client, serverUrl, username, onUsernameChanged, initialRevokeAllOpen = false,
   initialTotpOpen = false, initialTotpRecoveryCodes }: AccountSecuritySectionProps) {
   const { colors, reduceMotion } = useTheme();
+  const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
   const [displayUsername, setDisplayUsername] = useState(username);
   const [totpEnabled, setTotpEnabled] = useState<boolean | null>(null);
@@ -98,9 +103,9 @@ export function AccountSecuritySection({ client, serverUrl, username, onUsername
 
   useEffect(() => setDisplayUsername(username), [username]);
 
-  /** 改密码 / 登出所有设备后：清本机缓存与凭据，登录状态机自动回登录页。 */
+  /** 改密码 / 登出所有设备后：先清内存与磁盘缓存，再清凭据（登录状态机自动回登录页）。 */
   async function finishSignOut() {
-    await clearPersistedMailCache();
+    await purgeLocalMailCache(queryClient);
     await logout();
   }
 

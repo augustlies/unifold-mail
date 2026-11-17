@@ -26,7 +26,7 @@ import {
   requestMobileNotificationPermission,
   type MobileNotificationPermission,
 } from '../notifications/mobileNotifications';
-import { clearPersistedMailCache } from '../offline/queryPersistence';
+import { purgeLocalMailCache } from '../offline/queryPersistence';
 import { useTheme } from '../theme/ThemeProvider';
 import { space, THEME_MODES, type ThemeMode } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
@@ -123,8 +123,8 @@ export function SettingsScreen({ client: injected, serverUrl: serverUrlProp, use
   async function clearCache() {
     setCacheBusy(true);
     try {
-      await clearPersistedMailCache();
-      queryClient.clear();
+      // 先停持久化、取消在途查询，再清内存与磁盘（反过来会把旧数据写回磁盘）。
+      await purgeLocalMailCache(queryClient);
       showSnackbar({ message: t('mobile.settings.cache.cleared') });
     } catch {
       showSnackbar({ message: t('mobile.settings.cache.failed') });
