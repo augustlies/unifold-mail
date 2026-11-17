@@ -15,6 +15,7 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import { useAuthStore, type AuthErrorKey, type AuthStore } from '../auth/authStore';
 import { isSupportedServerUrl } from '../auth/secureSession';
 import { BrandMark } from '../components/BrandMark';
+import { KiroweenDecor } from '../components/KiroweenDecor';
 import { AppButton, AppCard, AppInput } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
@@ -87,6 +88,7 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
       style={[styles.root, { backgroundColor: colors.background, paddingBottom: insets.bottom }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <KiroweenDecor variant="login" />
       <ScrollView
         contentContainerStyle={[
           styles.scroll,

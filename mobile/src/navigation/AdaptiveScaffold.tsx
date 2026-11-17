@@ -17,6 +17,7 @@ import type { UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
 import { BrandMark } from '../components/BrandMark';
+import { KiroweenDecor } from '../components/KiroweenDecor';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
@@ -201,6 +202,7 @@ export function AdaptiveScaffold({ activeTab, onSelectTab, pendingCount, client,
 
   return (
     <View style={[styles.root, wide ? styles.rootWide : styles.rootCompact, { backgroundColor: colors.background }]}>
+      <KiroweenDecor variant="scaffold" />
       {wide ? <NavigationStrip wide activeTab={activeTab} onSelectTab={onSelectTab} badgeCount={badgeCount} /> : null}
       <View style={styles.content}>{children}</View>
       {wide ? null : <NavigationStrip wide={false} activeTab={activeTab} onSelectTab={onSelectTab} badgeCount={badgeCount} />}
