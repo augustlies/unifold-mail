@@ -62,7 +62,7 @@ func (r *Repository) GetBodyCacheBytes(ctx context.Context, userID string) (int6
 	}
 	var total int64
 	err := r.db.QueryRowContext(ctx, `
-SELECT COALESCE(SUM(length(body_plain_zstd) + length(body_html_zstd)), 0)
+SELECT COALESCE(SUM(COALESCE(length(body_plain_zstd), 0) + COALESCE(length(body_html_zstd), 0)), 0)
 FROM message_bodies
 WHERE user_id = ?`, userID).Scan(&total)
 	if err != nil {
@@ -94,12 +94,14 @@ WHERE m.user_id = ? AND m.account_id = ? AND m.body_fetched = 0 AND m.remote_uid
   AND (
     s.message_id IS NULL
     OR s.attempts = 0
-    OR (s.last_error_kind = ? AND s.attempts < ?)
-    OR (s.last_error_kind != ? AND (? - s.last_attempt_at) >= MIN(3600000, 60000 * (1 << MIN(s.attempts - 1, 6))))
+    OR (
+      (s.last_error_kind != ? OR s.attempts < ?)
+      AND (? - s.last_attempt_at) >= MIN(3600000, 60000 * (1 << MIN(s.attempts - 1, 6)))
+    )
   )
 ORDER BY m.received_at DESC, m.rowid DESC
 LIMIT ?`,
-		userID, accountID, BodyFetchErrorGone, MaxGoneBodyFetchAttempts, BodyFetchErrorGone, nowMs, limit)
+		userID, accountID, BodyFetchErrorGone, MaxGoneBodyFetchAttempts, nowMs, limit)
 	if err != nil {
 		return nil, fmt.Errorf("repository: list backfill candidates: %w", err)
 	}

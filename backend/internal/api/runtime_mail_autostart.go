@@ -45,7 +45,16 @@ func (r *runtimeMailServices) EnsureWatching(ctx context.Context, userID, accoun
 			r.syncInBackground(userID, accountID)
 			r.repairCodeSnippets(userID, accountID)
 		}()
-		go r.backfiller.RunAccount(context.Background(), userID, accountID, 15*time.Second)
+		r.mu.Lock()
+		if _, exists := r.backfillCancels[accountID]; !exists && r.lifeCtx != nil && r.lifeCtx.Err() == nil {
+			accCtx, accCancel := context.WithCancel(r.lifeCtx)
+			r.backfillCancels[accountID] = accCancel
+			go func() {
+				defer accCancel()
+				r.backfiller.RunAccount(accCtx, userID, accountID, 15*time.Second)
+			}()
+		}
+		r.mu.Unlock()
 	}
 }
 
