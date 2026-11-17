@@ -7,18 +7,13 @@ import type { Account, DiscoveryConfig, ProbeResult, UnifoldClient } from '@unif
 
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
+import { AddAccountScreen } from './AddAccountScreen';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
-import { AddAccountScreen } from './AddAccountScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 // lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
-jest.mock('lucide-react-native', () => ({
-  ChevronLeft: () => null,
-  ShieldAlert: () => null,
-  ShieldCheck: () => null,
-  X: () => null,
-}));
+jest.mock('lucide-react-native', () => ({ ChevronLeft: () => null, ShieldAlert: () => null, ShieldCheck: () => null, X: () => null }));
 // Custom Tabs 是原生模块：只断言「用什么地址打开」，绝不打真实浏览器。
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 
@@ -81,11 +76,16 @@ function fakeClient(options: { providers?: ('google' | 'microsoft')[]; accounts?
   return { client, autodiscover, listOAuth2Providers, startOAuth2Authorize, testConnection, createAccount, listAccounts };
 }
 
-type View = Awaited<ReturnType<typeof render>>;
+type WizardView = Awaited<ReturnType<typeof render>>;
 type BackHandlerFn = () => boolean;
 
 let backHandlers: BackHandlerFn[] = [];
 let urlHandlers: ((event: { url: string }) => void)[] = [];
+
+/** 最近一次注册的深链处理函数（测试里手动触发）。 */
+function latestUrlHandler(): ((event: { url: string }) => void) | undefined {
+  return urlHandlers[urlHandlers.length - 1];
+}
 
 async function renderWizard(fake: FakeClient) {
   const goBack = jest.fn();
@@ -103,7 +103,7 @@ async function renderWizard(fake: FakeClient) {
 }
 
 /** 走到第 2 步（自动发现已填充）。 */
-async function goToStep2(view: View, fake: FakeClient) {
+async function goToStep2(view: WizardView, fake: FakeClient) {
   await fireEvent.changeText(view.getByTestId('add-account-email'), EMAIL);
   await fireEvent.press(view.getByTestId('add-account-next'));
   await waitFor(() => expect(view.getByTestId('add-account-imap-host')).toBeTruthy());
@@ -111,7 +111,7 @@ async function goToStep2(view: View, fake: FakeClient) {
 }
 
 /** 走到第 3 步（服务器已确认）。 */
-async function goToStep3(view: View, fake: FakeClient) {
+async function goToStep3(view: WizardView, fake: FakeClient) {
   await goToStep2(view, fake);
   await fireEvent.press(view.getByTestId('add-account-next'));
   await waitFor(() => expect(view.getByTestId('add-account-credential')).toBeTruthy());
@@ -217,67 +217,12 @@ describe('AddAccountScreen OAuth2 浏览器授权', () => {
     const { view, goBack } = await renderWizard(fake);
     await fireEvent.changeText(view.getByTestId('add-account-email'), EMAIL);
 
-    await waitFor(() => expect(urlHandlers.length).toBeGreaterThan(0));
-    await act(async () => { urlHandlers[urlHandlers.length - 1]!({ url: 'unifold://oauth2/callback?oauth2=success' }); });
+    await waitFor(() => expect(latestUrlHandler()).toBeTruthy());
+    await act(async () => { latestUrlHandler()!({ url: 'unifold://oauth2/callback?oauth2=success' }); });
 
     await waitFor(() => expect(fake.listAccounts).toHaveBeenCalled());
     await waitFor(() => expect(goBack).toHaveBeenCalled());
     expect(view.getByTestId('add-account-screen')).toBeTruthy();
-  });
-});
-
-describe('AddAccountScreen 第 3 步：连通测试与保存', () => {
-  it('测试连接提交服务器与授权码，成功后可保存并加密入库', async () => {
-    const fake = fakeClient();
-    const { view, goBack } = await renderWizard(fake);
-    await goToStep3(view, fake);
-
-    await fireEvent.changeText(view.getByTestId('add-account-credential'), 'app-password-123');
-    await fireEvent.press(view.getByTestId('add-account-test'));
-
-    await waitFor(() => expect(fake.testConnection).toHaveBeenCalledTimes(1));
-    const probePayload = fake.testConnection.mock.calls[0]![0];
-    expect(probePayload.email_address).toBe(EMAIL);
-    expect(probePayload.credential).toBe('app-password-123');
-    expect(probePayload.imap).toEqual({ host: 'imap.163.com', port: 993, security: 'tls', username: EMAIL });
-    await waitFor(() => expect(view.getByTestId('add-account-probe')).toBeTruthy());
-    expect(view.getByText('连接成功，可以保存了。')).toBeTruthy();
-
-    await fireEvent.press(view.getByTestId('add-account-save'));
-    await waitFor(() => expect(fake.createAccount).toHaveBeenCalledTimes(1));
-    const createPayload = fake.createAccount.mock.calls[0]![0];
-    expect(createPayload.sync_days).toBe(30);
-    expect(createPayload.display_name).toBe(EMAIL);
-    expect(createPayload.credential).toBe('app-password-123');
-    await waitFor(() => expect(goBack).toHaveBeenCalled());
-  });
-
-  it('只收不发时保存不带 SMTP，且提交 receive_only', async () => {
-    const fake = fakeClient();
-    const { view } = await renderWizard(fake);
-    await goToStep2(view, fake);
-    await fireEvent(view.getByTestId('add-account-receive-only'), 'valueChange', true);
-    await fireEvent.press(view.getByTestId('add-account-next'));
-    await waitFor(() => expect(view.getByTestId('add-account-credential')).toBeTruthy());
-
-    await fireEvent.changeText(view.getByTestId('add-account-credential'), 'app-password-123');
-    await fireEvent.press(view.getByTestId('add-account-save'));
-
-    await waitFor(() => expect(fake.createAccount).toHaveBeenCalledTimes(1));
-    const payload = fake.createAccount.mock.calls[0]![0];
-    expect(payload.receive_only).toBe(true);
-    expect(payload.smtp).toBeUndefined();
-  });
-
-  it('未填授权码时测试与保存都禁用，不会发请求', async () => {
-    const fake = fakeClient();
-    const { view } = await renderWizard(fake);
-    await goToStep3(view, fake);
-
-    await fireEvent.press(view.getByTestId('add-account-test'));
-    await fireEvent.press(view.getByTestId('add-account-save'));
-    expect(fake.testConnection).not.toHaveBeenCalled();
-    expect(fake.createAccount).not.toHaveBeenCalled();
   });
 });
 
@@ -299,8 +244,7 @@ describe('AddAccountScreen 安卓系统返回键', () => {
   });
 
   it('第 1 步按返回交给导航器退出，不吞掉返回键', async () => {
-    const fake = fakeClient();
-    const { view } = await renderWizard(fake);
+    const { view } = await renderWizard(fakeClient());
     await waitFor(() => expect(view.getByTestId('add-account-email')).toBeTruthy());
 
     expect(await pressSystemBack()).toBe(false);

@@ -6,6 +6,9 @@
  * 令牌名与 `token_prefix`；`denied: true` 时挂赭红「已拦截」徽章。点「展开详情」显示执行者 ID、
  * 目标、IP 与格式化后的参数摘要（等宽字体，超过 1200 字截断），展开状态经 `accessibilityState`
  * 报给 TalkBack。
+ *
+ * M9-FIX2：时间走共享的 `formatDateTime`（中文不再是美式顺序）；展开后的三行标签统一带冒号、
+ * 固定在同一个标签列里；徽章已经写了「AI 令牌 · 名字」，下面那行不再重复，只留令牌前缀。
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +16,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react-native';
 
 import type { AuditLogEntry } from '@unifold/shared';
 
+import { formatDateTime } from '../i18n/formatDateTime';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
@@ -46,12 +50,6 @@ function actorText(entry: AuditLogEntry): string {
   const base = label ? t(label) : entry.actor_type;
   const name = entry.actor_name?.trim();
   return name ? `${base} · ${name}` : base;
-}
-
-/** 时间戳 → 本地年月日时分（等宽数字对齐，不显示毫秒）。 */
-function formatTime(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 interface DetailView { formatted: string; denied: boolean; tokenName: string; tokenPrefix: string; }
@@ -105,7 +103,7 @@ export function AuditLogCard({ entry, defaultOpen = false }: { entry: AuditLogEn
     <AppCard testID={`audit-card-${entry.id}`}>
       <View style={styles.head}>
         <AppBadge testID={`audit-actor-${entry.id}`} variant={ACTOR_VARIANT[entry.actor_type] ?? 'default'} label={actorText(entry)} />
-        <Text style={[typeScale.bodySmall, tabularNums, { color: colors.textMuted }]}>{formatTime(entry.created_at)}</Text>
+        <Text style={[typeScale.bodySmall, tabularNums, { color: colors.textMuted }]}>{formatDateTime(entry.created_at)}</Text>
       </View>
 
       <View style={styles.actionRow}>
@@ -116,14 +114,9 @@ export function AuditLogCard({ entry, defaultOpen = false }: { entry: AuditLogEn
         {detail.denied ? <AppBadge testID={`audit-denied-${entry.id}`} variant="destructive" label={t('audit.denied')} /> : null}
       </View>
 
-      {detail.tokenName || detail.tokenPrefix ? (
-        <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>
-          {t('mobile.audit.tokenName')}
-          {detail.tokenName ? ` · ${detail.tokenName}` : ''}
-          {detail.tokenPrefix ? (
-            <Text style={styles.mono}>{` · ${detail.tokenPrefix}…`}</Text>
-          ) : null}
-        </Text>
+      {/* 徽章已经写了「AI 令牌 · 名字」，这里只补徽章上没有的令牌前缀，不再重复名字。 */}
+      {detail.tokenPrefix ? (
+        <Text style={[typeScale.bodySmall, styles.mono, { color: colors.textMuted }]}>{`${detail.tokenPrefix}…`}</Text>
       ) : null}
 
       <Pressable
@@ -163,7 +156,7 @@ const styles = StyleSheet.create({
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, alignSelf: 'flex-start', paddingRight: space.md },
   detail: { gap: space.xs, borderWidth: 1, borderRadius: RADIUS, padding: space.md },
   metaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  metaLabel: { width: 88, flexShrink: 0 },
+  metaLabel: { width: 96, flexShrink: 0 },
   metaValue: { flex: 1 },
   json: { paddingTop: space.xs },
 });

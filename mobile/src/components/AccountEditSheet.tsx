@@ -3,10 +3,15 @@
  * 需要时展开「更换授权码」（留空表示不修改，保存后由后端重新加密），另有「立即同步」与二次确认的「移除邮箱」。
  * 系统返回键与点遮罩都能收起（`Modal.onRequestClose`），每行 ≥48dp；色点用描边 + `accessibilityState.selected`
  * 报给读屏，不只靠颜色区分。
+ *
+ * M9-FIX2：两个开关改成与搜索页完全一致的写法（整行 ≥48dp 的 `accessibilityRole="switch"`
+ * 可点行 + 内层不接收触控的 `Switch`，四色全部走 `switchPaint`），深色下开/关都看得清；
+ * 面板打开期间把状态栏图标切成浅色，遮罩压到状态栏上时时钟不会被深色图标遮没。
  */
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
+import { StatusBar } from 'expo-status-bar';
 import { KeyRound, RefreshCw, Trash2, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -34,21 +39,38 @@ export function describeAccountError(error: unknown): string {
   return error.message || t('errors.generic');
 }
 
-/** 开关行：标题 + 说明 + 右侧 Switch，整行 ≥48dp。 */
+/**
+ * 开关行：整行 ≥48dp 可点（与搜索页同一套结构与配色），内层 Switch 只负责画，
+ * 读屏只报一个 switch 控件，开关状态走 `accessibilityState.checked`。
+ */
 function SwitchRow({ label, hint, value, onChange, testID }: {
   label: string; hint: string; value: boolean; onChange: (next: boolean) => void; testID: string;
 }) {
   const { colors } = useTheme();
   const paint = switchPaint(colors);
   return (
-    <View style={styles.switchRow}>
+    <Pressable
+      testID={testID}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ checked: value }}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => [styles.switchRow, { borderColor: colors.outline, opacity: pressed ? 0.8 : 1 }]}
+    >
       <View style={styles.switchText}>
         <Text style={[typeScale.bodyLarge, { color: colors.text }]}>{label}</Text>
         <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{hint}</Text>
       </View>
-      <Switch testID={testID} value={value} accessibilityLabel={label} onValueChange={onChange}
-        trackColor={{ false: paint.trackOff, true: paint.trackOn }} thumbColor={value ? paint.thumbOn : paint.thumbOff} />
-    </View>
+      <Switch
+        testID={`${testID}-switch`}
+        pointerEvents="none"
+        accessible={false}
+        value={value}
+        trackColor={{ false: paint.trackOff, true: paint.trackOn }}
+        thumbColor={value ? paint.thumbOn : paint.thumbOff}
+      />
+    </Pressable>
   );
 }
 
@@ -111,6 +133,8 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
 
   return (
     <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
+      {/* 遮罩盖到状态栏：压暗后深色图标看不清，面板打开期间切成浅色图标。 */}
+      <StatusBar style="light" />
       <View style={styles.root}>
         <Pressable testID="account-edit-scrim" accessibilityRole="button" accessibilityLabel={t('mobile.accounts.close')} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.4 }]} />
         <View testID="account-edit-sheet" style={[styles.sheet, { backgroundColor: colors.surface, paddingBottom: insets.bottom + space.md }]}>
@@ -190,7 +214,7 @@ const styles = StyleSheet.create({
   section: { gap: space.sm },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   colorDot: { width: 36, height: 36, borderRadius: 18, borderWidth: 2 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE, paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   switchText: { flex: 1, gap: 2 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

@@ -3,6 +3,9 @@
  * 那一封」原样摊开：To/Cc/Bcc 逐条列出（密送绝不折叠），HTML 正文走 `SafeEmailWebView` 消毒渲染
  * 并挂可展开的纯文本对照，只有纯文本时等宽全文不截断。「我已阅读将要发出的全文」是整行 ≥48dp
  * 勾选项，勾选且内容一致才允许批准；收起或拉取失败清零。`body_mismatch` 为真时赭红高危警示并禁批。
+ *
+ * M9-FIX2：「内容不一致」只在这一处（详情顶部）出现一条醒目警告条，卡片顶部与勾选框旁不再重复；
+ * 收件人地址逐条成块、禁止从中间断行。
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -30,6 +33,8 @@ export interface ApprovalDetailBodyProps {
   onMismatchChange?: (mismatch: boolean) => void;
   /** 每次递增都把勾选框交给读屏（父卡在未读完就点批准时用）；0 表示不请求。 */
   focusRequest?: number;
+  /** 父卡已收到后端 409 `ERR_APPROVAL_BODY_MISMATCH`：与详情自报的 body_mismatch 同等对待。 */
+  serverMismatch?: boolean;
 }
 
 /** 把加载失败映射成文案：401 是会话过期，其余按「全文加载失败」处理。 */
@@ -53,7 +58,8 @@ function RecipientGroups({ detail }: { detail: ApprovalDetail }) {
           <Text style={[typeScale.labelMedium, styles.groupLabel, { color: colors.textMuted }]}>{group.label}</Text>
           <View style={styles.groupList}>
             {group.list.map((address) => (
-              <Text key={address} selectable style={[styles.address, { color: colors.text }]}>{address}</Text>
+              <Text key={address} selectable numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={address}
+                style={[styles.address, { color: colors.text }]}>{address}</Text>
             ))}
           </View>
         </View>
@@ -64,7 +70,7 @@ function RecipientGroups({ detail }: { detail: ApprovalDetail }) {
 
 /** 审批单全文：勾选已读 + 收件人 + 正文（HTML 沙箱 / 纯文本等宽）。 */
 export function ApprovalDetailBody({
-  client, approvalId, onReadChange, onMismatchChange, focusRequest = 0,
+  client, approvalId, onReadChange, onMismatchChange, focusRequest = 0, serverMismatch = false,
 }: ApprovalDetailBodyProps) {
   const { colors } = useTheme();
   const [checked, setChecked] = useState(false);
@@ -76,7 +82,7 @@ export function ApprovalDetailBody({
     staleTime: 10_000,
   });
   const data = detail.data;
-  const mismatch = data?.body_mismatch ?? false;
+  const mismatch = (data?.body_mismatch ?? false) || serverMismatch;
   // 首次加载失败或后台刷新失败（data 仍在但 isError 为真）都不算可批准。
   const ready = checked && data !== undefined && !mismatch && !detail.isError;
 
@@ -121,6 +127,17 @@ export function ApprovalDetailBody({
 
   return (
     <View testID="approval-detail-body" style={styles.root}>
+      {mismatch ? (
+        <View
+          testID="approval-body-mismatch"
+          accessibilityRole="alert"
+          style={[styles.alert, { backgroundColor: colors.destructiveSoft, borderColor: colors.destructive }]}
+        >
+          <ShieldAlert size={18} strokeWidth={1.75} color={colors.destructive} />
+          <Text style={[typeScale.labelLarge, styles.alertText, { color: colors.destructive }]}>{t('approvals.card.mismatch')}</Text>
+        </View>
+      ) : null}
+
       <Pressable
         ref={boxRef}
         testID="approval-read-confirm"
@@ -141,20 +158,6 @@ export function ApprovalDetailBody({
         </View>
         <Text style={[typeScale.bodyMedium, styles.readText, { color: colors.text }]}>{t('approvals.card.readConfirm')}</Text>
       </Pressable>
-
-      {mismatch ? (
-        <View
-          testID="approval-body-mismatch"
-          accessibilityRole="alert"
-          style={[styles.alert, { backgroundColor: colors.destructiveSoft, borderColor: colors.destructive }]}
-        >
-          <ShieldAlert size={18} strokeWidth={1.75} color={colors.destructive} />
-          <View style={styles.alertText}>
-            <Text style={[typeScale.labelLarge, { color: colors.destructive }]}>{t('approvals.card.mismatchTitle')}</Text>
-            <Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('approvals.card.mismatchReason')}</Text>
-          </View>
-        </View>
-      ) : null}
 
       <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('approvals.card.fullText')}</Text>
       <RecipientGroups detail={data} />
@@ -198,7 +201,7 @@ const styles = StyleSheet.create({
   checkBox: { width: 24, height: 24, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   readText: { flex: 1 },
   alert: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.md, borderRadius: RADIUS, borderWidth: 1 },
-  alertText: { flex: 1, gap: 2 },
+  alertText: { flex: 1 },
   groups: { gap: space.sm },
   group: { flexDirection: 'row', gap: space.sm },
   groupLabel: { width: 44, paddingTop: 2 },

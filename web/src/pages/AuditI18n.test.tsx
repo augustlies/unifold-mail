@@ -106,7 +106,7 @@ describe('AuditLogsPage 双语化', () => {
     expect(within(row(1)).getByText('Sign out')).toBeTruthy()
 
     fireEvent.click(within(row(0)).getByText('Show details'))
-    expect(within(row(0)).getByText('Actor ID')).toBeTruthy()
+    expect(within(row(0)).getByText('Actor ID:')).toBeTruthy()
     expect(within(row(0)).getByText('Target:')).toBeTruthy()
     expect(within(row(0)).getByText('IP address:')).toBeTruthy()
     expect(within(row(0)).getByTestId('audit-detail')).toBeTruthy()

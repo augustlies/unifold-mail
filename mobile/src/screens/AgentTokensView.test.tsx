@@ -1,10 +1,12 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
+import { StyleSheet } from 'react-native';
 
 import type { AgentToken, CreateAgentTokenResult, UnifoldClient } from '@unifold/shared';
 
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
+import { formatDateTime } from '../i18n/formatDateTime';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
@@ -103,7 +105,10 @@ beforeEach(() => {
   clearSnackbars();
   (Clipboard.setStringAsync as jest.Mock).mockClear();
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  setMobileLocale('zh-CN');
+});
 
 describe('AgentTokensView 列表', () => {
   it('列出令牌的名称、等宽前缀、权限徽章、范围与发信策略', async () => {
@@ -118,6 +123,35 @@ describe('AgentTokensView 列表', () => {
     expect(view.getByText('发信需人工确认')).toBeTruthy();
     expect(view.getByText('从未使用')).toBeTruthy();
     expect(view.getByTestId('token-revoke-t1')).toBeTruthy();
+  });
+
+  it('元信息标签统一不带冒号、固定同一列宽，值左边缘对齐成一列', async () => {
+    const fake = fakeClient([makeToken()]);
+    const view = await renderView(fake);
+    await waitFor(() => expect(view.getByTestId('agent-token-t1')).toBeTruthy());
+
+    const card = within(view.getByTestId('agent-token-t1'));
+    const labels = ['邮箱范围', '发信确认', '最近使用', '过期时间'].map((label) => card.getByText(label));
+    const widths = labels.map((node) => StyleSheet.flatten(node.props.style).width);
+    expect(widths).toEqual([76, 76, 76, 76]);
+    expect(card.queryByText('邮箱范围：')).toBeNull();
+    // 值节点吃满剩余宽度，四行值的左边缘落在同一条竖线上。
+    expect(StyleSheet.flatten(card.getByText('全部邮箱').props.style).flex).toBe(1);
+  });
+
+  it('时间按当前界面语言格式化：中文 24 小时制、英文 12 小时制', async () => {
+    const ms = new Date(new Date().getFullYear(), 4, 6, 8, 30).getTime();
+    const fake = fakeClient([makeToken({ last_used_at: ms, expires_at: ms })]);
+
+    const zh = await renderView(fake);
+    await waitFor(() => expect(zh.getByTestId('agent-token-t1')).toBeTruthy());
+    expect(within(zh.getByTestId('agent-token-t1')).getAllByText('05/06 08:30')).toHaveLength(2);
+
+    setMobileLocale('en-US');
+    const en = await renderView(fakeClient([makeToken({ last_used_at: ms, expires_at: ms })]));
+    await waitFor(() => expect(en.getByTestId('agent-token-t1')).toBeTruthy());
+    expect(within(en.getByTestId('agent-token-t1')).getAllByText('05/06, 8:30 AM')).toHaveLength(2);
+    expect(formatDateTime(ms)).toBe('05/06, 8:30 AM');
   });
 
   it('已吊销的令牌显示「已吊销」徽章与吊销时间，且没有吊销按钮', async () => {
@@ -253,6 +287,33 @@ describe('AgentTokensView 一次性明文', () => {
     await waitFor(() => expect(view.getByTestId('token-close-dialog')).toBeTruthy());
     await fireEvent.press(view.getByTestId('token-close-confirm'));
     await waitFor(() => expect(view.queryByTestId('token-created-dialog')).toBeNull());
+  });
+});
+
+describe('AgentTokensView 二次签发的对话框状态', () => {
+  it('第二次签发是干净状态：没有「已复制」态，也没有关闭确认遮罩', async () => {
+    const fake = fakeClient([]);
+    fake.createAgentToken
+      .mockResolvedValueOnce({ ...makeToken({ id: 't9', name: '新助手' }), token: 'gy_pat_first_only_once' })
+      .mockResolvedValueOnce({ ...makeToken({ id: 't10', name: '新助手' }), token: 'gy_pat_second_only_once' });
+    const view = await renderView(fake);
+
+    await submitCreate(view, 'read');
+    await waitFor(() => expect(view.getByTestId('token-plaintext').props.children).toBe('gy_pat_first_only_once'));
+    const freshFill = StyleSheet.flatten(view.getByTestId('copy-token').props.style).backgroundColor;
+
+    await fireEvent.press(view.getByTestId('copy-token'));
+    await waitFor(() => expect(StyleSheet.flatten(view.getByTestId('copy-token').props.style).backgroundColor).not.toBe(freshFill));
+
+    await fireEvent.press(view.getByTestId('token-close'));
+    await waitFor(() => expect(view.getByTestId('token-close-dialog')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('token-close-confirm'));
+    await waitFor(() => expect(view.queryByTestId('token-created-dialog')).toBeNull());
+
+    await submitCreate(view, 'read');
+    await waitFor(() => expect(view.getByTestId('token-plaintext').props.children).toBe('gy_pat_second_only_once'));
+    expect(view.queryByTestId('token-close-dialog')).toBeNull();
+    expect(StyleSheet.flatten(view.getByTestId('copy-token').props.style).backgroundColor).toBe(freshFill);
   });
 });
 

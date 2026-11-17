@@ -4,12 +4,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Account, UnifoldClient } from '@unifold/shared';
 
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
+import { formatDateTime } from '../i18n/formatDateTime';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { AccountsView } from './AccountsView';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+// 状态栏是原生模块：换成带 testID 的空 View，只断言「面板打开时把图标切成浅色」，不碰真机。
+jest.mock('expo-status-bar', () => {
+  const react = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { StatusBar: ({ style }: { style?: string }) => react.createElement(View, { testID: 'status-bar', accessibilityValue: { text: style } }) };
+});
 // lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
 jest.mock('lucide-react-native', () => ({
   KeyRound: () => null,
@@ -99,6 +106,17 @@ describe('AccountsView 列表', () => {
     expect(within(view.getByTestId('account-card-a2')).getByText('还没有同步过')).toBeTruthy();
   });
 
+  it('「上次同步」只显示时间，不再重复标签', async () => {
+    const syncedAt = Date.UTC(2025, 4, 6, 8, 30);
+    const fake = fakeClient([makeAccount({ last_synced_at: syncedAt })]);
+    const { view } = await renderView(fake);
+
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    const card = within(view.getByTestId('account-card-a1'));
+    expect(card.getByText(formatDateTime(syncedAt))).toBeTruthy();
+    expect(card.queryByText(/上次同步.*上次同步/)).toBeNull();
+  });
+
   it('授权失效的卡换成赭红提示条并给「重新授权」入口', async () => {
     const fake = fakeClient([makeAccount({ status: 'auth_error', last_error: 'AUTH_FAILED_NEED_APP_PASSWORD' })]);
     const { view } = await renderView(fake);
@@ -159,6 +177,46 @@ describe('AccountsView 编辑面板', () => {
 
     await waitFor(() => expect(fake.updateAccount).toHaveBeenCalledTimes(1));
     expect(fake.updateAccount.mock.calls[0]![1].credential).toBe('app-password-123');
+  });
+
+  it('两个开关是与搜索页一致的整行 switch 控件，点整行即可切换', async () => {
+    const fake = fakeClient([makeAccount()]);
+    const { view } = await renderView(fake);
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    await openEdit(view);
+
+    const receiveOnly = view.getByTestId('account-edit-receive-only');
+    expect(receiveOnly.props.accessibilityRole).toBe('switch');
+    expect(receiveOnly.props.accessibilityState).toEqual({ checked: false });
+    // 内层 Switch 只负责画，不接收触控，读屏只念一个控件。
+    expect(view.getByTestId('account-edit-receive-only-switch').props.accessible).toBe(false);
+
+    await fireEvent.press(receiveOnly);
+    expect(view.getByTestId('account-edit-receive-only').props.accessibilityState).toEqual({ checked: true });
+
+    const syncEnabled = view.getByTestId('account-edit-sync-enabled');
+    expect(syncEnabled.props.accessibilityState).toEqual({ checked: true });
+    await fireEvent.press(syncEnabled);
+    expect(view.getByTestId('account-edit-sync-enabled').props.accessibilityState).toEqual({ checked: false });
+
+    // 开关状态会进保存的 patch。
+    await fireEvent.press(view.getByTestId('account-edit-save'));
+    await waitFor(() => expect(fake.updateAccount).toHaveBeenCalledTimes(1));
+    expect(fake.updateAccount.mock.calls[0]![1]).toMatchObject({ receive_only: true, sync_enabled: false });
+  });
+
+  it('编辑面板压到状态栏上时把状态栏图标切成浅色，关掉后不再强制', async () => {
+    const fake = fakeClient([makeAccount()]);
+    const { view } = await renderView(fake);
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    expect(view.queryByTestId('status-bar')).toBeNull();
+
+    await openEdit(view);
+    expect(view.getByTestId('status-bar').props.accessibilityValue.text).toBe('light');
+
+    await fireEvent.press(view.getByTestId('account-edit-close'));
+    await waitFor(() => expect(view.queryByTestId('account-edit-sheet')).toBeNull());
+    expect(view.queryByTestId('status-bar')).toBeNull();
   });
 
   it('「立即同步」调 syncAccount 并提示', async () => {

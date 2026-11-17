@@ -2,10 +2,12 @@
  * 归一（Unifold）安卓审批卡片（M9-T09）：状态徽章、发件邮箱、完整收件人、主题、令牌与提交时间。
  * 批准两道闸：先展开全文勾选「我已阅读」（未读就点只展开、滚到勾选框并提示，不发请求），
  * 再经 M3 Dialog 二次确认；驳回同样二次确认。body_mismatch 或后端 409 内容不一致时永久禁批。
+ *
+ * M9-FIX2：二次确认只能由用户点「批准」触发（去掉 initialConfirm 旁路）；「内容不一致」只在
+ * 详情顶部那条警告条出现一次，收起时用一句短说明代替；收件人地址逐条成块、不从中断行。
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ShieldAlert } from 'lucide-react-native';
 
 import type { ApprovalListItem, ApprovalStatus, UnifoldClient } from '@unifold/shared';
 
@@ -38,9 +40,33 @@ const DOT_ROLE: Record<ApprovalStatus, keyof ThemeColors> = {
   pending: 'warningDot', approved_sent: 'successDot', auto_sent: 'successDot', rejected: 'textFaint', failed: 'destructive',
 };
 
-/** 完整收件人（To + Cc + Bcc 全列，不折叠、不省略密送）。 */
-function recipientsOf(item: ApprovalListItem): string {
-  return [...item.to, ...item.cc, ...item.bcc].join('、') || t('approvals.card.noRecipients');
+/**
+ * 完整收件人（To + Cc + Bcc 全列，不折叠、不省略密送）。
+ * 每个地址单独成块并禁止断行：1.3 倍字号下长地址要么整条换到下一行、要么尾部省略，
+ * 绝不出现 `team@example` / `.test` 这种从中间断开的读法；省略时读屏念 accessibilityLabel 全址。
+ */
+function RecipientList({ item }: { item: ApprovalListItem }) {
+  const { colors } = useTheme();
+  const all = [...item.to, ...item.cc, ...item.bcc];
+  if (all.length === 0) {
+    return <Text style={[typeScale.labelSmall, { color: colors.text }]}>{t('approvals.card.noRecipients')}</Text>;
+  }
+  return (
+    <View testID="approval-card-recipients" style={styles.recipientList}>
+      {all.map((address) => (
+        <Text
+          key={address}
+          selectable
+          numberOfLines={1}
+          ellipsizeMode="middle"
+          accessibilityLabel={address}
+          style={[styles.address, { color: colors.text }]}
+        >
+          {address}
+        </Text>
+      ))}
+    </View>
+  );
 }
 
 /** 一行「标签：值」，值可换行、可长按选中（邮箱地址要能复制）。 */
@@ -68,7 +94,6 @@ export interface ApprovalItemCardProps {
   /** 展开全文后请父列表把本卡滚进视野（未读就点批准时用）。 */
   onReveal?: () => void;
   initialExpanded?: boolean;
-  initialConfirm?: ApprovalDecision;
 }
 
 /** 二次确认对话框（M3 Dialog）：批准显示发件人/收件人数/主题，驳回显示不可撤销。 */
@@ -107,7 +132,7 @@ function ConfirmDialog({ kind, item, onCancel, onConfirm }: {
 /** 审批卡：状态、发件人、完整收件人、令牌与全文闸门。 */
 export function ApprovalItemCard({
   client, item, busy, locked, mismatched, highlighted = false, onDecide, onReveal,
-  initialExpanded = false, initialConfirm,
+  initialExpanded = false,
 }: ApprovalItemCardProps) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(initialExpanded);
@@ -117,7 +142,8 @@ export function ApprovalItemCard({
   const [focusRequest, setFocusRequest] = useState(0);
   // 详情接口判定 body_mismatch 也禁批（与后端 409 的 mismatched 同等对待）。
   const [bodyMismatch, setBodyMismatch] = useState(false);
-  const [confirm, setConfirm] = useState<ApprovalDecision | null>(initialConfirm ?? null);
+  // 二次确认只能由用户点「批准 / 驳回」置位：没有任何 prop 能跳过已读闸门预先弹窗。
+  const [confirm, setConfirm] = useState<ApprovalDecision | null>(null);
   const pending = item.status === 'pending';
   const blocked = mismatched || bodyMismatch;
   useEffect(() => { if (mismatched) setReady(false); }, [mismatched]);
@@ -131,7 +157,8 @@ export function ApprovalItemCard({
     showSnackbar({ message: t('approvals.card.readFirst') });
   };
 
-  const hint = blocked ? t('approvals.card.mismatchReason')
+  // 内容不一致：展开时详情顶部已有醒目警告条，这里不再重复；收起时只留一句短说明。
+  const hint = blocked ? (expanded ? null : t('approvals.card.mismatchShort'))
     : locked && busy === null ? t('approvals.card.busyReason')
       : needRead && !ready ? t('approvals.card.readFirst') : null;
 
@@ -151,23 +178,20 @@ export function ApprovalItemCard({
           {item.from_account.display_name ? (
             <Text style={[typeScale.bodyMedium, { color: colors.text }]}>{item.from_account.display_name}</Text>
           ) : null}
-          <Text selectable style={[styles.address, { color: colors.textMuted }]}>{item.from_account.email_address}</Text>
+          <Text selectable numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={item.from_account.email_address}
+            style={[styles.address, { color: colors.textMuted }]}>{item.from_account.email_address}</Text>
         </View>
       </View>
 
-      <MetaRow label={t('approvals.card.recipients')}>{recipientsOf(item)}</MetaRow>
+      <View style={styles.metaRow}>
+        <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('approvals.card.recipients')}</Text>
+        <RecipientList item={item} />
+      </View>
       <MetaRow label={t('approvals.card.token')}>
         {item.token_name} <Text style={[styles.address, { color: colors.textMuted }]}>{`${item.token_prefix}…`}</Text>
       </MetaRow>
       <MetaRow label={t('approvals.card.createdAt')}>{formatMessageTime(item.created_at)}</MetaRow>
 
-      {blocked ? (
-        <View testID="approval-card-mismatch" accessibilityRole="alert"
-          style={[styles.alert, { backgroundColor: colors.destructiveSoft, borderColor: colors.destructive }]}>
-          <ShieldAlert size={18} strokeWidth={1.75} color={colors.destructive} />
-          <Text style={[typeScale.bodySmall, styles.alertText, { color: colors.destructive }]}>{t('approvals.card.mismatch')}</Text>
-        </View>
-      ) : null}
       {item.status === 'auto_sent' ? (
         <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('approvals.card.autoSent', { prefix: item.token_prefix })}</Text>
       ) : item.status === 'failed' && item.error_message ? (
@@ -201,7 +225,7 @@ export function ApprovalItemCard({
 
       {expanded && pending ? (
         <ApprovalDetailBody client={client} approvalId={item.id} onReadChange={setReady}
-          onMismatchChange={setBodyMismatch} focusRequest={focusRequest} />
+          onMismatchChange={setBodyMismatch} focusRequest={focusRequest} serverMismatch={mismatched} />
       ) : (
         <Pressable testID={`approval-preview-${item.id}`} disabled={!pending} onPress={pending ? () => setExpanded(true) : undefined}
           accessibilityRole={pending ? 'button' : undefined} accessibilityLabel={pending ? t('approvals.card.expand') : undefined}
@@ -228,8 +252,7 @@ const styles = StyleSheet.create({
   address: { fontFamily: fontFamily.mono, fontSize: 12, lineHeight: 18 },
   metaRow: { flexDirection: 'row', gap: space.xs },
   metaValue: { flexShrink: 1 },
-  alert: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.sm, borderRadius: RADIUS, borderWidth: 1 },
-  alertText: { flex: 1 },
+  recipientList: { flex: 1, gap: 2 },
   failure: { padding: space.sm, borderRadius: RADIUS },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   spacer: { flex: 1 },

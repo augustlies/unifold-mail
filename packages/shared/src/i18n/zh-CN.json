@@ -585,9 +585,9 @@
       "inactive": "已失效",
       "revoke": "吊销",
       "scope": "邮箱范围",
-      "approval": "发信确认：",
-      "lastUsed": "最近使用：",
-      "expires": "过期时间：",
+      "approval": "发信确认",
+      "lastUsed": "最近使用",
+      "expires": "过期时间",
       "neverUsed": "从未使用",
       "neverExpires": "永不过期",
       "allAccounts": "全部邮箱",
@@ -722,7 +722,8 @@
       "retry": "重试",
       "loadFailed": "加载全文失败，请重试",
       "plainTextVersion": "查看纯文本版本",
-      "bodyFrameTitle": "将要发出的邮件正文"
+      "bodyFrameTitle": "将要发出的邮件正文",
+      "mismatchShort": "内容不一致，无法批准"
     },
     "banner": {
       "title": "AI 发信待确认",
@@ -746,7 +747,7 @@
     "actorHuman": "人类",
     "actorAgent": "AI 令牌",
     "actorSystem": "系统",
-    "actorId": "执行者 ID",
+    "actorId": "执行者 ID：",
     "details": "展开详情",
     "hideDetails": "收起详情",
     "denied": "已拦截",
@@ -1027,7 +1028,6 @@
     "audit": {
       "loadMore": "加载更多",
       "loadedCount": "已显示 {{count}} 条",
-      "tokenName": "令牌",
       "detailTitle": "参数摘要（服务端已脱敏）",
       "detailTruncated": "参数摘要超过 {{count}} 字，已截断"
     },
@@ -1055,7 +1055,6 @@
       "loadFailed": "邮箱列表加载失败",
       "retry": "重试",
       "addFirst": "添加第一个邮箱",
-      "lastSynced": "上次同步 {{time}}",
       "lastSyncLabel": "上次同步",
       "neverSynced": "还没有同步过",
       "receiveOnlyHint": "只同步收件，不保存发信服务器。",
@@ -1087,7 +1086,9 @@
         "backStep": "返回上一步",
         "callbackTitle": "授权结果",
         "callbackPending": "正在核对授权结果…",
-        "callbackDone": "完成"
+        "callbackDone": "完成",
+        "testFirst": "请先测试连接，测试成功后才能保存。",
+        "retest": "服务器或授权码已改动，请重新测试连接。"
       }
     },
     "inbox": {

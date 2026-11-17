@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { FileText } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { agentErrorKind, UnifoldApiError, type UnifoldClient } from '@unifold/shared';
 
@@ -78,6 +79,7 @@ export function AuditLogsView({
   initialExpandedId,
 }: AuditLogsViewProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
   const [actor, setActor] = useState<AuditActorFilter>(initialActor);
@@ -125,7 +127,8 @@ export function AuditLogsView({
         data={visible}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => <AuditLogCard entry={item} defaultOpen={item.id === initialExpandedId} />}
-        contentContainerStyle={visible.length === 0 ? styles.emptyContent : styles.listContent}
+        contentContainerStyle={visible.length === 0 ? styles.emptyContent
+          : [styles.listContent, { paddingBottom: insets.bottom + space.md }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isFetchingNextPage}

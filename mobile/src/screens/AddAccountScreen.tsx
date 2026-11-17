@@ -5,16 +5,21 @@
  * `listAccounts` 对账都会刷新列表。第 2 步核对 IMAP/SMTP 主机、端口、加密方式、只收不发与同步天数。
  * 第 3 步按当前语言展示授权码获取步骤，`testConnection` 给中英文诊断后 `createAccount` 加密保存；
  * 安卓系统返回键逐级回退（第 3 步 → 第 2 步 → 第 1 步 → 退出），不会一按就丢掉已填内容。
+ *
+ * M9-FIX2：必须先测通（`testConnection` 返回 `ok: true`）才能「保存并加密」；主机 / 端口 / 加密方式 /
+ * 用户名 / 只收不发 / 授权码任一改动都会让上一次测试结果作废，必须重测。第 3 步的界面抽到
+ * `components/AddAccountStep3.tsx`，本文件保持在 350 行以内。
  */
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronLeft, ShieldAlert, ShieldCheck, X } from 'lucide-react-native';
+import { ChevronLeft, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UnifoldApiError, type Account, type ConnectionRequest, type DiscoveryConfig, type OAuth2Provider, type ProbeResult, type UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
+import { AddAccountStep3 } from '../components/AddAccountStep3';
 import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, AppCard, AppInput, FilterChip, switchPaint } from '../components/ui/Primitives';
 import { currentMobileLocale, t, type MobileTranslationKey } from '../i18n/mobileI18n';
@@ -113,6 +118,12 @@ export function AddAccountScreen({ navigation, client: injected, preview }: AddA
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [probe, setProbe] = useState<ProbeResult | null>(null);
+  // 测试结果只对「同一套连接参数」有效：把参数拼成一个内存里的比对键（不落日志、不上报）。
+  const [probedKey, setProbedKey] = useState<string | null>(null);
+  const probeKey = [form.email.trim(), form.imap.host, form.imap.port, form.imap.security, form.imap.username,
+    form.smtp.host, form.smtp.port, form.smtp.security, form.smtp.username,
+    form.receiveOnly ? '1' : '0', form.sendImapId ? '1' : '0', form.credential].join('\u0000');
+  const probeFresh = probe !== null && probedKey === probeKey;
   const patch = (next: Partial<WizardForm>) => setForm((current) => ({ ...current, ...next }));
 
   const finish = useCallback((account: Account) => {
@@ -194,12 +205,18 @@ export function AddAccountScreen({ navigation, client: injected, preview }: AddA
   async function test() {
     if (!client) return;
     if (!form.credential) { setError(t('accounts.credential.missing')); return; }
-    setBusy('test'); setError(null); setProbe(null);
-    try { setProbe(await client.testConnection(request())); } catch (cause) { setError(describeWizardError(cause)); } finally { setBusy(null); }
+    const tested = probeKey;
+    setBusy('test'); setError(null); setProbe(null); setProbedKey(null);
+    try {
+      const result = await client.testConnection(request());
+      setProbe(result); setProbedKey(tested);
+    } catch (cause) { setError(describeWizardError(cause)); } finally { setBusy(null); }
   }
 
   async function save() {
     if (!client) return;
+    // 没测通、或测试后改过连接参数，一律不提交（按钮也已禁用，这里再兜一层）。
+    if (!probeFresh || probe?.ok !== true) return;
     setBusy('save'); setError(null);
     try {
       const displayName = form.displayName.trim() || form.email.trim();
@@ -248,27 +265,6 @@ export function AddAccountScreen({ navigation, client: injected, preview }: AddA
     </View>
   ) : null;
 
-  const stepCredential = (
-    <View style={styles.section}>
-      <AppCard style={[styles.section, { borderColor: colors.warning, backgroundColor: colors.warningSoft }]}>
-        <Text style={[typeScale.bodyMedium, { color: colors.warning }]}>{guide?.title || t('accounts.wizard.guideFallbackTitle')}</Text>
-        {(guide?.steps ?? []).map((item, index) => <Text key={item} style={[typeScale.bodySmall, { color: colors.text }]}>{`${index + 1}. ${item}`}</Text>)}
-        <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.accounts.wizard.guideHint')}</Text>
-      </AppCard>
-      <AppInput testID="add-account-credential" label={t('accounts.credential.label')} value={form.credential} secureTextEntry onChangeText={(credential) => { setProbe(null); patch({ credential }); }} autoCapitalize="none" autoComplete="new-password" placeholder={t('accounts.credential.placeholder')} hint={t('accounts.credential.hint')} />
-      {probe ? (
-        <AppCard testID="add-account-probe" style={[styles.section, { borderColor: probe.ok ? colors.success : colors.destructive, backgroundColor: probe.ok ? colors.successSoft : colors.destructiveSoft }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-            {probe.ok ? <ShieldCheck size={18} color={colors.success} /> : <ShieldAlert size={18} color={colors.destructive} />}
-            <Text style={[typeScale.bodyMedium, { color: probe.ok ? colors.success : colors.destructive }]}>{probe.ok ? t('accounts.probe.ok') : t('accounts.probe.failed')}</Text>
-          </View>
-          <Text style={[typeScale.bodySmall, { color: colors.text }]}>{t('accounts.probe.summary', { imap: probe.imap_ok ? t('accounts.probe.imapOk') : t('accounts.probe.imapFailed'), smtp: smtpState })}{probe.send_imap_id ? t('accounts.probe.imapIdSent') : ''}</Text>
-          {diagnosis || probe.detail ? <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{`${t('mobile.accounts.wizard.diagnosis')}：${diagnosis || probe.detail}`}</Text> : null}
-        </AppCard>
-      ) : null}
-    </View>
-  );
-
   return (
     <View testID="add-account-screen" style={[{ flex: 1 }, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <View style={styles.header}>
@@ -282,7 +278,11 @@ export function AddAccountScreen({ navigation, client: injected, preview }: AddA
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {error ? <Text accessibilityLiveRegion="polite" style={[typeScale.bodySmall, { padding: space.sm, borderRadius: RADIUS, color: colors.destructive, backgroundColor: colors.destructiveSoft }]}>{error}</Text> : null}
-        {step === 1 ? stepEmail : step === 2 ? stepServer : stepCredential}
+        {step === 1 ? stepEmail : step === 2 ? stepServer : (
+          <AddAccountStep3 guide={guide} credential={form.credential}
+            onChangeCredential={(credential) => patch({ credential })}
+            probe={probe} probeFresh={probeFresh} diagnosis={diagnosis} smtpState={smtpState} />
+        )}
       </ScrollView>
       <View style={[styles.footer, { borderTopColor: colors.outline, paddingBottom: insets.bottom + space.md }]}>
         {step === 1 ? (
@@ -299,7 +299,7 @@ export function AddAccountScreen({ navigation, client: injected, preview }: AddA
           <>
             <AppButton testID="add-account-prev" label={t('accounts.wizard.back')} variant="text" onPress={goBack} />
             <AppButton testID="add-account-test" variant="outlined" loading={busy === 'test'} disabled={busy !== null || !form.credential} onPress={() => void test()} label={busy === 'test' ? t('accounts.probe.testing') : t('accounts.probe.test')} />
-            <AppButton testID="add-account-save" loading={busy === 'save'} disabled={busy !== null || !form.credential} onPress={() => void save()} label={busy === 'save' ? t('accounts.probe.saving') : t('accounts.probe.save')} />
+            <AppButton testID="add-account-save" loading={busy === 'save'} disabled={busy !== null || !probeFresh || probe?.ok !== true} onPress={() => void save()} label={busy === 'save' ? t('accounts.probe.saving') : t('accounts.probe.save')} />
           </>
         )}
       </View>

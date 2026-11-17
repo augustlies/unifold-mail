@@ -62,10 +62,12 @@ export interface ApprovalsScreenProps {
   approvalId?: string;
   /** 首屏筛选（预览用），缺省「待确认」。 */
   initialStatus?: ApprovalStatus | null;
+  /** 首帧就展开全文的审批单 id（预览 / 深链定位用）。 */
+  initialExpandedId?: string;
 }
 
 /** 审批中心主屏。 */
-export function ApprovalsScreen({ client: injected, approvalId, initialStatus }: ApprovalsScreenProps) {
+export function ApprovalsScreen({ client: injected, approvalId, initialStatus, initialExpandedId }: ApprovalsScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -174,6 +176,7 @@ export function ApprovalsScreen({ client: injected, approvalId, initialStatus }:
             locked={busy !== null}
             mismatched={mismatchedIds.has(item.id)}
             highlighted={highlightId === item.id}
+            initialExpanded={item.id === initialExpandedId}
             onDecide={decide}
             onReveal={() => listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 })}
           />

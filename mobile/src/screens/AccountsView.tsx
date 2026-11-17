@@ -5,17 +5,23 @@
  * 收信服务器与同步范围、上次同步时间；授权失效的卡换成赭红提示条并给「重新授权」入口。
  * 顶栏右侧是「添加邮箱」；卡片上的「编辑」打开 `AccountEditSheet`（资料、同步策略、换授权码、
  * 立即同步、移除邮箱）。列表走 react-query 缓存，下拉刷新与保存后都会重新拉取。
+ *
+ * M9-FIX2：「上次同步」只显示时间（标签已经说了是上次同步，不再重复一遍）；时间统一走
+ * `formatDateTime`，中文不再落成美式顺序；列表底部留出系统导航栏高度，滚到底最后一张卡
+ * 不会被系统导航栏挡住。
  */
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MailPlus, Pencil, Plus, ShieldAlert } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
 import { AccountEditSheet, describeAccountError } from '../components/AccountEditSheet';
 import { ProviderAvatar } from '../components/BrandMark';
+import { formatDateTime } from '../i18n/formatDateTime';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { RADIUS, space } from '../theme/tokens';
@@ -43,11 +49,9 @@ function syncRange(days: number): string {
   return days > 0 ? t('accounts.sync.recentDays', { days }) : t('accounts.sync.all');
 }
 
-/** 上次同步时间；0 表示还没有同步过。 */
+/** 上次同步时间；0 表示还没有同步过。值只给时间，标签已经写明是「上次同步」。 */
 function lastSynced(ms: number): string {
-  if (!ms) return t('mobile.accounts.neverSynced');
-  const time = new Date(ms).toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
-  return t('mobile.accounts.lastSynced', { time });
+  return ms ? formatDateTime(ms) : t('mobile.accounts.neverSynced');
 }
 
 /** 元信息一行：左侧弱化标签 + 右侧值（服务器与时间用等宽字形对齐）。 */
@@ -128,6 +132,7 @@ export interface AccountsViewProps {
 /** 控制台「邮箱账号」页：列表 + 添加入口 + 编辑面板。 */
 export function AccountsView({ client: injected, onAddAccount, initialEditAccountId }: AccountsViewProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
@@ -150,7 +155,8 @@ export function AccountsView({ client: injected, onAddAccount, initialEditAccoun
 
   return (
     <View testID="accounts-view" style={styles.screen}>
-      <FlatList testID="accounts-list" data={rows} keyExtractor={(item) => item.id} contentContainerStyle={styles.listContent}
+      <FlatList testID="accounts-list" data={rows} keyExtractor={(item) => item.id}
+        contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + space.md }]}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
         refreshControl={<RefreshControl refreshing={accountsQuery.isRefetching && !accountsQuery.isPending} onRefresh={() => void accountsQuery.refetch()}
           colors={[colors.accent]} tintColor={colors.accent} progressBackgroundColor={colors.surface} />}

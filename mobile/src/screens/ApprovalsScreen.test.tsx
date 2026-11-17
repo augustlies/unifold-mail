@@ -247,6 +247,9 @@ describe('ApprovalsScreen 全文与高危', () => {
     await expand(view);
 
     await waitFor(() => expect(view.getByTestId('approval-body-mismatch')).toBeTruthy());
+    // 警告只在详情顶部出现一次，卡片顶部不再重复。
+    expect(view.getAllByTestId('approval-body-mismatch')).toHaveLength(1);
+    expect(view.queryByTestId('approval-card-mismatch')).toBeNull();
     expect(view.getByTestId('approval-approve').props.accessibilityState).toMatchObject({ disabled: true });
 
     await fireEvent.press(view.getByTestId('approval-read-confirm'));
@@ -277,13 +280,15 @@ describe('ApprovalsScreen 失败反馈', () => {
     await waitFor(() => expect(fake.listApprovals.mock.calls.length).toBeGreaterThan(1));
   });
 
-  it('409 内容不一致：提示高危并永久禁用批准', async () => {
+  it('409 内容不一致：提示高危并永久禁用批准，且只留详情顶部一条警告', async () => {
     const fake = fakeClient([makeApproval()]);
     fake.approveApproval.mockRejectedValueOnce(new UnifoldApiError('ERR_APPROVAL_BODY_MISMATCH', 'mismatch', 409));
     const view = await approveOnce(fake);
 
     await waitFor(() => expect(view.getByText('纯文本与 HTML 内容不一致，已禁止批准。')).toBeTruthy());
-    await waitFor(() => expect(view.getByTestId('approval-card-mismatch')).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId('approval-body-mismatch')).toBeTruthy());
+    expect(view.getAllByTestId('approval-body-mismatch')).toHaveLength(1);
+    expect(view.queryByTestId('approval-card-mismatch')).toBeNull();
     expect(view.getByTestId('approval-approve').props.accessibilityState).toMatchObject({ disabled: true });
   });
 

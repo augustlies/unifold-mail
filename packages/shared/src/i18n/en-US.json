@@ -585,9 +585,9 @@
       "inactive": "Inactive",
       "revoke": "Revoke",
       "scope": "Mailboxes",
-      "approval": "Send approval:",
-      "lastUsed": "Last used:",
-      "expires": "Expires:",
+      "approval": "Send approval",
+      "lastUsed": "Last used",
+      "expires": "Expires",
       "neverUsed": "Never used",
       "neverExpires": "Never expires",
       "allAccounts": "All mailboxes",
@@ -722,7 +722,8 @@
       "retry": "Retry",
       "loadFailed": "Could not load the full text",
       "plainTextVersion": "View plain-text version",
-      "bodyFrameTitle": "Body of the email to be sent"
+      "bodyFrameTitle": "Body of the email to be sent",
+      "mismatchShort": "Content mismatch — approval blocked"
     },
     "banner": {
       "title": "AI send awaiting approval",
@@ -746,7 +747,7 @@
     "actorHuman": "Human",
     "actorAgent": "AI token",
     "actorSystem": "System",
-    "actorId": "Actor ID",
+    "actorId": "Actor ID:",
     "details": "Show details",
     "hideDetails": "Hide details",
     "denied": "Blocked",
@@ -1027,7 +1028,6 @@
     "audit": {
       "loadMore": "Load more",
       "loadedCount": "{{count}} shown",
-      "tokenName": "Token",
       "detailTitle": "Parameter summary (redacted by the server)",
       "detailTruncated": "Summary exceeded {{count}} characters and was truncated"
     },
@@ -1055,7 +1055,6 @@
       "loadFailed": "Could not load the mailboxes",
       "retry": "Retry",
       "addFirst": "Add your first mailbox",
-      "lastSynced": "Last synced {{time}}",
       "lastSyncLabel": "Last synced",
       "neverSynced": "Never synced",
       "receiveOnlyHint": "Only the inbox is synced; no outgoing server is stored.",
@@ -1087,7 +1086,9 @@
         "backStep": "Back one step",
         "callbackTitle": "Authorization result",
         "callbackPending": "Checking the authorization result…",
-        "callbackDone": "Done"
+        "callbackDone": "Done",
+        "testFirst": "Test the connection first — saving unlocks once it succeeds.",
+        "retest": "The servers or app password changed. Test the connection again."
       }
     },
     "inbox": {

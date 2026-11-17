@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { UnifoldApiError, type AuditLogEntry, type UnifoldClient } from '@unifold/shared';
 
+import { formatDateTime } from '../i18n/formatDateTime';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
@@ -22,11 +23,8 @@ setMobileLocale('zh-CN');
 const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
 const MINUTE_MS = 60 * 1000;
 
-/** 时间戳的期望文案：与卡片同样的 Intl 选项（这里钉的是「渲染的是 created_at」，不是本地化细节）。 */
-function expectedTime(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
-}
+/** 时间戳的期望文案：直接复用共享格式化器（这里钉的是「渲染的是 created_at」，不是本地化细节）。 */
+const expectedTime = (ms: number): string => formatDateTime(ms);
 
 function makeEntry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
   return {
@@ -112,7 +110,9 @@ describe('AuditLogsView 列表', () => {
 
     await waitFor(() => expect(view.getByTestId('audit-card-2')).toBeTruthy());
     expect(within(view.getByTestId('audit-actor-2')).getByText('AI 令牌 · 收件箱助手')).toBeTruthy();
-    expect(view.getByText(/gy_pat_abc12…/)).toBeTruthy();
+    // 徽章已经写了「AI 令牌 · 收件箱助手」，下面只留令牌前缀，不再重复名字。
+    expect(view.getByText('gy_pat_abc12…')).toBeTruthy();
+    expect(view.queryByText(/^令牌 · /)).toBeNull();
     expect(within(view.getByTestId('audit-actor-3')).getByText('系统')).toBeTruthy();
     // 词典里没有的动作直接显示原始 action，不硬造中文。
     expect(view.getByText('sync.finished')).toBeTruthy();
@@ -180,6 +180,10 @@ describe('AuditLogsView 展开详情', () => {
     expect(within(detail).getByText('u1')).toBeTruthy();
     expect(within(detail).getByText('agent_token · t1')).toBeTruthy();
     expect(within(detail).getByText('203.0.113.7')).toBeTruthy();
+    // 三行标签统一带冒号，读屏念出来也是同一套说法。
+    expect(within(detail).getByText('执行者 ID：')).toBeTruthy();
+    expect(within(detail).getByText('目标：')).toBeTruthy();
+    expect(within(detail).getByText('IP 地址：')).toBeTruthy();
     expect(within(detail).getByText(/"permission_level": "send"/)).toBeTruthy();
 
     await fireEvent.press(toggle);
