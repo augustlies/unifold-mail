@@ -19,6 +19,7 @@ import { useAuthStore, type AuthStore } from '../auth/authStore';
 import { BrandMark } from '../components/BrandMark';
 import { SnackbarHost } from '../components/SnackbarHost';
 import { t } from '../i18n/mobileI18n';
+import { ApprovalsScreen } from '../screens/ApprovalsScreen';
 import { ComposeScreen, type ComposeMode } from '../screens/ComposeScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
@@ -74,6 +75,12 @@ function TabPlaceholder({ tab }: { tab: MainTabId }) {
   );
 }
 
+/** 深链 `unifold://approvals?approvalId=` 带进来的审批单 id（`Main` 参数表里没有声明的可选查询参数）。 */
+function approvalIdOf(params: RootStackParamList['Main']): string | undefined {
+  const value = (params as { approvalId?: unknown } | undefined)?.approvalId;
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
 /** 主壳：持有当前目的地，深链参数变化时跟过去；顶栏搜索压栈到 `Search`。 */
 function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
   const requested = route.params?.tab;
@@ -101,6 +108,8 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
       <AdaptiveScaffold activeTab={tab} onSelectTab={setTab}>
         {tab === 'inbox' ? (
           <InboxScreen onSearch={openSearch} onCompose={openCompose} onOpenThread={openThread} onComposeMessage={openComposeMessage} />
+        ) : tab === 'approvals' ? (
+          <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
         ) : (
           <TabPlaceholder tab={tab} />
         )}

@@ -85,6 +85,8 @@ describe('InboxScreen 点行进阅读页', () => {
 
     await fireEvent.press(view.getByTestId('inbox-filter-important'));
     await waitFor(() => expect(view.getByTestId('inbox-filter-important').props.accessibilityState).toMatchObject({ selected: true }));
+    // 换分类会重新拉取列表，行会先消失再回来：等新一页渲染出来再点，避免抢在加载态上。
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
     await fireEvent.press(view.getByTestId('message-row-m1'));
 
     expect(onOpenThread).toHaveBeenCalledWith('t1', 'important');
