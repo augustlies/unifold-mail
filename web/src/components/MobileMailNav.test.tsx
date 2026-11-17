@@ -5,8 +5,9 @@ import type {
 } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Fragment, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setLocalePreference } from '../appI18n'
+import { setLocalePreference, useLocale } from '../appI18n'
 import { MailNavPanel } from './MailNavPanel'
 import { InboxPage } from '../pages/InboxPage'
 import { DESKTOP_MEDIA_QUERY } from './MobileMailNav'
@@ -101,13 +102,21 @@ function mockViewport(isDesktop: boolean) {
   )
 }
 
+/** 与 App.tsx 一致：locale 变化时整棵子树重挂（AppShell 以 locale 作 key）。 */
+function LocaleKeyed({ children }: { children: ReactNode }) {
+  const locale = useLocale()
+  return <Fragment key={locale}>{children}</Fragment>
+}
+
 function renderInbox(client: FakeClient = fakeClient()) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   render(
     <QueryClientProvider client={queryClient}>
-      <InboxPage client={client as unknown as UnifoldClient} />
+      <LocaleKeyed>
+        <InboxPage client={client as unknown as UnifoldClient} />
+      </LocaleKeyed>
     </QueryClientProvider>,
   )
   return client

@@ -10,7 +10,7 @@ PNPM        ?= pnpm
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-backend itest license-check lint build gen-api ai-catalog dev dev-backend dev-web clean
+.PHONY: help test test-backend itest license-check lint build gen-api ai-catalog dev dev-backend dev-web clean apk-debug apk-release
 
 help: ## 显示可用命令
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -59,6 +59,12 @@ build: ## 编译单二进制（前端产物经 go:embed 打包）
 		echo "skip web build (not initialised yet)"; \
 	fi
 	cd $(BACKEND_DIR) && CGO_ENABLED=0 $(GO) build -trimpath -ldflags "-s -w" -o bin/unifold ./cmd/unifold
+
+apk-debug: ## 本地出 debug APK（需 JDK 21 + ANDROID_HOME）
+	bash scripts/build-android-apk.sh --debug
+
+apk-release: ## 本地出 release APK（签名变量见 mobile/BUILD.md）
+	bash scripts/build-android-apk.sh --release
 
 dev: ## 同时启动后端 (:8080) 与前端开发服 (:5173)
 	$(MAKE) -j2 dev-backend dev-web

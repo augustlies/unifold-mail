@@ -35,6 +35,14 @@ const config: ExpoConfig = {
       monochromeImage: './assets/brand/adaptive-monochrome-1024.png',
       backgroundColor: '#F2EFE9',
     },
+    // 深链 `unifold://`：OAuth 回跳、通知点击与 `unifold://<目的地>` 都走同一 scheme。
+    intentFilters: [
+      {
+        action: 'VIEW',
+        category: ['BROWSABLE', 'DEFAULT'],
+        data: [{ scheme: 'unifold' }],
+      },
+    ],
   },
   // 启动屏只配安卓：白瓷底（`background` #F2EFE9）+ 彩色主标，墨釉底（#141311）+ ondark 主标。
   plugins: [
@@ -61,6 +69,8 @@ const config: ExpoConfig = {
         },
       },
     ],
+    // release 签名（只读机器环境变量 / ~/.gradle/gradle.properties）与 R8 瘦身，见 mobile/BUILD.md。
+    './plugins/withReleaseSigning',
   ],
 };
 
