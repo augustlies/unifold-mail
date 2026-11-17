@@ -2,6 +2,7 @@ import type { Account, MessageSummary } from '@unifold/shared'
 import { Paperclip, Star } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react'
 import { t } from '../appI18n'
+import { PREFETCH_HOVER_DELAY_MS } from '../lib/threadPrefetch'
 import { cn } from '../lib/utils'
 import { isContextMenuAllowed } from './MessageContextMenu'
 import { accountDotColor } from './Sidebar'
@@ -86,6 +87,7 @@ export interface MessageRowProps {
   selected?: boolean
   selectionActive?: boolean
   onSelect: () => void
+  onPrefetch?: () => void
   onToggleSelect?: () => void
   onOpenContextMenu: (message: MessageSummary, point: { x: number; y: number }) => void
 }
@@ -95,12 +97,13 @@ export interface MessageRowProps {
  * 性能红线：行内严禁 `backdrop-filter`，浮起只驱动 `transform` 与 `box-shadow`，不改行高与间距。
  */
 export function MessageRow({
-  message, accounts, active, selected = false, selectionActive = false, onSelect, onToggleSelect, onOpenContextMenu,
+  message, accounts, active, selected = false, selectionActive = false, onSelect, onPrefetch, onToggleSelect, onOpenContextMenu,
 }: MessageRowProps) {
   const threadCount = message.thread_count ?? 0
   const unread = !message.is_read
   const category = categoryLabel(message)
   const touchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const touchOriginRef = useRef<{ x: number; y: number } | null>(null)
   const longPressedRef = useRef(false)
 
@@ -111,7 +114,23 @@ export function MessageRow({
     }
   }
 
-  useEffect(() => () => clearTouchTimer(), [])
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current !== null) {
+      clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+  }
+
+  useEffect(() => () => { clearTouchTimer(); clearHoverTimer() }, [])
+
+  const handlePointerEnter = () => {
+    if (!onPrefetch) return
+    clearHoverTimer()
+    hoverTimerRef.current = setTimeout(() => {
+      hoverTimerRef.current = null
+      onPrefetch()
+    }, PREFETCH_HOVER_DELAY_MS)
+  }
 
   const handleContextMenu = (event: MouseEvent<HTMLButtonElement>) => {
     if (!isContextMenuAllowed(message)) return
@@ -176,6 +195,8 @@ export function MessageRow({
         />
       ) : null}
       <button type="button" onClick={handleClick} onContextMenu={handleContextMenu}
+        onPointerEnter={handlePointerEnter} onPointerLeave={clearHoverTimer}
+        onFocus={() => onPrefetch?.()}
         onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}
         onTouchEnd={clearTouchTimer} onTouchCancel={clearTouchTimer}
         onKeyDown={handleKeyDown} aria-pressed={active} data-testid="message-row"
