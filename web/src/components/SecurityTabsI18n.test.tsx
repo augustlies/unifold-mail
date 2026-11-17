@@ -1,32 +1,14 @@
 // @vitest-environment jsdom
-import { UnifoldApiError, UnifoldClient } from '@unifold/shared'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { UnifoldApiError } from '@unifold/shared'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setLocalePreference } from '../appI18n'
+import { setLocalePreference, t } from '../appI18n'
 import { describeError, SECURITY_CHOICES } from './AddAccountModalForm'
 import { ServerFields } from './AddAccountModalServerFields'
-import { SECURITY_TABS, SecuritySettingsTabs } from './SecuritySettingsTabs'
+import { SETTINGS_ROWS } from './settings/settingsCatalog'
+import { fakeServer, renderSettings } from '../testing/settingsPageKit'
 
 const CJK = /[\u4e00-\u9fa5]/
-
-function fakeClient() {
-  const fetch = vi.fn(async () =>
-    new Response(JSON.stringify({ data: { approvals: [] }, error: null }), {
-      status: 200, headers: { 'Content-Type': 'application/json' },
-    }),
-  )
-  return new UnifoldClient({ fetch: fetch as typeof globalThis.fetch })
-}
-
-function renderTabs() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <SecuritySettingsTabs client={fakeClient()} totpPanel={<p>totp panel</p>} />
-    </QueryClientProvider>,
-  )
-}
 
 function renderServerFields(kind: 'imap' | 'smtp') {
   return render(
@@ -49,34 +31,42 @@ afterEach(() => {
   setLocalePreference('zh-CN')
 })
 
-describe('SecuritySettingsTabs 双语化', () => {
-  it('SECURITY_TABS 只存词典 key，不再内联中文', () => {
-    expect(SECURITY_TABS.map((tab) => tab.id)).toEqual(['account', 'security', 'ai', 'backup'])
-    for (const tab of SECURITY_TABS) {
-      expect(tab.labelKey).toBe(`securityTabs.${tab.id}`)
-      expect(tab.labelKey).not.toMatch(CJK)
+describe('设置页双语化', () => {
+  it('SETTINGS_ROWS 只存 id，文案全部来自 settingsList.* 且中英对称', () => {
+    for (const row of SETTINGS_ROWS) {
+      expect(row.id).not.toMatch(CJK)
+      expect(t(`settingsList.rows.${row.id}`)).toMatch(CJK)
+    }
+    setLocalePreference('en-US')
+    for (const row of SETTINGS_ROWS) {
+      expect(t(`settingsList.rows.${row.id}`)).not.toMatch(CJK)
+      expect(t(`settingsList.keywords.${row.id}`)).not.toMatch(CJK)
     }
   })
 
-  it('zh-CN 下标签栏与无障碍名称显示中文', () => {
-    const page = renderTabs()
-
-    expect(screen.getByRole('tablist', { name: '设置' })).toBeTruthy()
-    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual([
-      '账户', '安全', 'AI 与审批', '备份',
+  it('zh-CN 下分组标题与行名显示中文', () => {
+    renderSettings(fakeServer().client)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('设置')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((item) => item.textContent)).toEqual([
+      '外观', '阅读与翻译', '邮箱账号', 'AI 助手与审批', '账号与安全', '数据与备份',
     ])
-    expect(page.container.textContent).toMatch(CJK)
+    expect(screen.getByRole('searchbox', { name: '搜索设置' })).toBeTruthy()
   })
 
-  it('en-US 下标签栏显示英文且不再出现中文', () => {
+  it('en-US 下分组标题、行名与行尾动作显示英文且不再出现中文', () => {
     setLocalePreference('en-US')
-    const page = renderTabs()
-
-    expect(screen.getByRole('tablist', { name: 'Settings' })).toBeTruthy()
-    expect(screen.getAllByRole('tab').map((item) => item.textContent)).toEqual([
-      'Account', 'Security', 'AI & approvals', 'Backup',
+    const page = renderSettings(fakeServer().client)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((item) => item.textContent)).toEqual([
+      'Appearance', 'Reading & translation', 'Mail accounts', 'AI agent & approvals', 'Account & security', 'Data & backup',
     ])
-    expect(page.container.textContent).not.toMatch(CJK)
+    // 语言下拉里的「简体中文」按规矩始终显示原文，其余文字不得出现中文。
+    const text = Array.from(page.container.querySelectorAll('li'))
+      .filter((item) => item.dataset.settingsRow !== 'language')
+      .map((item) => item.textContent)
+      .join(' ')
+    expect(text).not.toMatch(CJK)
+    expect(screen.getByRole('searchbox', { name: 'Search settings' })).toBeTruthy()
   })
 })
 

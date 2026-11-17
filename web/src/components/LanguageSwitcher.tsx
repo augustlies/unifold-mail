@@ -6,6 +6,10 @@ import { getLocalePreference, setLocalePreference, t } from '../appI18n'
 export interface LanguageSwitcherProps {
   client?: UnifoldClient
   authenticated?: boolean
+  /** 同页出现两个时（顶栏 + 设置页）用不同 id。 */
+  id?: string
+  /** 设置页行内用：标签只给读屏（行名已在左侧显示）。 */
+  hideLabel?: boolean
 }
 
 /** 三个选项的文案 key；「简体中文」「English」在任何语言下都显示原文。 */
@@ -19,7 +23,12 @@ const OPTION_LABEL_KEYS: Record<LocalePreference, string> = {
  * 界面语言下拉框：挂载后以服务端偏好为准，切换时先本地生效再写回用户设置。
  * 保存失败只提示，不回滚已切换的语言（本地偏好仍可用）。
  */
-export function LanguageSwitcher({ client, authenticated = true }: LanguageSwitcherProps) {
+export function LanguageSwitcher({
+  client,
+  authenticated = true,
+  id = 'language-switcher',
+  hideLabel = false,
+}: LanguageSwitcherProps) {
   const canSync = Boolean(client && authenticated)
   const [preference, setPreference] = useState<LocalePreference>(getLocalePreference)
   const [saveFailed, setSaveFailed] = useState(false)
@@ -57,11 +66,11 @@ export function LanguageSwitcher({ client, authenticated = true }: LanguageSwitc
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor="language-switcher" className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'shrink-0 whitespace-nowrap text-sm text-muted-foreground'}>
         {t('language.label')}
       </label>
       <select
-        id="language-switcher"
+        id={id}
         value={preference}
         onChange={(event) => {
           const next = event.target.value

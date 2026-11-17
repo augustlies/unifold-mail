@@ -1029,5 +1029,86 @@
     "reader": {
       "title": "Pick a letter… if you dare."
     }
+  },
+  "settingsList": {
+    "title": "Settings",
+    "searchLabel": "Search settings",
+    "searchPlaceholder": "Search settings, e.g. skin, translate, token, password",
+    "clearSearch": "Clear search",
+    "noResults": "No settings match “{{query}}”",
+    "noResultsHint": "Try another word. Chinese and English both work.",
+    "skinMenu": "Skin",
+    "groups": {
+      "appearance": "Appearance",
+      "reading": "Reading & translation",
+      "mailboxes": "Mail accounts",
+      "agent": "AI agent & approvals",
+      "account": "Account & security",
+      "data": "Data & backup"
+    },
+    "rows": {
+      "skin": "Skin",
+      "theme": "Light / dark",
+      "language": "Language",
+      "translateTarget": "Translate into",
+      "translateModel": "Translation model",
+      "notifications": "New-mail notifications",
+      "mailboxes": "Connected mailboxes",
+      "addMailbox": "Add mailbox",
+      "aiClassify": "AI classification",
+      "senderRules": "Sender rules",
+      "tokens": "Access tokens",
+      "approvals": "Send approvals",
+      "username": "Username",
+      "password": "Password",
+      "totp": "Two-factor authentication",
+      "sessions": "Signed-in devices",
+      "audit": "Audit log",
+      "signOut": "Sign out",
+      "backupTransfer": "Config transfer package",
+      "backupSnapshot": "Database snapshot"
+    },
+    "keywords": {
+      "skin": "theme halloween kiroween porcelain appearance",
+      "theme": "theme dark light mode night system appearance",
+      "language": "language locale chinese english",
+      "translateTarget": "translate translation target language",
+      "translateModel": "translate translation model ai provider key",
+      "notifications": "notifications alerts push new mail",
+      "mailboxes": "mailbox email accounts inbox imap smtp",
+      "addMailbox": "add connect new mailbox account",
+      "aiClassify": "ai classify classification categories model reclassify usage provider key",
+      "senderRules": "sender rules category junk spam",
+      "tokens": "token mcp agent auto-approve auto send permission api key",
+      "approvals": "approvals pending outbound send approve reject history",
+      "username": "username login name rename",
+      "password": "password change",
+      "totp": "two-factor 2fa totp authenticator recovery codes mfa",
+      "sessions": "sessions devices sign out everywhere revoke",
+      "audit": "audit log activity history",
+      "signOut": "sign out log out logout",
+      "backupTransfer": "backup export import transfer restore config",
+      "backupSnapshot": "backup snapshot database download restore"
+    },
+    "actions": {
+      "change": "Change",
+      "manage": "Manage",
+      "view": "View",
+      "add": "Add",
+      "enable": "Turn on",
+      "signOut": "Sign out",
+      "setUp": "Set up"
+    },
+    "values": {
+      "followUi": "Follows interface language · {{language}}",
+      "notConfigured": "Not set up",
+      "classifyOn": "On · {{model}}",
+      "classifyOff": "Off · {{model}}",
+      "mailboxCount": "Mailboxes: {{count}}",
+      "notifyOn": "On",
+      "notifyOff": "Off",
+      "notifyDenied": "Blocked by the browser",
+      "notifyUnsupported": "Not supported in this browser"
+    }
   }
 }

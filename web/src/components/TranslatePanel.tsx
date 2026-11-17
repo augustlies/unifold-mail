@@ -114,8 +114,8 @@ export function TranslateErrorAlert({ error, onRetry }: { error: unknown; onRetr
             size="sm"
             className="border-input bg-card text-foreground shadow-porcelain-btn hover:bg-porcelain-raised"
             onClick={() => {
-              openSecurityTab('ai')
-              pushViewUrl('security', { tab: 'ai' })
+              openSecurityTab('translate')
+              pushViewUrl('security', { tab: 'translate' })
             }}
           >
             {t('mail.translate.goSettings')}

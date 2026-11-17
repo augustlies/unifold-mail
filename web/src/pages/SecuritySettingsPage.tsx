@@ -1,282 +1,228 @@
-import { UnifoldApiError, type TotpSetupPayload, type UnifoldClient } from '@unifold/shared'
-import { useMutation } from '@tanstack/react-query'
-import i18n from 'i18next'
-import { QRCodeSVG } from 'qrcode.react'
-import { Loader2 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import { PasswordSessionPanel } from '../components/PasswordSessionPanel'
-import { ThemePicker } from '../components/ThemePicker'
-import { UsernameChangePanel } from '../components/UsernameChangePanel'
+import type { UnifoldClient } from '@unifold/shared'
+import { useQueryClient } from '@tanstack/react-query'
+import { Search, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { pushViewUrl } from '../App'
+import { t } from '../appI18n'
+import { AddAccountModal } from '../components/AddAccountModal'
+import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import {
   readSecurityTab,
-  SECURITY_TABS,
-  SecuritySettingsTabs,
-  type SecurityTabId,
+  writeSecurityTab,
+  type SettingsGroupId,
+  type SettingsRowId,
 } from '../components/SecuritySettingsTabs'
-import { Alert } from '../components/ui/alert'
-import { Badge } from '../components/ui/badge'
-import { Button } from '../components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
+import { SettingsDialogBody } from '../components/settings/SettingsDialogBody'
+import { SettingsGroup, SettingsRow } from '../components/settings/SettingsList'
+import { SettingsRowDialog } from '../components/settings/SettingsRowDialog'
+import { useSettingsRowValues } from '../components/settings/SettingsRowValue'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../components/ui/dialog'
+  matchSettingsRows,
+  rowsInGroup,
+  SETTINGS_GROUPS,
+  settingsRow,
+  type SettingsRowDef,
+} from '../components/settings/settingsCatalog'
+import { SkinPicker } from '../components/SkinPicker'
+import { ThemePicker } from '../components/ThemePicker'
+import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { Label } from '../components/ui/label'
-
-const t = (key: string) => i18n.t(key)
+import type { NewMailNotifications } from '../hooks/useNewMailNotifications'
 
 export interface SecuritySettingsPageProps {
   client: UnifoldClient
   username: string | null
   onSignOut: () => Promise<void>
-  deviceSettings?: ReactNode
+  /** 新邮件通知授权状态与请求函数（App 的 `useNewMailNotifications`）；不传则不显示该行。 */
+  notifications?: NewMailNotifications
 }
 
-const spinner = <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" />
+const HIGHLIGHT_MS = 2400
 
-function describeError(error: unknown): string {
-  if (error instanceof UnifoldApiError) {
-    if (error.code === 'TOTP_ALREADY_ENABLED') return t('security.errorEnabled')
-    if (error.code === 'TOTP_TICKET_INVALID') return t('security.errorTicket')
-    if (error.code === 'INVALID_TOTP') return t('security.errorCode')
-    if (error.status === 401) return t('security.errorExpired')
-    if (error.status === 429) return t('login.rateLimited')
-    return error.message
-  }
-  return t('security.errorGeneric')
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function downloadCodes(codes: string[]): void {
-  const body = [
-    'Unifold recovery codes',
-    `Generated: ${new Date().toISOString()}`,
-    '',
-    ...codes,
-    '',
-  ].join('\n')
-  const url = URL.createObjectURL(new Blob([body], { type: 'text/plain;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'unifold-recovery-codes.txt'
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+function rowElement(id: SettingsRowId): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-settings-row="${id}"] button`)
 }
 
-/** TOTP enrolment: scan the QR, prove one code, then store the recovery codes. */
-export function SecuritySettingsPage({
-  client,
-  username,
-  onSignOut,
-  deviceSettings,
-}: SecuritySettingsPageProps) {
-  const [setup, setSetup] = useState<TotpSetupPayload | null>(null)
-  const [code, setCode] = useState('')
-  const [codes, setCodes] = useState<string[] | null>(null)
-  const [enabled, setEnabled] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<SecurityTabId>(() =>
-    readSecurityTab(typeof window === 'undefined' ? '' : window.location.search),
-  )
+/**
+ * 设置页（ST-01）：一页滚到底的分组紧凑列表。每行「名字 · 当前值 · 修改」，点开小对话框里放原有表单；
+ * 皮肤、亮暗、语言是行内控件。顶部搜索同时匹配中英文；`?tab=` 深链接滚到分组并打开对应行。
+ */
+export function SecuritySettingsPage({ client, username, onSignOut, notifications }: SecuritySettingsPageProps) {
+  const queryClient = useQueryClient()
+  const [query, setQuery] = useState('')
+  const [openRow, setOpenRow] = useState<SettingsRowId | null>(null)
+  const [highlight, setHighlight] = useState<SettingsGroupId | null>(null)
+  const [adding, setAdding] = useState(false)
+  const values = useSettingsRowValues(client, username, notifications?.permission)
+  const hits = useMemo(() => matchSettingsRows(query), [query])
 
-  const start = useMutation({
-    mutationFn: () => client.setupTOTP(),
-    onSuccess: (payload) => {
-      setSetup(payload)
-      setError(null)
-    },
-    onError: (cause) => setError(describeError(cause)),
-  })
-
-  const enable = useMutation({
-    mutationFn: () =>
-      client.enableTOTP({
-        setup_ticket: setup?.setup_ticket ?? '',
-        code: code.replace(/\D/g, ''),
-      }),
-    onSuccess: (payload) => {
-      setCodes(payload.recovery_codes)
-      setEnabled(true)
-      setModalOpen(true)
-      setError(null)
-    },
-    onError: (cause) => setError(describeError(cause)),
-  })
-
-  const digits = code.replace(/\D/g, '')
-
-  async function copyCodes(list: string[]) {
-    try {
-      if (!navigator.clipboard) throw new Error('clipboard unavailable')
-      await navigator.clipboard.writeText(list.join('\n'))
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setError(t('security.copyFailed'))
+  // 进入页面与 popstate（openSecurityTab）时按 `?tab=` 定位：滚到分组、短暂高亮，对话框行直接打开。
+  useEffect(() => {
+    let timer: number | undefined
+    const apply = () => {
+      const target = readSecurityTab(window.location.search)
+      if (!target) return
+      setQuery('')
+      setHighlight(target.group)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setHighlight(null), HIGHLIGHT_MS)
+      const row = target.row ? settingsRow(target.row) : null
+      setOpenRow(row?.kind === 'dialog' ? row.id : null)
+      window.requestAnimationFrame(() => {
+        document
+          .getElementById(`settings-group-${target.group}`)
+          ?.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      })
     }
+    apply()
+    window.addEventListener('popstate', apply)
+    return () => {
+      window.removeEventListener('popstate', apply)
+      window.clearTimeout(timer)
+    }
+  }, [])
+
+  const openDialog = (id: SettingsRowId) => {
+    setOpenRow(id)
+    writeSecurityTab(id)
   }
 
-  const totpPanel = (
-    <div className="max-w-[640px]">
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-          <CardTitle className="text-base"><h2>{t('security.totpName')}</h2></CardTitle>
-          {enabled ? <Badge variant="success">{t('security.enabled')}</Badge> : null}
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {enabled ? (
-            <Alert className="border-success/40 bg-success-soft text-success" role="note">
-              <p>{t('security.enabledHint')}</p>
-              {codes ? (
-                <Button type="button" variant="outline" className="mt-3" onClick={() => setModalOpen(true)}>
-                  {t('security.viewCodes')}
-                </Button>
-              ) : null}
-            </Alert>
-          ) : setup ? (
-            <div className="grid gap-6 sm:grid-cols-[auto_1fr] sm:items-start">
-              {/* 二维码是独立纯白瓷片：深浅色下都固定纯白底 #FFFFFF + 深墨码 #1A1816，
-                  瓷片自带一层釉光边，手机相机在任何主题下都能秒扫。 */}
-              <div className="mx-auto rounded-lg bg-white p-3 shadow-porcelain-btn">
-                <QRCodeSVG
-                  value={setup.otpauth_uri}
-                  size={168}
-                  level="M"
-                  marginSize={2}
-                  fgColor="#1A1816"
-                  bgColor="#FFFFFF"
-                />
-              </div>
+  const closeDialog = (id: SettingsRowId) => {
+    setOpenRow(null)
+    writeSecurityTab(settingsRow(id).group)
+  }
 
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">{t('security.scan')}</p>
+  const goToAccounts = () => {
+    pushViewUrl('accounts')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
 
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">{t('security.manual')}</p>
-                  <code className="mt-1 block break-all rounded-md border border-porcelain-rim/70 bg-muted px-3 py-2 font-mono text-xs [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]">
-                    {setup.secret}
-                  </code>
-                </div>
+  const actionFor = (row: SettingsRowDef): (() => void) | undefined => {
+    if (row.kind === 'dialog') return () => openDialog(row.id)
+    if (row.id === 'mailboxes') return goToAccounts
+    if (row.id === 'addMailbox') return () => setAdding(true)
+    if (row.id === 'signOut') return () => void onSignOut()
+    if (row.id === 'notifications' && notifications?.permission === 'default') {
+      return () => void notifications.requestPermission()
+    }
+    return undefined
+  }
 
-                <div className="space-y-2">
-                  <Label htmlFor="enable-code">{t('security.codeLabel')}</Label>
-                  <Input
-                    id="enable-code"
-                    name="code"
-                    autoComplete="one-time-code"
-                    inputMode="numeric"
-                    maxLength={6}
-                    placeholder="000000"
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                    className="h-11 text-center font-mono text-lg tabular-nums tracking-[0.35em] md:text-lg"
-                  />
-                </div>
+  const controlFor = (id: SettingsRowId) => {
+    const labelledBy = `settings-row-${id}-label`
+    if (id === 'skin') return <SkinPicker compact labelledBy={labelledBy} />
+    if (id === 'theme') return <ThemePicker compact labelledBy={labelledBy} />
+    if (id === 'language') return <LanguageSwitcher client={client} id="settings-language" hideLabel />
+    return undefined
+  }
 
-                <Button
-                  type="button"
-                  disabled={enable.isPending || digits.length !== 6}
-                  onClick={() => enable.mutate()}
-                >
-                  {enable.isPending ? spinner : null}
-                  {enable.isPending ? t('security.activating') : t('security.activate')}
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">{t('security.intro')}</p>
-              <Button type="button" disabled={start.isPending} onClick={() => start.mutate()}>
-                {start.isPending ? spinner : null}
-                {start.isPending ? t('security.starting') : t('security.start')}
-              </Button>
-            </div>
-          )}
+  const visibleGroups = SETTINGS_GROUPS.map((group) => ({
+    group,
+    rows: rowsInGroup(group).filter((row) => hits.has(row.id) && (row.id !== 'notifications' || notifications)),
+  })).filter((entry) => entry.rows.length > 0)
 
-          {error ? <Alert variant="destructive" className="bg-destructive-soft">{error}</Alert> : null}
-        </CardContent>
-      </Card>
-      <PasswordSessionPanel client={client} section="sessions" />
-    </div>
-  )
-
-  const accountPanel = (
-    <div className="max-w-[640px]">
-      {deviceSettings}
-      <UsernameChangePanel client={client} username={username} />
-      <PasswordSessionPanel client={client} section="password" />
-      <ThemePicker />
-      <div className="mt-6">
-        <Button type="button" variant="outline" onClick={() => void onSignOut()}>
-          {t('app.logout')}
-        </Button>
-      </div>
-    </div>
-  )
-
-  const activeIntroKey =
-    SECURITY_TABS.find((item) => item.id === activeTab)?.introKey ?? 'securityTabs.accountIntro'
+  const dialogRow = openRow ? settingsRow(openRow) : null
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
-            {t('securityTabs.label')}
-          </h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">{t(activeIntroKey)}</p>
+    <section className="mx-auto max-w-2xl space-y-6">
+      <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+        {t('settingsList.title')}
+      </h1>
+
+      <div role="search" className="relative">
+        <Search
+          aria-hidden="true"
+          strokeWidth={1.75}
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint"
+        />
+        <Input
+          type="search"
+          aria-label={t('settingsList.searchLabel')}
+          placeholder={t('settingsList.searchPlaceholder')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && query) {
+              event.preventDefault()
+              setQuery('')
+            }
+          }}
+          className="h-10 pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t('settingsList.clearSearch')}
+            onClick={() => setQuery('')}
+            className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 text-faint hover:text-foreground"
+          >
+            <X aria-hidden="true" strokeWidth={1.75} />
+          </Button>
+        ) : null}
+      </div>
+
+      {visibleGroups.length === 0 ? (
+        <div role="status" className="px-1 py-10 text-center">
+          <p className="text-sm font-medium text-foreground">{t('settingsList.noResults', { query: query.trim() })}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">{t('settingsList.noResultsHint')}</p>
         </div>
-        {username ? (
-          <span className="hidden font-mono text-sm text-muted-foreground sm:inline">{username}</span>
-        ) : null}
-      </header>
+      ) : (
+        <div className="space-y-6">
+          {visibleGroups.map(({ group, rows }) => (
+            <SettingsGroup key={group} id={group} title={t(`settingsList.groups.${group}`)} highlighted={highlight === group}>
+              {rows.map((row) => {
+                const onActivate = actionFor(row)
+                return (
+                  <SettingsRow
+                    key={row.id}
+                    id={row.id}
+                    label={t(`settingsList.rows.${row.id}`)}
+                    value={values[row.id]}
+                    monoValue={row.id === 'username'}
+                    control={controlFor(row.id)}
+                    onActivate={onActivate}
+                    actionLabel={onActivate && row.action ? t(`settingsList.actions.${row.action}`) : undefined}
+                    danger={row.id === 'signOut'}
+                  />
+                )
+              })}
+            </SettingsGroup>
+          ))}
+        </div>
+      )}
 
-      <SecuritySettingsTabs
-        client={client}
-        accountPanel={accountPanel}
-        totpPanel={totpPanel}
-        onTabChange={setActiveTab}
-      />
+      {dialogRow ? (
+        <SettingsRowDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) closeDialog(dialogRow.id)
+          }}
+          title={t(`settingsList.rows.${dialogRow.id}`)}
+          hint={dialogRow.hintKey ? t(dialogRow.hintKey) : undefined}
+          size={dialogRow.size}
+          returnFocusTo={() => rowElement(dialogRow.id)}
+        >
+          <SettingsDialogBody row={dialogRow.id} client={client} username={username} />
+        </SettingsRowDialog>
+      ) : null}
 
-      <Dialog open={modalOpen && codes !== null} onOpenChange={setModalOpen}>
-        {codes ? (
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{t('security.recoveryTitle')}</DialogTitle>
-              <DialogDescription>{t('security.recoveryHint')}</DialogDescription>
-            </DialogHeader>
-
-            <ul className="grid grid-cols-2 gap-2">
-              {codes.map((item) => (
-                <li
-                  key={item}
-                  className="rounded-sm bg-porcelain-raised px-3 py-2 text-center font-mono text-sm tracking-wider shadow-porcelain-btn"
-                >
-                  {item}
-                </li>
-              ))}
-            </ul>
-
-            <DialogFooter className="flex-wrap gap-2 sm:justify-start sm:space-x-0">
-              <Button type="button" variant="outline" onClick={() => void copyCodes(codes)}>
-                {copied ? t('security.copied') : t('security.copy')}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => downloadCodes(codes)}>
-                {t('security.download')}
-              </Button>
-              <Button type="button" className="sm:ml-auto" onClick={() => setModalOpen(false)}>
-                {t('security.saved')}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        ) : null}
-      </Dialog>
+      {adding ? (
+        <AddAccountModal
+          client={client}
+          open
+          onClose={() => setAdding(false)}
+          onCreated={() => {
+            setAdding(false)
+            void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+          }}
+        />
+      ) : null}
     </section>
   )
 }

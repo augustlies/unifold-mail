@@ -1,70 +1,67 @@
 // @vitest-environment jsdom
-import { UnifoldClient } from '@unifold/shared'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { openSecurityTab, readSecurityTab, SecuritySettingsTabs } from './SecuritySettingsTabs'
-
-function setup() {
-  const calls: string[] = []
-  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(String(input), 'http://localhost')
-    calls.push(`${init?.method ?? 'GET'} ${url.pathname}`)
-    return new Response(JSON.stringify({ data: { approvals: [] }, error: null }), {
-      status: 200, headers: { 'Content-Type': 'application/json' },
-    })
-  })
-  const client = new UnifoldClient({ fetch: fetch as typeof globalThis.fetch })
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
-    <QueryClientProvider client={queryClient}>
-      <SecuritySettingsTabs client={client} accountPanel={<p>账户面板</p>} totpPanel={<p>TOTP 面板</p>} />
-    </QueryClientProvider>,
-  )
-  return { calls }
-}
+import {
+  openSecurityTab,
+  readSecurityTab,
+  resolveSettingsLink,
+  SETTINGS_ROW_GROUP,
+  SETTINGS_ROW_IDS,
+  writeSecurityTab,
+} from './SecuritySettingsTabs'
 
 beforeEach(() => {
-  window.history.replaceState(null, '', '/security')
+  window.history.replaceState(null, '', '/security?view=security')
 })
 
 afterEach(() => {
-  cleanup()
+  vi.restoreAllMocks()
 })
 
-describe('openSecurityTab', () => {
-  it('把默认账户标签切到 AI 与审批标签，并挂载面板、写入 ?tab=ai', async () => {
-    const t = setup()
-    const aiTab = screen.getByRole('tab', { name: 'AI 与审批' })
-    expect(screen.getByRole('tab', { name: '账户' }).getAttribute('aria-selected')).toBe('true')
-    expect(aiTab.getAttribute('aria-selected')).toBe('false')
-    expect(screen.queryByTestId('security-panel-ai')).toBeNull()
+describe('settings deep links', () => {
+  it('maps the old tab ids and legacy ids to the new groups and rows', () => {
+    expect(resolveSettingsLink('account')).toEqual({ group: 'account' })
+    expect(resolveSettingsLink('security')).toEqual({ group: 'account' })
+    expect(resolveSettingsLink('ai')).toEqual({ group: 'agent' })
+    expect(resolveSettingsLink('backup')).toEqual({ group: 'data' })
+    expect(resolveSettingsLink('totp')).toEqual({ group: 'account', row: 'totp' })
+    expect(resolveSettingsLink('audit')).toEqual({ group: 'account', row: 'audit' })
+    expect(resolveSettingsLink('tokens')).toEqual({ group: 'agent', row: 'tokens' })
+    expect(resolveSettingsLink('approvals')).toEqual({ group: 'agent', row: 'approvals' })
+    expect(resolveSettingsLink('translate')).toEqual({ group: 'reading', row: 'translateModel' })
+  })
 
-    act(() => openSecurityTab('approvals'))
+  it('accepts every group id and every row id, and rejects unknown values', () => {
+    for (const group of ['appearance', 'reading', 'mailboxes', 'agent', 'account', 'data'] as const) {
+      expect(resolveSettingsLink(group)).toEqual({ group })
+    }
+    // `mailboxes` 既是分组 id 也是行 id：按分组解析（该行是跳转动作，没有对话框）。
+    for (const row of SETTINGS_ROW_IDS.filter((id) => id !== 'mailboxes')) {
+      expect(resolveSettingsLink(row)).toEqual({ group: SETTINGS_ROW_GROUP[row], row })
+    }
+    expect(resolveSettingsLink('unknown')).toBeNull()
+    expect(resolveSettingsLink('')).toBeNull()
+    expect(resolveSettingsLink(null)).toBeNull()
+  })
 
-    expect(aiTab.getAttribute('aria-selected')).toBe('true')
-    const panel = screen.getByTestId('security-panel-ai')
-    expect(panel.hidden).toBe(false)
-    expect(screen.getByTestId('security-panel-account').hidden).toBe(true)
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe('ai')
+  it('readSecurityTab reads ?tab= from a search string', () => {
+    expect(readSecurityTab('?view=security&tab=tokens')).toEqual({ group: 'agent', row: 'tokens' })
+    expect(readSecurityTab('?view=security')).toBeNull()
+  })
+
+  it('writeSecurityTab keeps the other query params and does not add history', () => {
+    const before = window.history.length
+    writeSecurityTab('skin')
     expect(window.location.pathname).toBe('/security')
-    await waitFor(() => expect(t.calls).toContain('GET /api/v1/approvals'))
+    expect(window.location.search).toBe('?view=security&tab=skin')
+    expect(window.history.length).toBe(before)
   })
 
-  it('切走后保留已挂载的面板', () => {
-    setup()
-    act(() => openSecurityTab('ai'))
-    act(() => openSecurityTab('account'))
-    expect(screen.getByRole('tab', { name: '账户' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByTestId('security-panel-ai').hidden).toBe(true)
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe('account')
-  })
-
-  it('兼容旧 ?tab= 参数映射', () => {
-    expect(readSecurityTab('?tab=totp')).toBe('security')
-    expect(readSecurityTab('?tab=audit')).toBe('security')
-    expect(readSecurityTab('?tab=tokens')).toBe('ai')
-    expect(readSecurityTab('?tab=approvals')).toBe('ai')
-    expect(readSecurityTab('?tab=backup')).toBe('backup')
+  it('openSecurityTab writes the id and dispatches popstate', () => {
+    const onPop = vi.fn(() => new URLSearchParams(window.location.search).get('tab'))
+    window.addEventListener('popstate', onPop)
+    openSecurityTab('ai')
+    window.removeEventListener('popstate', onPop)
+    expect(onPop).toHaveBeenCalledTimes(1)
+    expect(onPop.mock.results[0]?.value).toBe('ai')
   })
 })

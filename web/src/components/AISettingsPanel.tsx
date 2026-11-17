@@ -15,18 +15,25 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './ui/alert-dialog'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { SettingsPanelShell } from './SettingsPanelShell'
 import { Separator } from './ui/separator'
 import { Skeleton } from './ui/skeleton'
 import { Switch } from './ui/switch'
 
 export interface AISettingsPanelProps {
   client: UnifoldClient
+  /**
+   * 只显示一组：设置页把「分类」放在 AI 助手分组、「翻译」放在阅读与翻译分组，各自一个对话框；
+   * 只显示一组时不带卡片外壳。缺省两组都显示（带卡片）。
+   */
+  section?: 'all' | 'classify' | 'translate'
 }
 
 export const AI_SETTINGS_QUERY_KEY = ['ai-settings'] as const
 
-export function AISettingsPanel({ client }: AISettingsPanelProps) {
+export function AISettingsPanel({ client, section = 'all' }: AISettingsPanelProps) {
+  const showClassify = section !== 'translate'
+  const showTranslate = section !== 'classify'
   const queryClient = useQueryClient()
   const { data, isLoading, isError } = useQuery({
     queryKey: AI_SETTINGS_QUERY_KEY,
@@ -63,12 +70,12 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-4">
-        <CardTitle>{t('ai.settings.title')}</CardTitle>
-        <CardDescription>{t('ai.settings.intro')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-7">
+    <SettingsPanelShell
+      bare={section !== 'all'}
+      title={t('ai.settings.title')}
+      description={t('ai.settings.intro')}
+      contentClassName="space-y-7"
+    >
         {isLoading ? (
           <div className="space-y-3" role="status" aria-label={t('ai.settings.loading')}>
             <Skeleton className="h-6 w-40" />
@@ -81,6 +88,7 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
           </Alert>
         ) : (
           <>
+            {showClassify ? (
             <section className="space-y-4">
               <div className="border-b border-border/70 pb-3">
                 <h3 className="text-sm font-semibold text-foreground">{t('ai.settings.classifyGroup')}</h3>
@@ -116,9 +124,11 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
               </div>
               <AIReclassifyPanel client={client} configured={data.classify.configured} />
             </section>
+            ) : null}
 
-            <Separator className="bg-border/70" />
+            {showClassify && showTranslate ? <Separator className="bg-border/70" /> : null}
 
+            {showTranslate ? (
             <section className="space-y-4">
               <div className="border-b border-border/70 pb-3">
                 <h3 className="text-sm font-semibold text-foreground">{t('ai.settings.translateGroup')}</h3>
@@ -130,6 +140,7 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
                 onSettingsChanged={() => void queryClient.invalidateQueries({ queryKey: AI_SETTINGS_QUERY_KEY })}
               />
             </section>
+            ) : null}
 
             <Separator className="bg-border/70" />
 
@@ -141,7 +152,6 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
             </section>
           </>
         )}
-      </CardContent>
       <AlertDialog open={disableConfirmOpen} onOpenChange={setDisableConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -161,6 +171,6 @@ export function AISettingsPanel({ client }: AISettingsPanelProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </SettingsPanelShell>
   )
 }

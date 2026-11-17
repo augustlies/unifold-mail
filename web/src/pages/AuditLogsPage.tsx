@@ -14,6 +14,8 @@ export { AUDIT_DETAIL_MAX_CHARS }
 
 export interface AuditLogsPageProps {
   client: UnifoldClient
+  /** 放进设置页对话框时为 true：不渲染页面大标题与副标题（对话框已有标题）。 */
+  embedded?: boolean
 }
 
 /** 每页条数（后端默认 50、上限 200）。 */
@@ -44,7 +46,7 @@ function describeError(error: unknown): string {
  * 安全审计日志：登录事件、主密钥备份确认与 AI 令牌的每次工具/API 调用，
  * 按时间倒序分页展示。动作关键词由后端 `action` 参数筛选并按筛选结果分页。
  */
-export function AuditLogsPage({ client }: AuditLogsPageProps) {
+export function AuditLogsPage({ client, embedded = false }: AuditLogsPageProps) {
   const [actor, setActor] = useState<AuditActorFilter>('all')
   const [keyword, setKeyword] = useState('')
   const trimmedAction = keyword.trim()
@@ -70,12 +72,14 @@ export function AuditLogsPage({ client }: AuditLogsPageProps) {
 
   return (
     <section className="space-y-6">
-      <header className="space-y-1.5">
-        <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
-          {t('audit.page.title')}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t('audit.page.subtitle')}</p>
-      </header>
+      {embedded ? null : (
+        <header className="space-y-1.5">
+          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+            {t('audit.page.title')}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t('audit.page.subtitle')}</p>
+        </header>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         {/* 执行者筛选：内凹暖釉瓷槽里放凸起白瓷片，选中态靠厚度而非彩色粗边框。 */}
