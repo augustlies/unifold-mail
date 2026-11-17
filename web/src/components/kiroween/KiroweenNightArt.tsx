@@ -53,20 +53,22 @@ export function KiroweenCauldron({ size = 72, className }: KiroweenArtProps) {
   )
 }
 
-/** 墓园剪影：起伏的坡地、几块墓碑、一棵枯树和一段尖头栅栏，单色 `--kw-grave`。宽按 viewBox 400×90。 */
+/** 墓园剪影：起伏的坡地、几块墓碑、一棵枯树和一段尖头栅栏，单色 `--kw-grave`。宽按 viewBox 400×90。
+ *  KW-04：登录卡与标语在中间（x 100–300：768px 宽时卡片占中间一半）之上，那里只留压低的坡地；高的墓碑、枯树与栅栏都在左右三分之一。
+ *  坡地带 `.kw-hill`，浅色皮肤下由 kiroween.css 调淡。 */
 export function KiroweenGraveyard({ size = 400, className }: KiroweenArtProps) {
   return (
     <svg viewBox="0 0 400 90" preserveAspectRatio="xMidYMax meet" {...decorativeSvg(size, 90 / 400, className)}>
+      <path className="kw-hill" d="M0 90V72q50-12 110-6 50 6 90 12 60 6 110-10 50-8 90 2v20z" fill={color('grave')} />
       <g fill={color('grave')}>
-        <path d="M0 90V70q60-16 120-6t130-4q80-14 150 2v28z" />
-        <path d="M40 72V52a10 10 0 0 1 20 0v20z" />
-        <path d="M92 70V58h-6v-6h6v-6h6v6h6v6h-6v12z" />
-        <path d="M150 68V48q9-10 18 0v20z" />
-        <path d="M270 66V54a8 8 0 0 1 16 0v12z" />
-        <path d="M330 70V50h16v20z" />
+        <path d="M14 74V54a10 10 0 0 1 20 0v20z" />
+        <path d="M88 70V58h-6v-6h6v-6h6v6h6v6h-6v12z" />
+        <path d="M40 74V62q7-8 14 0v12z" />
+        <path d="M302 70V58a8 8 0 0 1 16 0v12z" />
+        <path d="M322 70V50h16v20z" />
       </g>
       <g fill="none" stroke={color('grave')} strokeLinecap="round">
-        <path d="M214 66V24M214 40l-14-10M214 32l12-12M226 20l6-2M200 30l-6-8M214 50l10-6" strokeWidth="3.5" />
+        <path d="M66 70V24M66 40l-14-10M66 32l12-12M78 20l6-2M52 30l-6-8M66 50l10-6" strokeWidth="3.5" />
         <path d="M352 72V56M362 72V54M372 72V56M382 72V54M392 72V56M348 62h48" strokeWidth="2.5" />
       </g>
       <path d="M350 56l2-5 2 5zM360 54l2-5 2 5zM370 56l2-5 2 5zM380 54l2-5 2 5zM390 56l2-5 2 5z" fill={color('grave')} />
@@ -96,6 +98,28 @@ export function KiroweenDanglingSpider({ length = 28, className }: KiroweenDangl
         <circle cx="8.6" cy={top + 5.4} r="0.8" fill={color('pumpkin')} />
         <circle cx="11.4" cy={top + 5.4} r="0.8" fill={color('pumpkin')} />
       </g>
+    </svg>
+  )
+}
+
+/** 水晶球：女巫紫淡釉球体里飘着一只小幽灵，左上一道高光，下面是三层底座。宽按 viewBox 120×128。 */
+export function KiroweenCrystalBall({ size = 120, className }: KiroweenArtProps) {
+  return (
+    <svg viewBox="0 0 120 128" {...decorativeSvg(size, 128 / 120, className)}>
+      <circle cx="60" cy="54" r="46" fill={color('witch')} fillOpacity="0.16" stroke={color('ghost-outline')} strokeWidth="2" />
+      <g className="kw-float">
+        <path d="M44 62c0-14 7-22 16-22s16 8 16 22v16l-4-4-4 5-4-5-4 5-4-5-4 5-4-5-4 4z"
+          fill={color('ghost')} stroke={color('ghost-outline')} strokeWidth="1.5" strokeLinejoin="round" />
+        <g fill={color('ghost-eye')}>
+          <ellipse cx="54" cy="58" rx="2.2" ry="3" />
+          <ellipse cx="66" cy="58" rx="2.2" ry="3" />
+          <ellipse cx="60" cy="67" rx="2.2" ry="2.8" />
+        </g>
+      </g>
+      <path d="M30 34a34 34 0 0 1 22-16" fill="none" stroke={color('ghost')} strokeWidth="4" strokeLinecap="round" opacity="0.8" />
+      <path d="M34 98h52l6 12H28z" fill={color('bat')} />
+      <path d="M22 110h76a4 4 0 0 1 4 4v6H18v-6a4 4 0 0 1 4-4z" fill={color('grave')} />
+      <circle cx="60" cy="104" r="2" fill={color('pumpkin')} />
     </svg>
   )
 }

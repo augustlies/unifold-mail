@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { KiroweenBackdrop, KiroweenSidebarDecor } from './KiroweenAtmosphere'
 import { KiroweenHeaderDecor, KiroweenLoginScene } from './KiroweenDecor'
 import { KiroweenEmptyArt } from './KiroweenEmptyArt'
+import { KiroweenGraveyard } from './KiroweenNightArt'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -77,10 +78,25 @@ describe('Kiroween 装饰', () => {
   })
 
   it('装饰源码不写死颜色，只用 --kw-* 变量', () => {
-    for (const file of ['KiroweenArt.tsx', 'KiroweenDecor.tsx', 'KiroweenNightArt.tsx', 'KiroweenAtmosphere.tsx', 'KiroweenEmptyArt.tsx']) {
+    for (const file of ['KiroweenArt.tsx', 'KiroweenDecor.tsx', 'KiroweenNightArt.tsx', 'KiroweenAtmosphere.tsx', 'KiroweenEmptyArt.tsx', 'KiroweenReaderPlaceholder.tsx']) {
       const source = fs.readFileSync(path.join(HERE, file), 'utf8')
       expect(source, file).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/)
     }
     expect(fs.readFileSync(path.join(HERE, 'KiroweenArt.tsx'), 'utf8')).toContain('hsl(var(--kw-')
+  })
+
+  it('KW-04 登录墓园：高的剪影都在左右两侧（viewBox x < 100 或 > 300），中间只有压低的坡地', () => {
+    const { container } = render(<KiroweenGraveyard />)
+    const hill = container.querySelector('path.kw-hill')
+    expect(hill).not.toBeNull()
+    const starts = [...container.querySelectorAll('path:not(.kw-hill)')].map((p) => Number(/^M([\d.]+)/.exec(p.getAttribute('d') ?? '')?.[1]))
+    expect(starts.length).toBeGreaterThan(4)
+    for (const x of starts) expect(x < 100 || x > 300, `x=${x}`).toBe(true)
+  })
+
+  it('KW-04 外壳夜空不再放会被视口角裁掉的大月亮', () => {
+    document.documentElement.setAttribute('data-theme', 'kiroween')
+    render(<KiroweenBackdrop />)
+    expect(screen.getByTestId('kiroween-backdrop').querySelector('svg circle, .kw-moon-glow')).toBeNull()
   })
 })

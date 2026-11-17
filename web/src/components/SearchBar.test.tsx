@@ -49,4 +49,16 @@ describe('SearchBar 清除与穿透按钮', () => {
     })
     expect(screen.getByRole('button', { name: '未找到？点击穿透搜索远端服务器历史邮件' })).toBeTruthy()
   })
+
+  it('KW-04：隐藏浏览器原生的搜索清除叉，只留我们自己的清除按钮（所有皮肤）', () => {
+    render(
+      <SearchBar query="发票" unreadOnly={false} remoteSearch={false}
+        onQueryChange={vi.fn()} onUnreadOnlyChange={vi.fn()} onRemoteSearch={vi.fn()} />,
+    )
+    const input = screen.getByLabelText('搜索邮件')
+    expect(input.getAttribute('type')).toBe('search')
+    expect(input.className).toContain('[&::-webkit-search-cancel-button]:appearance-none')
+    expect(input.className).toContain('[&::-ms-clear]:hidden')
+    expect(screen.getAllByRole('button', { name: '清除搜索' })).toHaveLength(1)
+  })
 })
