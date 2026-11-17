@@ -1,0 +1,186 @@
+/* Kiroween 万圣节皮肤（KW-01）—— 叠在白瓷/墨釉之上的可切换皮肤。
+   开关：<html data-theme="kiroween">；与 .light / .dark 正交，所以有浅色（骨白羊皮纸）与深色（墓园紫黑）两套。
+   规矩：只覆盖 porcelain.css 已有的 CSS 变量，不改它的任何数值；数值与对比度实算见
+   docs/design/porcelain/TOKENS.md 第 8 节，守卫测试 web/src/styles/kiroweenContrast.test.ts。
+   选择器带 :not(.dark) / .dark，特异性高于 :root.dark 与 :root.theme-cream，与样式表先后顺序无关。 */
+
+/* Creepster（SIL OFL 1.1，D-26）：自托管、原样转 WOFF2（未子集化，字体本身只含拉丁字符），
+   许可证原文在同目录 OFL.txt。只给页面大标题与登录主标题用。 */
+@font-face {
+  font-family: 'Creepster';
+  src: url('/fonts/kiroween/Creepster-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0141-0142, U+0152-0153, U+0160-0161, U+0178, U+017D-017E, U+02C6-02C7, U+02D8-02DD, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
+}
+
+/* 万圣节浅色：骨白羊皮纸画布 + 焦橙主色 + 女巫紫墨字 */
+:root[data-theme="kiroween"]:not(.dark) {
+  --background: 39.1 46.9% 90.4%;
+  --porcelain-grain-opacity: 0.02;
+  --sidebar: 39 50% 92.2%;
+  --card: 41.3 61.5% 94.9%;
+  --porcelain-raised: 41.5 100% 97.5%;
+  --porcelain-reading: 40 66.7% 96.5%;
+  --popover: 41.5 100% 97.5%;
+  --muted: 38.6 42.4% 87.1%;
+  --selected: 37.7 40.2% 82.9%;
+  --border: 37.7 37.6% 81.8%;
+  --porcelain-rim: 37.1 33.9% 75.7%;
+  --input: 36 21.4% 45.9%;
+  --porcelain-highlight: rgba(255, 252, 244, 0.92);
+  --porcelain-bevel: rgba(168, 146, 112, 0.45);
+  --porcelain-shadow-rgb: 74 46 30;
+  --foreground: 274.3 43.8% 12.5%;
+  --muted-foreground: 282.9 13% 31.6%;
+  --faint: 288.6 10.9% 37.8%;
+  --primary: 20.9 88.8% 34.9%;
+  --primary-foreground: 35.3 100% 96.7%;
+  --primary-hover: 20.6 89.5% 30%;
+  --primary-active: 20.7 90.6% 25.1%;
+  --primary-disabled: 31.9 44.4% 85.9%;
+  --primary-disabled-foreground: 28.3 19.6% 36.1%;
+  --accent: 21.2 91.3% 31.6%;
+  --accent-foreground: 35.3 100% 96.7%;
+  --accent-soft: 272.3 61.9% 91.8%;
+  --ring: 23.1 85.6% 41%;
+  --destructive: 353.1 67.2% 38.2%;
+  --destructive-foreground: 35.3 100% 96.7%;
+  --destructive-soft: 354.8 62.2% 92.7%;
+  --warning: 48.2 100% 21%;
+  --warning-soft: 48.3 71.9% 87.5%;
+  --warning-dot: 46.6 77.1% 44.5%;
+  --success: 124 39% 30.2%;
+  --success-soft: 112.9 36.2% 90.8%;
+  --success-dot: 124.7 32.8% 45.5%;
+  --glass-bg: rgba(250, 245, 234, 0.8);
+  --glass-border: rgba(255, 251, 242, 0.75);
+  --island-bg: rgba(34, 18, 46, 0.92);
+  --island-fg: #FFF8EE;
+  --logo-tile: 41.5 100% 97.5%;
+  --brand-ink: 269.6 48.3% 29.6%;
+  --card-foreground: 274.3 43.8% 12.5%;
+  --popover-foreground: 274.3 43.8% 12.5%;
+  --sidebar-foreground: 274.3 43.8% 12.5%;
+  --secondary: 38.6 42.4% 87.1%;
+  --secondary-foreground: 274.3 43.8% 12.5%;
+  --compose: hsl(274.3 43.8% 12.5%);
+  --compose-foreground: hsl(35.3 100% 96.7%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(74, 46, 30, 0.08);
+  --shadow-porcelain: inset 0 1px 0 0 rgba(255, 252, 244, 0.9), inset 0 -1px 0 0 rgba(168, 146, 112, 0.36), inset 0 0 0 1px rgba(214, 198, 172, 0.85), 0 2px 6px -1px rgba(74, 46, 30, 0.07), 0 1px 2px 0 rgba(74, 46, 30, 0.05);
+  --shadow-porcelain-raised: inset 0 1.5px 0 0 rgba(255, 252, 244, 0.96), inset 0 -2px 0 0 rgba(168, 146, 112, 0.5), inset 0 0 0 1px rgba(206, 188, 160, 0.92), 0 10px 24px -6px rgba(74, 46, 30, 0.17), 0 3px 7px -2px rgba(74, 46, 30, 0.1);
+  --shadow-porcelain-float: inset 0 1px 0 0 rgba(255, 252, 244, 0.82), 0 18px 42px -10px rgba(74, 46, 30, 0.24), 0 6px 14px -4px rgba(74, 46, 30, 0.13);
+  --shadow-cobalt: inset 0 1.5px 1px 0 rgba(255, 236, 214, 0.32), inset 0 -1.5px 0 0 rgba(80, 26, 4, 0.55), 0 4px 10px -2px rgba(168, 65, 10, 0.32), 0 1px 3px 0 rgba(168, 65, 10, 0.2);
+  --shadow-porcelain-btn: inset 0 1px 0 0 rgba(255, 252, 244, 0.95), inset 0 -1px 0 0 rgba(168, 146, 112, 0.34), 0 1px 2px 0 rgba(74, 46, 30, 0.07);
+  /* 装饰专用（只给 web/src/components/kiroween/ 的手绘 SVG 用） */
+  --kw-pumpkin: 22 88% 46%;
+  --kw-pumpkin-shade: 20.9 88.8% 34.9%;
+  --kw-pumpkin-stem: 124 39% 30.2%;
+  --kw-pumpkin-face: 274.3 43.8% 12.5%;
+  --kw-bat: 274.3 43.8% 18%;
+  --kw-ghost: 41.5 100% 99%;
+  --kw-ghost-outline: 36 21.4% 45.9%;
+  --kw-ghost-eye: 274.3 43.8% 12.5%;
+  --kw-web: 36 21.4% 45.9%;
+  --kw-witch: 274 52% 37%;
+  color-scheme: light;
+}
+
+/* 万圣节深色：墓园紫黑画布 + 南瓜橙主色 + 女巫紫点缀 */
+:root.dark[data-theme="kiroween"] {
+  --background: 265.7 61.4% 11.2%;
+  --porcelain-grain-opacity: 0.018;
+  --sidebar: 264.3 56.9% 12.7%;
+  --card: 264 52.6% 14.9%;
+  --porcelain-raised: 264.5 50.5% 19%;
+  --porcelain-reading: 263.7 55.9% 13.3%;
+  --popover: 264.5 50.5% 19%;
+  --muted: 263.5 52.3% 17.3%;
+  --selected: 264 43.9% 22.4%;
+  --border: 263.5 40.2% 24.9%;
+  --porcelain-rim: 263.4 38.1% 30.4%;
+  --input: 262.2 30% 57.5%;
+  --porcelain-highlight: rgba(236, 222, 255, 0.09);
+  --porcelain-bevel: rgba(6, 2, 14, 0.6);
+  --porcelain-shadow-rgb: 6 2 14;
+  --foreground: 261.2 100% 96.7%;
+  --muted-foreground: 261.7 36.7% 80.8%;
+  --faint: 262.2 30.7% 70.6%;
+  --primary: 24.2 100% 54.7%;
+  --primary-foreground: 265.7 61.4% 11.2%;
+  --primary-hover: 24.1 100% 62.4%;
+  --primary-active: 24.1 87.9% 48.4%;
+  --primary-disabled: 263.5 40.2% 24.9%;
+  --primary-disabled-foreground: 262.2 30.7% 70.6%;
+  --accent: 25.6 100% 60%;
+  --accent-foreground: 265.7 61.4% 11.2%;
+  --accent-soft: 269.6 48.3% 29.6%;
+  --ring: 26 100% 65.1%;
+  --destructive: 349.9 100% 72%;
+  --destructive-foreground: 265.7 61.4% 11.2%;
+  --destructive-soft: 330.7 50.6% 15.9%;
+  --warning: 47.8 86.5% 62.2%;
+  --warning-soft: 41.5 58.2% 13.1%;
+  --warning-dot: 46.9 79.1% 56.9%;
+  --success: 129.3 61% 68.8%;
+  --success-soft: 144 45.5% 12.9%;
+  --success-dot: 131.1 49.5% 57.3%;
+  --glass-bg: rgba(34, 18, 58, 0.82);
+  --glass-border: rgba(236, 222, 255, 0.12);
+  --island-bg: rgba(44, 24, 73, 0.94);
+  --island-fg: #F4EEFF;
+  --logo-tile: 264.7 51.5% 93.5%;
+  --brand-ink: 259.7 60.3% 77.3%;
+  --card-foreground: 261.2 100% 96.7%;
+  --popover-foreground: 261.2 100% 96.7%;
+  --sidebar-foreground: 261.2 100% 96.7%;
+  --secondary: 263.5 52.3% 17.3%;
+  --secondary-foreground: 261.2 100% 96.7%;
+  --compose: hsl(261.2 100% 96.7%);
+  --compose-foreground: hsl(265.7 61.4% 11.2%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(6, 2, 14, 0.45);
+  --shadow-porcelain: inset 0 1px 0 0 rgba(236, 222, 255, 0.08), inset 0 -1px 0 0 rgba(6, 2, 14, 0.5), inset 0 0 0 1px rgba(71, 48, 107, 0.9), 0 3px 8px -2px rgba(6, 2, 14, 0.5);
+  --shadow-porcelain-raised: inset 0 1.5px 0 0 rgba(236, 222, 255, 0.12), inset 0 -2px 0 0 rgba(6, 2, 14, 0.65), inset 0 0 0 1px rgba(88, 62, 128, 0.95), 0 12px 28px -6px rgba(6, 2, 14, 0.7), 0 4px 10px -2px rgba(6, 2, 14, 0.5);
+  --shadow-porcelain-float: inset 0 1px 0 0 rgba(236, 222, 255, 0.12), 0 20px 48px -10px rgba(6, 2, 14, 0.75), 0 6px 16px -4px rgba(6, 2, 14, 0.55);
+  --shadow-cobalt: inset 0 1.5px 1px 0 rgba(255, 236, 214, 0.36), inset 0 -1.5px 0 0 rgba(120, 44, 0, 0.55), 0 5px 14px -2px rgba(255, 117, 24, 0.35);
+  --shadow-porcelain-btn: inset 0 1px 0 0 rgba(236, 222, 255, 0.08), inset 0 -1px 0 0 rgba(6, 2, 14, 0.45), 0 1px 2px 0 rgba(6, 2, 14, 0.4);
+  --kw-pumpkin: 24.2 100% 54.7%;
+  --kw-pumpkin-shade: 22 90% 42%;
+  --kw-pumpkin-stem: 131.1 49.5% 45%;
+  --kw-pumpkin-face: 265.7 61.4% 11.2%;
+  --kw-bat: 270 30% 4%;
+  --kw-ghost: 264.7 51.5% 93.5%;
+  --kw-ghost-outline: 262.2 30% 57.5%;
+  --kw-ghost-eye: 265.7 61.4% 11.2%;
+  --kw-web: 262.2 30% 57.5%;
+  --kw-witch: 274 66% 60%;
+  color-scheme: dark;
+}
+
+/* 标题字体：只给页面大标题（h1.font-serif，含登录主标题）。属性选择器写两次是为了压过
+   vite.config.ts 里桌面白瓷 `:root:not(.dark):not(.theme-cream) .font-serif` 与手机 `.font-serif` 的无衬线覆盖。
+   读信主题（h2）、列表行、正文与输入框一律不用 Creepster。 */
+:root[data-theme="kiroween"][data-theme] h1.font-serif {
+  font-family: 'Creepster', "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", STSong, serif;
+  letter-spacing: 0.03em;
+  font-synthesis: none;
+}
+
+/* 装饰：不拦截点击、不进无障碍树（组件里同时写 aria-hidden）；只在允许动效时轻轻漂浮，只动 transform。 */
+.kw-decor { pointer-events: none; user-select: none; }
+@keyframes kw-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes kw-flutter {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(3px, -3px) rotate(-4deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kw-float { animation: kw-float 4.8s ease-in-out infinite; }
+  .kw-flutter { animation: kw-flutter 3.6s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kw-float, .kw-flutter { animation: none; }
+}

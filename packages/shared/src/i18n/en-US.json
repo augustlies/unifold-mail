@@ -833,7 +833,13 @@
     "intro": "Porcelain light and ink-glaze dark surfaces; follow system to track your OS setting.",
     "system": "Follow system",
     "light": "Porcelain (light)",
-    "dark": "Ink glaze (dark)"
+    "dark": "Ink glaze (dark)",
+    "skin": {
+      "title": "Skin",
+      "intro": "A theme skin layered on top of light or dark mode; Kiroween has both a light and a dark variant.",
+      "porcelain": "Default (Porcelain)",
+      "kiroween": "Kiroween (Halloween)"
+    }
   },
   "ai": {
     "settings": {

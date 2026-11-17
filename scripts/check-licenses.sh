@@ -3,6 +3,8 @@
 # 白名单：MIT、Apache-2.0、BSD-2-Clause、BSD-3-Clause、ISC。
 # 例外只认 scripts/license-exceptions.txt（包名 + 协议精确匹配，dev-only 不得进生产依赖）；
 # scope=<目录> 的例外（D-21）只在该目录依赖树内有效，包同时出现在其他目录的依赖树即失败；MPL 包不得 patch。
+# 字体文件（D-26）：仓库里的 .woff2/.woff/.ttf/.otf 只许放在豁免表 fontdir=<目录> 登记的目录，
+# 该目录必须带原文 OFL.txt（SIL OFL 1.1）；OFL 协议文本出现在其他目录同样失败。OFL 不进依赖白名单。
 # 全部通过打印 "licenses: OK" 退出 0，否则列出失败包并退出 1。
 set -euo pipefail
 
@@ -219,8 +221,42 @@ check_lines() {
   return "$status"
 }
 
+# ---------- 字体文件：OFL-1.1 只按目录放行（D-26） ----------
+
+check_fonts() {
+  local dirs f dir ok status=0 files
+  # 豁免表一行：* OFL-1.1 D-26 fontdir=<目录>；npm 检查把包名 * 且非 scope= 的行跳过，互不影响。
+  dirs="$(grep -vE '^\s*(#|$)' "$EXCEPTIONS" | awk '$2 == "OFL-1.1" && $4 ~ /^fontdir=/ { sub(/^fontdir=/, "", $4); print $4 }' | sort -u)"
+  for dir in $dirs; do
+    if ! grep -q 'SIL OPEN FONT LICENSE Version 1.1' "$ROOT/$dir/OFL.txt" 2>/dev/null; then
+      echo "FAIL font $dir: 缺少 SIL OFL 1.1 原文 OFL.txt" >&2
+      status=1
+    fi
+  done
+  # 已跟踪 + 未跟踪但未被忽略的文件，提交前也能查到新字体。
+  files="$(cd "$ROOT" && git ls-files -co --exclude-standard -- '*.woff2' '*.woff' '*.ttf' '*.otf' '*OFL*' 2>/dev/null || true)"
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    ok=""
+    for dir in $dirs; do
+      if [ "$(dirname "$f")" = "$dir" ]; then ok=1; break; fi
+    done
+    if [ -z "$ok" ]; then
+      echo "FAIL font $f: 字体或 OFL 文件不在豁免表 fontdir= 登记的目录里（D-26 只放行该目录）" >&2
+      status=1
+    fi
+  done <<< "$files"
+  return "$status"
+}
+
 check_go
 check_npm || FAILED=1
+if check_fonts; then
+  echo "fonts: OK"
+else
+  echo "fonts: FAILED" >&2
+  FAILED=1
+fi
 
 if check_lines; then
   echo "lines: OK"

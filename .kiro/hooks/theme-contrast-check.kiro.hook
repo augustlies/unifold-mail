@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "主题对比度检查（Kiroween）",
+  "description": "改了 web/src/styles 下的样式表或 Kiroween 令牌文件后，让 agent 跑 WCAG 对比度守卫测试并报告不达标的颜色组合。",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "web/src/styles/**/*.css",
+      "web/src/styles/kiroween.css",
+      "web/src/styles/kiroweenContrast.test.ts"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "刚保存的是主题样式或 Kiroween 令牌文件。请在仓库根目录执行：\n`CI=true corepack pnpm@9.15.0 --filter @unifold/web exec vitest run src/styles/kiroweenContrast.test.ts src/styles/porcelainTokens.test.ts src/styles/porcelainAudit.test.tsx`\n1. 失败时列出每个不达标的组合（变体 light/dark、前景令牌、背景令牌、实测比值、门槛 4.5:1 或 3:1），并给出最小的令牌调整建议（只调 kiroween.css 里的值，不改 porcelain.css，不放宽门槛、不删断言）。\n2. 通过时用一句话说明跑了哪些测试；若 kiroween.css 的数值有变化，提醒同步 docs/design/porcelain/TOKENS.md 第 8 节的对比度表。"
+  }
+}
