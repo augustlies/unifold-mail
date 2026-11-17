@@ -226,6 +226,10 @@ describe('Kiroween 字体', () => {
     }
   })
 
+  it('KW-04 登录墓园坡地只在浅色皮肤下调淡', () => {
+    expect(block(css, ':root[data-theme="kiroween"]:not(.dark) .kw-hill {').trim()).toMatch(/^opacity: 0\.\d+;$/)
+  })
+
   it('KW-03 按钮微光保留原有阴影与焦点环，并带下偏移与模糊', () => {
     const glow = block(css, '[data-slot="button"]:not([data-variant="link"]):not(:disabled):is(:hover, :focus-visible) {')
     expect(glow).toContain('var(--tw-ring-shadow, 0 0 #0000)')
@@ -238,5 +242,9 @@ describe('Kiroween 字体', () => {
     expect(dot).toContain('transform: scale(')
     expect(dot).not.toMatch(/\b(width|height|margin|top|left|position):/)
     expect(dot).toContain('hsl(var(--accent))')
+    // KW-04：6px 圆点放大到约 14px（12–16px），脸才认得出，又不压到发件人文字（离 32px 内距还有 12px）。
+    const scale = Number(/transform: scale\(([\d.]+)\)/.exec(dot)?.[1])
+    expect(6 * scale).toBeGreaterThanOrEqual(12)
+    expect(6 * scale).toBeLessThanOrEqual(16)
   })
 })

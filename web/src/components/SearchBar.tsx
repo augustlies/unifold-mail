@@ -62,7 +62,7 @@ export function SearchBar({
             className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
           <Input type="search" aria-label={t('mail.search.inputLabel')} placeholder={t('mail.search.placeholder')}
             value={draft} onChange={(event) => setDraft(event.target.value)}
-            className="h-9 rounded-md pl-8 pr-8 text-[13px] placeholder:text-faint" />
+            className="h-9 rounded-md pl-8 pr-8 text-[13px] placeholder:text-faint [&::-ms-clear]:hidden [&::-webkit-search-cancel-button]:appearance-none" />
           {draft ? (
             <button type="button" aria-label={t('mail.search.clear')}
               onClick={() => { setDraft(''); onQueryChange('') }}

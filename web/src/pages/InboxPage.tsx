@@ -11,6 +11,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MailOpen } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../appI18n'
+import { KiroweenReaderPlaceholder } from '../components/kiroween/KiroweenReaderPlaceholder'
+import { useSkin } from '../lib/skin'
 import { ActionToolbar } from '../components/ActionToolbar'
 import { CategoryFilter } from '../components/CategoryFilter'
 import { ComposeWindow } from '../components/ComposeWindow'
@@ -48,7 +50,9 @@ interface BatchVariables {
 
 /** 右侧阅读面板：选中会话时接入 ThreadReader，否则按 DESIGN.md 空状态提示选择邮件。 */
 function ThreadPanel({ client, threadId }: { client: UnifoldClient; threadId: string | null }) {
+  const haunted = useSkin() === 'kiroween'
   if (threadId) return <ThreadReader client={client} threadId={threadId} />
+  if (haunted) return <KiroweenReaderPlaceholder />
   return (
     <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-full flex-col items-center justify-center gap-3 px-10 py-16 text-center">
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
