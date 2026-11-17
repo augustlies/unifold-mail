@@ -43,15 +43,15 @@ func newFakeSegmentOpenAI(t *testing.T) *fakeSegmentOpenAI {
 		start := strings.Index(userContent, "{")
 		end := strings.LastIndex(userContent, "}")
 		var in struct {
-			Subject  string   `json:"subject"`
-			Segments []string `json:"segments"`
+			Subject  string            `json:"subject"`
+			Segments map[string]string `json:"segments"`
 		}
 		if start >= 0 && end > start {
 			_ = json.Unmarshal([]byte(userContent[start:end+1]), &in)
 		}
-		outSegs := make([]string, len(in.Segments))
-		for i, s := range in.Segments {
-			outSegs[i] = "译:" + s
+		outSegs := make(map[string]string, len(in.Segments))
+		for k, s := range in.Segments {
+			outSegs[k] = "译:" + s
 		}
 		outSubj := ""
 		if in.Subject != "" {
