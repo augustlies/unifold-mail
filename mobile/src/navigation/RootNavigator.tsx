@@ -28,6 +28,7 @@ import { GatewayScreen } from '../screens/GatewayScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SearchScreen } from '../screens/SearchScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import { ThreadDetailScreen } from '../screens/ThreadDetailScreen';
 import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
@@ -117,6 +118,8 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
           <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
         ) : tab === 'gateway' ? (
           <GatewayScreen onAddAccount={openAddAccount} />
+        ) : tab === 'settings' ? (
+          <SettingsScreen />
         ) : (
           <TabPlaceholder tab={tab} />
         )}

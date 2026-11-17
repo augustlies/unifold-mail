@@ -1,0 +1,271 @@
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import type { AIProfileList, AISettings, SenderRule, SystemStatusPayload, UnifoldClient } from '@unifold/shared';
+
+import { useAuthStore } from '../auth/authStore';
+import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
+import { setMobileLocale } from '../i18n/mobileI18n';
+import { clearPersistedMailCache } from '../offline/queryPersistence';
+import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
+import { light } from '../theme/tokens';
+import { SettingsScreen } from './SettingsScreen';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+jest.mock('expo-status-bar', () => {
+  const react = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { StatusBar: ({ style }: { style?: string }) => react.createElement(View, { testID: 'status-bar', accessibilityValue: { text: style } }) };
+});
+jest.mock('lucide-react-native', () => ({ X: () => null }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => undefined) }));
+jest.mock('expo-linking', () => ({ openURL: jest.fn(async () => undefined) }));
+jest.mock('../notifications/mobileNotifications', () => ({
+  currentMobileNotificationPermission: jest.fn(async () => 'undetermined'),
+  requestMobileNotificationPermission: jest.fn(async () => true),
+}));
+jest.mock('../offline/queryPersistence', () => ({ clearPersistedMailCache: jest.fn(async () => undefined) }));
+
+setMobileLocale('zh-CN');
+
+const STATUS: SystemStatusPayload = {
+  status: 'ok',
+  database: { status: 'ok', journal_mode: 'wal' },
+  alloc_mb: 12,
+  sys_mb: 30,
+  master_key_unbacked_up: true,
+};
+
+const AI_SETTINGS: AISettings = {
+  classify: { configured: true, provider: 'openai', preset: '', base_url: '', model: 'gpt-4o-mini', key_hint: '…abcd' },
+  translate: { configured: false, provider: '', preset: '', base_url: '', model: '', key_hint: '' },
+  classify_enabled: true,
+  daily_limit: 0,
+  used_today: 7,
+};
+
+const PROFILES: AIProfileList = {
+  group: 'classify',
+  active_id: 'p1',
+  profiles: [
+    {
+      id: 'p1', name: '工作', provider: 'openai', preset: '', base_url: '', model: 'gpt-4o-mini',
+      key_hint: '…abcd', last_test: null, created_at: 0, updated_at: 0,
+    },
+    {
+      id: 'p2', name: '省钱', provider: 'openai', preset: '', base_url: '', model: 'gpt-4o-mini',
+      key_hint: '…abcd', last_test: null, created_at: 0, updated_at: 0,
+    },
+  ],
+};
+
+const RULES: SenderRule[] = [
+  { id: 'r1', from_address: 'news@example.test', target: 'promo', created_at: 0, updated_at: 0 },
+];
+
+const RECOVERY_CODES = [
+  '7F3K-9Q2M', 'B8XD-4LTP', 'M2RV-6HNC', 'Q9WA-1J5Z',
+  'C4PN-8TKR', 'V6YB-3DQS', 'H5ZM-7XFG', 'K1LT-2WPE',
+];
+
+interface FakeClient {
+  client: UnifoldClient;
+  updatePreferences: jest.Mock;
+  ackMasterKeyBackup: jest.Mock;
+  setupTOTP: jest.Mock;
+  enableTOTP: jest.Mock;
+  changePassword: jest.Mock;
+  deleteSenderRule: jest.Mock;
+  activateAIProfile: jest.Mock;
+}
+
+function fakeClient(): FakeClient {
+  const updatePreferences = jest.fn(async () => ({ locale: 'en-US', sidebar_order: [] }));
+  const ackMasterKeyBackup = jest.fn(async () => ({ acknowledged: true }));
+  const setupTOTP = jest.fn(async () => ({
+    secret: 'JBSWY3DPEHPK3PXP',
+    otpauth_uri: 'otpauth://totp/Unifold:ada?secret=JBSWY3DPEHPK3PXP&issuer=Unifold',
+    setup_ticket: 'ticket',
+  }));
+  const changePassword = jest.fn(async () => ({ password_changed: true }));
+  const deleteSenderRule = jest.fn(async (id: string) => ({ deleted: true as const, id }));
+  const enableTOTP = jest.fn(async () => ({ totp_enabled: true, recovery_codes: RECOVERY_CODES }));
+  const activateAIProfile = jest.fn(async (id: string) => ({ ...PROFILES, active_id: id }));
+  const client = {
+    getPreferences: jest.fn(async () => ({ locale: 'zh-CN', sidebar_order: [] })),
+    updatePreferences,
+    systemStatus: jest.fn(async () => STATUS),
+    ackMasterKeyBackup,
+    setupTOTP,
+    enableTOTP,
+    disableTOTP: jest.fn(),
+    changeUsername: jest.fn(),
+    changePassword,
+    revokeAllSessions: jest.fn(),
+    getAISettings: jest.fn(async () => AI_SETTINGS),
+    listAIProfiles: jest.fn(async (group: 'classify' | 'translate') => group === 'classify' ? PROFILES : { group, active_id: '', profiles: [] }),
+    activateAIProfile,
+    listSenderRules: jest.fn(async () => RULES),
+    deleteSenderRule,
+  } as unknown as UnifoldClient;
+  return { client, updatePreferences, ackMasterKeyBackup, setupTOTP, enableTOTP, changePassword, deleteSenderRule, activateAIProfile };
+}
+
+function makeTheme(setMode: (mode: 'system' | 'light' | 'cream' | 'dark') => void): ThemeContextValue {
+  return { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode };
+}
+
+async function renderSettings(fake: FakeClient, setMode = jest.fn()) {
+  // mutations.gcTime=0：否则 useMutation 会在缓存里挂 5 分钟定时器，jest 进程退不出去。
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } } });
+  const view = await render(
+    <ThemeContext.Provider value={makeTheme(setMode)}>
+      <QueryClientProvider client={queryClient}>
+        <SettingsScreen client={fake.client} serverUrl="https://mail.example.test" username="ada" />
+        <SnackbarHost />
+      </QueryClientProvider>
+    </ThemeContext.Provider>,
+  );
+  return { view, setMode };
+}
+
+beforeEach(() => clearSnackbars());
+afterEach(() => setMobileLocale('zh-CN'));
+
+describe('SettingsScreen 概览', () => {
+  it('展示外观、语言、通知、缓存、备份、账户安全与 AI 概览', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+
+    await waitFor(() => expect(view.getByTestId('master-key-warning')).toBeTruthy());
+    expect(view.getByTestId('theme-system')).toBeTruthy();
+    expect(view.getByTestId('locale-system')).toBeTruthy();
+    expect(view.getByText('还没有请求通知权限')).toBeTruthy();
+    expect(view.getByTestId('account-security-section')).toBeTruthy();
+    expect(view.getByTestId('ai-and-rules-section')).toBeTruthy();
+    await waitFor(() => expect(view.getByText('今日 AI 调用 7 次 · 每日上限：不限')).toBeTruthy());
+    expect(view.getByText('news@example.test')).toBeTruthy();
+    expect(view.getByText('订阅推广')).toBeTruthy();
+    // 主密钥警告与分区共用同一个 system-status 查询，只发一次请求。
+    expect((fake.client.systemStatus as jest.Mock)).toHaveBeenCalledTimes(1);
+  });
+
+  it('切换外观立即调用 setMode', async () => {
+    const fake = fakeClient();
+    const { view, setMode } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('theme-dark')).toBeTruthy());
+    fireEvent.press(view.getByTestId('theme-dark'));
+    expect(setMode).toHaveBeenCalledWith('dark');
+  });
+
+  it('切换语言立即改界面并同步 updatePreferences', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('locale-en-US')).toBeTruthy());
+    fireEvent.press(view.getByTestId('locale-en-US'));
+    await waitFor(() => expect(fake.updatePreferences).toHaveBeenCalledWith({ locale: 'en-US' }));
+    await waitFor(() => expect(view.getByText('Settings')).toBeTruthy());
+  });
+
+  it('主密钥未备份时确认按钮调用 ackMasterKeyBackup', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('master-key-ack')).toBeTruthy());
+    fireEvent.press(view.getByTestId('master-key-ack'));
+    await waitFor(() => expect(fake.ackMasterKeyBackup).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('SettingsScreen 两步验证', () => {
+  it('未启用时打开面板展示手动密钥，关闭后收起', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('totp-manage')).toBeTruthy());
+    fireEvent.press(view.getByTestId('totp-manage'));
+    await waitFor(() => expect(view.getByTestId('totp-sheet')).toBeTruthy());
+    expect(fake.setupTOTP).toHaveBeenCalledTimes(1);
+    expect(view.getByText('JBSWY3DPEHPK3PXP')).toBeTruthy();
+    fireEvent.press(view.getByTestId('totp-sheet-close'));
+    await waitFor(() => expect(view.queryByTestId('totp-sheet')).toBeNull());
+  });
+
+  it('输入 6 位码启用后一次性展示 8 个恢复码', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('totp-manage')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('totp-manage'));
+    await waitFor(() => expect(view.getByTestId('totp-code')).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId('totp-code'), '123456');
+    await fireEvent.press(view.getByTestId('totp-enable'));
+    await waitFor(() => expect(fake.enableTOTP).toHaveBeenCalledWith({ setup_ticket: 'ticket', code: '123456' }));
+    const grid = await waitFor(() => view.getByTestId('totp-recovery-codes'));
+    expect(within(grid).getAllByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/)).toHaveLength(8);
+  });
+});
+
+describe('SettingsScreen 危险操作', () => {
+  it('登出所有设备先弹二次确认，取消后不调接口', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('revoke-all')).toBeTruthy());
+    fireEvent.press(view.getByTestId('revoke-all'));
+    await waitFor(() => expect(view.getByTestId('revoke-all-dialog')).toBeTruthy());
+    fireEvent.press(view.getByTestId('revoke-all-cancel'));
+    await waitFor(() => expect(view.queryByTestId('revoke-all-dialog')).toBeNull());
+    expect(fake.client.revokeAllSessions).not.toHaveBeenCalled();
+  });
+
+  it('两次新密码不一致时本地拦截，不调 changePassword', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('password-submit')).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId('password-new'), 'a-long-new-password');
+    await fireEvent.changeText(view.getByTestId('password-confirm'), 'another-password');
+    await fireEvent.press(view.getByTestId('password-submit'));
+    await waitFor(() => expect(view.getByText('两次输入的新密码不一致')).toBeTruthy());
+    expect(fake.changePassword).not.toHaveBeenCalled();
+  });
+
+  it('登出所有设备确认成功后清本机缓存并登出', async () => {
+    const fake = fakeClient();
+    const logout = jest.spyOn(useAuthStore.getState(), 'logout').mockResolvedValue(undefined);
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('revoke-all')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('revoke-all'));
+    await waitFor(() => expect(view.getByTestId('revoke-all-confirm')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('revoke-all-confirm'));
+    await waitFor(() => expect(fake.client.revokeAllSessions).toHaveBeenCalledTimes(1));
+    expect(clearPersistedMailCache).toHaveBeenCalledTimes(1);
+    expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('新密码不足 12 位时本地拦截', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('password-submit')).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId('password-new'), 'short');
+    await fireEvent.changeText(view.getByTestId('password-confirm'), 'short');
+    await fireEvent.press(view.getByTestId('password-submit'));
+    await waitFor(() => expect(view.getByText('新密码至少需要 12 个字符')).toBeTruthy());
+    expect(fake.changePassword).not.toHaveBeenCalled();
+  });
+
+  it('切换 AI 配置调用 activateAIProfile', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('ai-profile-classify-p2')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('ai-profile-classify-p2'));
+    await waitFor(() => expect(fake.activateAIProfile).toHaveBeenCalledWith('p2'));
+  });
+
+  it('删除发件人规则需要再确认一次', async () => {
+    const fake = fakeClient();
+    const { view } = await renderSettings(fake);
+    await waitFor(() => expect(view.getByTestId('sender-rule-delete-r1')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('sender-rule-delete-r1'));
+    await waitFor(() => expect(view.getByTestId('sender-rule-confirm-r1')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('sender-rule-confirm-r1'));
+    await waitFor(() => expect(fake.deleteSenderRule).toHaveBeenCalledWith('r1'));
+    await waitFor(() => expect(view.getByText('规则已删除')).toBeTruthy());
+  });
+});
