@@ -8,9 +8,14 @@ package api
 func (r *runtimeMailServices) InvalidateAccount(accountID string) {
 	r.mu.Lock()
 	mgr, ok := r.managers[accountID]
+	cancel := r.backfillCancels[accountID]
 	delete(r.managers, accountID)
 	delete(r.syncLocks, accountID)
+	delete(r.backfillCancels, accountID)
 	r.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 	if ok && mgr != nil {
 		_ = mgr.Close()
 	}
