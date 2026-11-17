@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This project includes data derived from third-party open-source projects:
+This project includes data and font files derived from third-party open-source projects:
 
 ## models.dev
 
@@ -31,3 +31,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Creepster (font)
+
+- **Source**: https://github.com/google/fonts/tree/main/ofl/creepster (`Creepster-Regular.ttf`, `OFL.txt`)
+- **Usage**: Display face for page titles under the optional Kiroween skin
+  (`web/public/fonts/kiroween/Creepster-Regular.woff2`, converted losslessly from the TTF to WOFF2, not subset, not renamed)
+- **Copyright**: Copyright (c) 2011, Font Diner, Inc (diner@fontdiner.com), with Reserved Font Names "Creepster"
+- **License**: SIL Open Font License, Version 1.1. The full license text is kept verbatim next to the font file in
+  `web/public/fonts/kiroween/OFL.txt`. The exception covers that directory only (`docs/DECISIONS.md` D-26).

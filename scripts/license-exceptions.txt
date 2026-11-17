@@ -8,3 +8,6 @@ tslib 0BSD D-21 scope=web
 * BlueOak-1.0.0 D-21 scope=mobile
 * Unlicense D-21 scope=mobile
 * 0BSD D-21 scope=mobile
+# D-26（主人 2026-11-17 13:14 批）：SIL OFL 1.1 只放行这个目录里的字体文件（Creepster），不是代码也不是 npm 包；
+# 由 check-licenses.sh 的 check_fonts 检查，字体或 OFL 文本出现在其他目录即失败
+* OFL-1.1 D-26 fontdir=web/public/fonts/kiroween
