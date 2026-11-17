@@ -14,6 +14,7 @@ interface PrefetchTask {
 
 let activeCount = 0
 const pendingQueue: PrefetchTask[] = []
+const queuedThreadIds = new Set<string>()
 
 function drainQueue() {
   while (activeCount < MAX_CONCURRENT_PREFETCH && pendingQueue.length > 0) {
@@ -70,25 +71,29 @@ export function prefetchThread(
 ): void {
   if (!threadId || !canPrefetch()) return
   if (typeof client.getThread !== 'function') return
+  if (queuedThreadIds.has(threadId)) return
 
   const queryKey = ['thread', threadId] as const
   const state = queryClient.getQueryState(queryKey)
   if (state?.fetchStatus === 'fetching') return
-  if (state?.data !== undefined && Date.now() - state.dataUpdatedAt < THREAD_STALE_TIME_MS) {
-    return
-  }
+  if (state?.data !== undefined) return
 
+  queuedThreadIds.add(threadId)
   enqueuePrefetch(async () => {
-    if (!canPrefetch()) return
-    const latestState = queryClient.getQueryState(queryKey)
-    if (latestState?.fetchStatus === 'fetching') return
-    await queryClient.prefetchQuery({
-      queryKey,
-      queryFn: () => client.getThread(threadId),
-      staleTime: THREAD_STALE_TIME_MS,
-      gcTime: THREAD_GC_TIME_MS,
-    })
-    enforceThreadCacheLimit(queryClient)
+    try {
+      if (!canPrefetch()) return
+      const latestState = queryClient.getQueryState(queryKey)
+      if (latestState?.fetchStatus === 'fetching' || latestState?.data !== undefined) return
+      await queryClient.prefetchQuery({
+        queryKey,
+        queryFn: () => client.getThread(threadId),
+        staleTime: THREAD_STALE_TIME_MS,
+        gcTime: THREAD_GC_TIME_MS,
+      })
+      enforceThreadCacheLimit(queryClient)
+    } finally {
+      queuedThreadIds.delete(threadId)
+    }
   })
 }
 
