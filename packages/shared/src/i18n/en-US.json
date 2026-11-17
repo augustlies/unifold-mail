@@ -1014,6 +1014,16 @@
       "gateway": "Console",
       "placeholder": "This screen is still being built."
     },
+    "gateway": {
+      "subtitle": "Manage AI keys, mailboxes and the audit trail in one place.",
+      "tabTokens": "AI keys",
+      "tabAccounts": "Mailboxes",
+      "tabAudit": "Audit log",
+      "copyMcp": "Copy MCP setup config",
+      "revokeTitle": "Revoke this AI key?",
+      "disableApprovalConfirm": "Turn it off",
+      "closeConfirm": "Close anyway"
+    },
     "inbox": {
       "sheetTitle": "Mailboxes & folders",
       "switchMailbox": "Switch mailbox and folder: {{name}}",

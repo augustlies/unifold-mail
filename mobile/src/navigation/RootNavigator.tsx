@@ -21,6 +21,7 @@ import { SnackbarHost } from '../components/SnackbarHost';
 import { t } from '../i18n/mobileI18n';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
 import { ComposeScreen, type ComposeMode } from '../screens/ComposeScreen';
+import { GatewayScreen } from '../screens/GatewayScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SearchScreen } from '../screens/SearchScreen';
@@ -110,6 +111,8 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
           <InboxScreen onSearch={openSearch} onCompose={openCompose} onOpenThread={openThread} onComposeMessage={openComposeMessage} />
         ) : tab === 'approvals' ? (
           <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
+        ) : tab === 'gateway' ? (
+          <GatewayScreen />
         ) : (
           <TabPlaceholder tab={tab} />
         )}

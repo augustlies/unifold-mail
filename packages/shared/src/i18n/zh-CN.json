@@ -1014,6 +1014,16 @@
       "gateway": "控制台",
       "placeholder": "界面正在建设中，后续版本接入。"
     },
+    "gateway": {
+      "subtitle": "AI 钥匙、邮箱账号与审计日志都在这里管理。",
+      "tabTokens": "AI 钥匙",
+      "tabAccounts": "邮箱账号",
+      "tabAudit": "审计日志",
+      "copyMcp": "一键复制 MCP 接入配置",
+      "revokeTitle": "吊销这把 AI 钥匙？",
+      "disableApprovalConfirm": "确定关闭",
+      "closeConfirm": "确定关闭"
+    },
     "inbox": {
       "sheetTitle": "邮箱与文件夹",
       "switchMailbox": "切换邮箱与文件夹：{{name}}",
