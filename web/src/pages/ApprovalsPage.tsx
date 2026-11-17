@@ -17,6 +17,8 @@ import { useApprovalHighlight } from './useApprovalHighlight'
 
 export interface ApprovalsPageProps {
   client: UnifoldClient
+  /** 放进设置页对话框时为 true：不渲染页面大标题与副标题（对话框已有标题）。 */
+  embedded?: boolean
 }
 
 type Decision = ApprovalDecision
@@ -50,7 +52,7 @@ function describeError(error: unknown): { message: string; refresh: boolean } {
 }
 
 /** 发信待确认队列：AI 提交的 pending 发信请求，由人类一键批准或驳回。 */
-export function ApprovalsPage({ client }: ApprovalsPageProps) {
+export function ApprovalsPage({ client, embedded = false }: ApprovalsPageProps) {
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -127,12 +129,14 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
 
   return (
     <section className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
-          {t(activeFilter ? activeFilter.labelKey : 'approvals.page.title')}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t('approvals.page.subtitle')}</p>
-      </header>
+      {embedded ? null : (
+        <header className="space-y-2">
+          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+            {t(activeFilter ? activeFilter.labelKey : 'approvals.page.title')}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t('approvals.page.subtitle')}</p>
+        </header>
+      )}
 
       <ApprovalStatusFilter value={filter} onChange={onFilter} />
 

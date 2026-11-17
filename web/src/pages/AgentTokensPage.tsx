@@ -18,6 +18,8 @@ import {
 
 export interface AgentTokensPageProps {
   client: UnifoldClient
+  /** 放进设置页对话框时为 true：不渲染页面大标题与副标题（对话框已有标题）。 */
+  embedded?: boolean
 }
 
 const TOKENS_KEY = ['agent-tokens'] as const
@@ -139,7 +141,7 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
 }
 
 /** AI 令牌管理：列表展示权限、邮箱范围、确认策略，并提供创建与吊销入口。 */
-export function AgentTokensPage({ client }: AgentTokensPageProps) {
+export function AgentTokensPage({ client, embedded = false }: AgentTokensPageProps) {
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -193,13 +195,15 @@ export function AgentTokensPage({ client }: AgentTokensPageProps) {
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1.5">
-          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
-            {t('tokens.page.title')}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t('tokens.page.subtitle')}</p>
-        </div>
+      <header className={embedded ? 'flex justify-end' : 'flex flex-wrap items-start justify-between gap-3'}>
+        {embedded ? null : (
+          <div className="space-y-1.5">
+            <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+              {t('tokens.page.title')}
+            </h1>
+            <p className="text-sm text-muted-foreground">{t('tokens.page.subtitle')}</p>
+          </div>
+        )}
         {/* 页头唯一主按钮：深钴蓝釉。 */}
         <Button
           type="button"

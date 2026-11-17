@@ -6,7 +6,7 @@ import { t } from '../appI18n'
 import { useAuthStore } from '../auth'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { SettingsPanelShell } from './SettingsPanelShell'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 
@@ -16,6 +16,8 @@ const MAX_USERNAME_LENGTH = 64
 export interface UsernameChangePanelProps {
   client: UnifoldClient
   username: string | null
+  /** 放进设置页对话框时去掉卡片外壳。 */
+  bare?: boolean
 }
 
 function describeError(error: unknown): string {
@@ -29,7 +31,7 @@ function describeError(error: unknown): string {
   return t('security.username.errorGeneric')
 }
 
-export function UsernameChangePanel({ client, username }: UsernameChangePanelProps) {
+export function UsernameChangePanel({ client, username, bare = false }: UsernameChangePanelProps) {
   const [nextUsername, setNextUsername] = useState('')
   const [password, setPassword] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -66,12 +68,13 @@ export function UsernameChangePanel({ client, username }: UsernameChangePanelPro
   }
 
   return (
-    <Card className="mt-6">
-      <CardHeader className="pb-4">
-        <CardTitle className="text-base"><h2>{t('security.username.title')}</h2></CardTitle>
-        <CardDescription>{t('security.username.intro')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
+    <SettingsPanelShell
+      bare={bare}
+      className="mt-6"
+      title={<h2>{t('security.username.title')}</h2>}
+      description={t('security.username.intro')}
+      contentClassName="space-y-5"
+    >
         {/* 当前用户名放在内凹暖釉槽里：与下方可编辑瓷槽区分“只读事实 / 可改表单”。 */}
         {username ? (
           <div className="flex flex-wrap items-baseline gap-2 rounded-md border border-porcelain-rim/70 bg-muted/40 px-3 py-2 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]">
@@ -112,7 +115,6 @@ export function UsernameChangePanel({ client, username }: UsernameChangePanelPro
           <Alert role="status" className="border-success/40 bg-success-soft text-success">{notice}</Alert>
         ) : null}
         {error ? <Alert variant="destructive">{error}</Alert> : null}
-      </CardContent>
-    </Card>
+    </SettingsPanelShell>
   )
 }
