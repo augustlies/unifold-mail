@@ -51,7 +51,7 @@ export function SkinPicker({ compact = false, labelledBy }: SkinPickerProps = {}
               onClick={() => applySkin(option.value)}
               className={cn(
                 'relative h-8 gap-2 rounded-full px-3 text-xs font-medium transition-colors duration-150 ease-out hover:bg-transparent',
-                active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                active ? 'font-semibold text-accent' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               {active ? (
@@ -59,7 +59,7 @@ export function SkinPicker({ compact = false, labelledBy }: SkinPickerProps = {}
                   layoutId="skin-preference-pill"
                   aria-hidden="true"
                   transition={tabPill}
-                  className="absolute inset-0 rounded-full bg-porcelain-raised shadow-porcelain-btn"
+                  className="absolute inset-0 rounded-full bg-porcelain-raised shadow-porcelain-btn ring-2 ring-inset ring-accent"
                 />
               ) : null}
               <span

@@ -12,3 +12,15 @@
 - [x] 8. zh-CN / en-US strings under `settingsList.*`. _R6.3_
 - [x] 9. Tests: rewrite old tab tests; add inventory, search, deep-link, skin quick-switch tests. _R7_
 - [x] 10. `CODE_MAP.md`; verify web test / typecheck / build, shared test; commit `git commit -s`.
+
+## Review fixes (ST-02, visual review 1440×900, porcelain + Kiroween, light + dark, zh-CN + en-US)
+
+- [x] 11. Light/dark options renamed 跟随系统 / 浅色 / 深色 (System / Light / Dark) in `appearance.*`; every
+      `ThemePicker` use picks it up; skin names unchanged. _R3a.1_
+- [x] 12. Selected segment in `ThemePicker` / `SkinPicker`: raised tile + `ring-2 ring-inset ring-accent` + `text-accent`
+      (raised vs track is ≈1.05:1 in dark, so the ring carries the state). `styles/segmentContrast.test.ts` computes
+      accent vs muted / porcelain-raised in all four skin × mode combos (min 5.45:1). _R3a.2_
+- [x] 13. Row values: 发件人分类规则 "N 条", AI 访问令牌 "N 个" (not revoked), 发信审批记录 "N 条待审批" / 无待审批,
+      sharing `SENDER_RULES_QUERY_KEY`, `TOKENS_KEY`, `PENDING_APPROVAL_COUNT_KEY` with the panels and the shell badge.
+      登录设备 and 两步验证 skipped: no existing read endpoint. _R3a.3, R2.5_
+- [x] 14. Tests updated (labels, page-load calls) and added (counts, contrast); verify; `git commit -s`.

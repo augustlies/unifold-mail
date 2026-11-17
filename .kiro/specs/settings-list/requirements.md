@@ -84,11 +84,20 @@ from the UI language. There is no auto-translate feature and no TOTP-disable UI;
    transfer) SHALL use a wider dialog whose body scrolls inside the viewport.
 3. Dialogs SHALL trap focus, close on Esc, and return focus to the row that opened them.
 4. A dialog SHALL show one short hint only where it prevents mistakes (password, sessions).
-5. Panels inside a dialog SHALL mount only when the dialog opens (no token / approval / audit requests on page load).
+5. Panels inside a dialog SHALL mount only when the dialog opens. On page load the page SHALL request only the row-value
+   queries (accounts, AI settings, preferences, sender rules, tokens, pending-approval count), sharing react-query keys
+   with the panels; the audit log SHALL NOT be requested on load (ST-02).
 
 ### R3 Inline quick controls
 1. Skin, light/dark and language SHALL be inline controls in their rows and apply immediately.
 2. The user menu in the top bar SHALL offer the two skins as keyboard-operable radio items with i18n labels.
+
+### R3a Selected state and values (ST-02)
+1. Light/dark options SHALL read 跟随系统 / 浅色 / 深色 (System / Light / Dark) so they do not reuse skin names.
+2. The selected segment of the skin and light/dark controls SHALL have an indicator with ≥ 3:1 non-text contrast
+   against the track and the segment in porcelain and Kiroween, light and dark.
+3. Rows SHALL show counts where an existing API provides them: sender rules, active tokens, pending approvals.
+   Signed-in devices and two-factor status have no read API and SHALL show no value.
 
 ### R4 Search
 1. The page SHALL provide a search box that filters rows by row name, group name and keywords.

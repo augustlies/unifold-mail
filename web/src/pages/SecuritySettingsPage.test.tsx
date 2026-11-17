@@ -34,7 +34,7 @@ afterEach(() => {
 })
 
 describe('SecuritySettingsPage 分组紧凑列表', () => {
-  it('一页显示六个分组，没有标签栏，也不在加载时请求令牌/审批/审计', async () => {
+  it('一页显示六个分组，没有标签栏，加载时只请求行内计数，不请求审计与对话框内容', async () => {
     const server = fakeServer()
     renderSettings(server.client)
 
@@ -47,7 +47,7 @@ describe('SecuritySettingsPage 分组紧凑列表', () => {
     expect(screen.queryByText('管理登录用户名、密码、界面外观与当前会话。')).toBeNull()
 
     // 行内快捷控件：亮暗三档与皮肤两档
-    expect(screen.getByRole('button', { name: '白瓷（浅色）' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '浅色' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '万圣节 Kiroween' })).toBeTruthy()
 
     // 当前值：用户名、邮箱数、分类状态、翻译模型
@@ -57,7 +57,29 @@ describe('SecuritySettingsPage 分组紧凑列表', () => {
     expect(screen.getByText('跟随界面语言 · 简体中文')).toBeTruthy()
     expect(row(/登录用户名/).textContent).toContain('admin')
 
+    expect(await screen.findByText('无待审批')).toBeTruthy()
+    expect(row(/发件人分类规则/).textContent).toContain('0 条')
+    expect(row(/AI 访问令牌/).textContent).toContain('0 个')
     expect(extraCalls(server.calls)).toEqual([])
+    expect(server.calls).not.toContain(AUDIT)
+  })
+
+  it('行内显示发件人规则数、有效令牌数与待审批数；登录设备与两步验证没有读取接口，不显示值', async () => {
+    const token = (id: string, revoked: number | null) => ({ id, name: id, token_prefix: 'gy_pat_x', permission_level: 'read',
+      allowed_account_ids: [], require_send_approval: true, daily_send_limit: 0, expires_at: null, last_used_at: null,
+      revoked_at: revoked, created_at: 1, user_id: 'u' })
+    const server = fakeServer({
+      'GET /api/v1/sender-rules': [ok({ rules: [{ id: 'r1' }, { id: 'r2' }] })],
+      [TOKENS]: [ok({ tokens: [token('a', null), token('b', null), token('c', 5)] })],
+      'GET /api/v1/approvals?status=pending&limit=200': [ok({ approvals: [{ id: 'x' }] })],
+    })
+    renderSettings(server.client)
+
+    expect(await screen.findByText('1 条待审批')).toBeTruthy()
+    expect(row(/发件人分类规则/).textContent).toContain('2 条')
+    expect(row(/AI 访问令牌/).textContent).toContain('2 个')
+    expect(row(/登录设备/).textContent).toBe('登录设备管理')
+    expect(row(/两步验证/).textContent).toBe('两步验证设置')
   })
 
   it('点「AI 访问令牌」打开对话框，才请求令牌并写 ?tab=tokens；关掉回到分组 id 并把焦点还给该行', async () => {
