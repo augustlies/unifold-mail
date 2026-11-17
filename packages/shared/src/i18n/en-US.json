@@ -1163,6 +1163,23 @@
       "system": "System",
       "porcelain": "Porcelain",
       "inkGlaze": "Ink Glaze"
+    },
+    "notifications": {
+      "channelApprovals": "AI mail awaiting approval",
+      "channelApprovalsDescription": "Mail your AI assistant drafted and will only send once you approve.",
+      "channelMail": "New mail",
+      "channelMailDescription": "Alerts when new mail arrives.",
+      "approvalTitle": "AI mail awaiting approval",
+      "noSubject": "(No subject)",
+      "noSender": "(Unknown sender)",
+      "permissionMessage": "Turn on alerts for new mail and AI approvals",
+      "permissionAction": "Turn on",
+      "permissionGranted": "Alerts are on",
+      "permissionDenied": "Notifications are off — you can enable them in system settings later"
+    },
+    "realtime": {
+      "approvalPending": "{{count}} AI mail awaiting approval",
+      "view": "View"
     }
   }
 }

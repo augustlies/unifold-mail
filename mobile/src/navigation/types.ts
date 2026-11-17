@@ -30,6 +30,47 @@ export type RootStackParamList = {
   AddAccount: undefined;
 };
 
+let navigationReady = false;
+let readyWaiters: Array<{ resolve: () => void; reject: (reason?: unknown) => void }> = [];
+
+/** `NavigationContainer` 就绪后放行待跳转的通知深链；登出时拒绝挂起的跳转。 */
+export function markNavigationReady(ready: boolean): void {
+  navigationReady = ready;
+  const waiters = readyWaiters;
+  readyWaiters = [];
+  for (const waiter of waiters) {
+    if (ready) waiter.resolve();
+    else waiter.reject(new Error('navigation not ready'));
+  }
+}
+
+/** 等导航挂载完成再打开通知深链，避免冷启动时事件丢失。 */
+export function whenNavigationReady(): Promise<void> {
+  if (navigationReady) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    readyWaiters.push({ resolve, reject });
+  });
+}
+
+const DEEP_LINK_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+function validId(raw: string): boolean {
+  try {
+    return DEEP_LINK_ID.test(decodeURIComponent(raw));
+  } catch {
+    return false;
+  }
+}
+
+/** 通知深链只放行审批卡与对话串两种形态，其他 unifold:// 路由一律拒绝。 */
+export function isNotificationDeepLink(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const approval = /^unifold:\/\/approvals\?approvalId=([^&#]+)$/.exec(url);
+  if (approval?.[1]) return validId(approval[1]);
+  const thread = /^unifold:\/\/thread\/([^/?#]+)$/.exec(url);
+  return thread?.[1] !== undefined && validId(thread[1]);
+}
+
 /** 判断深链或路由参数里的值是不是合法目的地。 */
 export function isMainTabId(value: unknown): value is MainTabId {
   return typeof value === 'string' && (MAIN_TAB_IDS as readonly string[]).includes(value);

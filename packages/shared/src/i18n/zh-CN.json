@@ -1163,6 +1163,23 @@
       "system": "跟随系统",
       "porcelain": "白瓷",
       "inkGlaze": "墨釉"
+    },
+    "notifications": {
+      "channelApprovals": "AI 待确认发信",
+      "channelApprovalsDescription": "AI 助手代你起草、等你确认后才发出的邮件。",
+      "channelMail": "新邮件",
+      "channelMailDescription": "收到新邮件时的提醒。",
+      "approvalTitle": "AI 发信待确认",
+      "noSubject": "（无主题）",
+      "noSender": "（未知发件人）",
+      "permissionMessage": "开启新邮件与 AI 待审批提醒",
+      "permissionAction": "开启",
+      "permissionGranted": "提醒已开启",
+      "permissionDenied": "通知权限未开启，可稍后在系统设置里打开"
+    },
+    "realtime": {
+      "approvalPending": "有 {{count}} 封 AI 待确认发信",
+      "view": "查看"
     }
   }
 }

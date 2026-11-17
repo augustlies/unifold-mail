@@ -19,6 +19,27 @@ jest.mock('lucide-react-native', () => {
   return { Eye: Icon, EyeOff: Icon, Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon };
 });
 
+// 通知/后台任务依赖原生模块，jest 里换成可断言的假实现（本测试只验登录落地页）。
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { DEFAULT: 5, HIGH: 6 },
+  setNotificationChannelAsync: jest.fn(async () => null),
+  getPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
+  scheduleNotificationAsync: jest.fn(async () => 'n1'),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  getLastNotificationResponse: jest.fn(() => null),
+  clearLastNotificationResponse: jest.fn(),
+  dismissAllNotificationsAsync: jest.fn(async () => undefined),
+}));
+jest.mock('expo-task-manager', () => ({ isTaskDefined: jest.fn(() => true), defineTask: jest.fn() }));
+jest.mock('expo-background-fetch', () => ({
+  BackgroundFetchStatus: { Available: 3 },
+  BackgroundFetchResult: { NoData: 1, NewData: 2, Failed: 3 },
+  getStatusAsync: jest.fn(async () => 3),
+  registerTaskAsync: jest.fn(async () => undefined),
+  unregisterTaskAsync: jest.fn(async () => undefined),
+}));
+
 describe('App 根组件', () => {
   it('启动校验后落到登录页（未登录时）', async () => {
     const { findByTestId, getAllByText } = await render(<App />);

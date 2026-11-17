@@ -26,6 +26,9 @@ const config: ExpoConfig = {
     softwareKeyboardLayoutMode: 'resize',
     // 系统预测性返回手势随时可用（安卓 13+）。
     predictiveBackGestureEnabled: true,
+    // 通知：安卓 13+ 的运行时权限 + 开机后恢复后台轮询（expo-background-fetch 的 startOnBoot）。
+    // 不发远端推送，故不接 FCM / google-services.json。
+    permissions: ['RECEIVE_BOOT_COMPLETED', 'POST_NOTIFICATIONS'],
     // 安卓自适应图标：前景/单色图已按 108dp 画布中心 66% 安全区留白，底色取白瓷画布 `background`。
     adaptiveIcon: {
       foregroundImage: './assets/brand/adaptive-foreground-1024.png',
@@ -35,6 +38,17 @@ const config: ExpoConfig = {
   },
   // 启动屏只配安卓：白瓷底（`background` #F2EFE9）+ 彩色主标，墨釉底（#141311）+ ondark 主标。
   plugins: [
+    [
+      'expo-notifications',
+      {
+        // 通知栏单色小图标（96×96 纯白剪影、透明底），由 gen-brand-icons.sh 生成。
+        icon: './assets/brand/notification-icon-96.png',
+        // 强调色取钴蓝（与主题 primary 一致）。
+        color: '#1B3B8B',
+        // 没有指定渠道的系统通知落到「新邮件」渠道。
+        defaultChannel: 'mail_new',
+      },
+    ],
     [
       'expo-splash-screen',
       {

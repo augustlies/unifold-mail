@@ -32,7 +32,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { AdaptiveScaffold, MAIN_TAB_ITEMS, useWideLayout } from './AdaptiveScaffold';
-import { isMainTabId, linkingConfig, type MainTabId, type RootStackParamList } from './types';
+import { isMainTabId, linkingConfig, markNavigationReady, type MainTabId, type RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -181,10 +181,14 @@ export function RootNavigator({ store }: RootNavigatorProps) {
   const { colors } = useTheme();
   const theme = useNavigationTheme();
 
+  useEffect(() => {
+    if (phase !== 'authenticated') markNavigationReady(false);
+  }, [phase]);
+
   if (phase === 'checking') return <StartupSplash />;
   if (phase !== 'authenticated') return <LoginScreen store={activeStore} />;
   return (
-    <NavigationContainer theme={theme} linking={linkingConfig}>
+    <NavigationContainer theme={theme} linking={linkingConfig} onReady={() => markNavigationReady(true)}>
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="Main" component={MainShell} />
         <Stack.Screen name="Search" component={SearchRoute} />
