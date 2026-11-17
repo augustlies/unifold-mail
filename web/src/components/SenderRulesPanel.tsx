@@ -14,11 +14,13 @@ import {
 } from './ui/alert-dialog'
 import { Badge, type BadgeProps } from './ui/badge'
 import { Button } from './ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { SettingsPanelShell } from './SettingsPanelShell'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 export interface SenderRulesPanelProps {
   client: UnifoldClient
+  /** 放进设置页对话框时去掉卡片外壳。 */
+  bare?: boolean
 }
 
 export const SENDER_RULES_QUERY_KEY = ['sender-rules'] as const
@@ -38,7 +40,7 @@ function TargetBadge({ target }: { target: string }) {
   return <Badge variant={variant} className={className}>{t(`mail.recategorize.${target}`)}</Badge>
 }
 
-export function SenderRulesPanel({ client }: SenderRulesPanelProps) {
+export function SenderRulesPanel({ client, bare = false }: SenderRulesPanelProps) {
   const queryClient = useQueryClient()
   const [confirmRule, setConfirmRule] = useState<SenderRule | null>(null)
 
@@ -57,12 +59,7 @@ export function SenderRulesPanel({ client }: SenderRulesPanelProps) {
 
   const rules = rulesQuery.data ?? []
   return (
-    <Card>
-      <CardHeader className="pb-4">
-        <CardTitle className="text-base">{t('settings.senderRules.title')}</CardTitle>
-        <CardDescription>{t('settings.senderRules.intro')}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsPanelShell bare={bare} title={t('settings.senderRules.title')} description={t('settings.senderRules.intro')}>
         {rulesQuery.isLoading ? (
           <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
         ) : rules.length === 0 ? (
@@ -102,7 +99,6 @@ export function SenderRulesPanel({ client }: SenderRulesPanelProps) {
             </Table>
           </div>
         )}
-      </CardContent>
 
       <AlertDialog
         open={confirmRule !== null}
@@ -128,6 +124,6 @@ export function SenderRulesPanel({ client }: SenderRulesPanelProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </SettingsPanelShell>
   )
 }

@@ -1,17 +1,14 @@
 // @vitest-environment jsdom
 import { UnifoldClient } from '@unifold/shared'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SecuritySettingsTabs } from '../components/SecuritySettingsTabs'
+import { fakeServer as settingsServer, renderSettings } from '../testing/settingsPageKit'
 import { t } from '../appI18n'
 import { BACKUP_SEPARATION_GUIDE_KEY, BackupRestorePage } from './BackupRestorePage'
 
 type Reply = { status: number; body: unknown; blob?: Blob; headers?: Record<string, string> }
 
-const ok = (data: unknown): Reply => ({ status: 200, body: { data, error: null } })
-
-const PENDING_BANNER = 'GET /api/v1/approvals?status=pending&limit=200'
 const SNAPSHOT_PATH = '/api/v1/system/backup/snapshot'
 
 /** 按「方法 路径」排队回复；队里只剩一个时重复使用，未登记的请求直接失败。 */
@@ -43,21 +40,6 @@ function renderPage(client: UnifoldClient) {
   render(
     <QueryClientProvider client={queryClient}>
       <BackupRestorePage client={client} />
-    </QueryClientProvider>,
-  )
-}
-
-function renderTabs(client: UnifoldClient) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-  vi.spyOn(client, 'subscribeEvents').mockImplementation((_onEvent, options) => {
-    options?.onOpen?.()
-    return { close: vi.fn(), active: true }
-  })
-  render(
-    <QueryClientProvider client={queryClient}>
-      <SecuritySettingsTabs client={client} totpPanel={<p>两步验证面板</p>} />
     </QueryClientProvider>,
   )
 }
@@ -172,41 +154,39 @@ describe('BackupRestorePage 备份与恢复页', () => {
   })
 })
 
-describe('SecuritySettingsTabs 备份与恢复标签', () => {
-  it('标签栏包含「备份与恢复」，默认不挂载该面板', () => {
-    const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
-    renderTabs(server.client)
+describe('设置页「数据与备份」分组', () => {
+  it('分组里有配置迁移包与整库快照两行，默认不挂载备份表单', () => {
+    renderSettings(settingsServer().client)
 
-    const labels = screen.getAllByRole('tab').map((item) => item.textContent)
-    expect(labels).toEqual([
-      '账户',
-      '安全',
-      'AI 与审批',
-      '备份',
-    ])
-    expect(screen.queryByTestId('security-panel-backup')).toBeNull()
+    const group = screen.getByTestId('settings-group-data')
+    expect(within(group).getByRole('heading', { name: '数据与备份' })).toBeTruthy()
+    expect(within(group).getByRole('button', { name: /配置迁移包/ })).toBeTruthy()
+    expect(within(group).getByRole('button', { name: /整库快照/ })).toBeTruthy()
+    expect(screen.queryByText('整库快照与主密钥分离备份说明')).toBeNull()
   })
 
-  it('?tab=backup 直达渲染备份与恢复页并写入 URL', async () => {
+  it('?tab=backup 直达定位并高亮「数据与备份」分组，URL 保持不变', () => {
     window.history.replaceState(null, '', '/?tab=backup')
-    const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
-    renderTabs(server.client)
+    renderSettings(settingsServer().client)
 
-    expect(await screen.findByText('整库快照与主密钥分离备份说明')).toBeTruthy()
-    expect(screen.getByTestId('security-panel-backup').hasAttribute('hidden')).toBe(false)
-    expect(screen.getByRole('tab', { name: '备份' }).getAttribute('aria-selected')).toBe(
-      'true',
-    )
+    expect(screen.getByTestId('settings-group-data').dataset.highlighted).toBe('true')
     expect(window.location.search).toBe('?tab=backup')
   })
 
-  it('点击「备份与恢复」标签切换面板并同步 URL', async () => {
-    const server = fakeServer({ [PENDING_BANNER]: [ok({ approvals: [] })] })
-    renderTabs(server.client)
+  it('点「整库快照」与「配置迁移包」行打开各自对话框并同步 URL', async () => {
+    renderSettings(settingsServer().client)
 
-    fireEvent.click(screen.getByRole('tab', { name: '备份' }))
-    await waitFor(() => expect(window.location.search).toBe('?tab=backup'))
-    expect(screen.getByText('跨机器配置迁移包（推荐）')).toBeTruthy()
-    expect(screen.getByTestId('security-panel-account').hasAttribute('hidden')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /整库快照/ }))
+    const snapshot = await screen.findByRole('dialog', { name: '整库快照' })
+    expect(within(snapshot).getByText(/必须分开保管/)).toBeTruthy()
+    expect(window.location.search).toBe('?tab=backupSnapshot')
+    fireEvent.keyDown(snapshot, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(window.location.search).toBe('?tab=data')
+
+    fireEvent.click(screen.getByRole('button', { name: /配置迁移包/ }))
+    const transfer = await screen.findByRole('dialog', { name: '配置迁移包' })
+    expect(within(transfer).getByRole('heading', { name: '导出配置迁移包' })).toBeTruthy()
+    expect(within(transfer).getByRole('heading', { name: '导入配置迁移包' })).toBeTruthy()
   })
 })

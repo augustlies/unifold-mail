@@ -7,7 +7,7 @@ import { useAuthStore } from '../auth'
 import { cn } from '../lib/utils'
 import { Alert } from './ui/alert'
 import { Button } from './ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card'
+import { SettingsPanelShell } from './SettingsPanelShell'
 import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Separator } from './ui/separator'
@@ -20,6 +20,8 @@ export type PasswordSessionSection = 'password' | 'sessions' | 'all'
 export interface PasswordSessionPanelProps {
   client: UnifoldClient
   section?: PasswordSessionSection
+  /** 放进设置页对话框时去掉卡片外壳（提示语由对话框给出）。 */
+  bare?: boolean
 }
 
 function describeError(error: unknown): string {
@@ -40,7 +42,7 @@ function charCount(value: string): number {
  * 「修改登录密码」表单与「登出所有设备」按钮。两者成功后服务端吊销全部会话
  * （含本机），这里提示后把本地登录状态清空，回到登录页。
  */
-export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessionPanelProps) {
+export function PasswordSessionPanel({ client, section = 'all', bare = false }: PasswordSessionPanelProps) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -105,16 +107,13 @@ export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessio
   const showSessions = section === 'all' || section === 'sessions'
 
   return (
-    <Card className="mt-6">
-      <CardHeader className="pb-4">
-        <CardTitle className="text-base">
-          <h2>{showPassword ? t('security.password.title') : t('security.password.revokeTitle')}</h2>
-        </CardTitle>
-        <CardDescription>
-          {showPassword ? t('security.password.intro') : t('security.password.revokeHint')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <SettingsPanelShell
+      bare={bare}
+      className="mt-6"
+      title={<h2>{showPassword ? t('security.password.title') : t('security.password.revokeTitle')}</h2>}
+      description={showPassword ? t('security.password.intro') : t('security.password.revokeHint')}
+      contentClassName="space-y-6"
+    >
         {showPassword ? (
           <form className="space-y-4" onSubmit={submit} noValidate>
             {field('password-current', t('security.password.current'), current, setCurrent, 'current-password')}
@@ -160,7 +159,6 @@ export function PasswordSessionPanel({ client, section = 'all' }: PasswordSessio
           <Alert role="status" className="border-success/40 bg-success-soft text-success">{notice}</Alert>
         ) : null}
         {error ? <Alert variant="destructive">{error}</Alert> : null}
-      </CardContent>
-    </Card>
+    </SettingsPanelShell>
   )
 }
