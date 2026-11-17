@@ -84,6 +84,8 @@
   --kw-ghost-eye: 274.3 43.8% 12.5%;
   --kw-web: 36 21.4% 45.9%;
   --kw-witch: 274 52% 37%;
+  /* 首字母头像圆底：浅色与 --logo-tile 同值（浅色本来就看得清，不变） */
+  --kw-avatar: 41.5 100% 97.5%;
   color-scheme: light;
 }
 
@@ -149,13 +151,23 @@
   --kw-pumpkin-shade: 22 90% 42%;
   --kw-pumpkin-stem: 131.1 49.5% 45%;
   --kw-pumpkin-face: 265.7 61.4% 11.2%;
-  --kw-bat: 270 30% 4%;
+  /* KW-02：近黑蝙蝠在紫黑底上看不见，改为柔和薰衣草紫剪影（对画布 3.63:1、对卡片 ≥ 3:1），眼睛仍是南瓜橙 */
+  --kw-bat: 268 32% 52%;
   --kw-ghost: 264.7 51.5% 93.5%;
   --kw-ghost-outline: 262.2 30% 57.5%;
   --kw-ghost-eye: 265.7 61.4% 11.2%;
   --kw-web: 262.2 30% 57.5%;
   --kw-witch: 274 66% 60%;
+  /* KW-02：首字母头像圆底。白瓷/墨釉的 --logo-tile 深色下是浅瓷色（给服务商彩色图形垫底），
+     而字母用 --foreground（浅色字），两者只有约 1.1:1；皮肤下只给首字母头像换成女巫紫深底。 */
+  --kw-avatar: 269.6 48.3% 29.6%;
   color-scheme: dark;
+}
+
+/* 首字母头像（ProviderIcon 未知域名回退，data-avatar="initial"）：只在皮肤下把它自己的 --logo-tile 换成 --kw-avatar。
+   服务商彩色图标仍垫浅色圆底，否则 QQ 企鹅等深色图形会看不见。白瓷/墨釉不受影响。 */
+:root[data-theme="kiroween"] [data-avatar="initial"] {
+  --logo-tile: var(--kw-avatar);
 }
 
 /* 标题字体：只给页面大标题（h1.font-serif，含登录主标题）。属性选择器写两次是为了压过
