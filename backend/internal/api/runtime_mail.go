@@ -12,6 +12,7 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
+	"github.com/unifold-project/unifold/backend/internal/config"
 	"github.com/unifold-project/unifold/backend/internal/mailoauth"
 	"github.com/unifold-project/unifold/backend/internal/search"
 	"github.com/unifold-project/unifold/backend/internal/smtpengine"
@@ -27,18 +28,43 @@ type runtimeMailServices struct {
 	mu        sync.Mutex
 	managers  map[string]*imapengine.AccountConnManager
 	syncLocks map[string]*sync.Mutex
-	events    *events.Hub       // nil: IDLE-triggered syncs publish nothing
-	oauth     *mailoauth.Source // nil: OAuth2 mailboxes cannot connect
+	events     *events.Hub       // nil: IDLE-triggered syncs publish nothing
+	oauth      *mailoauth.Source // nil: OAuth2 mailboxes cannot connect
+	backfiller *imapengine.BodyBackfiller
 }
 
 func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMailServices {
-	return &runtimeMailServices{
+	maxMB, err := config.BodyCacheMaxMBFromEnv()
+	if err != nil {
+		slog.Warn("invalid UNIFOLD_BODY_CACHE_MAX_MB, using default", "error", err)
+		maxMB = config.DefaultBodyCacheMaxMB
+	}
+	r := &runtimeMailServices{
 		Repository: repo, repo: repo,
 		kek:       append([]byte(nil), kek...),
 		cache:     imapengine.NewDefaultAttachmentCache(repo),
 		managers:  make(map[string]*imapengine.AccountConnManager),
 		syncLocks: make(map[string]*sync.Mutex),
 	}
+	r.backfiller = &imapengine.BodyBackfiller{
+		Repo: repo,
+		FetcherFor: func(ctx context.Context, userID, accountID string) (imapengine.BodyFetcher, error) {
+			mgr, _, err := r.managerFor(ctx, userID, accountID)
+			return mgr, err
+		},
+		IsSyncPending: r.isSyncPending,
+		MaxCacheMB:    maxMB,
+	}
+	return r
+}
+
+func (r *runtimeMailServices) isSyncPending(accountID string) bool {
+	lk := r.syncLock(accountID)
+	if lk.TryLock() {
+		lk.Unlock()
+		return false
+	}
+	return true
 }
 
 // AppendToMailbox uploads one message into a mailbox and returns the UID the
@@ -170,6 +196,7 @@ func (r *runtimeMailServices) SyncAccount(ctx context.Context, userID, accountID
 		slog.Warn("mail sync failed", "account", accountID, "err", err)
 		return err
 	}
+	r.backfiller.QueueNewMail(accountID)
 	return nil
 }
 

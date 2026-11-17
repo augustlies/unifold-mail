@@ -155,8 +155,8 @@ func TestMigrateCreatesAllTablesAndIndexes(t *testing.T) {
 			t.Errorf("index %q missing", name)
 		}
 	}
-	if got := appliedCount(t, d); got != 11 {
-		t.Fatalf("applied migrations = %d, want 11", got)
+	if got := appliedCount(t, d); got != 12 {
+		t.Fatalf("applied migrations = %d, want 12", got)
 	}
 }
 
@@ -177,8 +177,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		t.Fatalf("third Migrate: %v", err)
 	}
 
-	if got := appliedCount(t, d); got != 11 {
-		t.Fatalf("applied migrations = %d, want 11", got)
+	if got := appliedCount(t, d); got != 12 {
+		t.Fatalf("applied migrations = %d, want 12", got)
 	}
 	var after int
 	if err := d.SQLDB().QueryRowContext(ctx,
@@ -206,8 +206,8 @@ func TestMigrateRollsBackFailedMigration(t *testing.T) {
 	if schemaExists(t, d, "table", "half_built") {
 		t.Fatal("half_built table survived a failed migration transaction")
 	}
-	if got := appliedCount(t, d); got != 11 {
-		t.Fatalf("applied migrations = %d, want only the 001..011 rows", got)
+	if got := appliedCount(t, d); got != 12 {
+		t.Fatalf("applied migrations = %d, want only the 001..012 rows", got)
 	}
 }
 
