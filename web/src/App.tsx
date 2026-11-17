@@ -30,6 +30,7 @@ import { ApprovalsPage } from './pages/ApprovalsPage'
 import { InboxPage } from './pages/InboxPage'
 import { LoginPage } from './pages/LoginPage'
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage'
+import { SkinMenuItems } from './components/SkinMenuItems'
 import { registerServiceWorker } from './pwa/registerServiceWorker'
 import { readSkin, setSkinAttribute } from './lib/skin'
 import { cn } from './lib/utils'
@@ -96,6 +97,9 @@ export function UserMenu({ username, onOpenSettings, onSignOut }: {
           <Settings className="mr-2 h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           {t('nav.settings')}
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <SkinMenuItems />
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onSignOut}>
           <LogOut className="mr-2 h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           {t('nav.signOut')}
@@ -259,9 +263,7 @@ export function AppShell() {
                   client={api}
                   username={username}
                   onSignOut={signOut}
-                  deviceSettings={
-                    !isDesktop ? <DeviceTools client={api} notifications={notifications} layout="settings" /> : undefined
-                  }
+                  notifications={notifications}
                 />
               </div>
             ) : null}

@@ -23,19 +23,20 @@ const OPTIONS: ReadonlyArray<{ value: Skin; labelKey: string; swatch: string }> 
  * 皮肤单选（KW-01）：挂在外观主题卡片里、深浅色三档下面，与深浅色正交。
  * 外观与 `ThemePicker` 一致（内凹暖釉槽 + 凸起瓷片），减少动效时关闭 `layoutId` 位移。
  */
-export function SkinPicker() {
+export interface SkinPickerProps {
+  /** 设置页行内用：只渲染分段控件（无标题与说明），由 `labelledBy` 指向行名。 */
+  compact?: boolean
+  labelledBy?: string
+}
+
+export function SkinPicker({ compact = false, labelledBy }: SkinPickerProps = {}) {
   const skin = useSkin()
   const { tabPill } = usePorcelainMotion()
 
-  return (
-    <div className="mt-5 space-y-2">
-      <h3 id="skin-picker-title" className="text-sm font-medium text-foreground">
-        {t('appearance.skin.title')}
-      </h3>
-      <p className="text-sm text-muted-foreground">{t('appearance.skin.intro')}</p>
+  const group = (
       <div
         role="group"
-        aria-labelledby="skin-picker-title"
+        aria-labelledby={compact ? labelledBy : 'skin-picker-title'}
         className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-muted p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)]"
       >
         {OPTIONS.map((option) => {
@@ -71,6 +72,17 @@ export function SkinPicker() {
           )
         })}
       </div>
+  )
+
+  if (compact) return group
+
+  return (
+    <div className="mt-5 space-y-2">
+      <h3 id="skin-picker-title" className="text-sm font-medium text-foreground">
+        {t('appearance.skin.title')}
+      </h3>
+      <p className="text-sm text-muted-foreground">{t('appearance.skin.intro')}</p>
+      {group}
     </div>
   )
 }

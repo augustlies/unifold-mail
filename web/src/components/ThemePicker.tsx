@@ -68,7 +68,13 @@ const OPTIONS: ReadonlyArray<{ value: ThemePreference; labelKey: string; swatch:
  * 外观主题瓷片单选器（DESIGN.md「主题」）：内凹暖釉槽里滑动的凸起白瓷片，
  * 减少动效时关闭 `layoutId` 位移，直接切换激活底色。
  */
-export function ThemePicker() {
+export interface ThemePickerProps {
+  /** 设置页行内用：只渲染三档分段控件（无卡片、无皮肤），由 `labelledBy` 指向行名。 */
+  compact?: boolean
+  labelledBy?: string
+}
+
+export function ThemePicker({ compact = false, labelledBy }: ThemePickerProps = {}) {
   const [preference, setPreference] = useState<ThemePreference>(readThemePreference)
   const { tabPill } = usePorcelainMotion()
 
@@ -77,16 +83,11 @@ export function ThemePicker() {
     setPreference(next)
   }
 
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle>{t('appearance.title')}</CardTitle>
-        <CardDescription>{t('appearance.intro')}</CardDescription>
-      </CardHeader>
-      <CardContent>
+  const group = (
         <div
           role="group"
-          aria-label={t('appearance.title')}
+          aria-label={labelledBy ? undefined : t('appearance.title')}
+          aria-labelledby={labelledBy}
           className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full bg-muted p-1 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.12)]"
         >
           {OPTIONS.map((option) => {
@@ -122,6 +123,18 @@ export function ThemePicker() {
             )
           })}
         </div>
+  )
+
+  if (compact) return group
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle>{t('appearance.title')}</CardTitle>
+        <CardDescription>{t('appearance.intro')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {group}
         <SkinPicker />
       </CardContent>
     </Card>
