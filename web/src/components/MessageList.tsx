@@ -3,6 +3,8 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { Inbox } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../appI18n'
+import { useSkin } from '../lib/skin'
+import { KiroweenEmptyArt } from './kiroween/KiroweenEmptyArt'
 import { MessageContextMenu, type MessageContextMenuFeedback } from './MessageContextMenu'
 import { MessageRow, roleLabel } from './MessageRow'
 import type { MailSelection } from './Sidebar'
@@ -57,6 +59,7 @@ export function MessageList({
   client, accounts, selection, searchQuery, remoteSearch, unreadOnly,
   activeThreadId, selectedIds = [], onSelectThread, onToggleSelect,
 }: MessageListProps) {
+  const haunted = useSkin() === 'kiroween'
   const query = useInfiniteQuery({
     queryKey: ['messages', selection, searchQuery, remoteSearch, unreadOnly],
     initialPageParam: '',
@@ -126,8 +129,18 @@ export function MessageList({
       ) : null}
       {!query.isLoading && !query.isError && messages.length === 0 ? (
         <div className="mx-2.5 mt-2 flex flex-col items-center gap-2 rounded-row bg-muted/40 px-4 py-12 text-center">
-          <Inbox aria-hidden="true" className="h-6 w-6 text-faint" strokeWidth={1.75} />
-          <p className="text-sm text-muted-foreground">{selection.category && !searchQuery ? t('mail.smart.empty') : t('mail.list.empty')}</p>
+          {haunted ? (
+            <>
+              <KiroweenEmptyArt kind={searchQuery ? 'search' : 'inbox'} />
+              <p className="text-sm font-medium text-foreground">{t(searchQuery ? 'kiroween.empty.search.title' : 'kiroween.empty.inbox.title')}</p>
+              <p className="text-sm text-muted-foreground">{t(searchQuery ? 'kiroween.empty.search.hint' : 'kiroween.empty.inbox.hint')}</p>
+            </>
+          ) : (
+            <>
+              <Inbox aria-hidden="true" className="h-6 w-6 text-faint" strokeWidth={1.75} />
+              <p className="text-sm text-muted-foreground">{selection.category && !searchQuery ? t('mail.smart.empty') : t('mail.list.empty')}</p>
+            </>
+          )}
         </div>
       ) : null}
 

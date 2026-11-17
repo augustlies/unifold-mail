@@ -195,6 +195,7 @@ export function MessageRow({
           aria-label={unread ? t('mail.list.unreadDot') : undefined}
           title={unread ? t('mail.list.unreadDot') : undefined}
           data-testid={unread ? 'unread-dot' : undefined}
+          data-dot={unread ? 'unread' : undefined}
           className={cn('mt-[7px] h-1.5 w-1.5 rounded-full lg:absolute lg:left-2.5 lg:top-[19px] lg:mt-0', unread ? 'bg-accent' : 'bg-transparent')} />
         <span className="min-w-0 lg:block">
           <span className="flex items-center justify-between gap-2">

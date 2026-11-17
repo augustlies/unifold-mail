@@ -38,3 +38,19 @@
 - [x] 17. Docs (TOKENS.md §8, CODE_MAP, steering) updated; web test, web typecheck, shared test, web build re-run;
       new commit `fix(web): [KW-02] Kiroween 深色头像字母与装饰可见度`.
 
+
+## v2: haunted atmosphere (KW-03)
+
+- [x] 18. Spec v2: R8–R14 in `requirements.md`, §7–§11 in `design.md`, tasks 18–25. _R8–R14_
+- [x] 19. Tokens `--kw-moon`, `--kw-moon-edge`, `--kw-grave`, `--kw-fog`, `--kw-glow` (both variants), measured;
+      DECOR_PAIRS + rule-shape tests in `kiroweenContrast.test.ts`. _R14.3_
+- [x] 20. Art: `KiroweenNightArt.tsx` (moon, graveyard, tombstone, cauldron, dangling spider). _R9, R10, R11_
+- [x] 21. Placement: `KiroweenAtmosphere.tsx` (backdrop, sidebar decor), extended header decor and login
+      scene; App root `data-shell`, sidebar brand row mount. _R9, R10, R14.1_
+- [x] 22. Empty states: `KiroweenEmptyArt.tsx`, `kiroween.empty.*` zh-CN/en-US, MessageList + ApprovalsPage
+      branch on skin. _R11_
+- [x] 23. CSS: backdrop isolation, fog, dangle/drift keyframes with reduced-motion off, pumpkin unread dot
+      (`data-dot`), button glow (`data-slot`/`data-variant`), cursors, tombstone badge (`data-badge`). _R12, R13_
+- [x] 24. Tests: atmosphere component test, skin isolation test. _R8.3_
+- [x] 25. Docs (steering, DESIGN.md, TOKENS.md §8, CODE_MAP.md); web test, typecheck, shared test, build;
+      commit `feat(web): [KW-03] …`. _R14.4_

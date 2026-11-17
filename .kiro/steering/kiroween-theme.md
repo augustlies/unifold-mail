@@ -30,7 +30,16 @@ Spec: `.kiro/specs/kiroween-theme/`. Decision: `docs/DECISIONS.md` D-26. Tokens 
   Place them in layout-reserved empty space (top-bar `flex-1` gap) or page margins below content (`z-0`),
   never over controls or text, never above dialogs/toasts. Silhouettes (`--kw-bat`, `--kw-web`,
   `--kw-ghost-outline`) stay ≥ 3:1 on `--background` and `--card` in both variants (KW-02). Keep the mail list, approval cards and reading pane
-  clean. Animate only `transform` via `.kw-float` / `.kw-flutter`, which are off under
-  `prefers-reduced-motion: reduce`.
+  clean. Animate only `transform` / `opacity` via `.kw-float` / `.kw-flutter` / `.kw-dangle(-thread)` /
+  `.kw-drift` / `.kw-fog-a|b`, which are all off under `prefers-reduced-motion: reduce` (the test checks it).
+- **KW-03 atmosphere.** The app backdrop (`KiroweenBackdrop`, moon + fog) sits at `fixed -z-10` inside the App
+  root, which the skin isolates via `[data-shell="app"] { isolation: isolate }`; never raise it above the shell.
+  Skin-only looks for shared components go through neutral hook attributes styled only in `kiroween.css`:
+  `data-dot="unread"` (pumpkin mask), `data-slot="button"` + `data-variant` (hover/focus glow that keeps
+  `--tw-ring-shadow`), `data-badge="pending"` (tombstone badge). Empty-state art and `kiroween.empty.*` copy are
+  picked by `useSkin()` in the caller; porcelain copy and icons stay as they were (guard:
+  `KiroweenSkinIsolation.test.tsx`). Cursors are base64 SVG data URIs (the only hex colours allowed), always
+  with `auto` / `pointer` fallbacks; text inputs keep `cursor: text`; `:disabled` is never overridden.
+  New silhouettes (`--kw-moon-edge`, `--kw-grave`) stay ≥ 3:1 on background, card, muted, sidebar and raised.
 - **Default.** Stored `unifold.web.skin` wins; otherwise build-time `VITE_DEFAULT_SKIN` (`''` | `kiroween`).
   Keep `web/src/lib/skin.ts` and the first-paint inline script in `web/vite.config.ts` in sync.
