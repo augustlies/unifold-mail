@@ -1024,6 +1024,13 @@
       "disableApprovalConfirm": "Turn it off",
       "closeConfirm": "Close anyway"
     },
+    "audit": {
+      "loadMore": "Load more",
+      "loadedCount": "{{count}} shown",
+      "tokenName": "Token",
+      "detailTitle": "Parameter summary (redacted by the server)",
+      "detailTruncated": "Summary exceeded {{count}} characters and was truncated"
+    },
     "accounts": {
       "syncNow": "Sync now",
       "syncingNow": "Syncing…",

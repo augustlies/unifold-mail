@@ -1024,6 +1024,13 @@
       "disableApprovalConfirm": "确定关闭",
       "closeConfirm": "确定关闭"
     },
+    "audit": {
+      "loadMore": "加载更多",
+      "loadedCount": "已显示 {{count}} 条",
+      "tokenName": "令牌",
+      "detailTitle": "参数摘要（服务端已脱敏）",
+      "detailTruncated": "参数摘要超过 {{count}} 字，已截断"
+    },
     "accounts": {
       "syncNow": "立即同步",
       "syncingNow": "正在同步…",
