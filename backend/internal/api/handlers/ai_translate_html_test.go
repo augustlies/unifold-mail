@@ -281,3 +281,38 @@ func TestAITranslateHTML_MultiBatchNotBlockedByOldDailyLimit(t *testing.T) {
 		t.Fatalf("used_today = %d, want 6002", used)
 	}
 }
+
+func TestAITranslateHTML_TranslatesTextUnderFontSizeZeroLayout(t *testing.T) {
+	f := newMailFixture(t)
+	srv := newFakeSegmentOpenAI(t)
+	configureTranslateOpenAI(f, srv.srv.URL, 50)
+
+	f.reader.detail.Message.Subject = "Get started"
+	f.reader.detail.BodyPlain = ""
+	f.reader.detail.BodyHTML = `<table role="presentation"><tr><td style="font-size:0px;padding:0">` +
+		`<div style="font-size:14px"><span style="font-size:14px !important">Hey August,</span> ` +
+		`<a href="https://example.com/docs?ref=mail"><span>Prompt management</span></a></div>` +
+		`<img src="https://example.com/a.png" alt=""/></td></tr></table>`
+
+	rec := aiCall(f, http.MethodPost, "/api/v1/messages/"+f.message.ID+"/translate", `{"target_locale":"zh-CN"}`, "", false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		Data struct {
+			Subject string `json:"subject"`
+			HTML    string `json:"html"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Data.Subject != "译:Get started" {
+		t.Fatalf("subject = %q", resp.Data.Subject)
+	}
+	for _, s := range []string{"译:Hey August,", "译:Prompt management", `href="https://example.com/docs?ref=mail"`, `src="https://example.com/a.png"`} {
+		if !strings.Contains(resp.Data.HTML, s) {
+			t.Fatalf("html missing %q: %s", s, resp.Data.HTML)
+		}
+	}
+}
