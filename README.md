@@ -64,6 +64,7 @@ See [`docs/BLUEPRINT.md`](<docs/BLUEPRINT.md>) and [`AGENTS.md`](<AGENTS.md>) fo
 | 变量名 / Variable | 默认值 / Default | 说明 / Description |
 | :--- | :--- | :--- |
 | `UNIFOLD_AI_CATALOG_URL` | `https://models.dev/api.json` | AI 服务商目录自动更新地址。设为 `off` 可关闭自动更新（离线或内网部署将使用内置快照）；自定义地址仅支持 `https://`。<br>AI provider catalog auto-refresh URL. Set to `off` to disable (offline/intranet deployments use the built-in snapshot); custom URLs must use `https://`. |
+| `UNIFOLD_BODY_CACHE_MAX_MB` | `1024` | 邮件正文压缩缓存（`message_bodies`）后台预拉取的磁盘上限（MiB）。设为 `0` 可关闭后台预拉取（点开邮件时仍会按需拉取并缓存）。<br>Disk budget (MiB) for background message body caching (`message_bodies`). Set to `0` to disable background caching (on-demand opens still store bodies). |
 | `VITE_DEFAULT_SKIN`（构建参数 / build arg） | 空 / empty | 网页默认皮肤：留空为白瓷，`kiroween` 为万圣节 Kiroween 皮肤（浅色与深色两套）。只在用户没选过皮肤时生效，设置里的选择永远优先。是构建期参数：`docker compose up --build -d` 会从 `.env` 读取并作为 build arg 传入，或 `docker build --build-arg VITE_DEFAULT_SKIN=kiroween .`；本地 `VITE_DEFAULT_SKIN=kiroween pnpm --filter @unifold/web build`。<br>Default web skin: empty = Porcelain, `kiroween` = the Kiroween Halloween skin (light and dark). Used only when the user has not picked a skin; a stored choice always wins. Build-time: compose forwards it from `.env` as a build arg, or pass `--build-arg VITE_DEFAULT_SKIN=kiroween`. |
 
 ---

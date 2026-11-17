@@ -45,6 +45,7 @@ func (r *runtimeMailServices) EnsureWatching(ctx context.Context, userID, accoun
 			r.syncInBackground(userID, accountID)
 			r.repairCodeSnippets(userID, accountID)
 		}()
+		go r.backfiller.RunAccount(context.Background(), userID, accountID, 15*time.Second)
 	}
 }
 
