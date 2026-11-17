@@ -54,3 +54,19 @@
 - [x] 24. Tests: atmosphere component test, skin isolation test. _R8.3_
 - [x] 25. Docs (steering, DESIGN.md, TOKENS.md §8, CODE_MAP.md); web test, typecheck, shared test, build;
       commit `feat(web): [KW-03] …`. _R14.4_
+
+## Review fixes v2 (KW-04, visual review 1440×900, zh-CN, light + dark)
+
+- [x] 26. Login: bare tree hid "AI Agent" in the tagline. Graveyard redrawn so every tall silhouette (tombstones,
+      cross, tree, fence) starts at viewBox x < 100 or > 300; the middle keeps only a lowered hill (`.kw-hill`,
+      opacity 0.45 in the light skin only). Test: path start x outside the middle band; light-only hill rule.
+- [x] 27. Reading pane with no mail selected: `KiroweenReaderPlaceholder` (crystal ball with a ghost, 120 px,
+      `kiroween.reader.title` zh/en, original `mail.inbox.selectPrompt` as second line); porcelain placeholder
+      unchanged. One ghost drifts in the empty top band of that pane only (`.kw-drift`, static on reduced motion).
+- [x] 28. Unread pumpkin: `scale(2.334)` (6 px → ≈ 14 px, still transform only) and bigger eye/mouth cut-outs.
+      Desktop footprint 6–20 px from the row edge, sender text starts at 32 px. Test: rendered size 12–16 px.
+- [x] 29. Backdrop moon and glow removed (clipped by the viewport corner); the top-bar moon stays.
+- [x] 30. Top-bar drifting bat 56 px wide (28 px tall), ghost 26 px wide (30 px tall).
+- [x] 31. All skins: inbox search input hides the native `::-webkit-search-cancel-button` / `::-ms-clear`, so
+      only our clear button shows. Test in `SearchBar.test.tsx`.
+- [x] 32. Docs (CODE_MAP, DESIGN.md), web test, typecheck, shared test, build; commit `fix(web): [KW-04] …`.

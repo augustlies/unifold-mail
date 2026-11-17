@@ -1025,6 +1025,9 @@
         "title": "No spells awaiting approval",
         "hint": "The cauldron is quiet. When your AI assistant asks to send mail, it will bubble up here for you to confirm."
       }
+    },
+    "reader": {
+      "title": "Pick a letter… if you dare."
     }
   }
 }
