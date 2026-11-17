@@ -111,6 +111,12 @@ describe('ProviderIcon', () => {
     const tile = container.querySelector('span')
     expect(tile?.getAttribute('title')).toBe('example.com')
     expect(tile?.textContent).toBe('L')
+    expect(tile?.getAttribute('data-avatar')).toBe('initial')
+  })
+
+  it('已知服务商图标不带首字母头像标记', () => {
+    const { container } = render(<ProviderIcon email="lin.xiao@gmail.com" />)
+    expect(container.querySelector('span')?.hasAttribute('data-avatar')).toBe(false)
   })
 
   it('首字母取地址首字符并大写，中文原样', () => {

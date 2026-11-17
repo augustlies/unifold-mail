@@ -87,6 +87,8 @@ const TEXT_PAIRS: Array<[string, string]> = [
   ['popover-foreground', 'popover'],
   ['secondary-foreground', 'secondary'],
   ['foreground', 'accent-soft'],
+  // KW-02：「我的邮箱」首字母头像的字母（--foreground）落在皮肤专用圆底 --kw-avatar 上。
+  ['foreground', 'kw-avatar'],
   ['primary-foreground', 'primary'],
   ['primary-foreground', 'primary-hover'],
   ['primary-foreground', 'primary-active'],
@@ -101,12 +103,20 @@ const TEXT_PAIRS: Array<[string, string]> = [
 const UI_PAIRS: Array<[string, string]> = ['input', 'ring'].flatMap((fg) =>
   ['background', 'card', 'porcelain-reading', 'porcelain-raised'].map((bg): [string, string] => [fg, bg]))
 
+/** KW-02：装饰剪影是非文字图形，对画布与卡片（顶部栏底）≥ 3:1 才看得出。幽灵靠描边成形，所以查描边。 */
+const DECOR_PAIRS: Array<[string, string]> = ['kw-bat', 'kw-web', 'kw-ghost-outline'].flatMap((fg) =>
+  ['background', 'card'].map((bg): [string, string] => [fg, bg]))
+
 describe.each(Object.entries(VARIANTS))('Kiroween %s', (_name, { tokens, base }) => {
   it.each(TEXT_PAIRS)('文字 %s 在 %s 上 ≥ 4.5:1', (fg, bg) => {
     expect(contrast(tokens[fg], tokens[bg])).toBeGreaterThanOrEqual(4.5)
   })
 
   it.each(UI_PAIRS)('控件 %s 在 %s 上 ≥ 3:1', (fg, bg) => {
+    expect(contrast(tokens[fg], tokens[bg])).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each(DECOR_PAIRS)('装饰 %s 在 %s 上 ≥ 3:1', (fg, bg) => {
     expect(contrast(tokens[fg], tokens[bg])).toBeGreaterThanOrEqual(3)
   })
 
@@ -153,6 +163,12 @@ describe('Kiroween 皮肤只是变量覆盖', () => {
       if (/^(@font-face|@keyframes|@media|0%|50%|\.kw-)/.test(selector) || selector === '') continue
       expect(selector).toContain('[data-theme="kiroween"]')
     }
+  })
+
+  it('首字母头像在皮肤下只换自己的 --logo-tile，服务商图标的浅色圆底不变', () => {
+    expect(block(css, ':root[data-theme="kiroween"] [data-avatar="initial"] {').trim()).toBe('--logo-tile: var(--kw-avatar);')
+    // 深色皮肤的头像底必须是深色表面（亮度 < 35%），否则浅色字母又会看不见。
+    expect(hsl(VARIANTS.dark?.tokens['kw-avatar'])[2]).toBeLessThan(35)
   })
 
   it('白瓷样式表里没有 Kiroween 的任何规则', () => {
