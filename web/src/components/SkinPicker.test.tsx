@@ -39,10 +39,10 @@ describe('外观卡片里的皮肤选择', () => {
 
   it('皮肤与深浅色正交：切皮肤不动 .dark，切深浅色不动皮肤', () => {
     render(<ThemePicker />)
-    fireEvent.click(option('墨釉（深色）'))
+    fireEvent.click(option('深色'))
     fireEvent.click(option('万圣节 Kiroween'))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
-    fireEvent.click(option('白瓷（浅色）'))
+    fireEvent.click(option('浅色'))
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(document.documentElement.getAttribute('data-theme')).toBe('kiroween')
   })

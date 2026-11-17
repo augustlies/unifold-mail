@@ -832,8 +832,8 @@
     "title": "外观主题",
     "intro": "白瓷浅色与墨釉深色两套瓷面；跟随系统会随系统的深浅色自动切换。",
     "system": "跟随系统",
-    "light": "白瓷（浅色）",
-    "dark": "墨釉（深色）",
+    "light": "浅色",
+    "dark": "深色",
     "skin": {
       "title": "皮肤",
       "intro": "在当前深浅色之上叠一层主题皮肤；万圣节 Kiroween 有浅色与深色两套。",
@@ -1108,7 +1108,12 @@
       "notifyOn": "已开启",
       "notifyOff": "未开启",
       "notifyDenied": "已被浏览器拒绝",
-      "notifyUnsupported": "此浏览器不支持"
+      "notifyUnsupported": "此浏览器不支持",
+      "ruleCount": "{{count}} 条",
+      "tokenCount": "{{count}} 个",
+      "pendingCount": "{{count}} 条待审批",
+      "pendingMany": "{{count}}+ 条待审批",
+      "noPending": "无待审批"
     }
   }
 }

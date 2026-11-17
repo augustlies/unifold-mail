@@ -14,7 +14,7 @@ const INVENTORY: ReadonlyArray<{ item: string; row: SettingsRowId; inDialog: boo
   { item: 'I2 界面语言', row: 'language', inDialog: false, expectText: '简体中文' },
   { item: 'I3 改用户名', row: 'username', inDialog: true, expectText: '修改用户名' },
   { item: 'I4 改密码', row: 'password', inDialog: true, expectText: '修改登录密码' },
-  { item: 'I5 亮暗主题', row: 'theme', inDialog: false, expectText: '墨釉（深色）' },
+  { item: 'I5 亮暗主题', row: 'theme', inDialog: false, expectText: '深色' },
   { item: 'I6 皮肤', row: 'skin', inDialog: false, expectText: '万圣节 Kiroween' },
   { item: 'I7 退出登录', row: 'signOut', inDialog: false, expectText: '退出' },
   { item: 'I8 两步验证', row: 'totp', inDialog: true, expectText: '开始绑定' },

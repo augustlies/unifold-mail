@@ -14,10 +14,13 @@ export const ok = (data: unknown): Reply => ({ status: 200, body: { data, error:
 export const ACCOUNTS = 'GET /api/v1/accounts'
 export const AI_SETTINGS = 'GET /api/v1/ai/settings'
 export const PREFERENCES = 'GET /api/v1/preferences'
+export const SENDER_RULES = 'GET /api/v1/sender-rules'
+export const TOKENS = 'GET /api/v1/agent-tokens'
+export const PENDING_COUNT = 'GET /api/v1/approvals?status=pending&limit=200'
 
 const emptyGroup = { configured: false, provider: '', preset: '', base_url: '', model: '', key_hint: '' }
 
-/** 设置页加载时只会请求这三样（邮箱数、AI 设置、语言偏好）。 */
+/** 设置页加载时只请求这些（行右侧的当前值与语言偏好）；审计日志、令牌页的邮箱白名单等只在打开对话框时请求。 */
 export const PAGE_ROUTES: Record<string, Reply[]> = {
   [ACCOUNTS]: [ok({ accounts: [], total: 2 })],
   [AI_SETTINGS]: [
@@ -30,6 +33,9 @@ export const PAGE_ROUTES: Record<string, Reply[]> = {
     }),
   ],
   [PREFERENCES]: [ok({ locale: 'zh-CN', sidebar_order: { views: [], accounts: [] } })],
+  [SENDER_RULES]: [ok({ rules: [] })],
+  [TOKENS]: [ok({ tokens: [] })],
+  [PENDING_COUNT]: [ok({ approvals: [] })],
 }
 
 /** 按「方法 路径?查询」排队回复；队里只剩一个时重复使用，未登记的请求直接失败。 */
@@ -72,7 +78,6 @@ export function extraCalls(calls: string[]): string[] {
   return calls.filter((call) => !(call in PAGE_ROUTES))
 }
 
-export const TOKENS = 'GET /api/v1/agent-tokens'
 export const APPROVALS = 'GET /api/v1/approvals?status=pending&limit=20'
 export const AUDIT = 'GET /api/v1/audit-logs?limit=20'
 

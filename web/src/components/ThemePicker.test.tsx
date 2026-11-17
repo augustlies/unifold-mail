@@ -46,8 +46,8 @@ describe('ThemePicker 三档外观', () => {
   it('无存储值时默认跟随系统，三档瓷片齐全且不写存储', () => {
     render(<ThemePicker />)
     expect(option('跟随系统').getAttribute('aria-pressed')).toBe('true')
-    expect(option('白瓷（浅色）').getAttribute('aria-pressed')).toBe('false')
-    expect(option('墨釉（深色）').getAttribute('aria-pressed')).toBe('false')
+    expect(option('浅色').getAttribute('aria-pressed')).toBe('false')
+    expect(option('深色').getAttribute('aria-pressed')).toBe('false')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
     expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
@@ -55,23 +55,23 @@ describe('ThemePicker 三档外观', () => {
   it('切到墨釉加 .dark 并写 dark，切到白瓷改 .light 并写 light', () => {
     render(<ThemePicker />)
 
-    fireEvent.click(option('墨釉（深色）'))
+    fireEvent.click(option('深色'))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(document.documentElement.classList.contains('light')).toBe(false)
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
-    expect(option('墨釉（深色）').getAttribute('aria-pressed')).toBe('true')
+    expect(option('深色').getAttribute('aria-pressed')).toBe('true')
 
-    fireEvent.click(option('白瓷（浅色）'))
+    fireEvent.click(option('浅色'))
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(document.documentElement.classList.contains('light')).toBe(true)
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
-    expect(option('白瓷（浅色）').getAttribute('aria-pressed')).toBe('true')
+    expect(option('浅色').getAttribute('aria-pressed')).toBe('true')
   })
 
   it('切回跟随系统时清掉存储值与手动档位类', () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'dark')
     render(<ThemePicker />)
-    expect(option('墨釉（深色）').getAttribute('aria-pressed')).toBe('true')
+    expect(option('深色').getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.click(option('跟随系统'))
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
@@ -90,7 +90,7 @@ describe('ThemePicker 三档外观', () => {
   it('手动白瓷在系统深色下仍保持浅色', () => {
     mockSystemDark(true)
     render(<ThemePicker />)
-    fireEvent.click(option('白瓷（浅色）'))
+    fireEvent.click(option('浅色'))
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(document.documentElement.classList.contains('light')).toBe(true)
   })
@@ -100,7 +100,7 @@ describe('ThemePicker 三档外观', () => {
     expect(readThemePreference()).toBe('light')
 
     render(<ThemePicker />)
-    expect(option('白瓷（浅色）').getAttribute('aria-pressed')).toBe('true')
+    expect(option('浅色').getAttribute('aria-pressed')).toBe('true')
     expect(option('跟随系统').getAttribute('aria-pressed')).toBe('false')
   })
 

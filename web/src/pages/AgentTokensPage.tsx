@@ -22,7 +22,8 @@ export interface AgentTokensPageProps {
   embedded?: boolean
 }
 
-const TOKENS_KEY = ['agent-tokens'] as const
+/** 令牌列表的 react-query key（设置页「AI 访问令牌」行的计数共用它）。 */
+export const TOKENS_KEY = ['agent-tokens'] as const
 const ACCOUNTS_KEY = ['accounts'] as const
 
 const PERMISSION_LABEL_KEYS: Record<AgentPermissionLevel, string> = {
