@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import type { ApprovalDetail, ApprovalListItem, UnifoldClient } from '@unifold/shared';
@@ -149,5 +150,25 @@ describe('ApprovalItemCard 收件人地址', () => {
       expect(node.props.ellipsizeMode).toBe('middle');
       expect(node.props.accessibilityLabel).toBe(address);
     }
+  });
+
+  it('长地址（1.3 倍字号）单行中间省略，读屏念全址，绝不硬截尾', async () => {
+    const long = 'team-engineering-all-hands@example.test';
+    const item = makeApproval({ to: [long], cc: [], bcc: [] });
+    const fake = fakeClient(item);
+    const view = await renderCard({ item, client: fake.client });
+
+    await waitFor(() => expect(view.getByTestId('approval-card-recipients')).toBeTruthy());
+    const node = view.getByText(long, { exact: true });
+    expect(node.props.numberOfLines).toBe(1);
+    expect(node.props.ellipsizeMode).toBe('middle');
+    expect(node.props.accessibilityLabel).toBe(long);
+    // 由父容器约束宽度、自己算省略，而不是溢出后被父级硬裁成「…all-hands@example」。
+    expect(StyleSheet.flatten(node.props.style)).toMatchObject({ flexShrink: 1 });
+
+    // 发件邮箱行同样中间省略 + 全址读屏。
+    const from = view.getByText('ada@example.test', { exact: true });
+    expect(from.props.ellipsizeMode).toBe('middle');
+    expect(from.props.accessibilityLabel).toBe('ada@example.test');
   });
 });

@@ -44,6 +44,7 @@ const PORCELAIN: ThemeColors = {
   successDot: '#5D9B73',
   glassBg: 'rgba(250,248,243,0.78)',
   glassBorder: 'rgba(255,255,255,0.75)',
+  scrim: 'rgba(28,26,23,0.32)',
   logoTile: '#FEFDFA',
   brandInk: '#2A254E',
 };
@@ -87,6 +88,7 @@ const INK_GLAZE: ThemeColors = {
   successDot: '#6EB082',
   glassBg: 'rgba(29,27,24,0.80)',
   glassBorder: 'rgba(255,248,236,0.12)',
+  scrim: 'rgba(0,0,0,0.5)',
   logoTile: '#E4E0D9',
   brandInk: '#8A84C6',
 };
@@ -137,7 +139,7 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
     for (const palette of [PORCELAIN, INK_GLAZE]) {
       expect(Object.keys(palette).sort()).toEqual(Object.keys(PORCELAIN).sort());
       for (const [role, value] of Object.entries(palette)) {
-        if (role === 'highlight' || role === 'bevel' || role === 'glassBg' || role === 'glassBorder' || role === 'shadowRgb') {
+        if (role === 'highlight' || role === 'bevel' || role === 'glassBg' || role === 'glassBorder' || role === 'scrim' || role === 'shadowRgb') {
           expect(value).toMatch(/^(rgba\(\d+,\d+,\d+,0?\.\d+\)|\d+,\d+,\d+)$/);
         } else {
           expect(value).toMatch(/^#[0-9A-F]{6}$/);
@@ -168,6 +170,14 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
     expect(resolveScheme('cream', 'light')).toBe('light');
     expect(resolveScheme('light', 'dark')).toBe('light');
     expect(resolveScheme('dark', 'light')).toBe('dark');
+  });
+
+  it('浮层遮罩：白瓷是暖炭 0.32、墨釉是纯黑 0.5，磨砂底只留给底部导航栏', () => {
+    expect(light.scrim).toBe('rgba(28,26,23,0.32)');
+    expect(dark.scrim).toBe('rgba(0,0,0,0.5)');
+    // 浮层内容区用不透明 popover 实底，半透明 glassBg 不许再当面板底。
+    expect(light.popover).not.toMatch(/rgba/);
+    expect(dark.popover).not.toMatch(/rgba/);
   });
 
   it('关键文字组合对比度全部 ≥4.5:1', () => {

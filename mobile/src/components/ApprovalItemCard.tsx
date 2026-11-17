@@ -13,13 +13,15 @@ import type { ApprovalListItem, ApprovalStatus, UnifoldClient } from '@unifold/s
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space, type ThemeColors } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space, type ThemeColors } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { ApprovalDetailBody } from './ApprovalDetailBody';
 import { ProviderAvatar } from './BrandMark';
 import { formatMessageTime } from './MessageRow';
 import { showSnackbar } from './SnackbarHost';
+import { AddressText } from './ui/AddressText';
 import { AppBadge, AppButton, AppCard, type AppBadgeVariant } from './ui/Primitives';
+import { DialogSurface, SheetScrim } from './ui/Surfaces';
 
 /** 审批决定：批准并发送 / 驳回。 */
 export type ApprovalDecision = 'approve' | 'reject';
@@ -42,8 +44,9 @@ const DOT_ROLE: Record<ApprovalStatus, keyof ThemeColors> = {
 
 /**
  * 完整收件人（To + Cc + Bcc 全列，不折叠、不省略密送）。
- * 每个地址单独成块并禁止断行：1.3 倍字号下长地址要么整条换到下一行、要么尾部省略，
- * 绝不出现 `team@example` / `.test` 这种从中间断开的读法；省略时读屏念 accessibilityLabel 全址。
+ * 每个地址单独一行、作为一个整体：放得下就整行显示，放不下用中间省略（保住开头与域名
+ * 结尾），并把完整地址挂到 accessibilityLabel 让读屏念全址——绝不出现「截掉一半又没有
+ * 省略号」的哑截断。
  */
 function RecipientList({ item }: { item: ApprovalListItem }) {
   const { colors } = useTheme();
@@ -54,16 +57,7 @@ function RecipientList({ item }: { item: ApprovalListItem }) {
   return (
     <View testID="approval-card-recipients" style={styles.recipientList}>
       {all.map((address) => (
-        <Text
-          key={address}
-          selectable
-          numberOfLines={1}
-          ellipsizeMode="middle"
-          accessibilityLabel={address}
-          style={[styles.address, { color: colors.text }]}
-        >
-          {address}
-        </Text>
+        <AddressText key={address} address={address} selectable style={[styles.address, { color: colors.text }]} />
       ))}
     </View>
   );
@@ -100,7 +94,7 @@ export interface ApprovalItemCardProps {
 function ConfirmDialog({ kind, item, onCancel, onConfirm }: {
   kind: ApprovalDecision; item: ApprovalListItem; onCancel: () => void; onConfirm: () => void;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const approve = kind === 'approve';
   const count = item.to.length + item.cc.length + item.bcc.length;
   const body = approve
@@ -111,11 +105,8 @@ function ConfirmDialog({ kind, item, onCancel, onConfirm }: {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.dialogRoot}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-        <View testID="approval-confirm-dialog" accessibilityViewIsModal
-          style={[styles.dialog, {
-            backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
-          }]}>
+        <SheetScrim accessibilityLabel={t('approvals.card.cancel')} onPress={onCancel} />
+        <DialogSurface testID="approval-confirm-dialog" style={styles.dialog}>
           <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>
             {approve ? t('approvals.card.approveConfirmTitle') : t('approvals.card.rejectConfirmTitle')}
           </Text>
@@ -125,7 +116,7 @@ function ConfirmDialog({ kind, item, onCancel, onConfirm }: {
             <AppButton testID="approval-confirm-ok" variant={approve ? 'filled' : 'destructive'} onPress={onConfirm}
               label={approve ? t('approvals.card.approveConfirm') : t('approvals.card.rejectConfirm')} />
           </View>
-        </View>
+        </DialogSurface>
       </View>
     </Modal>
   );
@@ -180,8 +171,7 @@ export function ApprovalItemCard({
           {item.from_account.display_name ? (
             <Text style={[typeScale.bodyMedium, { color: colors.text }]}>{item.from_account.display_name}</Text>
           ) : null}
-          <Text selectable numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={item.from_account.email_address}
-            style={[styles.address, { color: colors.textMuted }]}>{item.from_account.email_address}</Text>
+          <AddressText address={item.from_account.email_address} selectable style={[styles.address, { color: colors.textMuted }]} />
         </View>
       </View>
 
@@ -260,6 +250,6 @@ const styles = StyleSheet.create({
   spacer: { flex: 1 },
   preview: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.control },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.card, borderWidth: 1 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl },
   dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

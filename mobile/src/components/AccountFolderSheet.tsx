@@ -11,15 +11,16 @@ import type { ComponentType, ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
 import { Archive, FileText, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, Folder, ListMessagesParams, UnifoldClient } from '@unifold/shared';
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 import { ProviderAvatar } from './BrandMark';
+import { AddressText } from './ui/AddressText';
+import { SheetScrim, SheetSurface } from './ui/Surfaces';
 
 /** 智能分类（后端只认这四类，`other` 不开放筛选）。 */
 export type SmartCategory = NonNullable<ListMessagesParams['category']>;
@@ -56,8 +57,6 @@ const ROLE_ITEMS: { role: string; labelKey: MobileTranslationKey; Icon: IconComp
   { role: 'trash', labelKey: 'mail.list.roleTrash', Icon: Trash2 },
 ];
 
-/** 底部面板顶角取白瓷大瓷板圆角（`radius.slab`），与网页浮层一致。 */
-
 interface SheetRowProps {
   icon?: ReactNode;
   avatarEmail?: string;
@@ -91,11 +90,7 @@ function SheetRow({ icon, avatarEmail, label, sublabel, count, selected, onPress
         >
           {label}
         </Text>
-        {sublabel ? (
-          <Text numberOfLines={1} style={[typeScale.labelSmall, { color: colors.textFaint }]}>
-            {sublabel}
-          </Text>
-        ) : null}
+        {sublabel ? <AddressText address={sublabel} style={[typeScale.labelSmall, { color: colors.textFaint }]} /> : null}
       </View>
       {count ? (
         <Text style={[typeScale.labelMedium, tabularNums, { color: selected ? colors.accent : colors.textMuted }]}>{count}</Text>
@@ -106,8 +101,7 @@ function SheetRow({ icon, avatarEmail, label, sublabel, count, selected, onPress
 
 /** 邮箱与文件夹切换面板本体。 */
 export function AccountFolderSheet({ visible, onClose, accounts, client, selection, onSelect }: AccountFolderSheetProps) {
-  const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const folderQueries = useQueries({
     queries: accounts.map((account) => ({
       queryKey: ['folders', account.id],
@@ -136,21 +130,9 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
   return (
     <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
-        <Pressable
-          testID="account-sheet-scrim"
-          accessibilityRole="button"
-          accessibilityLabel={t('mobile.inbox.close')}
-          onPress={onClose}
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.4 }]}
-        />
-        {/* 大浮层用磨砂：半透明底 + 高光外缘（安卓不做真模糊，靠半透明与釉边表达）。 */}
-        <View
-          testID="account-sheet"
-          style={[styles.sheet, {
-            backgroundColor: colors.glassBg, borderColor: colors.glassBorder, boxShadow: shadowTokens[scheme].float,
-            paddingBottom: insets.bottom + space.md,
-          }]}
-        >
+        <SheetScrim testID="account-sheet-scrim" accessibilityLabel={t('mobile.inbox.close')} onPress={onClose} />
+        {/* 面板内容区是不透明瓷面：磨砂感只靠顶部釉边 + float 投影 + 遮罩，底下的信件标题不透字。 */}
+        <SheetSurface testID="account-sheet" maxHeight="80%">
           <View style={[styles.handle, { backgroundColor: colors.outline }]} />
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>
@@ -205,7 +187,7 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
               </>
             ) : null}
           </ScrollView>
-        </View>
+        </SheetSurface>
       </View>
     </Modal>
   );
@@ -213,7 +195,6 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '80%', borderTopLeftRadius: radius.slab, borderTopRightRadius: radius.slab, borderTopWidth: 1, paddingTop: space.sm },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
   closeButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control },

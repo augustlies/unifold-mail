@@ -14,7 +14,7 @@ import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared';
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
-import { light, MIN_TOUCH_SIZE, space } from '../theme/tokens';
+import { light, space } from '../theme/tokens';
 import { InboxScreen } from './InboxScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -114,24 +114,38 @@ describe('InboxScreen 点行进阅读页', () => {
   });
 });
 
+/** 系统导航条高度：三键导航比手势条高，测试固定 24dp。 */
+const BOTTOM_INSET = 24;
+
+async function renderWithBottomInset(width: number) {
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 1200, scale: 2, fontScale: 1 });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height: 1200 }, insets: { top: 24, bottom: BOTTOM_INSET, left: 0, right: 0 } }}>
+      <ThemeContext.Provider value={THEME}>
+        <QueryClientProvider client={queryClient}>
+          <InboxScreen client={fakeClient()} />
+        </QueryClientProvider>
+      </ThemeContext.Provider>
+    </SafeAreaProvider>,
+  );
+}
+
 describe('InboxScreen 底部安全区', () => {
-  it('宽屏（无底栏）列表末尾与 FAB 都让出系统导航条高度', async () => {
-    jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 900, height: 1200, scale: 2, fontScale: 1 });
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-    const view = await render(
-      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 900, height: 1200 }, insets: { top: 24, bottom: 24, left: 0, right: 0 } }}>
-        <ThemeContext.Provider value={THEME}>
-          <QueryClientProvider client={queryClient}>
-            <InboxScreen client={fakeClient()} />
-          </QueryClientProvider>
-        </ThemeContext.Provider>
-      </SafeAreaProvider>,
-    );
+  // 宽屏换左侧导航轨、窄屏有底部导航栏：两种形态下 FAB 都不能被系统导航条压住。
+  it.each([
+    { label: '宽屏（无底栏）', width: 900 },
+    { label: '窄屏（有底栏）', width: 360 },
+  ])('$label 的 FAB 底边 = insets.bottom + 16dp，列表末尾留白 ≥ FAB 高度 + 间距', async ({ width }) => {
+    const view = await renderWithBottomInset(width);
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
 
+    const fab = StyleSheet.flatten(view.getByTestId('inbox-compose').props.style) as { bottom: number; minHeight: number };
+    // bottom 里必须含 insets.bottom，否则三键导航条会盖住按钮下半截。
+    expect(fab.bottom).toBe(BOTTOM_INSET + space.lg);
+    expect(fab.bottom).toBeGreaterThan(BOTTOM_INSET);
+
     const list = StyleSheet.flatten(view.getByTestId('inbox-list').props.contentContainerStyle) as { paddingBottom: number };
-    expect(list.paddingBottom).toBe(24 + space.xxl + MIN_TOUCH_SIZE);
-    const fab = StyleSheet.flatten(view.getByTestId('inbox-compose').props.style) as { bottom: number };
-    expect(fab.bottom).toBe(24 + space.lg);
+    expect(list.paddingBottom).toBeGreaterThanOrEqual(fab.bottom + fab.minHeight);
   });
 });

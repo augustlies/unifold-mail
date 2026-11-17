@@ -10,9 +10,10 @@ import type { Account, AgentPermissionLevel, CreateAgentTokenInput } from '@unif
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { AppButton, AppInput, FilterChip, switchPaint } from './ui/Primitives';
+import { DialogSurface, SheetScrim } from './ui/Surfaces';
 
 /** 免确认直发时的每日上限默认封数与最大封数（与 Web 端、后端默认值一致）。 */
 export const DEFAULT_DAILY_SEND_LIMIT = 20;
@@ -89,7 +90,7 @@ interface FormErrors { name?: string; permission?: string; accounts?: string; da
 
 /** 「创建 AI 令牌」全屏表单：校验通过后把请求体交给 onSubmit，由父组件接收一次性明文。 */
 export function CreateTokenModal({ open, accounts, submitting = false, submitError, onClose, onSubmit }: CreateTokenModalProps) {
-  const { colors, reduceMotion, scheme } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const paint = switchPaint(colors);
   const [name, setName] = useState('');
@@ -220,17 +221,15 @@ export function CreateTokenModal({ open, accounts, submitting = false, submitErr
         {confirmDisable ? (
           <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmDisable(false)}>
             <View style={styles.dialogRoot}>
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-              <View testID="disable-approval-dialog" accessibilityViewIsModal style={[styles.dialog, {
-                backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
-              }]}>
+              <SheetScrim accessibilityLabel={t('tokens.create.cancel')} onPress={() => setConfirmDisable(false)} />
+              <DialogSurface testID="disable-approval-dialog" style={styles.dialog}>
                 <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('tokens.sendApproval.legend')}</Text>
                 <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('tokens.sendApproval.disableConfirm')}</Text>
                 <View style={styles.dialogActions}>
                   <AppButton testID="disable-approval-cancel" label={t('tokens.create.cancel')} variant="text" onPress={() => setConfirmDisable(false)} />
                   <AppButton testID="disable-approval-confirm" label={t('mobile.gateway.disableApprovalConfirm')} variant="destructive" onPress={() => { setRequireApproval(false); setConfirmDisable(false); }} />
                 </View>
-              </View>
+              </DialogSurface>
             </View>
           </Modal>
         ) : null}
@@ -258,5 +257,5 @@ const styles = StyleSheet.create({
   switchText: { flex: 1, gap: 2 }, warning: { padding: space.sm, borderRadius: radius.control, overflow: 'hidden' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.sm, borderTopWidth: 1, paddingTop: space.md },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.control, borderWidth: 1 }, dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl }, dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

@@ -27,6 +27,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { RADIUS, space } from '../theme/tokens';
 import { fontFamily, tabularNums, typeScale } from '../theme/typography';
 import { AppBadge, AppButton, AppCard, type AppBadgeVariant } from '../components/ui/Primitives';
+import { AddressText } from '../components/ui/AddressText';
 
 const ACCOUNTS_KEY = ['accounts'] as const;
 
@@ -76,7 +77,7 @@ function AccountCard({ account, busy, onEdit, onReauth }: {
       <View style={styles.head}>
         <ProviderAvatar email={account.email_address} size={32} />
         <View style={styles.headText}>
-          <Text numberOfLines={1} style={[typeScale.bodyLarge, styles.email, { color: colors.text }]}>{account.email_address}</Text>
+          <AddressText address={account.email_address} style={[typeScale.bodyLarge, styles.email, { color: colors.text }]} />
           <Text numberOfLines={1} style={[typeScale.bodySmall, { color: colors.textMuted }]}>
             {account.display_name || t(PROVIDERS[account.provider_code] ?? 'accounts.provider.custom')}
           </Text>

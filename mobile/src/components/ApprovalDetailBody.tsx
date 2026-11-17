@@ -5,7 +5,8 @@
  * 勾选项，勾选且内容一致才允许批准；收起或拉取失败清零。`body_mismatch` 为真时赭红高危警示并禁批。
  *
  * M9-FIX2：「内容不一致」只在这一处（详情顶部）出现一条醒目警告条，卡片顶部与勾选框旁不再重复；
- * 收件人地址逐条成块、禁止从中间断行。
+ * 收件人地址逐条成块、禁止从中间断行。M9-FIX3：地址统一走 `AddressText`（单行 + 中间省略 +
+ * 读屏全址），长地址不会再被父级硬裁成「…all-hands@example」这种哑截断。
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -21,6 +22,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { SafeEmailWebView } from './SafeEmailWebView';
+import { AddressText } from './ui/AddressText';
 import { AppButton } from './ui/Primitives';
 
 export interface ApprovalDetailBodyProps {
@@ -58,8 +60,7 @@ function RecipientGroups({ detail }: { detail: ApprovalDetail }) {
           <Text style={[typeScale.labelMedium, styles.groupLabel, { color: colors.textMuted }]}>{group.label}</Text>
           <View style={styles.groupList}>
             {group.list.map((address) => (
-              <Text key={address} selectable numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={address}
-                style={[styles.address, { color: colors.text }]}>{address}</Text>
+              <AddressText key={address} address={address} selectable style={[styles.address, { color: colors.text }]} />
             ))}
           </View>
         </View>

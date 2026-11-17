@@ -13,16 +13,17 @@ import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { useMutation } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { KeyRound, RefreshCw, Trash2, X } from 'lucide-react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UnifoldApiError, type Account, type PatchAccountRequest, type UnifoldClient } from '@unifold/shared';
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { showSnackbar } from './SnackbarHost';
+import { AddressText } from './ui/AddressText';
 import { AppButton, AppInput, FilterChip, switchPaint } from './ui/Primitives';
+import { DialogSurface, SheetScrim, SheetSurface } from './ui/Surfaces';
 
 /** 与数据库默认色标一致（与 Web 端同色板）：给每个邮箱挑一个专属颜色。 */
 export const ACCOUNT_COLORS = ['#3B82F6', '#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6'];
@@ -84,8 +85,7 @@ export interface AccountEditSheetProps {
 }
 
 export function AccountEditSheet({ account, client, credentialOpen = false, onClose, onChanged }: AccountEditSheetProps) {
-  const { colors, reduceMotion, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors, reduceMotion } = useTheme();
   const [displayName, setDisplayName] = useState('');
   const [color, setColor] = useState(ACCOUNT_COLORS[0]);
   const [receiveOnly, setReceiveOnly] = useState(false);
@@ -136,17 +136,14 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
       {/* 遮罩盖到状态栏：压暗后深色图标看不清，面板打开期间切成浅色图标。 */}
       <StatusBar style="light" />
       <View style={styles.root}>
-        <Pressable testID="account-edit-scrim" accessibilityRole="button" accessibilityLabel={t('mobile.accounts.close')} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.4 }]} />
-        {/* 大浮层用磨砂：半透明底 + 高光外缘（安卓不做真模糊，靠半透明与釉边表达）。 */}
-        <View testID="account-edit-sheet" style={[styles.sheet, {
-          backgroundColor: colors.glassBg, borderColor: colors.glassBorder,
-          boxShadow: shadowTokens[scheme].float, paddingBottom: insets.bottom + space.md,
-        }]}>
+        <SheetScrim testID="account-edit-scrim" accessibilityLabel={t('mobile.accounts.close')} onPress={onClose} />
+        {/* 面板内容区是不透明瓷面：磨砂感只靠顶部釉边 + float 投影 + 遮罩，底下的信件标题不透字。 */}
+        <SheetSurface testID="account-edit-sheet" maxHeight="88%">
           <View style={[styles.handle, { backgroundColor: colors.outline }]} />
           <View style={styles.header}>
             <View style={styles.headerText}>
               <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('mobile.accounts.editTitle')}</Text>
-              <Text numberOfLines={1} style={[typeScale.bodySmall, styles.email, { color: colors.textMuted }]}>{email}</Text>
+              <AddressText address={email} style={[typeScale.bodySmall, styles.email, { color: colors.textMuted }]} />
             </View>
             <Pressable testID="account-edit-close" accessibilityRole="button" accessibilityLabel={t('mobile.accounts.close')} onPress={onClose} style={styles.closeButton}><X size={20} color={colors.textMuted} /></Pressable>
           </View>
@@ -185,21 +182,19 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
             </View>
             <AppButton testID="account-edit-remove" label={t('mobile.accounts.remove')} variant="text" disabled={busy} icon={<Trash2 size={18} color={colors.destructive} />} onPress={() => setConfirmRemove(true)} />
           </ScrollView>
-        </View>
+        </SheetSurface>
         {confirmRemove ? (
           <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmRemove(false)}>
             <View style={styles.dialogRoot}>
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-              <View testID="account-remove-dialog" accessibilityViewIsModal style={[styles.dialog, {
-                backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
-              }]}>
+              <SheetScrim accessibilityLabel={t('mobile.accounts.close')} onPress={() => setConfirmRemove(false)} />
+              <DialogSurface testID="account-remove-dialog" style={styles.dialog}>
                 <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('mobile.accounts.removeTitle')}</Text>
                 <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('accounts.card.deleteConfirm', { email })}</Text>
                 <View style={styles.dialogActions}>
                   <AppButton testID="account-remove-cancel" label={t('accounts.edit.cancel')} variant="text" onPress={() => setConfirmRemove(false)} />
                   <AppButton testID="account-remove-confirm" label={t('mobile.accounts.remove')} variant="destructive" loading={remove.isPending} onPress={() => remove.mutate()} />
                 </View>
-              </View>
+              </DialogSurface>
             </View>
           </Modal>
         ) : null}
@@ -210,7 +205,6 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '88%', borderTopLeftRadius: radius.slab, borderTopRightRadius: radius.slab, borderTopWidth: 1, paddingTop: space.sm },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
   headerText: { flex: 1, gap: 2 },
@@ -225,6 +219,6 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.card, borderWidth: 1 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl },
   dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

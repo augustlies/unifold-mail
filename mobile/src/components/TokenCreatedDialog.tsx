@@ -15,10 +15,11 @@ import type { CreateAgentTokenResult } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, shadows as shadowTokens, space } from '../theme/tokens';
+import { radius, space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { showSnackbar } from './SnackbarHost';
 import { AppButton } from './ui/Primitives';
+import { DialogSurface, SheetScrim } from './ui/Surfaces';
 
 /** 后端两个 MCP 端点（`backend/internal/mcpserver/server.go`）。 */
 const MCP_STREAMABLE_PATH = '/mcp';
@@ -61,7 +62,7 @@ export interface TokenCreatedDialogProps {
  * 明文只留在组件状态与剪贴板里，关闭即丢，不做任何持久化。
  */
 export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreatedDialogProps) {
-  const { colors, reduceMotion, scheme } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState<'token' | 'mcp' | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -81,12 +82,8 @@ export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreated
   return (
     <Modal visible transparent animationType={reduceMotion ? 'none' : 'fade'} statusBarTranslucent onRequestClose={() => setConfirmClose(true)}>
       <View style={[styles.root, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }]}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-        <View
-          testID="token-created-dialog"
-          accessibilityViewIsModal
-          style={[styles.card, { backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float }]}
-        >
+        <SheetScrim accessibilityLabel={t('mobile.gateway.closeConfirm')} onPress={() => setConfirmClose(true)} />
+        <DialogSurface testID="token-created-dialog" style={styles.card}>
           <ScrollView contentContainerStyle={styles.body}>
             <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>{t('tokens.mcp.title')}</Text>
             <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('tokens.mcp.subtitle')}</Text>
@@ -121,25 +118,21 @@ export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreated
 
             <AppButton testID="token-close" label={t('tokens.mcp.saved')} onPress={() => setConfirmClose(true)} fullWidth />
           </ScrollView>
-        </View>
+        </DialogSurface>
       </View>
 
       {confirmClose ? (
         <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmClose(false)}>
           <View style={styles.dialogRoot}>
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.text, opacity: 0.45 }]} />
-            <View
-              testID="token-close-dialog"
-              accessibilityViewIsModal
-              style={[styles.dialog, { backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float }]}
-            >
+            <SheetScrim accessibilityLabel={t('mobile.gateway.closeConfirm')} onPress={() => setConfirmClose(false)} />
+            <DialogSurface testID="token-close-dialog" style={styles.dialog}>
               <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('tokens.mcp.warningTitle')}</Text>
               <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('tokens.mcp.closeConfirm')}</Text>
               <View style={styles.dialogActions}>
                 <AppButton testID="token-close-cancel" label={t('tokens.create.cancel')} variant="text" onPress={() => setConfirmClose(false)} />
                 <AppButton testID="token-close-confirm" label={t('mobile.gateway.closeConfirm')} variant="destructive" onPress={onClose} />
               </View>
-            </View>
+            </DialogSurface>
           </View>
         </Modal>
       ) : null}
@@ -149,13 +142,13 @@ export function TokenCreatedDialog({ created, serverUrl, onClose }: TokenCreated
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
-  card: { width: '100%', maxWidth: 460, maxHeight: '100%', borderRadius: radius.control, borderWidth: 1 },
+  card: { width: '100%', maxWidth: 460, maxHeight: '100%' },
   body: { gap: space.md, padding: space.lg },
   warning: { gap: space.xs, padding: space.md, borderRadius: radius.control },
   warningHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   warningTitle: { flex: 1 },
   token: { fontFamily: fontFamily.mono, padding: space.md, borderRadius: radius.control, borderWidth: 1, overflow: 'hidden' },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
-  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl, borderRadius: radius.control, borderWidth: 1 },
+  dialog: { width: '100%', maxWidth: 420, gap: space.md, padding: space.xl },
   dialogActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm },
 });

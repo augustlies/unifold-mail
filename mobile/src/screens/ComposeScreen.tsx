@@ -22,10 +22,12 @@ import { ProviderAvatar } from '../components/BrandMark';
 import { RecipientField } from '../components/RecipientField';
 import { SenderIdentityPicker, sendableAccounts } from '../components/SenderIdentityPicker';
 import { showSnackbar } from '../components/SnackbarHost';
+import { AddressText } from '../components/ui/AddressText';
 import { AppButton, AppInput } from '../components/ui/Primitives';
+import { DialogSurface, SheetScrim } from '../components/ui/Surfaces';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 
 /** 写信模式：新建、回复、全部回复、转发。 */
@@ -78,7 +80,7 @@ export interface ComposeScreenProps {
 }
 
 export function ComposeScreen({ mode, messageId, client: injected, onClose, initialFocus, initialSenderOpen = false, backGuard }: ComposeScreenProps) {
-  const { colors, reduceMotion, scheme } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
@@ -233,7 +235,11 @@ export function ComposeScreen({ mode, messageId, client: injected, onClose, init
             {selected ? <ProviderAvatar email={selected.email_address} size={28} /> : null}
             <View style={styles.flex}>
               <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('compose.from')}</Text>
-              <Text numberOfLines={1} style={[typeScale.bodyLarge, { color: colors.text }]}>{selected?.email_address ?? t('compose.noSendable')}</Text>
+              {selected ? (
+                <AddressText address={selected.email_address} style={[typeScale.bodyLarge, { color: colors.text }]} />
+              ) : (
+                <Text numberOfLines={1} style={[typeScale.bodyLarge, { color: colors.text }]}>{t('compose.noSendable')}</Text>
+              )}
             </View>
             <ChevronDown size={20} color={colors.textMuted} />
           </Pressable>
@@ -252,9 +258,8 @@ export function ComposeScreen({ mode, messageId, client: injected, onClose, init
 
       <Modal visible={exitOpen} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setExitOpen(false)}>
         <View style={styles.dialogRoot}>
-          <View testID="compose-exit-dialog" style={[styles.dialog, {
-            backgroundColor: colors.popover, borderColor: colors.rim, boxShadow: shadowTokens[scheme].float,
-          }]}>
+          <SheetScrim accessibilityLabel={t('mobile.compose.keepEditing')} onPress={() => setExitOpen(false)} />
+          <DialogSurface testID="compose-exit-dialog" style={styles.dialog}>
             <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('mobile.compose.exitTitle')}</Text>
             <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('mobile.compose.exitBody')}</Text>
             <View style={styles.dialogActions}>
@@ -262,7 +267,7 @@ export function ComposeScreen({ mode, messageId, client: injected, onClose, init
               <AppButton label={t('mobile.compose.discard')} variant="text" onPress={discard} />
               <AppButton label={t('mobile.compose.saveDraft')} onPress={() => void saveAndClose()} />
             </View>
-          </View>
+          </DialogSurface>
         </View>
       </Modal>
     </View>
@@ -282,7 +287,7 @@ const styles = StyleSheet.create({
   senderRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE + space.xs, borderBottomWidth: 1 },
   field: { gap: space.xs },
   bodyInput: { minHeight: 240, borderWidth: 1, borderRadius: radius.card, paddingHorizontal: space.md, paddingVertical: space.sm },
-  dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg, backgroundColor: 'rgba(0,0,0,0.4)' },
-  dialog: { width: '100%', maxWidth: 420, gap: space.sm, padding: space.lg, borderRadius: radius.card, borderWidth: 1 },
+  dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg },
+  dialog: { width: '100%', maxWidth: 420, gap: space.sm, padding: space.lg },
   dialogActions: { alignItems: 'flex-end', gap: space.xs, marginTop: space.xs },
 });

@@ -4,6 +4,7 @@
  * 输入停顿 300ms 调 `client.suggestContacts(q)` 拉历史联系人补全（发过信的人优先）；
  * 回车 / 逗号 / 分号 / 空格把当前输入落成芯片，并做基本邮箱格式校验，不合法的留在
  * 输入框里并就地提示。芯片点一下即移除，读屏念「移除 <地址>」；触控区 ≥48dp。
+ * M9-FIX3：芯片与补全里的地址走 `AddressText`，长地址单行中间省略而不是硬截尾。
  */
 import { X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, shadows as shadowTokens, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
+import { AddressText } from './ui/AddressText';
 
 /** 联系人补全的防抖间隔（毫秒）。 */
 export const RECIPIENT_DEBOUNCE_MS = 300;
@@ -107,7 +109,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
           <Pressable key={address} testID={`${testID ?? 'recipient'}-chip-${address}`} accessibilityRole="button"
             accessibilityLabel={t('mobile.compose.removeRecipient', { address })} onPress={() => { setError(null); onChange(value.filter((entry) => entry !== address)); }}
             style={({ pressed }) => [styles.chip, { backgroundColor: colors.accentSoft, opacity: pressed ? 0.7 : 1 }]}>
-            <Text numberOfLines={1} style={[typeScale.labelLarge, styles.chipText, { color: colors.accent }]}>{address}</Text>
+            <AddressText address={address} style={[typeScale.labelLarge, styles.chipText, { color: colors.accent }]} />
             <X size={14} color={colors.accent} />
           </Pressable>
         ))}
@@ -129,7 +131,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
               accessibilityRole="button" accessibilityLabel={suggestion.address} onPressIn={() => pick(suggestion)}
               style={({ pressed }) => [styles.suggestion, { backgroundColor: pressed ? colors.surfaceVariant : 'transparent' }]}>
               {suggestion.name ? <Text numberOfLines={1} style={[typeScale.bodyMedium, { color: colors.text }]}>{suggestion.name}</Text> : null}
-              <Text numberOfLines={1} style={[typeScale.bodySmall, { color: colors.textMuted }]}>{suggestion.address}</Text>
+              <AddressText address={suggestion.address} style={[typeScale.bodySmall, { color: colors.textMuted }]} />
             </Pressable>
           ))}
         </View>

@@ -1,4 +1,4 @@
-import { Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -225,6 +225,19 @@ describe('InboxScreen 统一收件箱', () => {
     await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'important' })));
     await waitFor(() => expect(view.getByTestId('message-row-category-m1')).toBeTruthy());
     expect(view.getByTestId('inbox-filter-important').props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it('邮箱面板是不透明瓷面（popover 实底 + 釉边），不是半透明磨砂', async () => {
+    const view = await renderInbox(fakeClient());
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+
+    await fireEvent.press(view.getByTestId('inbox-switch'));
+    await waitFor(() => expect(view.getByTestId('account-sheet')).toBeTruthy());
+
+    const paint = StyleSheet.flatten(view.getByTestId('account-sheet').props.style) as { backgroundColor: string; borderColor: string };
+    expect(paint.backgroundColor).toBe(light.popover);
+    expect(paint.backgroundColor).not.toBe(light.glassBg);
+    expect(paint.borderColor).toBe(light.glassBorder);
   });
 });
 

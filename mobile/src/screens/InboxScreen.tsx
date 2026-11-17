@@ -9,9 +9,11 @@
  * 包裹、回调用 `useCallback` 固定引用。归档与已读切换先改本地状态（乐观更新）再发
  * `batchAction`，失败回滚并弹 Snackbar；归档成功给带「撤销」的 Snackbar，撤销移回原文件夹。
  * 点一行就进阅读页：窄屏把 `ThreadDetail` 压栈（带 threadId 与当前分类），宽屏（≥840dp）在右侧
- * 主从窗格里内嵌同一个 `ThreadDetailScreen`——不压栈、选中行高亮、系统返回键先清空选中。窄屏的
- * 底部安全区由导航壳底栏兜住，宽屏换左侧导航轨后列表铺到屏幕底，列表末尾与 FAB 自己让出
- * `insets.bottom`，滑到底时最后一行和 FAB 不会被系统导航条压住。
+ * 主从窗格里内嵌同一个 `ThreadDetailScreen`——不压栈、选中行高亮、系统返回键先清空选中。
+ *
+ * M9-FIX3：FAB 与列表末尾都无条件让出 `insets.bottom`（宽屏无底栏、窄屏有底栏、预览或
+ * 单独渲染本屏都成立），FAB 底边 = 系统导航条 + 16dp，列表末尾留白 ≥ FAB 高度 + 间距，
+ * 滑到底时最后一行与 FAB 都不会被三键导航条压住。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -27,7 +29,6 @@ import { MessageRow } from '../components/MessageRow';
 import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, FilterChip } from '../components/ui/Primitives';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
-import { useWideLayout } from '../navigation/AdaptiveScaffold';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
@@ -102,8 +103,9 @@ export function InboxScreen({
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
   const wide = width >= TWO_PANE_MIN_WIDTH;
-  // 窄屏有底部导航栏（已经让出安全区），宽屏换左侧导航轨，内容一直铺到屏幕底。
-  const bottomInset = useWideLayout() ? insets.bottom : 0;
+  // FAB 底边与列表末尾都让出系统导航条：窄屏内容区虽已在底栏之上，但预览 / 单独渲染本屏时
+  // 没有底栏兜底，一律按 insets.bottom 算最稳。
+  const fabBottom = insets.bottom + space.lg;
 
   const [selection, setSelection] = useState<InboxSelection>({ accountId: null, folderRole: 'inbox', category: initialCategory });
   const [sheetOpen, setSheetOpen] = useState(initialSheetOpen);
@@ -272,7 +274,7 @@ export function InboxScreen({
           </View>
         ) : undefined
       }
-      contentContainerStyle={rows.length === 0 ? [styles.emptyContent, { paddingBottom: bottomInset }] : { paddingBottom: bottomInset + space.xxl + MIN_TOUCH_SIZE }}
+      contentContainerStyle={rows.length === 0 ? [styles.emptyContent, { paddingBottom: insets.bottom }] : { paddingBottom: fabBottom + MIN_TOUCH_SIZE + space.xs }}
       initialNumToRender={12}
       maxToRenderPerBatch={12}
       windowSize={7}
@@ -314,7 +316,7 @@ export function InboxScreen({
       </View>
       {/* 宽屏正在阅读时藏起 FAB：它悬在右栏底部，正好压住阅读页底部的快捷操作栏。 */}
       {wide && selectedThread ? null : (
-        <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, bottom: bottomInset + space.lg, opacity: pressed ? 0.85 : 1 }]}>
+        <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, bottom: fabBottom, opacity: pressed ? 0.85 : 1 }]}>
           <Pencil size={18} color={colors.onPrimary} />
           <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('mobile.inbox.compose')}</Text>
         </Pressable>

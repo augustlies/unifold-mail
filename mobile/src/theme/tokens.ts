@@ -112,9 +112,12 @@ export interface ThemeColors {
   success: string;
   successSoft: string;
   successDot: string;
-  /** 大浮层（Sheet / Dialog / 下拉）磨砂底：半透明 + 高光外缘，不做真模糊。 */
+  /** 半透明磨砂底：只给底部导航栏用（浮层内容区一律用不透明的 `popover`）。 */
   glassBg: string;
+  /** 浮层顶部釉面高光外缘：磨砂感只靠这条边 + `float` 投影 + `scrim` 遮罩表达。 */
   glassBorder: string;
+  /** 浮层背后的暗色遮罩（浅色暖炭、墨釉纯黑），点一下收起浮层。 */
+  scrim: string;
   /** 服务商小图标圆瓷底。 */
   logoTile: string;
   /** 只给品牌 logo 的墨色。 */
@@ -161,6 +164,7 @@ export const light: ThemeColors = {
   successDot: '#5D9B73',
   glassBg: 'rgba(250,248,243,0.78)',
   glassBorder: 'rgba(255,255,255,0.75)',
+  scrim: 'rgba(28,26,23,0.32)',
   logoTile: '#FEFDFA',
   brandInk: '#2A254E',
 };
@@ -207,6 +211,7 @@ export const dark: ThemeColors = {
   successDot: '#6EB082',
   glassBg: 'rgba(29,27,24,0.80)',
   glassBorder: 'rgba(255,248,236,0.12)',
+  scrim: 'rgba(0,0,0,0.5)',
   logoTile: '#E4E0D9',
   brandInk: '#8A84C6',
 };
