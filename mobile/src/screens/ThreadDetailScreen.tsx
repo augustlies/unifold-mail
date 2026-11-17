@@ -248,7 +248,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
           <Pressable testID="thread-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')} onPress={onBack} style={styles.iconButton}><ArrowLeft size={22} color={colors.text} /></Pressable>
         )}
         <Text numberOfLines={2} accessibilityRole="header" style={[typeScale.titleMedium, styles.subject, { color: colors.text }]}>{subject}</Text>
-        <Pressable testID="thread-star" accessibilityRole="button" accessibilityLabel={isStarred ? t('mail.toolbar.unstar') : t('mail.toolbar.star')} accessibilityState={{ selected: isStarred }} onPress={toggleStar} style={styles.iconButton}>
+        <Pressable testID="thread-star" accessibilityRole="button" accessibilityLabel={isStarred ? t('mail.toolbar.unstar') : t('mail.toolbar.star')} accessibilityState={{ selected: isStarred, disabled: actionsDisabled }} disabled={actionsDisabled} onPress={toggleStar} style={[styles.iconButton, actionsDisabled && { opacity: 0.38 }]}>
           <Star size={22} color={isStarred ? colors.warning : colors.text} fill={isStarred ? colors.warning : 'transparent'} />
         </Pressable>
       </View>

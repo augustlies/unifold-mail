@@ -74,7 +74,7 @@ npx expo prebuild --platform android --clean
 cd android && ./gradlew assembleRelease   # 产物：app/build/outputs/apk/release/*.apk
 ```
 
-`mobile/android/`、`mobile/dist/`、`*.apk` 都在 `.gitignore` 里，出包后 `git status` 应保持干净。
+`mobile/android/`、`mobile/dist/`、`*.apk` 都在 `.gitignore` 里，`mobile/package.json` 的 `"android"` 脚本已预设为 `expo run:android`（与 `expo prebuild` 幂等），出包后 `git status` 应保持干净。
 
 ## 5. R8 瘦身
 

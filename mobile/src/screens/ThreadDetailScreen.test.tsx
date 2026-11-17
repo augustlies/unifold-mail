@@ -309,6 +309,13 @@ describe('ThreadDetailScreen：离线时快捷动作置灰（M9-FIX4）', () => 
       expect(StyleSheet.flatten(button.props.style).opacity).toBe(0.38);
       await fireEvent.press(button);
     }
+    const starButton = view.getByTestId('thread-star');
+    expect(starButton.props.accessibilityState.disabled).toBe(true);
+    expect(StyleSheet.flatten(starButton.props.style).opacity).toBe(0.38);
+    await fireEvent.press(starButton);
+    expect(client.batchAction).not.toHaveBeenCalledWith(['m3'], 'star');
+    expect(client.batchAction).not.toHaveBeenCalledWith(['m3'], 'unstar');
+    expect(view.getByTestId('thread-back')).toBeTruthy();
     expect(onCompose).not.toHaveBeenCalled();
     expect(client.batchAction).not.toHaveBeenCalledWith(['m3'], 'archive');
     expect(client.batchAction).not.toHaveBeenCalledWith(['m3'], 'trash');
@@ -327,6 +334,7 @@ describe('ThreadDetailScreen：离线时快捷动作置灰（M9-FIX4）', () => 
     await act(() => onlineManager.setOnline(true));
     await waitFor(() => expect(view.getByTestId('thread-reply').props.accessibilityState.disabled).toBe(false));
     for (const id of ACTIONS) expect(view.getByTestId(id).props.accessibilityState.disabled).toBe(false);
+    expect(view.getByTestId('thread-star').props.accessibilityState.disabled).toBe(false);
     await fireEvent.press(view.getByTestId('thread-reply'));
     expect(onCompose).toHaveBeenCalledWith('reply', 'm3');
   });

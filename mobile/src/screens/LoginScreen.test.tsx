@@ -1,4 +1,5 @@
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as RN from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 import { createAuthStore, type AuthStore } from '../auth/authStore';
 import { setMobileLocale } from '../i18n/mobileI18n';
@@ -181,5 +182,38 @@ describe('LoginScreen 两步验证步骤', () => {
 
     await waitFor(() => expect(view.getByText('动态码或恢复码不正确，请重试。')).toBeTruthy());
     expect(store.getState().phase).toBe('totp_required');
+  });
+});
+
+describe('LoginScreen 矮屏适配', () => {
+  const originalWindow = RN.Dimensions.get('window');
+  afterEach(async () => {
+    await act(async () => {
+      RN.Dimensions.set({ window: originalWindow });
+    });
+  });
+
+  it('窗口高度 < 720dp（360×640）时品牌区收紧，登录按钮仍可正常提交', async () => {
+    RN.Dimensions.set({ window: { width: 360, height: 640, scale: 2, fontScale: 1 } });
+    const store = await setup(() => ok(SESSION));
+    const loginSpy = jest.spyOn(store.getState(), 'login');
+    const { view } = await renderLogin(store);
+
+    const brand = view.getByTestId('login-brand');
+    expect(RN.StyleSheet.flatten(brand.props.style).gap).toBe(2);
+
+    await fillCredentials(view);
+    expect(view.getByTestId('login-submit').props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(view.getByTestId('login-submit'));
+    await waitFor(() => expect(loginSpy).toHaveBeenCalledTimes(1));
+  });
+
+  it('窗口高度 ≥ 720dp 时品牌区保持原间距', async () => {
+    RN.Dimensions.set({ window: { width: 412, height: 915, scale: 2.6, fontScale: 1 } });
+    const store = await setup(() => ok(SESSION));
+    const { view } = await renderLogin(store);
+
+    const brand = view.getByTestId('login-brand');
+    expect(RN.StyleSheet.flatten(brand.props.style).gap).toBe(4);
   });
 });

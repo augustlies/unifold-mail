@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Eye, EyeOff } from 'lucide-react-native';
@@ -31,6 +31,8 @@ export interface LoginScreenProps {
 export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const compact = height < 720;
   const { phase, busy, error, serverUrl: savedServer, username: savedUser, login, verifyTotp, backToAccount } = store();
   const [serverUrl, setServerUrl] = useState(savedServer);
   const [username, setUsername] = useState(savedUser);
@@ -82,15 +84,16 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
 
   return (
     <KeyboardAvoidingView
-      style={[styles.root, { backgroundColor: colors.background }]}
+      style={[styles.root, { backgroundColor: colors.background, paddingBottom: insets.bottom }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
           {
-            paddingTop: insets.top + space.xl,
-            paddingBottom: insets.bottom + space.xl,
+            gap: compact ? space.sm : space.lg,
+            paddingTop: insets.top + (compact ? space.sm : space.xl),
+            paddingBottom: compact ? space.sm : space.xl,
             paddingLeft: space.lg + insets.left,
             paddingRight: space.lg + insets.right,
           },
@@ -98,15 +101,15 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        <View style={styles.brand}>
-          <BrandMark size={64} />
-          <Text accessibilityRole="header" style={[typeScale.headlineSmall, { color: colors.text }]}>
+        <View testID="login-brand" style={[styles.brand, compact && styles.brandCompact]}>
+          <BrandMark size={compact ? 40 : 64} />
+          <Text accessibilityRole="header" style={[compact ? typeScale.titleLarge : typeScale.headlineSmall, { color: colors.text }]}>
             {t('app.brand')}
           </Text>
-          <Text style={[typeScale.bodyMedium, styles.center, { color: colors.textMuted }]}>{t('app.tagline')}</Text>
+          <Text numberOfLines={compact ? 2 : undefined} style={[typeScale.bodyMedium, styles.center, { color: colors.textMuted }]}>{t('app.tagline')}</Text>
         </View>
 
-        <AppCard raised style={styles.card}>
+        <AppCard raised style={[styles.card, compact && styles.cardCompact]}>
           {phase === 'totp_required' ? (
             <>
               <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>
@@ -246,7 +249,9 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', gap: space.lg },
   brand: { alignItems: 'center', gap: space.xs },
+  brandCompact: { gap: 2 },
   card: { gap: space.md },
+  cardCompact: { gap: space.sm },
   center: { textAlign: 'center' },
   mono: { fontFamily: fontFamily.mono },
   checking: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, paddingHorizontal: space.lg },
