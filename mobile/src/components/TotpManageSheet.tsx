@@ -33,6 +33,14 @@ function describeError(cause: unknown): string {
   return t('mobile.settings.totp.errorGeneric');
 }
 
+function isAllowedOtpauthUri(raw: string): boolean {
+  try {
+    return new URL(raw).protocol === 'otpauth:';
+  } catch {
+    return false;
+  }
+}
+
 export interface TotpManageSheetProps {
   visible: boolean;
   client: UnifoldClient | null;
@@ -142,7 +150,13 @@ export function TotpManageSheet({ visible, client, onClose, onStatusChange, init
                 <View style={styles.actions}>
                   <AppButton testID="totp-copy-secret" variant="outlined" label={t('mobile.settings.totp.copySecret')} onPress={() => void copy(setup.secret)} />
                   <AppButton testID="totp-open-app" variant="outlined" label={t('mobile.settings.totp.openApp')}
-                    onPress={() => { Linking.openURL(setup.otpauth_uri).catch(() => showSnackbar({ message: t('mobile.settings.totp.openFailed') })); }} />
+                    onPress={() => {
+                      if (!isAllowedOtpauthUri(setup.otpauth_uri)) {
+                        showSnackbar({ message: t('mobile.settings.totp.openFailed') });
+                        return;
+                      }
+                      Linking.openURL(setup.otpauth_uri).catch(() => showSnackbar({ message: t('mobile.settings.totp.openFailed') }));
+                    }} />
                 </View>
                 <AppInput testID="totp-code" label={t('mobile.settings.totp.code')} value={code} onChangeText={setCode}
                   keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode" />
