@@ -22,3 +22,19 @@
 - [x] 13. Docs: `DESIGN.md` section, `TOKENS.md` §8 with measured ratios, `CODE_MAP.md` entries. _R7.2_
 - [x] 14. Verify: web test, web typecheck, shared test, web build (default and `VITE_DEFAULT_SKIN=kiroween`),
       `scripts/check-licenses.sh`; commit with `git commit -s`. _AGENTS.md 铁律 8_
+
+## Review fixes (KW-02, visual review with real backend, 1440×900, zh-CN)
+
+- [x] 15. Kiroween dark: 「我的邮箱」 initial avatars were near-white circles with an invisible letter. Root cause:
+      `ProviderIcon` fallback uses `bg-logo-tile` + `text-foreground`, and in every dark palette `--logo-tile` is a
+      light tile (for colored provider glyphs) while `--foreground` is light (≈ 1.1:1; porcelain dark has the same
+      issue, left unchanged on purpose). Fix: neutral `data-avatar="initial"` hook on the fallback only, and in
+      `kiroween.css` `:root[data-theme="kiroween"] [data-avatar="initial"] { --logo-tile: var(--kw-avatar) }` with a
+      dark witch-purple `--kw-avatar` (#4B2770, letter 10.16:1; light = old tile value, unchanged). Provider glyph
+      tiles keep the light tile. Tests: `foreground/kw-avatar` pair, rule-shape test, ProviderIcon attribute tests.
+- [x] 16. Kiroween dark: bats were near-black (#0A070D) on #1A0B2E. Dark `--kw-bat` is now lavender #825DAC
+      (3.63:1 on background, 3.38:1 on card), eyes stay pumpkin orange; light unchanged. New test: decoration
+      silhouettes (`kw-bat`, `kw-web`, `kw-ghost-outline`) ≥ 3:1 on background and card in both variants.
+- [x] 17. Docs (TOKENS.md §8, CODE_MAP, steering) updated; web test, web typecheck, shared test, web build re-run;
+      new commit `fix(web): [KW-02] Kiroween 深色头像字母与装饰可见度`.
+
