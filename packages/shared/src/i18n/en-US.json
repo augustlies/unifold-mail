@@ -1011,6 +1011,20 @@
       "account": "Account",
       "backToAccount": "Back to account"
     },
+    "home": {
+      "title": "Mailboxes",
+      "quickAccess": "Quick access",
+      "unread": "Unread",
+      "starred": "Starred",
+      "expandAccount": "Expand {{name}} folders",
+      "collapseAccount": "Collapse {{name}} folders",
+      "foldersLoading": "Loading folders…",
+      "foldersError": "Failed to load folders",
+      "noFolders": "No folders",
+      "accountsError": "Failed to load mailboxes",
+      "noAccounts": "No mailboxes connected yet",
+      "addAccount": "Add mailbox"
+    },
     "nav": {
       "gateway": "Console",
       "placeholder": "This screen is still being built."

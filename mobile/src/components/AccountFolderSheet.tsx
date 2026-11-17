@@ -32,6 +32,7 @@ export interface InboxSelection {
   folderRole: string;
   folderId?: string;
   folderName?: string;
+  unreadOnly?: boolean;
   category?: SmartCategory;
 }
 

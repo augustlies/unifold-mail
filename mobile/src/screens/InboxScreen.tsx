@@ -1,19 +1,8 @@
 /**
  * 归一（Unifold）安卓统一收件箱（Material 3）。
- *
- * 顶部 App Bar 只放两件事：当前邮箱/文件夹的切换触发器（点开底部面板）与搜索按钮；下一行
- * 是智能分类 Chip（全部/重要/推广/账单/验证码）。分类是「标签」，与面板里的「位置」（邮箱 +
- * 文件夹）正交，切换位置时清掉分类，避免筛出空列表。
- *
- * 列表是虚拟化的 `FlatList`：游标分页到底自动续拉，下拉刷新重取第一页；行用 `React.memo`
- * 包裹、回调用 `useCallback` 固定引用。归档与已读切换先改本地状态（乐观更新）再发
- * `batchAction`，失败回滚并弹 Snackbar；归档成功给带「撤销」的 Snackbar，撤销移回原文件夹。
- * 点一行就进阅读页：窄屏把 `ThreadDetail` 压栈（带 threadId 与当前分类），宽屏（≥840dp）在右侧
- * 主从窗格里内嵌同一个 `ThreadDetailScreen`——不压栈、选中行高亮、系统返回键先清空选中。
- *
- * M9-FIX3：FAB 与列表末尾都无条件让出 `insets.bottom`（宽屏无底栏、窄屏有底栏、预览或
- * 单独渲染本屏都成立），FAB 底边 = 系统导航条 + 16dp，列表末尾留白 ≥ FAB 高度 + 间距，
- * 滑到底时最后一行与 FAB 都不会被三键导航条压住。
+ * 顶部 App Bar 放邮箱/文件夹切换触发器与搜索按钮；下一行是智能分类 Chip。
+ * 列表使用虚拟化 FlatList，支持游标分页、下拉刷新、归档撤销与已读切换乐观更新。
+ * 窄屏点行压栈 ThreadDetail，宽屏（≥840dp）在右栏内嵌阅读器。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -59,10 +48,14 @@ function roleLabel(role: string): string {
   return t(ROLE_LABELS[role] ?? 'mail.list.roleInbox');
 }
 
-/** App Bar 标题：聚合视图显示「所有收件箱」，单邮箱显示邮箱名（非收件箱再带上文件夹）。 */
+/** App Bar 标题：聚合视图显示「所有收件箱」（或「未读」/「星标」），单邮箱显示邮箱名（非收件箱再带上文件夹）。 */
 export function selectionTitle(selection: InboxSelection, accounts: Account[]): string {
   const account = accounts.find((item) => item.id === selection.accountId);
-  if (!account) return t('mail.sidebar.viewInbox');
+  if (!account) {
+    if (selection.unreadOnly) return t('mobile.home.unread');
+    if (selection.folderRole !== 'inbox') return roleLabel(selection.folderRole);
+    return t('mail.sidebar.viewInbox');
+  }
   const name = account.display_name || account.email_address;
   return selection.folderRole === 'inbox' ? name : `${name} · ${selection.folderName || roleLabel(selection.folderRole)}`;
 }
@@ -78,6 +71,8 @@ export interface InboxScreenProps {
   onOpenThread?: (threadId: string, category?: SmartCategory) => void;
   /** 宽屏内嵌阅读页里的回复 / 转发入口（缺省时阅读页自己提示后续版本接入）。 */
   onComposeMessage?: (mode: 'reply' | 'replyAll' | 'forward', messageId: string) => void;
+  /** 首屏邮箱/文件夹选择（从邮箱首页点入时传入）。 */
+  initialSelection?: InboxSelection;
   /** 首屏分类筛选（深链 `unifold://inbox?category=` 与预览用），缺省「全部」。 */
   initialCategory?: SmartCategory;
   /** 首屏就打开邮箱/文件夹面板（预览截图用）。 */
@@ -89,6 +84,7 @@ export interface InboxScreenProps {
 /** 统一收件箱主屏。 */
 export function InboxScreen({
   client: injected,
+  initialSelection,
   initialCategory,
   initialSheetOpen = false,
   initialScrollToEnd = false,
@@ -107,7 +103,12 @@ export function InboxScreen({
   // 没有底栏兜底，一律按 insets.bottom 算最稳。
   const fabBottom = insets.bottom + space.lg;
 
-  const [selection, setSelection] = useState<InboxSelection>({ accountId: null, folderRole: 'inbox', category: initialCategory });
+  const [selection, setSelection] = useState<InboxSelection>(
+    initialSelection ?? { accountId: null, folderRole: 'inbox', category: initialCategory },
+  );
+  useEffect(() => {
+    if (initialSelection) setSelection(initialSelection);
+  }, [initialSelection]);
   const [sheetOpen, setSheetOpen] = useState(initialSheetOpen);
   const [selectedThread, setSelectedThread] = useState<{ threadId: string; category?: SmartCategory } | null>(null);
   const listRef = useRef<FlatList<MessageSummary>>(null);
@@ -127,6 +128,7 @@ export function InboxScreen({
       ...(selection.accountId ? { accountId: selection.accountId } : {}),
       folderRole: selection.folderRole,
       ...(selection.folderId ? { folderId: selection.folderId } : {}),
+      ...(selection.unreadOnly ? { unreadOnly: true } : {}),
       ...(selection.category ? { category: selection.category } : {}),
       limit: PAGE_SIZE,
     }),

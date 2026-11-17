@@ -13,10 +13,11 @@
 import { NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthStore, type AuthStore } from '../auth/authStore';
+import { type InboxSelection } from '../components/AccountFolderSheet';
 import { BrandMark } from '../components/BrandMark';
 import { OfflineBannerView, useOfflineBannerVisible } from '../components/OfflineBanner';
 import { SnackbarHost } from '../components/SnackbarHost';
@@ -27,6 +28,7 @@ import { ComposeScreen, type ComposeMode } from '../screens/ComposeScreen';
 import { GatewayScreen } from '../screens/GatewayScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
+import { MailboxHomeScreen } from '../screens/MailboxHomeScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { ThreadDetailScreen } from '../screens/ThreadDetailScreen';
@@ -90,9 +92,28 @@ function approvalIdOf(params: RootStackParamList['Main']): string | undefined {
 function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
   const requested = route.params?.tab;
   const [tab, setTab] = useState<MainTabId>(isMainTabId(requested) ? requested : 'inbox');
+  const [inboxSelection, setInboxSelection] = useState<InboxSelection | null>(null);
   useEffect(() => {
     if (isMainTabId(requested)) setTab(requested);
   }, [requested]);
+  useEffect(() => {
+    if (tab !== 'inbox' || inboxSelection === null) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setInboxSelection(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [tab, inboxSelection]);
+  const handleSelectTab = useCallback(
+    (next: MainTabId) => {
+      if (next === 'inbox' && tab === 'inbox') {
+        setInboxSelection(null);
+        return;
+      }
+      setTab(next);
+    },
+    [tab],
+  );
   const openSearch = useCallback(
     (accountId?: string) => navigation.navigate('Search', accountId ? { accountId } : undefined),
     [navigation],
@@ -111,9 +132,24 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
   );
   return (
     <View style={styles.shell}>
-      <AdaptiveScaffold activeTab={tab} onSelectTab={setTab}>
+      <AdaptiveScaffold activeTab={tab} onSelectTab={handleSelectTab}>
         {tab === 'inbox' ? (
-          <InboxScreen onSearch={openSearch} onCompose={openCompose} onOpenThread={openThread} onComposeMessage={openComposeMessage} />
+          inboxSelection === null ? (
+            <MailboxHomeScreen
+              onOpenInbox={setInboxSelection}
+              onOpenApprovals={() => setTab('approvals')}
+              onSearch={() => openSearch()}
+              onAddAccount={openAddAccount}
+            />
+          ) : (
+            <InboxScreen
+              initialSelection={inboxSelection}
+              onSearch={openSearch}
+              onCompose={openCompose}
+              onOpenThread={openThread}
+              onComposeMessage={openComposeMessage}
+            />
+          )
         ) : tab === 'approvals' ? (
           <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
         ) : tab === 'gateway' ? (

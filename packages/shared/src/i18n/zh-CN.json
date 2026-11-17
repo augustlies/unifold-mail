@@ -1011,6 +1011,20 @@
       "account": "账号",
       "backToAccount": "返回重填账号"
     },
+    "home": {
+      "title": "邮箱",
+      "quickAccess": "快捷入口",
+      "unread": "未读",
+      "starred": "星标",
+      "expandAccount": "展开 {{name}} 文件夹",
+      "collapseAccount": "收起 {{name}} 文件夹",
+      "foldersLoading": "正在加载文件夹…",
+      "foldersError": "文件夹加载失败",
+      "noFolders": "暂无文件夹",
+      "accountsError": "邮箱列表加载失败",
+      "noAccounts": "还没有绑定邮箱",
+      "addAccount": "添加邮箱"
+    },
     "nav": {
       "gateway": "控制台",
       "placeholder": "界面正在建设中，后续版本接入。"

@@ -255,9 +255,8 @@ describe('M9-T17 控制台全链路', () => {
     }));
     const view = await render(<App />);
 
-    // 1 启动：读 SecureStore 校验会话后直接进收件箱，不再要求登录。
-    expect(await view.findByTestId('inbox-screen')).toBeTruthy();
-    expect(await view.findByTestId('message-row-m1')).toBeTruthy();
+    await view.findByTestId('mailbox-home-screen'); await fireEvent.press(await view.findByTestId('home-quick-all'));
+    expect(await view.findByTestId('inbox-screen')).toBeTruthy(); expect(await view.findByTestId('message-row-m1')).toBeTruthy();
     expect(view.queryByTestId('login-submit')).toBeNull();
 
     // 2 统一收件箱分类筛选：切到「验证码」只拉 otp 分类。
@@ -335,6 +334,7 @@ describe('M9-T17 控制台全链路', () => {
   it('断网冷启动读缓存 → 登出擦干净', async () => {
     server.down = true;
     const cold = await render(<App />);
+    await cold.findByTestId('mailbox-home-screen', {}, { timeout: 10_000 }); await fireEvent.press(await cold.findByTestId('home-quick-all'));
     expect(await cold.findByTestId('inbox-screen', {}, { timeout: 10_000 })).toBeTruthy();
     expect(useAuthStore.getState().offline).toBe(true);
     expect(await cold.findByTestId('message-row-m1')).toBeTruthy();
