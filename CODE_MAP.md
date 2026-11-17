@@ -15,14 +15,14 @@
 - `backend/internal/api/middleware/` 会话 JWT/Cookie 鉴权、Agent 令牌鉴权与权限范围、审计、限流、JSON 读写工具
 - `backend/internal/mcpserver/` 原生 MCP 服务端：/mcp（Streamable HTTP）、/mcp/sse 与 /mcp/message，仅接受 gy_pat_ 令牌，工具调用审计钩子
 - `backend/internal/autodiscover/` 三级自动发现：内置服务商表 + Thunderbird ISPDB + DNS MX
-- `backend/internal/config/` 环境变量与主密钥（KEK）加载、`AICatalogURLFromEnv`（`ai_catalog.go`）
+- `backend/internal/config/` 环境变量与主密钥（KEK）加载、`AICatalogURLFromEnv`（`ai_catalog.go`）、`BodyCacheMaxMBFromEnv`（`body_cache.go`：`EnvBodyCacheMaxMB`、`DefaultBodyCacheMaxMB`、`ParseBodyCacheMaxMB`）
 - `backend/internal/mailoauth/` Gmail / Microsoft OAuth2 配置（环境变量）与令牌 JSON 读写、过期判断、刷新（叶子包，api 与 IMAP/SMTP 引擎可引用，它不反向依赖）
 - `backend/internal/crypto/` AES-256-GCM 信封加密、Argon2id 密码哈希、TOTP 与恢复码
 - `backend/internal/db/` SQLite 打开、WAL、迁移执行器（`db.go`、`migrate.go`）
 - `backend/internal/db/migrations/` 只加不删的增量 SQL 迁移（`001_init.sql`、`002_...sql`；`004_users_totp_last_step.sql` 给 users 加 `totp_last_step`）
 - `backend/internal/db/repository/` 全部业务表的数据访问层（方法首参为 `ctx, userID`）
 - `backend/internal/events/` SSE 用的进程内按用户分发事件中心
-- `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker，无 IDLE 时每 `InboxPollInterval`（1 分钟）轮询 INBOX；首次进入 IDLE/轮询各记一条 slog）、同步（`sync_worker.go` 列文件夹 `listOptions`：有 LIST-EXTENDED/IMAP4rev2 才带 `RETURN (SPECIAL-USE)`，否则普通 LIST（QQ/腾讯企业邮），被拒时重试普通 LIST）、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测；`sender_rule_apply.go : SyncWorker.applySenderRule`（新信入库后按发件人规则分类或移进/移出 junk，只管 inbox/junk，出错不影响同步）
+- `backend/internal/imapengine/` 双连接 IMAP（IDLE + Worker，无 IDLE 时每 `InboxPollInterval`（1 分钟）轮询 INBOX；首次进入 IDLE/轮询各记一条 slog）、同步（`sync_worker.go` 列文件夹 `listOptions`：有 LIST-EXTENDED/IMAP4rev2 才带 `RETURN (SPECIAL-USE)`，否则普通 LIST（QQ/腾讯企业邮），被拒时重试普通 LIST）、CONDSTORE、MOVE 回落、MIME 解析、字符集解码、附件缓存、线程归并、连接探测；`body_backfill_runner.go` : `BodyBackfiller`（`QueueNewMail`、`BackfillAccountOnce`、`RunAccount`）；`sender_rule_apply.go : SyncWorker.applySenderRule`（新信入库后按发件人规则分类或移进/移出 junk，只管 inbox/junk，出错不影响同步）
 - `backend/internal/sanitizer/` 邮件 HTML 转纯文本、隐藏/欺骗性节点过滤（供 Agent 读取前清洗）
 - `backend/internal/search/` 双引擎搜索：FTS5 trigram、1-2 字短查询扫描、远端 IMAP SEARCH
 - `backend/internal/smtpengine/` SMTP 发信、限速、回复头、「已发送」副本按服务商去重

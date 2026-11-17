@@ -186,10 +186,14 @@ func (r *Repository) ListEmptySnippetMessages(ctx context.Context, userID, accou
 	if limit <= 0 {
 		limit = defaultCodeSnippetLimit
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT id FROM messages
-		WHERE user_id = ? AND account_id = ? AND snippet = '' AND body_fetched = 0
-		  AND remote_uid > 0
-		ORDER BY received_at DESC LIMIT ?`, userID, accountID, limit)
+	rows, err := r.db.QueryContext(ctx, `SELECT m.id FROM messages m
+		LEFT JOIN message_body_fetch_state s
+		  ON s.message_id = m.id AND s.user_id = m.user_id
+		WHERE m.user_id = ? AND m.account_id = ? AND m.snippet = '' AND m.body_fetched = 0
+		  AND m.remote_uid > 0
+		  AND (s.message_id IS NULL OR NOT (s.last_error_kind = ? AND s.attempts >= ?))
+		ORDER BY m.received_at DESC LIMIT ?`,
+		userID, accountID, BodyFetchErrorGone, MaxGoneBodyFetchAttempts, limit)
 	if err != nil {
 		return nil, fmt.Errorf("repository: list empty snippets: %w", err)
 	}

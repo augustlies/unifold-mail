@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -49,6 +50,13 @@ type ThreadMessageDetail struct {
 // is the AccountConnManager in production and a fake in the tests.
 type BodyFetcher interface {
 	WithWorker(ctx context.Context, fn func(client *imapclient.Client) error) error
+}
+
+// BodyFetchStateStore is an optional repository extension for recording body
+// fetch failures and clearing them on success.
+type BodyFetchStateStore interface {
+	RecordBodyFetchFailure(ctx context.Context, userID, messageID, errKind string, attemptAtMs int64) error
+	ClearBodyFetchState(ctx context.Context, userID, messageID string) error
 }
 
 // BodyService reads message bodies on demand: a body already compressed in
@@ -174,12 +182,27 @@ func (s *BodyService) fetchAndStore(ctx context.Context, userID string, msg *rep
 		return err
 	})
 	if err != nil {
+		if ctx.Err() == nil {
+			if store, ok := s.repo.(BodyFetchStateStore); ok {
+				_ = store.RecordBodyFetchFailure(ctx, userID, msg.ID, classifyBodyFetchError(err), time.Now().UnixMilli())
+			}
+		}
 		return "", "", err
 	}
 	if err := s.repo.SaveMessageBody(ctx, userID, msg.ID, plain, html); err != nil {
 		return "", "", err
 	}
+	if store, ok := s.repo.(BodyFetchStateStore); ok {
+		_ = store.ClearBodyFetchState(ctx, userID, msg.ID)
+	}
 	return plain, html, nil
+}
+
+func classifyBodyFetchError(err error) string {
+	if err != nil && strings.Contains(err.Error(), " is gone") {
+		return repository.BodyFetchErrorGone
+	}
+	return repository.BodyFetchErrorTransient
 }
 
 // fetchMessageText fetches the plain-text and HTML parts of one message and
