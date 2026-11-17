@@ -89,7 +89,9 @@ describe('IO-02 即时头部渲染 (ThreadReader)', () => {
     expect(screen.getByText('发件人甲')).toBeTruthy()
     expect(screen.queryByText('0 封')).toBeNull()
     expect(screen.queryByText('（无主题）')).toBeNull()
-    expect(screen.getByRole('status')).toBeTruthy()
+    const status = screen.getByRole('status')
+    expect(status).toBeTruthy()
+    expect(status.querySelector('.rounded-full')).toBeNull()
   })
 
   it('无 summary 且请求挂起时也不显示 0 封或（无主题）', () => {
@@ -240,5 +242,52 @@ describe('IO-02 预取与有上限缓存 (threadPrefetch)', () => {
     expect(remaining).toHaveLength(MAX_THREAD_CACHE_ENTRIES)
     expect(qc.getQueryData(['thread', 'thr-0'])).toBeUndefined()
     expect(qc.getQueryData(['thread', `thr-${MAX_THREAD_CACHE_ENTRIES + 4}`])).toBeDefined()
+  })
+
+  it('同一 threadId 在排队或请求中时重复调用 prefetchThread 不会重复入队', async () => {
+    let resolveReq!: () => void
+    const client = {
+      getThread: vi.fn().mockImplementation(() => new Promise<ThreadDetail>((resolve) => {
+        resolveReq = () => resolve(makeThread('thr-dup', '主题'))
+      })),
+    } as unknown as UnifoldClient
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    prefetchThread(qc, client, 'thr-dup')
+    prefetchThread(qc, client, 'thr-dup')
+    prefetchThread(qc, client, 'thr-dup')
+
+    resolveReq()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(client.getThread).toHaveBeenCalledTimes(1)
+  })
+
+  it('已有缓存（即使已过期 stale）时 prefetchThread 不再重新请求', () => {
+    const client = {
+      getThread: vi.fn().mockResolvedValue(makeThread('thr-stale', '旧主题')),
+    } as unknown as UnifoldClient
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(['thread', 'thr-stale'], makeThread('thr-stale', '旧主题'), {
+      updatedAt: Date.now() - 120_000,
+    })
+
+    prefetchThread(qc, client, 'thr-stale')
+    expect(client.getThread).not.toHaveBeenCalled()
+  })
+
+  it('列表刷新再次调用 prefetchFirstScreen 时，已缓存线程不会触发新的网络请求', () => {
+    const client = {
+      getThread: vi.fn().mockResolvedValue(makeThread('thr-0', '主题')),
+    } as unknown as UnifoldClient
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const messages = Array.from({ length: 5 }, (_, i) => makeSummary(`m-${i}`, `thr-${i}`))
+    for (const m of messages) {
+      qc.setQueryData(['thread', m.thread_id], makeThread(m.thread_id, '已缓存'), {
+        updatedAt: Date.now() - 120_000,
+      })
+    }
+
+    prefetchFirstScreen(qc, client, messages)
+    expect(client.getThread).not.toHaveBeenCalled()
   })
 })
