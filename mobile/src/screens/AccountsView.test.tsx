@@ -1,0 +1,191 @@
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import type { Account, UnifoldClient } from '@unifold/shared';
+
+import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
+import { setMobileLocale } from '../i18n/mobileI18n';
+import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
+import { light } from '../theme/tokens';
+import { AccountsView } from './AccountsView';
+
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+// lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
+jest.mock('lucide-react-native', () => ({
+  KeyRound: () => null,
+  MailPlus: () => null,
+  Pencil: () => null,
+  Plus: () => null,
+  RefreshCw: () => null,
+  ShieldAlert: () => null,
+  Trash2: () => null,
+  X: () => null,
+}));
+
+setMobileLocale('zh-CN');
+
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function makeAccount(overrides: Partial<Account> = {}): Account {
+  return {
+    id: 'a1', user_id: 'u1', email_address: 'ada@163.com', display_name: '工作邮箱', color: '#4F46E5', provider_code: 'netease',
+    auth_type: 'password', imap_host: 'imap.163.com', imap_port: 993, imap_security: 'tls', imap_username: 'ada@163.com',
+    send_imap_id: true, receive_only: false, smtp_host: 'smtp.163.com', smtp_port: 465, smtp_security: 'tls',
+    smtp_username: 'ada@163.com', key_version: 1, sync_days: 30, sync_enabled: true, status: 'active', last_error: '',
+    last_synced_at: Date.now() - 6 * 60_000, created_at: Date.now() - 40 * DAY_MS, updated_at: Date.now(), ...overrides,
+  };
+}
+
+interface FakeClient {
+  client: UnifoldClient;
+  listAccounts: jest.Mock;
+  updateAccount: jest.Mock;
+  syncAccount: jest.Mock;
+  deleteAccount: jest.Mock;
+}
+
+function fakeClient(rows: Account[], failList = false): FakeClient {
+  const listAccounts = jest.fn(async () => {
+    if (failList) throw new Error('boom');
+    return { accounts: rows, total: rows.length };
+  });
+  const updateAccount = jest.fn(async (id: string, patch: Record<string, unknown>) => makeAccount({ id, ...patch } as Partial<Account>));
+  const syncAccount = jest.fn(async () => ({ started: true }));
+  const deleteAccount = jest.fn(async () => ({ deleted: true }));
+  const client = { listAccounts, updateAccount, syncAccount, deleteAccount } as unknown as UnifoldClient;
+  return { client, listAccounts, updateAccount, syncAccount, deleteAccount };
+}
+
+async function renderView(fake: FakeClient, onAddAccount = jest.fn()) {
+  // mutations.gcTime=0：否则 useMutation 会在缓存里挂 5 分钟定时器，jest 进程退不出去。
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } } });
+  const view = await render(
+    <ThemeContext.Provider value={theme}>
+      <QueryClientProvider client={queryClient}>
+        <AccountsView client={fake.client} onAddAccount={onAddAccount} />
+        <SnackbarHost />
+      </QueryClientProvider>
+    </ThemeContext.Provider>,
+  );
+  return { view, onAddAccount };
+}
+
+/** 打开某个邮箱的编辑面板。 */
+async function openEdit(view: Awaited<ReturnType<typeof render>>, id = 'a1') {
+  await fireEvent.press(view.getByTestId(`account-edit-${id}`));
+  await waitFor(() => expect(view.getByTestId('account-edit-sheet')).toBeTruthy());
+}
+
+beforeEach(() => clearSnackbars());
+afterEach(() => jest.restoreAllMocks());
+
+describe('AccountsView 列表', () => {
+  it('每张卡展示等宽邮箱、状态徽章、收信服务器与同步范围', async () => {
+    const fake = fakeClient([
+      makeAccount(),
+      makeAccount({ id: 'a2', email_address: 'ada@outlook.example', display_name: '订阅', provider_code: 'outlook', status: 'syncing', sync_days: 0, last_synced_at: 0 }),
+    ]);
+    const { view } = await renderView(fake);
+
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    expect(fake.listAccounts).toHaveBeenCalledTimes(1);
+    expect(within(view.getByTestId('account-card-a1')).getByText('ada@163.com')).toBeTruthy();
+    expect(within(view.getByTestId('account-status-a1')).getByText('正常')).toBeTruthy();
+    expect(within(view.getByTestId('account-status-a2')).getByText('同步中')).toBeTruthy();
+    expect(within(view.getByTestId('account-card-a1')).getByText('imap.163.com:993')).toBeTruthy();
+    expect(within(view.getByTestId('account-card-a1')).getByText('最近 30 天')).toBeTruthy();
+    expect(within(view.getByTestId('account-card-a2')).getByText('全部邮件')).toBeTruthy();
+    expect(within(view.getByTestId('account-card-a2')).getByText('还没有同步过')).toBeTruthy();
+  });
+
+  it('授权失效的卡换成赭红提示条并给「重新授权」入口', async () => {
+    const fake = fakeClient([makeAccount({ status: 'auth_error', last_error: 'AUTH_FAILED_NEED_APP_PASSWORD' })]);
+    const { view } = await renderView(fake);
+
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    expect(within(view.getByTestId('account-card-a1')).getByText('授权已失效，更新授权码后即可继续同步。')).toBeTruthy();
+    expect(view.getByTestId('account-reauth-a1')).toBeTruthy();
+  });
+
+  it('空列表给出「添加第一个邮箱」，点它回到添加入口', async () => {
+    const fake = fakeClient([]);
+    const { view, onAddAccount } = await renderView(fake);
+
+    await waitFor(() => expect(view.getByTestId('accounts-add-empty')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('accounts-add-empty'));
+    expect(onAddAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('加载失败显示错误态与重试按钮，重试再拉一次', async () => {
+    const fake = fakeClient([], true);
+    const { view } = await renderView(fake);
+
+    await waitFor(() => expect(view.getByTestId('accounts-retry')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('accounts-retry'));
+    await waitFor(() => expect(fake.listAccounts).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('AccountsView 编辑面板', () => {
+  it('改显示名称与同步天数后保存，patch 不带授权码', async () => {
+    const fake = fakeClient([makeAccount()]);
+    const { view } = await renderView(fake);
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    await openEdit(view);
+
+    await fireEvent.changeText(view.getByTestId('account-edit-name'), '主邮箱');
+    await fireEvent.press(view.getByTestId('account-sync-days-90'));
+    await fireEvent.press(view.getByTestId('account-edit-save'));
+
+    await waitFor(() => expect(fake.updateAccount).toHaveBeenCalledTimes(1));
+    const [id, patch] = fake.updateAccount.mock.calls[0]!;
+    expect(id).toBe('a1');
+    expect(patch.display_name).toBe('主邮箱');
+    expect(patch.sync_days).toBe(90);
+    expect(patch.credential).toBeUndefined();
+    await waitFor(() => expect(view.queryByTestId('account-edit-sheet')).toBeNull());
+  });
+
+  it('填了授权码才把 credential 带进 patch', async () => {
+    const fake = fakeClient([makeAccount({ status: 'auth_error' })]);
+    const { view } = await renderView(fake);
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('account-reauth-a1'));
+    await waitFor(() => expect(view.getByTestId('account-edit-credential')).toBeTruthy());
+
+    await fireEvent.changeText(view.getByTestId('account-edit-credential'), 'app-password-123');
+    await fireEvent.press(view.getByTestId('account-edit-save'));
+
+    await waitFor(() => expect(fake.updateAccount).toHaveBeenCalledTimes(1));
+    expect(fake.updateAccount.mock.calls[0]![1].credential).toBe('app-password-123');
+  });
+
+  it('「立即同步」调 syncAccount 并提示', async () => {
+    const fake = fakeClient([makeAccount()]);
+    const { view } = await renderView(fake);
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    await openEdit(view);
+
+    await fireEvent.press(view.getByTestId('account-edit-sync'));
+    await waitFor(() => expect(fake.syncAccount).toHaveBeenCalledWith('a1'));
+    await waitFor(() => expect(view.getByText('已开始同步 ada@163.com')).toBeTruthy());
+  });
+
+  it('「移除邮箱」要二次确认，取消不发请求、确认后调 deleteAccount', async () => {
+    const fake = fakeClient([makeAccount()]);
+    const { view } = await renderView(fake);
+    await waitFor(() => expect(view.getByTestId('account-card-a1')).toBeTruthy());
+    await openEdit(view);
+
+    await fireEvent.press(view.getByTestId('account-edit-remove'));
+    await waitFor(() => expect(view.getByTestId('account-remove-dialog')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('account-remove-cancel'));
+    expect(fake.deleteAccount).not.toHaveBeenCalled();
+
+    await fireEvent.press(view.getByTestId('account-edit-remove'));
+    await waitFor(() => expect(view.getByTestId('account-remove-confirm')).toBeTruthy());
+    await act(async () => { await fireEvent.press(view.getByTestId('account-remove-confirm')); });
+    await waitFor(() => expect(fake.deleteAccount).toHaveBeenCalledWith('a1'));
+  });
+});

@@ -7,7 +7,8 @@
  * `Main.tab`，非法值退回收件箱；后续功能页往这层堆栈里注册即可（底部导航不压栈，
  * 系统返回键的「先回收件箱、根页退出」由 `AdaptiveScaffold` 负责）。收件箱点行时窄屏把
  * `ThreadDetail` 压栈，宽屏（≥840dp）不压栈、直接把阅读页嵌进右侧窗格。
- * 导航主题跟随 `useTheme()`，深浅色与 App 其余部分一致。
+ * 导航主题跟随 `useTheme()`，深浅色与 App 其余部分一致。控制台「邮箱账号」页的「添加邮箱」
+ * 压栈到 `AddAccount` 三步向导，同一屏也接 `unifold://oauth2/callback` 深链。
  */
 import { NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -19,6 +20,7 @@ import { useAuthStore, type AuthStore } from '../auth/authStore';
 import { BrandMark } from '../components/BrandMark';
 import { SnackbarHost } from '../components/SnackbarHost';
 import { t } from '../i18n/mobileI18n';
+import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
 import { ComposeScreen, type ComposeMode } from '../screens/ComposeScreen';
 import { GatewayScreen } from '../screens/GatewayScreen';
@@ -94,6 +96,7 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
     [navigation],
   );
   const openCompose = useCallback(() => navigation.navigate('Compose', { mode: 'new' }), [navigation]);
+  const openAddAccount = useCallback(() => navigation.navigate('AddAccount'), [navigation]);
   // 窄屏点行压栈阅读页；宽屏由 InboxScreen 自己在右栏内嵌，不压栈。
   const openThread = useCallback(
     (threadId: string, category?: RootStackParamList['ThreadDetail']['category']) =>
@@ -112,7 +115,7 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
         ) : tab === 'approvals' ? (
           <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
         ) : tab === 'gateway' ? (
-          <GatewayScreen />
+          <GatewayScreen onAddAccount={openAddAccount} />
         ) : (
           <TabPlaceholder tab={tab} />
         )}
@@ -129,6 +132,11 @@ function ThreadRoute({ route, navigation }: NativeStackScreenProps<RootStackPara
 
 function ComposeRoute({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Compose'>) {
   return <ComposeScreen mode={route.params.mode} messageId={route.params.messageId} onClose={navigation.goBack} backGuard={navigation} />;
+}
+
+/** 添加邮箱向导：返回按钮与系统返回手势都走原生堆栈 `goBack`（向导内部逐级退步自己处理）。 */
+function AddAccountRoute({ navigation }: NativeStackScreenProps<RootStackParamList, 'AddAccount'>) {
+  return <AddAccountScreen navigation={navigation} />;
 }
 
 /** 搜索页：顶栏返回按钮与系统返回手势都走原生堆栈 `goBack`（不自己猜历史）。 */
@@ -182,6 +190,7 @@ export function RootNavigator({ store }: RootNavigatorProps) {
         <Stack.Screen name="Search" component={SearchRoute} />
         <Stack.Screen name="ThreadDetail" component={ThreadRoute} />
         <Stack.Screen name="Compose" component={ComposeRoute} />
+        <Stack.Screen name="AddAccount" component={AddAccountRoute} />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -26,6 +26,8 @@ export type RootStackParamList = {
   Compose: { mode: ComposeMode; messageId?: string };
   /** 对话串阅读页：窄屏由收件箱点行压栈，带上从列表带过来的智能分类。 */
   ThreadDetail: { threadId: string; category?: ThreadCategory };
+  /** 三步添加邮箱向导：控制台「邮箱账号」页压栈进入，也接 OAuth2 回调深链。 */
+  AddAccount: undefined;
 };
 
 /** 判断深链或路由参数里的值是不是合法目的地。 */
@@ -40,6 +42,7 @@ export const linkingConfig: LinkingOptions<RootStackParamList> = {
     screens: {
       Main: { path: ':tab' },
       ThreadDetail: { path: 'thread/:threadId' },
+      AddAccount: { path: 'oauth2/callback' },
     },
   },
 };

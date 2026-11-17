@@ -1,14 +1,14 @@
 /**
  * 归一（Unifold）安卓控制台外壳（M9-T10）。
  *
- * 顶栏「控制台」+ 一句说明，下面一排二级标签（AI 钥匙 / 邮箱账号 / 审计日志），本卡只挂
- * `AgentTokensView`；邮箱账号与审计日志先显示统一的「建设中」占位，后续卡直接替换对应分支。
+ * 顶栏「控制台」+ 一句说明，下面一排二级标签（AI 钥匙 / 邮箱账号 / 审计日志），前两个已挂
+ * `AgentTokensView` 与 `AccountsView`；审计日志先显示统一的「建设中」占位，后续卡直接替换该分支。
  * 标签整行 ≥48dp，选中态是主色下划线 + 主色文字，并用 `accessibilityState.selected` 报给读屏，
  * 不只靠颜色区分。
  */
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ScrollText, Users } from 'lucide-react-native';
+import { ScrollText } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { UnifoldClient } from '@unifold/shared';
@@ -17,6 +17,7 @@ import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
+import { AccountsView } from './AccountsView';
 import { AgentTokensView } from './AgentTokensView';
 
 type GatewayTab = 'tokens' | 'accounts' | 'audit';
@@ -33,14 +34,15 @@ export interface GatewayScreenProps {
   serverUrl?: string;
   /** 首屏二级标签（预览用），缺省「AI 钥匙」。 */
   initialTab?: GatewayTab;
+  /** 「邮箱账号」页的添加入口：由导航器压栈到三步向导。 */
+  onAddAccount?: () => void;
 }
 
 /** 控制台主标签容器：二级标签 + 各分区内容。 */
-export function GatewayScreen({ client, serverUrl, initialTab = 'tokens' }: GatewayScreenProps) {
+export function GatewayScreen({ client, serverUrl, initialTab = 'tokens', onAddAccount }: GatewayScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<GatewayTab>(initialTab);
-  const PlaceholderIcon = tab === 'accounts' ? Users : ScrollText;
   return (
     <View testID="gateway-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top + space.sm,
@@ -60,9 +62,11 @@ export function GatewayScreen({ client, serverUrl, initialTab = 'tokens' }: Gate
           );
         })}
       </View>
-      {tab === 'tokens' ? <AgentTokensView client={client} serverUrl={serverUrl} /> : (
+      {tab === 'tokens' ? <AgentTokensView client={client} serverUrl={serverUrl} /> : tab === 'accounts' ? (
+        <AccountsView client={client} onAddAccount={onAddAccount ?? (() => undefined)} />
+      ) : (
         <View testID={`gateway-placeholder-${tab}`} style={styles.placeholder}>
-          <PlaceholderIcon size={28} strokeWidth={1.5} color={colors.textFaint} />
+          <ScrollText size={28} strokeWidth={1.5} color={colors.textFaint} />
           <Text style={[typeScale.bodyMedium, styles.placeholderText, { color: colors.textMuted }]}>{t('mobile.nav.placeholder')}</Text>
         </View>
       )}
