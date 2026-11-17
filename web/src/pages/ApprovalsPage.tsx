@@ -5,6 +5,8 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { Inbox } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../appI18n'
+import { KiroweenEmptyArt } from '../components/kiroween/KiroweenEmptyArt'
+import { useSkin } from '../lib/skin'
 import { Alert, AlertDescription } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -53,6 +55,7 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<ApprovalFilter>('pending')
+  const haunted = useSkin() === 'kiroween'
   // 后端判定「内容不一致」的审批单 id；记住后该项批准按钮一直禁用。
   const [mismatchedIds, setMismatchedIds] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -169,13 +172,15 @@ export function ApprovalsPage({ client }: ApprovalsPageProps) {
 
       {!pending.isLoading && !pending.isError && list.length === 0 ? (
         <Card data-testid="approvals-empty" className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-          <span className="mb-1 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground shadow-porcelain-btn">
-            <Inbox size={24} strokeWidth={1.75} aria-hidden="true" />
-          </span>
+          {haunted ? <KiroweenEmptyArt kind="approvals" /> : (
+            <span className="mb-1 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground shadow-porcelain-btn">
+              <Inbox size={24} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+          )}
           {filter === 'pending' ? (
             <>
-              <p className="text-sm font-medium text-foreground">{t('approvals.page.emptyPendingTitle')}</p>
-              <p className="text-sm text-muted-foreground">{t('approvals.page.emptyPendingHint')}</p>
+              <p className="text-sm font-medium text-foreground">{t(haunted ? 'kiroween.empty.approvals.title' : 'approvals.page.emptyPendingTitle')}</p>
+              <p className="text-sm text-muted-foreground">{t(haunted ? 'kiroween.empty.approvals.hint' : 'approvals.page.emptyPendingHint')}</p>
             </>
           ) : (
             <p className="text-sm font-medium text-foreground">{t('approvals.page.emptyFiltered')}</p>

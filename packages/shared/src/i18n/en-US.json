@@ -1010,5 +1010,21 @@
       "linkCancel": "Cancel",
       "linkInvalid": "Only links starting with http, https or mailto are allowed"
     }
+  },
+  "kiroween": {
+    "empty": {
+      "inbox": {
+        "title": "Quiet as a graveyard…",
+        "hint": "No mail here. Not even a ghost came knocking."
+      },
+      "search": {
+        "title": "The jack-o'-lantern searched every corner",
+        "hint": "No matching mail. Try another incantation (keyword)?"
+      },
+      "approvals": {
+        "title": "No spells awaiting approval",
+        "hint": "The cauldron is quiet. When your AI assistant asks to send mail, it will bubble up here for you to confirm."
+      }
+    }
   }
 }

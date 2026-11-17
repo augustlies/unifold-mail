@@ -10,6 +10,7 @@ import { t, useLocale } from './appI18n'
 import { ApprovalToastBanner } from './components/ApprovalToastBanner'
 import { BrandLogo } from './components/BrandLogo'
 import { KiroweenHeaderDecor } from './components/kiroween/KiroweenDecor'
+import { KiroweenBackdrop, KiroweenSidebarDecor } from './components/kiroween/KiroweenAtmosphere'
 import { MasterKeyWarningBanner } from './components/MasterKeyWarningBanner'
 import { PorcelainToaster } from './components/cult/PorcelainToaster'
 import { useIsDesktop } from './components/MobileMailNav'
@@ -188,7 +189,8 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:p-3">
+    <div data-shell="app" className="min-h-screen bg-background font-sans text-foreground lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:p-3">
+      <KiroweenBackdrop />
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[288px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-slab lg:bg-card lg:shadow-porcelain xl:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
         <aside className="hidden min-h-0 flex-col bg-sidebar py-3.5 pl-3 pr-2 lg:flex lg:border-r lg:border-border/70 lg:py-4 lg:pl-4 lg:pr-3">
           <div className="mb-2.5 flex h-9 shrink-0 items-center px-1.5">
@@ -196,6 +198,7 @@ export function AppShell() {
               <BrandLogo size={28} withWordmark />
             </span>
             <span className="inline-flex lg:hidden dark:inline-flex [.theme-cream_&]:inline-flex"><BrandLogo size={26} withWordmark /></span>
+            <KiroweenSidebarDecor />
           </div>
           <Button type="button" variant="outline" onClick={() => useCompose.getState().openCompose('new')}
             className="desktop-compose-btn mb-4 ml-1 h-9 self-start px-[18px] text-[13px] hover:bg-porcelain-raised">

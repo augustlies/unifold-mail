@@ -54,6 +54,7 @@ export function PendingCountBadge({ count }: { count: number }) {
     <Badge
       aria-label={t('nav.pendingCount', { count })}
       variant="warning"
+      data-badge="pending"
       className="ml-auto h-5 min-w-5 justify-center rounded-pill border-transparent bg-warning-soft px-1.5 py-0 text-[11px] font-semibold leading-none hover:bg-warning-soft"
     >
       <RollingNumber value={count} />
