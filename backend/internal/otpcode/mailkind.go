@@ -61,10 +61,14 @@ func MailKind(subject, text string) Kind {
 	return KindUnknown
 }
 
-// strongKeywordCode 在每处强关键词后 30 字内找第一个通过检查的码。
+// strongKeywordCode 在每处强关键词后 30 字（若紧跟指向词则 200 字）内找第一个通过检查的码。
 func strongKeywordCode(s string) (string, bool) {
 	for _, sp := range findAllKeywords(s, strongKeywords) {
-		winEnd := advanceRunes(s, sp.end, strongCodeWindowRunes)
+		win := strongCodeWindowRunes
+		if hasDirectionalAfter(s[sp.end:]) {
+			win = 200
+		}
+		winEnd := advanceRunes(s, sp.end, win)
 		if code, ok := findCandidateInRange(s, sp.end, winEnd, true); ok {
 			return code, true
 		}
