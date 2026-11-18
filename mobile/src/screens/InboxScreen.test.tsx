@@ -21,6 +21,7 @@ jest.mock('lucide-react-native', () => ({
   FileText: () => null,
   Folder: () => null,
   Inbox: () => null,
+  KeyRound: () => null,
   Mail: () => null,
   MailOpen: () => null,
   Paperclip: () => null,
@@ -208,8 +209,8 @@ describe('InboxScreen 统一收件箱', () => {
     expect(view.getByText('工作邮箱 · 收件箱')).toBeTruthy();
 
     await fireEvent.press(view.getByTestId('inbox-switch'));
-    await waitFor(() => expect(view.getByTestId('account-sheet-folder-sent')).toBeTruthy());
-    await fireEvent.press(view.getByTestId('account-sheet-folder-sent'));
+    await waitFor(() => expect(view.getByTestId('account-sheet-folder-a1-sent')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('account-sheet-folder-a1-sent'));
 
     await waitFor(() =>
       expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'a1', folderRole: 'sent', folderId: 'f-sent' })),

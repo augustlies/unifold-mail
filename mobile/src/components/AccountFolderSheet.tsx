@@ -7,7 +7,7 @@
  * `unread_count`，不额外造接口。系统返回键与点遮罩都能收起（`Modal.onRequestClose`），
  * 每行 ≥48dp；选中项用 `accentSoft` 底色 + 强调色文字，不只靠颜色区分。
  */
-import type { ComponentType, ReactNode } from 'react';
+import { Fragment, type ComponentType, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
 import { Archive, FileText, Folder as FolderIcon, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
@@ -57,6 +57,8 @@ const ROLE_ITEMS: { role: string; labelKey: MobileTranslationKey; Icon: IconComp
   { role: 'junk', labelKey: 'mail.list.roleJunk', Icon: ShieldAlert },
   { role: 'trash', labelKey: 'mail.list.roleTrash', Icon: Trash2 },
 ];
+
+const ROLE_LABEL_KEYS: Record<string, MobileTranslationKey> = Object.fromEntries(ROLE_ITEMS.map(({ role, labelKey }) => [role, labelKey]));
 
 interface SheetRowProps {
   icon?: ReactNode;
@@ -115,14 +117,17 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
       staleTime: 30_000,
     })),
   });
-  const foldersOf = (accountId: string | null): Folder[] => folderQueries[accounts.findIndex((a) => a.id === accountId)]?.data ?? [];
-  const selectedFolders = foldersOf(selection.accountId);
   const unreadByAccount: Record<string, number> = {};
   accounts.forEach((account, index) => {
     const inbox = folderQueries[index]?.data?.find((folder) => folder.role === 'inbox');
     if (inbox) unreadByAccount[account.id] = inbox.unread_count;
   });
   const totalUnread = Object.values(unreadByAccount).reduce((sum, count) => sum + count, 0);
+  const selectedAccount = accounts.find((account) => account.id === selection.accountId);
+  const selectedFolder = selection.folderName || t(ROLE_LABEL_KEYS[selection.folderRole] ?? 'mail.list.roleInbox');
+  const rangeTitle = selectedAccount
+    ? `${selectedAccount.display_name || selectedAccount.email_address} · ${selectedFolder}`
+    : selection.unreadOnly ? t('mobile.home.unread') : selection.folderRole === 'inbox' ? t('mail.sidebar.viewInbox') : selectedFolder;
   const pick = (next: InboxSelection) => {
     onSelect(next);
     onClose();
@@ -137,7 +142,7 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
           <View style={[styles.handle, { backgroundColor: colors.outline }]} />
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>
-              {t('mobile.inbox.sheetTitle')}
+              {rangeTitle}
             </Text>
             <Pressable testID="account-sheet-close" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.close')} onPress={onClose} style={styles.closeButton}>
               <X size={20} color={colors.textMuted} />
@@ -153,42 +158,37 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
               onPress={() => pick({ accountId: null, folderRole: 'inbox' })}
             />
             <Text style={[styles.section, typeScale.labelMedium, { color: colors.textFaint }]}>{t('mail.mobile.mailboxes')}</Text>
-            {accounts.map((account) => (
-              <SheetRow
-                key={account.id}
-                testID={`account-sheet-account-${account.id}`}
-                avatarEmail={account.email_address}
-                label={account.display_name || account.email_address}
-                sublabel={account.display_name ? account.email_address : undefined}
-                count={unreadByAccount[account.id]}
-                selected={selection.accountId === account.id}
-                onPress={() => pick({ accountId: account.id, folderRole: 'inbox' })}
-              />
-            ))}
-            {selection.accountId ? (
-              <>
-                <Text style={[styles.section, typeScale.labelMedium, { color: colors.textFaint }]}>{t('mail.mobile.folders')}</Text>
-                {ROLE_ITEMS.map(({ role, labelKey, Icon }) => {
-                  const folder = selectedFolders.find((item) => item.role === role);
-                  if (role !== 'starred' && !folder) return null;
-                  const active = selection.folderRole === role && !selection.category && (!folder || !selection.folderId || selection.folderId === folder.id);
-                  const onPress = () => pick({ accountId: selection.accountId, folderRole: role, folderId: folder?.id, folderName: folder?.display_name });
-                  return (
-                    <SheetRow
-                      key={role}
-                      testID={`account-sheet-folder-${role}`}
-                      icon={<Icon size={20} color={active ? colors.accent : colors.textMuted} />}
-                      label={folder?.display_name || t(labelKey)}
-                      count={folder?.unread_count}
-                      selected={active}
-                      onPress={onPress}
-                    />
-                  );
-                })}
-                {selectedFolders
-                  .filter((folder) => !ROLE_ITEMS.some((item) => item.role === folder.role))
-                  .map((folder) => {
-                    const active = selection.folderId === folder.id && !selection.category;
+            {accounts.map((account, index) => {
+              const folders = folderQueries[index]?.data ?? [];
+              return (
+                <Fragment key={account.id}>
+                  <SheetRow
+                    testID={`account-sheet-account-${account.id}`}
+                    avatarEmail={account.email_address}
+                    label={account.display_name || account.email_address}
+                    sublabel={account.display_name ? account.email_address : undefined}
+                    count={unreadByAccount[account.id]}
+                    selected={selection.accountId === account.id && selection.folderRole === 'inbox' && !selection.category}
+                    onPress={() => pick({ accountId: account.id, folderRole: 'inbox' })}
+                  />
+                  {ROLE_ITEMS.map(({ role, labelKey, Icon }) => {
+                    const folder = folders.find((item) => item.role === role);
+                    if (role !== 'starred' && !folder) return null;
+                    const active = selection.accountId === account.id && selection.folderRole === role && !selection.category && (!folder || !selection.folderId || selection.folderId === folder.id);
+                    return (
+                      <SheetRow
+                        key={`${account.id}-${role}`}
+                        testID={`account-sheet-folder-${account.id}-${role}`}
+                        icon={<Icon size={20} color={active ? colors.accent : colors.textMuted} />}
+                        label={folder?.display_name || t(labelKey)}
+                        count={folder?.unread_count}
+                        selected={active}
+                        onPress={() => pick({ accountId: account.id, folderRole: role, folderId: folder?.id, folderName: folder?.display_name })}
+                      />
+                    );
+                  })}
+                  {folders.filter((folder) => !ROLE_ITEMS.some((item) => item.role === folder.role)).map((folder) => {
+                    const active = selection.accountId === account.id && selection.folderId === folder.id && !selection.category;
                     return (
                       <SheetRow
                         key={folder.id}
@@ -197,12 +197,13 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                         label={folder.display_name}
                         count={folder.unread_count}
                         selected={active}
-                        onPress={() => pick({ accountId: selection.accountId, folderRole: folder.role, folderId: folder.id, folderName: folder.display_name })}
+                        onPress={() => pick({ accountId: account.id, folderRole: folder.role, folderId: folder.id, folderName: folder.display_name })}
                       />
                     );
                   })}
-              </>
-            ) : null}
+                </Fragment>
+              );
+            })}
           </ScrollView>
         </SheetSurface>
       </View>

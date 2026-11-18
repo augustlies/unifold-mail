@@ -72,7 +72,7 @@ describe('LoginScreen 账号密码步骤', () => {
     const store = await setup(() => ok(SESSION));
     const { view } = await renderLogin(store);
 
-    expect(view.getByText('归一 Unifold')).toBeTruthy();
+    expect(view.getByText('归一')).toBeTruthy();
     expect(view.getByText('使用管理员账号进入「归一」')).toBeTruthy();
     expect(view.getByText('服务器地址')).toBeTruthy();
     expect(view.getByText('用户名')).toBeTruthy();

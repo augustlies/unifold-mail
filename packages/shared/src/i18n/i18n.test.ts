@@ -92,7 +92,7 @@ describe('@unifold/shared/i18n catalogs', () => {
     expect(Object.keys(zhCN)).toEqual(
       expect.arrayContaining(['app', 'login', 'security', 'banner', 'nav', 'language', 'pwa']),
     );
-    expect(zhCN.app.brand).toBe('归一 Unifold');
+    expect(zhCN.app.brand).toBe('归一');
     expect(enUS.app.brand).toBe('Unifold');
     expect(zhCN.nav).toEqual({
       inbox: '收件箱',

@@ -1,6 +1,6 @@
 {
   "app": {
-    "brand": "归一 Unifold",
+    "brand": "归一",
     "tagline": "自托管多邮箱聚合与 AI Agent 安全网关",
     "logout": "退出登录"
   },
@@ -1134,7 +1134,10 @@
       "otpTitle": "近期验证码",
       "otpWindow": "近 30 分钟",
       "otpCopied": "验证码已复制",
-      "otpEmpty": "近 30 分钟没有收到验证码"
+      "otpEmpty": "近 30 分钟没有收到验证码",
+      "otpListEmpty": "近 24 小时没有收到验证码",
+      "openOtpEmail": "打开来自 {{sender}} 的邮件",
+      "copyOtp": "复制验证码"
     },
     "thread": {
       "back": "返回",

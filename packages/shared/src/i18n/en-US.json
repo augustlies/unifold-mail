@@ -1134,7 +1134,10 @@
       "otpTitle": "Recent codes",
       "otpWindow": "Last 30 minutes",
       "otpCopied": "Code copied",
-      "otpEmpty": "No verification codes in the last 30 minutes"
+      "otpEmpty": "No verification codes in the last 30 minutes",
+      "otpListEmpty": "No verification codes in the last 24 hours",
+      "openOtpEmail": "Open email from {{sender}}",
+      "copyOtp": "Copy verification code"
     },
     "thread": {
       "back": "Back",

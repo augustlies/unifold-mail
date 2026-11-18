@@ -1,4 +1,5 @@
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('../components/SafeEmailWebView', () => ({ SafeEmailWebView: () => null }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react-native';
@@ -124,25 +125,24 @@ describe('KiroweenArt 小部件', () => {
       listFolders: jest.fn(async () => ({
         folders: [{ id: 'f-trash', account_id: 'acc-1', remote_name: 'Trash', display_name: '废纸篓', role: 'trash', unread_count: 4, total_count: 9, sync_enabled: true }],
       })),
+      listMessages: jest.fn(async () => ({ messages: [], next_cursor: '', total: 0 })),
     } as unknown as UnifoldClient;
     const renderHome = (skin: ThemeSkin) => render(
       <SafeAreaProvider initialMetrics={METRICS}>
         <ThemeProvider initialMode="light" initialSkin={skin}>
           <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
-            <MailboxHomeScreen client={client} onOpenInbox={jest.fn()} />
+            <MailboxHomeScreen client={client} />
           </QueryClientProvider>
         </ThemeProvider>
       </SafeAreaProvider>,
     );
 
     const porcelain = await renderHome('porcelain');
-    expect(await porcelain.findByTestId('home-account-unread-acc-1')).toHaveTextContent('4');
+    expect(await porcelain.findByTestId('inbox-list')).toBeTruthy();
     expect(porcelain.queryByTestId('kiroween-home-banner', { includeHiddenElements: true })).toBeNull();
-    expect(porcelain.queryByTestId('home-account-unread-acc-1-pumpkin', { includeHiddenElements: true })).toBeNull();
 
     const kiroween = await renderHome('kiroween');
-    expect(await kiroween.findByTestId('home-account-unread-acc-1')).toHaveTextContent('4');
+    expect(await kiroween.findByTestId('inbox-list')).toBeTruthy();
     expect(kiroween.getByTestId('kiroween-home-banner', { includeHiddenElements: true })).toBeTruthy();
-    expect(kiroween.getByTestId('home-account-unread-acc-1-pumpkin', { includeHiddenElements: true })).toBeTruthy();
   });
 });

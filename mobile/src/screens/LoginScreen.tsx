@@ -18,7 +18,7 @@ import { BrandMark } from '../components/BrandMark';
 import { KiroweenDecor } from '../components/KiroweenDecor';
 import { AppButton, AppCard, AppInput } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
-import { useTheme } from '../theme/ThemeProvider';
+import { useHeadingStyle, useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, RADIUS, space, type ThemeColors } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 
@@ -31,6 +31,7 @@ export interface LoginScreenProps {
 
 export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScreenProps) {
   const { colors } = useTheme();
+  const headingStyle = useHeadingStyle();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const compact = height < 720;
@@ -76,7 +77,7 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
         style={[styles.checking, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}
       >
         <BrandMark size={56} />
-        <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>{t('app.brand')}</Text>
+        <Text accessibilityRole="header" style={[headingStyle(typeScale.titleLarge, t('app.brand')), { color: colors.text }]}>{t('app.brand')}</Text>
         <ActivityIndicator color={colors.accent} accessibilityLabel={t('login.checking')} />
         <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('login.checking')}</Text>
       </View>
@@ -105,7 +106,7 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
       >
         <View testID="login-brand" style={[styles.brand, compact && styles.brandCompact]}>
           <BrandMark size={compact ? 40 : 64} />
-          <Text accessibilityRole="header" style={[compact ? typeScale.titleLarge : typeScale.headlineSmall, { color: colors.text }]}>
+            <Text accessibilityRole="header" style={[headingStyle(compact ? typeScale.titleLarge : typeScale.headlineSmall, t('app.brand')), { color: colors.text }]}>
             {t('app.brand')}
           </Text>
           <Text numberOfLines={compact ? 2 : undefined} style={[typeScale.bodyMedium, styles.center, { color: colors.textMuted }]}>{t('app.tagline')}</Text>

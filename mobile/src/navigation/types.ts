@@ -19,9 +19,11 @@ export const MAIN_TAB_IDS: readonly MainTabId[] = ['inbox', 'approvals', 'gatewa
 
 /** 根堆栈：`Main` 是壳屏（`tab` 只由深链带入，缺省收件箱），`Search` 由收件箱顶栏压栈。 */
 export type RootStackParamList = {
-  Main: { tab?: MainTabId } | undefined;
+  Main: { tab?: MainTabId; accountId?: string; folder?: string } | undefined;
   /** 搜索页：带上从收件箱进来的当前邮箱；缺省搜全部邮箱。 */
   Search: { accountId?: string } | undefined;
+  /** 最近验证码列表；点邮件直接进入 ThreadDetail。 */
+  OtpList: undefined;
   /** 写信页：新建 / 回复 / 全部回复 / 转发；回复与转发带原邮件 id。 */
   Compose: { mode: ComposeMode; messageId?: string };
   /** 对话串阅读页：窄屏由收件箱点行压栈，带上从列表带过来的智能分类。 */
@@ -81,7 +83,13 @@ export const linkingConfig: LinkingOptions<RootStackParamList> = {
   prefixes: ['unifold://'],
   config: {
     screens: {
-      Main: { path: ':tab' },
+      Main: {
+        path: ':tab',
+        parse: {
+          accountId: (value: string) => value,
+          folder: (value: string) => value,
+        },
+      },
       ThreadDetail: { path: 'thread/:threadId' },
       AddAccount: { path: 'oauth2/callback' },
     },

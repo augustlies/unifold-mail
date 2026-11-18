@@ -13,7 +13,7 @@
 import { NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuthStore, type AuthStore } from '../auth/authStore';
@@ -26,13 +26,13 @@ import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
 import { ComposeScreen, type ComposeMode } from '../screens/ComposeScreen';
 import { GatewayScreen } from '../screens/GatewayScreen';
-import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MailboxHomeScreen } from '../screens/MailboxHomeScreen';
+import { OtpListScreen } from '../screens/OtpListScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { SettingsNavigator } from '../screens/settings/SettingsNavigator';
 import { ThreadDetailScreen } from '../screens/ThreadDetailScreen';
-import { useTheme } from '../theme/ThemeProvider';
+import { useHeadingStyle, useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
 import { AdaptiveScaffold, MAIN_TAB_ITEMS, useWideLayout } from './AdaptiveScaffold';
@@ -43,11 +43,12 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 /** 启动校验：品牌 + 转圈，避免登录页闪一下再跳走。 */
 function StartupSplash() {
   const { colors } = useTheme();
+  const headingStyle = useHeadingStyle();
   const insets = useSafeAreaInsets();
   return (
     <View testID="startup-splash" style={[styles.splash, { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <BrandMark size={64} />
-      <Text style={[typeScale.titleMedium, { color: colors.text, marginTop: space.md }]}>{t('app.brand')}</Text>
+      <Text style={[headingStyle(typeScale.titleMedium, t('app.brand')), { color: colors.text, marginTop: space.md }]}>{t('app.brand')}</Text>
       <ActivityIndicator color={colors.accent} style={styles.spinner} />
       <Text style={[typeScale.bodySmall, { color: colors.textMuted, marginTop: space.sm }]}>{t('login.checking')}</Text>
     </View>
@@ -92,29 +93,27 @@ function approvalIdOf(params: RootStackParamList['Main']): string | undefined {
 function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
   const requested = route.params?.tab;
   const [tab, setTab] = useState<MainTabId>(isMainTabId(requested) ? requested : 'inbox');
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
-  const [inboxSelection, setInboxSelection] = useState<InboxSelection | null>(null);
+  const inboxSelection = useMemo<InboxSelection>(() => {
+    const folder = route.params?.folder;
+    const knownRoles = ['inbox', 'sent', 'drafts', 'starred', 'archive', 'junk', 'trash', 'all', 'important'];
+    return {
+      accountId: route.params?.accountId ?? null,
+      folderRole: folder && knownRoles.includes(folder) ? folder : 'inbox',
+      ...(folder && !knownRoles.includes(folder) ? { folderId: folder } : {}),
+    };
+  }, [route.params?.accountId, route.params?.folder]);
   useEffect(() => {
     if (isMainTabId(requested)) setTab(requested);
   }, [requested]);
-  useEffect(() => {
-    if (tab !== 'inbox' || inboxSelection === null) return undefined;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setInboxSelection(null);
-      return true;
-    });
-    return () => sub.remove();
-  }, [tab, inboxSelection]);
   const handleSelectTab = useCallback(
     (next: MainTabId) => {
       if (next === 'inbox' && tab === 'inbox') {
-        setInboxSelection(null);
-        setSelectedAccountId(null);
+        navigation.setParams({ tab: 'inbox', accountId: undefined, folder: undefined });
         return;
       }
       setTab(next);
     },
-    [tab],
+    [navigation, tab],
   );
   const openSearch = useCallback(
     (accountId?: string) => navigation.navigate('Search', accountId ? { accountId } : undefined),
@@ -122,6 +121,7 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
   );
   const openCompose = useCallback(() => navigation.navigate('Compose', { mode: 'new' }), [navigation]);
   const openAddAccount = useCallback(() => navigation.navigate('AddAccount'), [navigation]);
+  const openOtp = useCallback(() => navigation.navigate('OtpList'), [navigation]);
   // 窄屏点行压栈阅读页；宽屏由 InboxScreen 自己在右栏内嵌，不压栈。
   const openThread = useCallback(
     (threadId: string, category?: RootStackParamList['ThreadDetail']['category']) =>
@@ -136,24 +136,7 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
     <View style={styles.shell}>
       <AdaptiveScaffold activeTab={tab} onSelectTab={handleSelectTab}>
         {tab === 'inbox' ? (
-          inboxSelection === null ? (
-            <MailboxHomeScreen
-              selectedAccountId={selectedAccountId}
-              onSelectAccount={setSelectedAccountId}
-              onOpenInbox={setInboxSelection}
-              onOpenApprovals={() => setTab('approvals')}
-              onSearch={openSearch}
-              onAddAccount={openAddAccount}
-            />
-          ) : (
-            <InboxScreen
-              initialSelection={inboxSelection}
-              onSearch={openSearch}
-              onCompose={openCompose}
-              onOpenThread={openThread}
-              onComposeMessage={openComposeMessage}
-            />
-          )
+          <MailboxHomeScreen initialSelection={inboxSelection} onSearch={openSearch} onOpenOtp={openOtp} onCompose={openCompose} onOpenThread={openThread} onComposeMessage={openComposeMessage} />
         ) : tab === 'approvals' ? (
           <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
         ) : tab === 'gateway' ? (
@@ -192,6 +175,10 @@ function SearchRoute({ route, navigation }: NativeStackScreenProps<RootStackPara
       onOpenThread={(threadId) => navigation.navigate('ThreadDetail', { threadId })}
     />
   );
+}
+
+function OtpRoute({ navigation }: NativeStackScreenProps<RootStackParamList, 'OtpList'>) {
+  return <OtpListScreen onBack={navigation.goBack} onOpenThread={(threadId) => navigation.navigate('ThreadDetail', { threadId })} />;
 }
 
 /** 导航容器主题：颜色取语义令牌，字族取主题字阶（M3 的 regular/medium/bold/heavy）。 */
@@ -241,6 +228,7 @@ function AuthenticatedShell({ theme }: { theme: Theme }) {
           <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="Main" component={MainShell} />
             <Stack.Screen name="Search" component={SearchRoute} />
+            <Stack.Screen name="OtpList" component={OtpRoute} />
             <Stack.Screen name="ThreadDetail" component={ThreadRoute} />
             <Stack.Screen name="Compose" component={ComposeRoute} />
             <Stack.Screen name="AddAccount" component={AddAccountRoute} />

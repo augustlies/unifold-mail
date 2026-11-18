@@ -1,20 +1,16 @@
-/**
- * 归一（Unifold）安卓统一收件箱（Material 3）。
- * 顶部 App Bar 放邮箱/文件夹切换触发器与搜索按钮；下一行是智能分类 Chip。
- * 列表使用虚拟化 FlatList，支持游标分页、下拉刷新、归档撤销与已读切换乐观更新。
- * 窄屏点行压栈 ThreadDetail，宽屏（≥840dp）在右栏内嵌阅读器。
- */
+/** 安卓统一收件箱：游标列表、就地范围切换与响应式读信。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Inbox, MailOpen, Pencil, Search } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, Inbox, KeyRound, MailOpen, Pencil, Search } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, ListMessagesParams, MessageSummary, UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
 import { AccountFolderSheet, type InboxSelection, type SmartCategory } from '../components/AccountFolderSheet';
-import { KiroweenEmptyArt, KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
+import { KiroweenEmptyArt, KiroweenHomeBanner, KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
 import { MessageRow } from '../components/MessageRow';
 import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, FilterChip } from '../components/ui/Primitives';
@@ -62,25 +58,17 @@ export function selectionTitle(selection: InboxSelection, accounts: Account[]): 
 }
 
 export interface InboxScreenProps {
-  /** 缺省用登录状态机里的客户端（测试与预览可注入）。 */
   client?: UnifoldClient | null;
-  /** 顶栏搜索按钮：带上当前 accountId。 */
   onSearch?: (accountId?: string) => void;
-  /** 返回邮箱首页（宽屏先清读信选中，再回首页）。 */
   onBack?: () => void;
-  /** 写信 FAB：缺省时只提示「后续版本接入」（预览与旧测试用）。 */
+  onOpenOtp?: () => void;
+  homeHeader?: ReactNode;
   onCompose?: () => void;
-  /** 窄屏点开会话：压栈阅读页（宽屏由本屏内嵌阅读器接管，不压栈）。 */
   onOpenThread?: (threadId: string, category?: SmartCategory) => void;
-  /** 宽屏内嵌阅读页里的回复 / 转发入口（缺省时阅读页自己提示后续版本接入）。 */
   onComposeMessage?: (mode: 'reply' | 'replyAll' | 'forward', messageId: string) => void;
-  /** 首屏邮箱/文件夹选择（从邮箱首页点入时传入）。 */
   initialSelection?: InboxSelection;
-  /** 首屏分类筛选（深链 `unifold://inbox?category=` 与预览用），缺省「全部」。 */
   initialCategory?: SmartCategory;
-  /** 首屏就打开邮箱/文件夹面板（预览截图用）。 */
   initialSheetOpen?: boolean;
-  /** 首屏列表滚到最底（预览截图用；`onContentSizeChange` 后无动画滚到底，只滚一次）。 */
   initialScrollToEnd?: boolean;
 }
 
@@ -96,6 +84,8 @@ export function InboxScreen({
   onCompose,
   onOpenThread,
   onComposeMessage,
+  onOpenOtp,
+  homeHeader,
 }: InboxScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -103,8 +93,6 @@ export function InboxScreen({
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
   const wide = width >= TWO_PANE_MIN_WIDTH;
-  // FAB 底边与列表末尾都让出系统导航条：窄屏内容区虽已在底栏之上，但预览 / 单独渲染本屏时
-  // 没有底栏兜底，一律按 insets.bottom 算最稳。
   const fabBottom = insets.bottom + space.lg;
 
   const [selection, setSelection] = useState<InboxSelection>(
@@ -185,16 +173,13 @@ export function InboxScreen({
     });
   }, [client]);
 
-  // 点行：宽屏在右栏内嵌阅读页（选中行高亮），窄屏交给导航压栈。
   const openMessage = useCallback((message: MessageSummary) => {
     if (wide) setSelectedThread({ threadId: message.thread_id, category: selection.category });
     else onOpenThread?.(message.thread_id, selection.category);
   }, [onOpenThread, selection.category, wide]);
 
-  // 换邮箱/文件夹/分类后旧的选中会话不再属于当前视图，清掉选中。
   useEffect(() => setSelectedThread(null), [selection]);
 
-  // 宽屏内嵌阅读时，系统返回键先清空选中；否则有 onBack 时回到邮箱首页。
   useEffect(() => {
     if (!selectedThread && !onBack) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -205,7 +190,6 @@ export function InboxScreen({
     return () => sub.remove();
   }, [selectedThread, onBack]);
 
-  // 预览用：内容尺寸稳定后无动画滚到最底，只滚一次（分页续拉不再抢滚动位置）。
   const handleContentSizeChange = useCallback(() => {
     if (!initialScrollToEnd || scrolledToEnd.current) return;
     scrolledToEnd.current = true;
@@ -274,6 +258,7 @@ export function InboxScreen({
     <View testID="inbox-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top, paddingLeft: insets.left + space.sm, paddingRight: insets.right + space.sm }]}>
         <KiroweenThreadAccent testID="kiroween-inbox-accent" />
+        {homeHeader ? <View style={styles.homeBrand}>{homeHeader}</View> : null}
         {onBack ? (
           <Pressable
             testID="inbox-back"
@@ -292,6 +277,18 @@ export function InboxScreen({
         <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={() => (onSearch ? onSearch(selection.accountId ?? undefined) : showSnackbar({ message: t('mobile.inbox.searchComingSoon') }))} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <Search size={20} color={colors.text} />
         </Pressable>
+      </View>
+      <KiroweenHomeBanner />
+      <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <FilterChip testID="home-quick-all" label={t('mobile.inbox.categoryAll')} selected={!selection.unreadOnly && selection.folderRole === 'inbox' && !selection.category} onPress={() => setSelection({ accountId: selection.accountId, folderRole: 'inbox' })} />
+          <FilterChip testID="home-quick-unread" label={t('mobile.home.unread')} selected={Boolean(selection.unreadOnly)} onPress={() => setSelection({ accountId: selection.accountId, folderRole: 'inbox', unreadOnly: true })} />
+          <FilterChip testID="home-quick-starred" label={t('mobile.home.starred')} selected={selection.folderRole === 'starred'} onPress={() => setSelection({ accountId: selection.accountId, folderRole: 'starred' })} />
+          <Pressable testID="home-quick-otp" accessibilityRole="button" accessibilityLabel={t('mobile.search.otpTitle')} onPress={onOpenOtp} style={({ pressed }) => [styles.otpChip, { backgroundColor: colors.secondaryButton, borderColor: colors.inputBorder, opacity: pressed ? 0.72 : 1 }]}>
+            <KeyRound size={16} color={colors.accent} />
+            <Text style={[typeScale.labelLarge, { color: colors.text }]}>{t('mobile.search.otpTitle')}</Text>
+          </Pressable>
+        </ScrollView>
       </View>
       <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
@@ -330,6 +327,8 @@ export function InboxScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   appBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.sm },
+  homeBrand: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  otpChip: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1 },
   titleButton: { flex: 1, minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.sm },
   title: { flexShrink: 1 },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },

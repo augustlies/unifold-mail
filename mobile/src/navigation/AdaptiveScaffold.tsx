@@ -19,7 +19,7 @@ import { useAuthStore } from '../auth/authStore';
 import { BrandMark } from '../components/BrandMark';
 import { KiroweenDecor } from '../components/KiroweenDecor';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
-import { useTheme } from '../theme/ThemeProvider';
+import { useHeadingStyle, useTheme } from '../theme/ThemeProvider';
 import { kiroweenDecor, MIN_TOUCH_SIZE, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import type { MainTabId } from './types';
@@ -152,6 +152,7 @@ function NavigationStrip({ wide, activeTab, onSelectTab, badgeCount }: {
   badgeCount: number;
 }) {
   const { colors } = useTheme();
+  const headingStyle = useHeadingStyle();
   const insets = useSafeAreaInsets();
   const items = MAIN_TAB_ITEMS.map((item) => (
     <TabButton
@@ -168,6 +169,7 @@ function NavigationStrip({ wide, activeTab, onSelectTab, badgeCount }: {
       <View testID="nav-rail" accessibilityRole="tablist" style={[styles.rail, { backgroundColor: colors.sidebar, borderRightColor: colors.outline, paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.md }]}>
         <View style={styles.railBrand}>
           <BrandMark size={24} />
+          <Text accessibilityRole="header" style={[headingStyle(typeScale.titleSmall, t('app.brand')), { color: colors.text }]}>{t('app.brand')}</Text>
         </View>
         {/* 横屏手机只有 360dp 高：目的地多了或系统字体放大时侧轨内部滚动，不裁切。 */}
         <ScrollView style={styles.railScroll} contentContainerStyle={styles.railItems} showsVerticalScrollIndicator={false}>
@@ -234,7 +236,7 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -4, right: 0, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
   rail: { width: 80, borderRightWidth: 1 },
-  railBrand: { alignItems: 'center', marginBottom: space.md },
+  railBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, marginBottom: space.md },
   railScroll: { flex: 1 },
   railItems: { alignItems: 'center', paddingBottom: space.xs },
 });

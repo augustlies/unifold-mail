@@ -52,7 +52,7 @@ describe('App 根组件', () => {
     const { findByTestId, getAllByText } = await render(<App />);
     // checkSession 读不到会话 → anonymous → 登录页；不再停在启动校验页。
     expect(await findByTestId('login-submit')).toBeTruthy();
-    // 品牌名两种语言都含 “Unifold”（中文词典是「归一 Unifold」）。
+    // Jest 默认英文环境，品牌名按界面语言显示英文产品名。
     expect(getAllByText(/Unifold/).length).toBeGreaterThan(0);
   });
 });
