@@ -6,10 +6,14 @@
  * 直接从 `tokens.ts` 的 `shadows` 取），同时：
  * - `expo-system-ui` 同步根视图底色（系统栏背后的窗口底色）；
  * - `expo-status-bar` 同步状态栏图标亮暗（深色底用浅色图标）；
- * - 监听 `AccessibilityInfo.isReduceMotionEnabled`，供动效按系统设置降级。
+ * - 监听 `AccessibilityInfo.isReduceMotionEnabled`，供动效按系统设置降级；
+ * - 皮肤是 `kiroween` 时用 Expo 自带的 `expo-font` 加载 Creepster 大标题字族，并把
+ *   「当前皮肤 + 字体是否就绪」合成 `useHeadingStyle()` 交给页面标题用。持久化的
+ *   Kiroween 皮肤先把字族加载好再上屏，启动时不会出现系统字体跳成 Creepster 的闪烁；
+ *   字体加载失败（旧构建没带资源）只回落到系统字体，皮肤颜色照常生效。
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, useColorScheme } from 'react-native';
+import { AccessibilityInfo, useColorScheme, type TextStyle } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 
@@ -32,6 +36,7 @@ import {
   palettes, resolvePalette, resolveScheme,
   type ResolvedScheme, type ThemeColors, type ThemeMode, type ThemeSkin,
 } from './tokens';
+import { kiroweenHeadingStyle, loadKiroweenFont } from './typography';
 
 export const SKIN_STORAGE_KEY = 'unifold.mobile.skin';
 
@@ -50,6 +55,11 @@ export interface ThemeContextValue {
   setMode: (mode: ThemeMode) => void;
   /** 切换皮肤并持久化到本地存储（存储不可用时本次运行仍生效）。 */
   setSkin?: (skin: ThemeSkin) => void;
+  /**
+   * Kiroween 大标题字族是否已加载成功（`undefined` = 还没轮到加载）。
+   * 可选：测试与预览可以直接给固定主题，不必接字体加载。
+   */
+  kiroweenFontLoaded?: boolean;
 }
 
 const fallback: ThemeContextValue = {
@@ -78,7 +88,25 @@ export function ThemeProvider({ children, initialMode = 'system', initialSkin }:
   const [mode, setMode] = useState<ThemeMode>(initialMode);
   const [skin, setSkinState] = useState<ThemeSkin>(initialSkin ?? 'porcelain');
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [kiroweenFontLoaded, setKiroweenFontLoaded] = useState(false);
   const userPickedSkinRef = useRef(false);
+  const fontLoadedRef = useRef(false);
+  const fontAttemptRef = useRef(false);
+
+  /** 记下字族已就绪（多条加载路径共用，只算一次）。 */
+  const markFontLoaded = useCallback(() => {
+    fontLoadedRef.current = true;
+    setKiroweenFontLoaded(true);
+  }, []);
+
+  /** 尝试加载字族：同一次运行只发起一次（失败也不重试，直接回落系统字体）。 */
+  const preloadFont = useCallback(async (): Promise<boolean> => {
+    if (fontAttemptRef.current) return fontLoadedRef.current;
+    fontAttemptRef.current = true;
+    const loaded = await loadKiroweenFont();
+    if (loaded) markFontLoaded();
+    return loaded;
+  }, [markFontLoaded]);
 
   useEffect(() => {
     if (initialSkin !== undefined) return;
@@ -86,23 +114,35 @@ export function ThemeProvider({ children, initialMode = 'system', initialSkin }:
     if (!storage) return;
     let active = true;
     storage.getItem(SKIN_STORAGE_KEY)
-      .then((stored) => {
+      .then(async (stored) => {
+        if (stored !== 'porcelain' && stored !== 'kiroween') return;
+        // Kiroween：先把字族加载好再切皮肤，标题不会从系统字体跳成 Creepster。
+        if (stored === 'kiroween') await preloadFont();
         if (!active || userPickedSkinRef.current) return;
-        if (stored === 'porcelain' || stored === 'kiroween') {
-          setSkinState(stored);
-        }
+        setSkinState(stored);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [initialSkin]);
+  }, [initialSkin, preloadFont]);
+
+  // 兜底（测试/预览直接用 initialSkin 指定 Kiroween 时）：皮肤一到位就补加载字族。
+  useEffect(() => {
+    if (skin !== 'kiroween' || fontLoadedRef.current) return;
+    void preloadFont();
+  }, [skin, preloadFont]);
 
   const setSkin = useCallback((next: ThemeSkin) => {
     userPickedSkinRef.current = true;
-    setSkinState(next);
     getSkinStorage()?.setItem(SKIN_STORAGE_KEY, next).catch(() => {});
-  }, []);
+    if (next !== 'kiroween' || fontLoadedRef.current) {
+      setSkinState(next);
+      return;
+    }
+    // 切到 Kiroween 而字族还没就绪时，等它加载完再换皮肤（本地资源，毫秒级，不闪烁）。
+    void preloadFont().finally(() => setSkinState(next));
+  }, [preloadFont]);
 
   const scheme = resolveScheme(mode, systemScheme);
   const colors = resolvePalette(skin, scheme);
@@ -128,8 +168,8 @@ export function ThemeProvider({ children, initialMode = 'system', initialSkin }:
   }, [colors.background]);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ mode, skin, scheme, colors, reduceMotion, setMode, setSkin }),
-    [mode, skin, scheme, colors, reduceMotion, setSkin],
+    () => ({ mode, skin, scheme, colors, reduceMotion, setMode, setSkin, kiroweenFontLoaded }),
+    [mode, skin, scheme, colors, reduceMotion, setSkin, kiroweenFontLoaded],
   );
 
   return (
@@ -143,4 +183,20 @@ export function ThemeProvider({ children, initialMode = 'system', initialSkin }:
 /** 取当前主题；没有 Provider 时退回浅色（组件可单独渲染与测试）。 */
 export function useTheme(): ThemeContextValue {
   return useContext(ThemeContext);
+}
+
+/**
+ * 大标题样式：皮肤是 Kiroween 且字族就绪时，纯拉丁/英文标题换 Creepster；
+ * 白瓷皮肤、中文标题、字体没加载好都原样返回样式（继续用系统衬线），不会出方块。
+ *
+ * 页面标题写法（各屏标题在 M9-FX4 接线）：
+ * `style={[headingStyle(typeScale.headlineSmall, title), { color: colors.text }]}`。
+ */
+export function useHeadingStyle(): (style: TextStyle, text: string | null | undefined) => TextStyle {
+  const { skin, kiroweenFontLoaded } = useTheme();
+  return useCallback(
+    (style: TextStyle, text: string | null | undefined) =>
+      kiroweenHeadingStyle(style, text, { skin, fontLoaded: kiroweenFontLoaded }),
+    [skin, kiroweenFontLoaded],
+  );
 }
