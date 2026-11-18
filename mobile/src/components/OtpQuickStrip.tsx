@@ -7,6 +7,9 @@
  *
  * 数据只走 `client.listVerificationCodes({ withinMinutes: 30, limit: 5 })`（后端不连 IMAP，
  * 只查本地候选 + 已缓存正文），30 秒内走缓存；加载 / 失败 / 空三态都有占位，不闪不跳。
+ *
+ * M9-FX5：服务端 `/api/v1/verification-codes` 由 `otpcode.Judge` 判码（必须命中关键词近邻，没有全文
+ * 兜底）；这里再按形状复核（`isPlausibleOtpCode`：4–8 位、非全同、非顺序数字）挡住异常值。
  * 卡片 ≥64dp 高、整卡可点，读屏念「复制验证码 123456」并补一句来源；验证码只进剪贴板，
  * 绝不写日志、不进测试输出。
  */
@@ -19,6 +22,7 @@ import { KeyRound } from 'lucide-react-native';
 import type { UnifoldClient, VerificationCode } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
+import { extractOtpCode, isPlausibleOtpCode } from '../security/otpCode';
 import { useTheme } from '../theme/ThemeProvider';
 import { RADIUS, space } from '../theme/tokens';
 import { fontFamily, tabularNums, typeScale } from '../theme/typography';
@@ -48,7 +52,10 @@ export function OtpQuickStrip({ client }: OtpQuickStripProps) {
     enabled: client !== null,
     staleTime: 30_000,
   });
-  const codes = query.data?.codes ?? [];
+  // 服务端结果缺正文，故以主题和返回码做上下文复核；必须严格提取出同一码才展示。
+  const codes = (query.data?.codes ?? []).filter((item) => (
+    isPlausibleOtpCode(item.code) && extractOtpCode(item.code, item.subject) === item.code
+  ));
 
   const copy = useCallback(async (item: VerificationCode) => {
     try {

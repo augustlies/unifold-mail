@@ -185,24 +185,6 @@ export function sanitizeEmailHtml(rawHtml: string, options: SanitizeEmailHtmlOpt
   ].join('');
   return { html, nonce, palette };
 }
-const OTP_KEYWORDS = /(验证码|校验码|动态码|确认码|激活码|verification code|security code|login code|one[- ]?time (?:code|password)|passcode|otp)/i;
-const NOT_OTP = /^(?:19|20)\d{2}$|^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$|^(?:0{4,}|1{4,}|12345678)$/; // 年份/日期/纯重复数字
-/** 从邮件纯文本里提取 4–8 位验证码（纯函数，不联网、不写日志）：先取关键词后 60 字内的候选，
- * 再取关键词前 20 字内的，最后全文兜底；跳过被更长数字串包住的片段（电话、订单号）。 */
-export function extractOtpCode(text: string): string | null {
-  const source = (text ?? '').slice(0, 20_000);
-  const candidates: { code: string; index: number }[] = [];
-  for (const match of source.matchAll(/\d{4,8}/g)) {
-    const code = match[0]; const index = match.index ?? 0;
-    if (/\d/.test(source.charAt(index - 1)) || /\d/.test(source.charAt(index + code.length))) continue;
-    if (!NOT_OTP.test(code)) candidates.push({ code, index });
-  }
-  const keyword = OTP_KEYWORDS.exec(source);
-  if (keyword) {
-    const end = (keyword.index ?? 0) + keyword[0].length;
-    const after = candidates.find((item) => item.index >= end && item.index - end <= 60); if (after) return after.code;
-    const before = [...candidates].reverse().find((item) => item.index < end && end - item.index <= 20 + keyword[0].length);
-    if (before) return before.code;
-  }
-  return candidates[0]?.code ?? null;
-}
+// M9-FX5：验证码提取改到 ./otpCode.ts（必须关键词近邻，去掉无关键词兜底）；这里保留转出入口，
+// 让既有调用方仍从消毒器模块取 `extractOtpCode`。
+export { extractOtpCode, isPlausibleOtpCode } from './otpCode';

@@ -190,26 +190,9 @@ describe('sanitizeEmailHtml：主题自适应与相对字号', () => {
   });
 });
 
-describe('extractOtpCode：4–8 位验证码提取', () => {
-  it('取关键词后面的 6 位码', () => {
-    expect(extractOtpCode('您的验证码是 482913，5 分钟内有效。')).toBe('482913');
-  });
-
-  it('取关键词前面的 4 位码', () => {
-    expect(extractOtpCode('482913 是本次登录验证码')).toBe('482913');
-  });
-
-  it('英文关键词与 8 位码', () => {
-    expect(extractOtpCode('Your verification code is 20481536.')).toBe('20481536');
-  });
-
-  it('跳过电话号、年份与长数字串', () => {
-    expect(extractOtpCode('客服电话 13800138000，验证码 7391。')).toBe('7391');
-    expect(extractOtpCode('2026 年订单，验证码 5512')).toBe('5512');
-  });
-
-  it('没有候选时返回 null', () => {
-    expect(extractOtpCode('这封信没有数字')).toBeNull();
-    expect(extractOtpCode('')).toBeNull();
+describe('extractOtpCode：消毒器模块的兼容转出（M9-FX5 起实现在 ./otpCode）', () => {
+  it('仍可从 sanitizeEmailHtml 取到严格提取函数', () => {
+    expect(extractOtpCode('您的验证码是 482913')).toBe('482913');
+    expect(extractOtpCode('订单号 482913 已发货')).toBeNull();
   });
 });

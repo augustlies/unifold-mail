@@ -164,11 +164,10 @@ describe('ThreadDetailScreen：验证码一键复制', () => {
     await waitFor(() => expect(view.getByText('验证码已复制')).toBeTruthy());
   });
 
-  it('分类是 otp 但正文没认出数字时，卡片只提示手动复制且不可点', async () => {
+  it('分类是 otp 但认不出数字时，不渲染空码卡片，只留手动复制提示', async () => {
     const view = await renderThread(makeClient([makeDetail('m9', { body_plain: '请在网页上查看验证码。' })]), LIGHT, { category: 'otp' });
-    await waitFor(() => expect(view.getByTestId('otp-code-banner')).toBeTruthy());
-    expect(view.getByTestId('otp-code-banner').props.accessibilityState.disabled).toBe(true);
-    await fireEvent.press(view.getByTestId('otp-code-banner'));
+    await waitFor(() => expect(view.getByText('手动复制验证码')).toBeTruthy());
+    expect(view.queryByTestId('otp-code-banner')).toBeNull();
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
   });
 });

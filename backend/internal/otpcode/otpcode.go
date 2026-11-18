@@ -32,12 +32,13 @@ func Extract(subject, text string) (string, bool) {
 	return ExtractWithHint(subject, text, false)
 }
 
-// ExtractWithHint 提取验证码；aiOTP 为 true 时额外允许主题中的 4-8 位纯数字。
+// ExtractWithHint 提取验证码。第三个参数只为兼容既有调用方保留：M9-FX5 起不再用它放宽
+// 主题数字（分类是 otp 也必须命中关键词并在近邻取码，免得把订单号当成验证码）。
 //
 // 登录/安全提醒（MailKind 为 KindAlert）一律不出码。取码顺序：每处关键词先在其后
 // 60 字里找第一个通过检查的候选；没有再在其前 20 字里从最靠近关键词的候选往前找；
 // 多处关键词按出现顺序取第一个找到的码。
-func ExtractWithHint(subject, text string, aiOTP bool) (string, bool) {
+func ExtractWithHint(subject, text string, _ bool) (string, bool) {
 	if MailKind(subject, text) == KindAlert {
 		return "", false
 	}
@@ -53,9 +54,6 @@ func ExtractWithHint(subject, text string, aiOTP bool) (string, bool) {
 		}
 	}
 
-	if aiOTP {
-		return findSubjectDigits(subject)
-	}
 	return "", false
 }
 
@@ -125,21 +123,6 @@ func advanceRunes(s string, byteOffset, maxRunes int) int {
 		byteOffset += w
 	}
 	return byteOffset
-}
-
-func findSubjectDigits(subject string) (string, bool) {
-	matches := candidateRe.FindAllStringSubmatchIndex(subject, -1)
-	for _, m := range matches {
-		fullStart, fullEnd := m[0], m[1]
-		if hasAlnumBefore(subject, fullStart) || hasAlnumAfter(subject, fullEnd) {
-			continue
-		}
-		raw := subject[fullStart:fullEnd]
-		if isDigits(raw) && !isExcluded(subject, fullStart, fullEnd, raw, false) {
-			return raw, true
-		}
-	}
-	return "", false
 }
 
 func findCandidateInRange(s string, winStart, winEnd int, nearKeyword bool) (string, bool) {

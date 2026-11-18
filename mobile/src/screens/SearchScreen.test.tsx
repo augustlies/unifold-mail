@@ -234,6 +234,21 @@ describe('SearchScreen 近期验证码横条', () => {
     await waitFor(() => expect(view.getByText('验证码已复制')).toBeTruthy());
   });
 
+  it('服务端返回的形状异常码（全同数字）被二次过滤，不渲染卡片', async () => {
+    const fake = fakeClient({ codes: [{ ...CODE, message_id: 'm-bad', code: '000000' }] });
+    const view = await renderSearch(fake);
+
+    await waitFor(() => expect(view.getByText('近 30 分钟没有收到验证码')).toBeTruthy());
+    expect(view.queryByTestId('otp-code-m-bad')).toBeNull();
+  });
+
+  it('服务端返回形状有效但没有关键词近邻的订单号时不渲染', async () => {
+    const fake = fakeClient({ codes: [{ ...CODE, message_id: 'm-contextless', code: '725418', subject: '订单 725418 已发货' }] });
+    const view = await renderSearch(fake);
+
+    await waitFor(() => expect(view.queryByTestId('otp-code-m-contextless')).toBeNull());
+  });
+
   it('没有近期验证码时显示空态，不渲染卡片', async () => {
     const fake = fakeClient({ codes: [] });
     const view = await renderSearch(fake);

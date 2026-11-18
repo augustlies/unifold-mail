@@ -2,8 +2,9 @@
  * 归一（Unifold）安卓对话串阅读页（M9-T07b）。
  *
  * 会话内邮件按时间正序排列，**每一封都完整显示**（M9-FX2 起不再把历史邮件折叠成摘要）：
- * 依次是发件人行、收件人行、验证码块（分类是 `otp` 或正文里认出 4–8 位数字时）、正文
- * （HTML 走 `SafeEmailWebView` 消毒渲染，只有纯文本时给可选中文本 + 复制）与附件列表。
+ * 依次是发件人行、收件人行、验证码块（M9-FX5：主题或正文命中中英文验证码关键词、且 4–8 位
+ * 数字在关键词近邻时才显示，认不出就只留一行「手动复制验证码」普通提示，不渲染空码卡片）、
+ * 正文（HTML 走 `SafeEmailWebView` 消毒渲染，只有纯文本时给可选中文本 + 复制）与附件列表。
  * 列表与搜索结果因此不做就地展开，点一封就进到这里看整串。打开即标已读（每封只发一次）；
  * 顶栏返回 + 星标，底部快捷条回复、转发、改分类、归档、移入废纸篓，改分类是 M3 底部面板
  * （六个目标 + 「以后都这样分」）。按钮 ≥48dp、带中英文读屏标签，颜色只用主题语义角色。
@@ -33,7 +34,7 @@ import { SheetScrim, SheetSurface } from '../components/ui/Surfaces';
 import { t } from '../i18n/mobileI18n';
 export type ThreadCategory = 'important' | 'promo' | 'billing' | 'otp';
 import { useOnlineStatus } from '../offline/useNetworkStatus';
-import { extractOtpCode } from '../security/sanitizeEmailHtml';
+import { extractOtpCode } from '../security/otpCode';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
@@ -66,7 +67,8 @@ const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCategory }: {
   const { colors } = useTheme();
   const message = detail.message;
   const sender = message.from_name || message.from_address || t('mail.reader.unknownSender');
-  const code = useMemo(() => extractOtpCode(textOf(detail)), [detail]);
+  // M9-FX5：主题与正文一起判定，且只在关键词近邻处取码；认不出就是 null（卡片改手动复制提示）。
+  const code = useMemo(() => extractOtpCode(textOf(detail), message.subject), [detail, message.subject]);
   const to = useMemo(() => {
     try {
       return (JSON.parse(message.to_json || '[]') as { name?: string; address?: string }[]).map((item) => [item.name, item.address].filter(Boolean).join(' ')).filter(Boolean).join('、');
@@ -93,7 +95,10 @@ const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCategory }: {
       </View>
       <View style={styles.entryBody}>
         <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mail.reader.to', { recipients: to || t('mail.reader.emptyValue') })}</Text>
-        {otpCategory || code ? <OtpCodeBanner code={code} source={sender} /> : null}
+        {code ? <OtpCodeBanner code={code} source={sender} /> : otpCategory ? (
+          // M9-FX5：分类是 otp 但严格提取不出码时，不再渲染空码复制卡片，只留一行普通提示，正文照常可长按复制。
+          <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mobile.thread.otpManual')}</Text>
+        ) : null}
         {detail.body_html ? (
           <SafeEmailWebView html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} />
         ) : (

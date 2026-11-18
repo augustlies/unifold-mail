@@ -94,16 +94,38 @@ func TestExtract(t *testing.T) {
 }
 
 func TestExtractWithHint(t *testing.T) {
-	// aiOTP=true 仅额外允许主题中的 4-8 位纯数字
-	got, ok := ExtractWithHint("482913 is your code", "Thanks", true)
-	if !ok || got != "482913" {
-		t.Fatalf("ExtractWithHint(subject_digits, aiOTP=true) = (%q, %v), want (482913, true)", got, ok)
+	// M9-FX5：第三个参数不再放宽主题数字——分类是 otp 也不能仅凭主题数字出码。
+	if got, ok := ExtractWithHint("482913", "Thanks", true); ok || got != "" {
+		t.Fatalf("ExtractWithHint(subject_digits_only, true) = (%q, %v), want ('', false)", got, ok)
+	}
+	if got, ok := ExtractWithHint("订单 482913 已发货", "预计明天送达", true); ok || got != "" {
+		t.Fatalf("ExtractWithHint(order_subject_digits, true) = (%q, %v), want ('', false)", got, ok)
+	}
+	// 主题里命中关键词时仍按关键词近邻取码（主题与正文一起判定）。
+	if got, ok := ExtractWithHint("482913 is your code", "Thanks", true); !ok || got != "482913" {
+		t.Fatalf("ExtractWithHint(keyword_subject, true) = (%q, %v), want (482913, true)", got, ok)
 	}
 	if got2, ok2 := ExtractWithHint("Hello", "Time: 04:40:47 +0000 ref 735190", true); ok2 || got2 != "" {
-		t.Fatalf("ExtractWithHint(body_no_kw, aiOTP=true) = (%q, %v), want ('', false)", got2, ok2)
+		t.Fatalf("ExtractWithHint(body_no_kw, true) = (%q, %v), want ('', false)", got2, ok2)
 	}
-	// aiOTP=false 时无关键词不取码
+	// aiOTP=false 时同样无关键词不取码
 	if got3, ok3 := ExtractWithHint("482913", "Thanks", false); ok3 || got3 != "" {
-		t.Fatalf("ExtractWithHint(aiOTP=false) = (%q, %v), want ('', false)", got3, ok3)
+		t.Fatalf("ExtractWithHint(subject_digits_only, false) = (%q, %v), want ('', false)", got3, ok3)
+	}
+}
+
+// TestJudgeIgnoresSubjectDigitsForOTPCategory 确认分类为 otp 时也不再从主题数字推断验证码。
+func TestJudgeIgnoresSubjectDigitsForOTPCategory(t *testing.T) {
+	for _, tc := range []struct{ subject, text string }{
+		{"订单 482913 已发货", "预计明天送达，快递单号 771234"},
+		{"Invoice 2026-05-01", "Total ¥129.00"},
+		{"Meeting 883921", "Room changed to 14:30"},
+	} {
+		if _, ok := Judge("otp", tc.subject, tc.text); ok {
+			t.Fatalf("Judge(otp, negative_case) returned a hit, want none")
+		}
+	}
+	if hit, ok := Judge("otp", "Your code", "验证码：482913"); !ok || hit.Code != "482913" {
+		t.Fatalf("Judge(otp, positive_case) ok=%v, want a code", ok)
 	}
 }

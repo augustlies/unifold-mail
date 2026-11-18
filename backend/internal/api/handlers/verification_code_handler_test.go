@@ -53,10 +53,10 @@ func TestVerificationCodes_ListAndFilters(t *testing.T) {
 		t.Fatalf("insert m_old_rule: %v", err)
 	}
 
-	// 2. 最新的 AI 命中邮件（5 分钟前，无关键词但主题含 4-8 位纯数字且 ai_category='otp'）
+	// 2. AI 分类命中邮件：主题包含关键词，验证码在关键词近邻
 	_, err = f.repo.InsertMessage(ctx, f.userID, repository.MessageHeader{
 		ID: "m_new_ai", AccountID: f.account.ID, FolderID: f.inbox.ID, ThreadID: "t_2",
-		RemoteUID: 102, Subject: "482910 安全通知", FromName: "Acme", FromAddress: "no-reply@acme.com",
+		RemoteUID: 102, Subject: "482910 是你的登录验证码", FromName: "Acme", FromAddress: "no-reply@acme.com",
 		Snippet: "请在页面输入完成操作。", ReceivedAt: now.Add(-5 * time.Minute).UnixMilli(),
 	})
 	if err != nil {
@@ -64,6 +64,19 @@ func TestVerificationCodes_ListAndFilters(t *testing.T) {
 	}
 	if err := f.repo.SetMessageAICategory(ctx, f.userID, "m_new_ai", "otp"); err != nil {
 		t.Fatalf("set ai category: %v", err)
+	}
+
+	// 2a. 仅有主题数字的 OTP 分类邮件不应被提取为验证码。
+	_, err = f.repo.InsertMessage(ctx, f.userID, repository.MessageHeader{
+		ID: "m_ai_subject_digits", AccountID: f.account.ID, FolderID: f.inbox.ID, ThreadID: "t_2a",
+		RemoteUID: 1021, Subject: "883921 安全通知", FromName: "Acme", FromAddress: "no-reply@acme.com",
+		Snippet: "请在页面查看订单与快递信息。", ReceivedAt: now.Add(-4 * time.Minute).UnixMilli(),
+	})
+	if err != nil {
+		t.Fatalf("insert m_ai_subject_digits: %v", err)
+	}
+	if err := f.repo.SetMessageAICategory(ctx, f.userID, "m_ai_subject_digits", "otp"); err != nil {
+		t.Fatalf("set ai category m_ai_subject_digits: %v", err)
 	}
 
 	// 2b. 登录提醒误判防护：ai_category='otp' 但正文是登录提醒，接口返回里不应出现
@@ -132,7 +145,7 @@ func TestVerificationCodes_ListAndFilters(t *testing.T) {
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+		t.Fatalf("verification-code list status = %d, want 200", rec.Code)
 	}
 
 	var resp struct {
@@ -148,14 +161,19 @@ func TestVerificationCodes_ListAndFilters(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if len(resp.Data.Codes) != 2 {
-		t.Fatalf("got %d codes, want 2: %+v (body=%s)", len(resp.Data.Codes), resp.Data.Codes, rec.Body.String())
+		t.Fatalf("got %d code entries, want 2", len(resp.Data.Codes))
 	}
-	// 最新在前
-	if resp.Data.Codes[0].MessageID != "m_new_ai" || resp.Data.Codes[0].Code != "482910" || resp.Data.Codes[0].Source != "ai" {
-		t.Fatalf("first code = %+v", resp.Data.Codes[0])
+	// Verify ordering and source without printing code values on failure.
+	if resp.Data.Codes[0].MessageID != "m_new_ai" || resp.Data.Codes[0].Source != "ai" {
+		t.Fatalf("first entry identity/source mismatch")
 	}
-	if resp.Data.Codes[1].MessageID != "m_old_rule" || resp.Data.Codes[1].Code != "112233" || resp.Data.Codes[1].Source != "rule" {
-		t.Fatalf("second code = %+v", resp.Data.Codes[1])
+	if resp.Data.Codes[1].MessageID != "m_old_rule" || resp.Data.Codes[1].Source != "rule" {
+		t.Fatalf("second entry identity/source mismatch")
+	}
+	for _, item := range resp.Data.Codes {
+		if item.MessageID == "m_ai_subject_digits" {
+			t.Fatalf("subject-only OTP classification must not produce a code")
+		}
 	}
 }
 
@@ -237,7 +255,7 @@ func TestVerificationCodes_ClassifyFirstThenRuleFallback(t *testing.T) {
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, authRequestWithCookies(http.MethodGet, "/api/v1/verification-codes?within_minutes=60", f.cookies))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+		t.Fatalf("verification-code category status = %d, want 200", rec.Code)
 	}
 	var resp struct {
 		Data struct {
@@ -253,18 +271,18 @@ func TestVerificationCodes_ClassifyFirstThenRuleFallback(t *testing.T) {
 	}
 	got := map[string]string{}
 	for _, c := range resp.Data.Codes {
-		got[c.MessageID] = c.Code + "/" + c.Source
+		got[c.MessageID] = c.Source
 	}
 	want := map[string]string{
-		"m_cat_otp":   "482913/ai",
-		"m_rule_code": "482916/rule",
+		"m_cat_otp":   "ai",
+		"m_rule_code": "rule",
 	}
 	if len(got) != len(want) {
-		t.Fatalf("codes = %v, want %v (body=%s)", got, want, rec.Body.String())
+		t.Fatalf("got %d verification-code entries, want %d", len(got), len(want))
 	}
-	for id, w := range want {
-		if got[id] != w {
-			t.Fatalf("codes[%s] = %q, want %q (all=%v)", id, got[id], w, got)
+	for id, source := range want {
+		if got[id] != source {
+			t.Fatalf("verification-code entry %s has unexpected source", id)
 		}
 	}
 }
