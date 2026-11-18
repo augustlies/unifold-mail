@@ -16,12 +16,12 @@ import type { MessageSummary } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { radius, shadows as shadowTokens, space } from '../theme/tokens';
+import { space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 import { AppBadge } from './ui/Primitives';
 
-/** 行最小高度（Material 3 双行列表 72dp）与摘要字数上限。 */
-export const MESSAGE_ROW_MIN_HEIGHT = 72;
+/** 行最小高度（紧凑三行列表 56dp，满足 ≥48dp 触控目标）与摘要字数上限。 */
+export const MESSAGE_ROW_MIN_HEIGHT = 56;
 export const SNIPPET_MAX_CHARS = 150;
 /** 触发阈值 / 跟随上限 / 滑出距离（dp）。 */
 const SWIPE_TRIGGER = 72;
@@ -70,7 +70,7 @@ export interface MessageRowProps {
 }
 
 function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, onPress, onArchive, onToggleRead }: MessageRowProps) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const translateX = useRef(new Animated.Value(0)).current;
   const unread = !message.is_read;
   const sender = message.from_name || message.from_address || t('mail.list.unknownSender');
@@ -106,11 +106,16 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
     .join(', ');
 
   return (
-    <View style={[styles.row, {
-      backgroundColor: selected ? colors.raised : colors.reading,
-      // 阴影挂在外层（内层被 `overflow: hidden` 裁掉，阴影会看不见）。
-      boxShadow: selected ? shadowTokens[scheme].raised : undefined,
-    }]}>
+    <View
+      style={[
+        styles.row,
+        {
+          backgroundColor: selected ? colors.selected : colors.reading,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: colors.outline,
+        },
+      ]}
+    >
       <View style={styles.backdrop} pointerEvents="none">
         <View style={[styles.actionLayer, styles.actionLeft, { backgroundColor: colors.selected }]}>
           {unread ? <Mail size={18} color={colors.text} /> : <MailOpen size={18} color={colors.text} />}
@@ -143,8 +148,7 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
           onPress={() => onPress(message)}
           style={({ pressed }) => [
             styles.pressable,
-            // 列表行是纯实底（reading），选中行换成凸起信件瓷砖（raised，阴影在外层）。
-            { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.raised : colors.reading },
+            { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.selected : colors.reading },
           ]}
         >
           <View style={[styles.dot, { backgroundColor: unread ? colors.accent : 'transparent' }]} />
@@ -197,21 +201,20 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
 export const MessageRow = memo(MessageRowBase);
 
 const styles = StyleSheet.create({
-  row: { overflow: 'hidden', borderRadius: radius.row, marginHorizontal: space.sm, marginBottom: space.xs },
+  row: { overflow: 'hidden' },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', justifyContent: 'space-between' },
   actionLayer: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.lg },
   actionLeft: { flex: 1, justifyContent: 'flex-start' },
   actionRight: { flex: 1, justifyContent: 'flex-end' },
   pressable: {
     minHeight: MESSAGE_ROW_MIN_HEIGHT,
-    borderRadius: radius.row,
     flexDirection: 'row',
-    gap: space.md,
+    gap: space.sm,
     paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingVertical: 6,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: space.sm },
-  body: { flex: 1, gap: 2 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  body: { flex: 1, gap: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   sender: { flex: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, marginTop: 2 },
