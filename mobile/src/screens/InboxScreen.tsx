@@ -5,7 +5,7 @@
  * 窄屏点行压栈 ThreadDetail，宽屏（≥840dp）在右栏内嵌阅读器。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown, Inbox, MailOpen, Pencil, Search } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import type { Account, ListMessagesParams, MessageSummary, UnifoldClient } from 
 
 import { useAuthStore } from '../auth/authStore';
 import { AccountFolderSheet, type InboxSelection, type SmartCategory } from '../components/AccountFolderSheet';
+import { KiroweenEmptyArt, KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
 import { MessageRow } from '../components/MessageRow';
 import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, FilterChip } from '../components/ui/Primitives';
@@ -245,7 +246,11 @@ export function InboxScreen({
       }}
       ListEmptyComponent={
         <View style={styles.state}>
-          {messagesQuery.isPending ? <ActivityIndicator color={colors.accent} /> : <Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />}
+          {messagesQuery.isPending ? <KiroweenLoadingArt /> : messagesQuery.isError ? (
+            <Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />
+          ) : (
+            <KiroweenEmptyArt fallback={<Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />} />
+          )}
           <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{emptyText}</Text>
           {messagesQuery.isError ? <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void messagesQuery.refetch()} /> : null}
         </View>
@@ -253,7 +258,7 @@ export function InboxScreen({
       ListFooterComponent={
         messagesQuery.isFetchingNextPage ? (
           <View style={styles.footer}>
-            <ActivityIndicator color={colors.accent} />
+            <KiroweenLoadingArt size={22} art="pumpkin" />
             <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('mail.list.loadingMore')}</Text>
           </View>
         ) : undefined
@@ -268,6 +273,7 @@ export function InboxScreen({
   return (
     <View testID="inbox-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top, paddingLeft: insets.left + space.sm, paddingRight: insets.right + space.sm }]}>
+        <KiroweenThreadAccent testID="kiroween-inbox-accent" />
         {onBack ? (
           <Pressable
             testID="inbox-back"

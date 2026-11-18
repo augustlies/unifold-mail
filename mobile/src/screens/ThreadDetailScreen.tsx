@@ -13,7 +13,7 @@
  * 不受影响。
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { Archive, ArrowLeft, Forward, Reply, ReplyAll, Star, Tag, Trash2 } from 'lucide-react-native';
@@ -23,6 +23,7 @@ import { UnifoldApiError, type BatchActionType, type MessageDetail, type Recateg
 
 import { useAuthStore } from '../auth/authStore';
 import { AttachmentList } from '../components/AttachmentList';
+import { KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
 import { OtpCodeBanner } from '../components/OtpCodeBanner';
 import { SafeEmailWebView } from '../components/SafeEmailWebView';
 import { showSnackbar } from '../components/SnackbarHost';
@@ -223,6 +224,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
   return (
     <View testID="thread-detail" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: embedded ? space.sm : insets.top, paddingLeft: insets.left + space.xs, paddingRight: insets.right + space.xs }]}>
+        {embedded ? null : <KiroweenThreadAccent />}
         {embedded ? null : (
           <Pressable testID="thread-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')} onPress={onBack} style={styles.iconButton}><ArrowLeft size={22} color={colors.text} /></Pressable>
         )}
@@ -232,7 +234,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
         </Pressable>
       </View>
 
-      {query.isPending ? <View style={styles.state}><ActivityIndicator color={colors.accent} /></View> : query.isError ? (
+      {query.isPending ? <View style={styles.state}><KiroweenLoadingArt art="pumpkin" /></View> : query.isError ? (
         <View style={styles.state}>
           <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{t('mail.thread.loadFailed')}</Text>
           <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void query.refetch()} />

@@ -5,12 +5,9 @@
  * 点击文件夹进入三级邮件列表（InboxScreen），系统返回逐级还原。
  */
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { BackHandler, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Archive, ArrowLeft, ClipboardCheck, FileText, Folder as FolderIcon,
-  Inbox, Mail, MailOpen, Plus, Search, Send, ShieldAlert, Star, Trash2,
-} from 'lucide-react-native';
+import { ArrowLeft, ClipboardCheck, Inbox, Mail, MailOpen, Plus, Search, Star } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, Folder, UnifoldClient } from '@unifold/shared';
@@ -18,12 +15,13 @@ import type { Account, Folder, UnifoldClient } from '@unifold/shared';
 import { useAuthStore } from '../auth/authStore';
 import type { InboxSelection } from '../components/AccountFolderSheet';
 import { BrandMark, ProviderAvatar } from '../components/BrandMark';
+import { KiroweenEmptyArt, KiroweenFolderIcon, KiroweenHomeBanner, KiroweenLoadingArt, KiroweenUnreadMark } from '../components/KiroweenArt';
 import { AddressText } from '../components/ui/AddressText';
 import { AppButton } from '../components/ui/Primitives';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
-import { tabularNums, typeScale } from '../theme/typography';
+import { typeScale } from '../theme/typography';
 import { styles } from './MailboxHomeStyles';
 
 export interface MailboxHomeScreenProps {
@@ -38,10 +36,6 @@ export interface MailboxHomeScreenProps {
 
 type IconComponent = ComponentType<{ size?: number; color?: string }>;
 
-const ROLE_ICONS: Record<string, IconComponent> = {
-  inbox: Inbox, sent: Send, drafts: FileText, starred: Star, archive: Archive, junk: ShieldAlert, trash: Trash2,
-};
-
 const COMMON_FOLDERS: { role: string; labelKey: MobileTranslationKey }[] = [
   { role: 'sent', labelKey: 'mail.list.roleSent' },
   { role: 'drafts', labelKey: 'mail.list.roleDrafts' },
@@ -49,10 +43,6 @@ const COMMON_FOLDERS: { role: string; labelKey: MobileTranslationKey }[] = [
   { role: 'junk', labelKey: 'mail.list.roleJunk' },
   { role: 'trash', labelKey: 'mail.list.roleTrash' },
 ];
-
-function folderIcon(role: string): IconComponent {
-  return ROLE_ICONS[role] ?? FolderIcon;
-}
 
 function QuickItem({ testID, label, icon: Icon, onPress }: { testID: string; label: string; icon: IconComponent; onPress: () => void }) {
   const { colors } = useTheme();
@@ -95,11 +85,7 @@ function AccountRow({ account, client, onPress }: { account: Account; client: Un
         <Text numberOfLines={1} style={[typeScale.titleSmall, { color: colors.text }]}>{accountName}</Text>
         {account.display_name ? <AddressText address={account.email_address} style={[typeScale.labelSmall, { color: colors.textFaint }]} /> : null}
       </View>
-      {totalUnread > 0 ? (
-        <Text testID={`home-account-unread-${account.id}`} style={[typeScale.labelMedium, tabularNums, { color: colors.accent }]}>
-          {totalUnread}
-        </Text>
-      ) : null}
+      <KiroweenUnreadMark testID={`home-account-unread-${account.id}`} count={totalUnread} />
     </Pressable>
   );
 }
@@ -158,7 +144,6 @@ function AccountFoldersView({
         data={folders}
         keyExtractor={(item) => item.id}
         renderItem={({ item: folder }) => {
-          const Icon = folderIcon(folder.role);
           const label = folder.display_name || folder.remote_name;
           const a11yLabel = folder.unread_count > 0 ? `${label}, ${t('mobile.inbox.unreadCount', { count: folder.unread_count })}` : label;
           return (
@@ -169,27 +154,26 @@ function AccountFoldersView({
               onPress={() => onOpenInbox({ accountId: account.id, folderRole: folder.role, folderId: folder.id, folderName: label })}
               style={({ pressed }) => [styles.folderRow, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface, borderColor: colors.rim }]}
             >
-              <Icon size={18} color={colors.textMuted} />
+              <KiroweenFolderIcon role={folder.role} />
               <Text numberOfLines={1} style={[typeScale.bodyMedium, styles.folderName, { color: colors.text }]}>{label}</Text>
-              {folder.unread_count > 0 ? (
-                <Text testID={`home-folder-unread-${account.id}-${folder.id}`} style={[typeScale.labelMedium, tabularNums, { color: colors.accent }]}>
-                  {folder.unread_count}
-                </Text>
-              ) : null}
+              <KiroweenUnreadMark testID={`home-folder-unread-${account.id}-${folder.id}`} count={folder.unread_count} />
             </Pressable>
           );
         }}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             {foldersQuery.isPending ? (
-              <ActivityIndicator color={colors.accent} />
+              <KiroweenLoadingArt art="pumpkin" />
             ) : foldersQuery.isError ? (
               <>
                 <Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('mobile.home.foldersError')}</Text>
                 <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void foldersQuery.refetch()} />
               </>
             ) : (
-              <Text style={[typeScale.bodySmall, { color: colors.textFaint }]}>{t('mobile.home.noFolders')}</Text>
+              <>
+                <KiroweenEmptyArt kind="tombstone" size={36} fallback={null} />
+                <Text style={[typeScale.bodySmall, { color: colors.textFaint }]}>{t('mobile.home.noFolders')}</Text>
+              </>
             )}
           </View>
         }
@@ -258,6 +242,7 @@ export function MailboxHomeScreen({
 
   const header = (
     <View style={styles.quickSection}>
+      <KiroweenHomeBanner />
       <Text style={[typeScale.labelMedium, { color: colors.textFaint, marginBottom: space.sm }]}>{t('mobile.home.quickAccess')}</Text>
       <View style={styles.quickGrid}>
         <QuickItem testID="home-quick-all" label={t('mail.sidebar.viewInbox')} icon={Inbox} onPress={() => onOpenInbox({ accountId: null, folderRole: 'inbox' })} />
@@ -274,7 +259,6 @@ export function MailboxHomeScreen({
   const footer = (
     <View testID="home-common-folders" style={styles.commonSection}>
       {COMMON_FOLDERS.map(({ role, labelKey }) => {
-        const Icon = folderIcon(role);
         const label = t(labelKey);
         return (
           <Pressable
@@ -285,7 +269,7 @@ export function MailboxHomeScreen({
             onPress={() => onOpenInbox({ accountId: null, folderRole: role })}
             style={({ pressed }) => [styles.folderRow, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface, borderColor: colors.rim }]}
           >
-            <Icon size={18} color={colors.textMuted} />
+            <KiroweenFolderIcon role={role} />
             <Text numberOfLines={1} style={[typeScale.bodyMedium, styles.folderName, { color: colors.text }]}>{label}</Text>
           </Pressable>
         );
@@ -296,7 +280,7 @@ export function MailboxHomeScreen({
   const emptyState = (
     <View testID="home-empty" style={styles.emptyState}>
       {accountsQuery.isPending ? (
-        <ActivityIndicator color={colors.accent} />
+        <KiroweenLoadingArt />
       ) : accountsQuery.isError ? (
         <>
           <Mail size={28} strokeWidth={1.5} color={colors.textFaint} />
@@ -305,7 +289,7 @@ export function MailboxHomeScreen({
         </>
       ) : (
         <>
-          <Mail size={28} strokeWidth={1.5} color={colors.textFaint} />
+          <KiroweenEmptyArt fallback={<Mail size={28} strokeWidth={1.5} color={colors.textFaint} />} />
           <Text style={[typeScale.bodyMedium, { color: colors.textMuted, textAlign: 'center' }]}>{t('mobile.home.noAccounts')}</Text>
           {onAddAccount ? (
             <AppButton testID="home-add-account" label={t('mobile.home.addAccount')} icon={<Plus size={16} color={colors.onPrimary} />} onPress={onAddAccount} />

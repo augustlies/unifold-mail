@@ -20,7 +20,7 @@ import { BrandMark } from '../components/BrandMark';
 import { KiroweenDecor } from '../components/KiroweenDecor';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
+import { kiroweenDecor, MIN_TOUCH_SIZE, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import type { MainTabId } from './types';
 
@@ -103,7 +103,10 @@ function TabButton({ item, selected, badgeCount, layout, onPress }: {
   layout: 'bar' | 'rail';
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, skin = 'porcelain', scheme = 'light' } = useTheme();
+  // Kiroween 皮肤下选中项用南瓜橙描边 + 半透明光晕（白瓷零装饰节点：pumpkin 为 null）。
+  const pumpkin = skin === 'kiroween' ? kiroweenDecor[scheme].pumpkin : null;
+  const glowing = pumpkin !== null && selected;
   const Icon = item.icon;
   const label = t(item.labelKey);
   const badge = formatPendingBadge(badgeCount);
@@ -118,7 +121,13 @@ function TabButton({ item, selected, badgeCount, layout, onPress }: {
       accessibilityState={{ selected }}
       style={[styles.tab, layout === 'rail' ? styles.tabRail : styles.tabBar]}
     >
-      <View style={[styles.iconPill, { backgroundColor: selected ? colors.selected : 'transparent' }]}>
+      <View style={[styles.iconPill, { backgroundColor: selected ? colors.selected : 'transparent', borderWidth: glowing ? 1.5 : 0, borderColor: pumpkin ?? 'transparent' }]}>
+        {glowing ? (
+          <>
+            <View testID={`nav-glow-${item.id}`} pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.pillHalo, { borderColor: pumpkin }]} />
+            <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.pillWash, { backgroundColor: pumpkin }]} />
+          </>
+        ) : null}
         <Icon size={ICON_SIZE} strokeWidth={selected ? 2 : 1.75} color={selected ? colors.accent : colors.textMuted} />
         {badge ? (
           <View testID={`nav-badge-${item.id}`} style={[styles.badge, { backgroundColor: colors.accent, borderColor: colors.sidebar }]}>
@@ -220,6 +229,8 @@ const styles = StyleSheet.create({
   tabBar: { flex: 1, minHeight: MIN_TOUCH_SIZE },
   tabRail: { minHeight: MIN_TOUCH_SIZE, paddingVertical: space.sm, marginBottom: space.sm },
   iconPill: { width: PILL_WIDTH, height: PILL_HEIGHT, borderRadius: PILL_HEIGHT / 2, alignItems: 'center', justifyContent: 'center' },
+  pillHalo: { position: 'absolute', top: -space.xs, bottom: -space.xs, left: -space.xs, right: -space.xs, borderRadius: PILL_HEIGHT / 2 + space.xs, borderWidth: 2, opacity: 0.34 },
+  pillWash: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: PILL_HEIGHT / 2, opacity: 0.16 },
   badge: { position: 'absolute', top: -4, right: 0, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 10, lineHeight: 12, fontWeight: '700' },
   rail: { width: 80, borderRightWidth: 1 },
