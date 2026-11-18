@@ -108,3 +108,29 @@ func TestExtractWithHint(t *testing.T) {
 		t.Fatalf("ExtractWithHint(aiOTP=false) = (%q, %v), want ('', false)", got3, ok3)
 	}
 }
+
+func TestExtractGateEnglishAndSpacedDigits(t *testing.T) {
+	gateBody := "You're almost ready to get started with Gate.\n" +
+		"Use the verification code below to complete your registration. This code expires in 10 minutes.\n" +
+		"5 6 6 3 7 4\n" +
+		"For your security, never share this verification code with anyone."
+	got, ok := Extract("Gate Registration", gateBody)
+	if !ok || got != "566374" {
+		t.Fatalf("Extract(Gate English) = (%q, %v), want (566374, true)", got, ok)
+	}
+
+	got2, ok2 := Extract("Code", "Your verification code below:\n1-2-3-4-5-6\n")
+	if !ok2 || got2 != "123456" {
+		t.Fatalf("Extract(hyphen spaced) = (%q, %v), want (123456, true)", got2, ok2)
+	}
+
+	// 反例：普通营销信里有单独一行年份或金额不能误判
+	promoYear := "Spring Sale is here!\nEnjoy 20% off all items.\n2026\nUnsubscribe anytime."
+	if got3, ok3 := Extract("Spring Sale", promoYear); ok3 || got3 != "" {
+		t.Fatalf("Extract(promo standalone year) = (%q, %v), want ('', false)", got3, ok3)
+	}
+	promoAmount := "Your monthly statement is ready.\nTotal due:\n1299.00\nUnsubscribe."
+	if got4, ok4 := Extract("Monthly Statement", promoAmount); ok4 || got4 != "" {
+		t.Fatalf("Extract(promo standalone amount) = (%q, %v), want ('', false)", got4, ok4)
+	}
+}
