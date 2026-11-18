@@ -22,8 +22,8 @@ var keywords = []string{
 	"验证码", "校验码", "动态码", "确认码", "安全码", "登录码", "动态密码", "认证码", "一次性",
 }
 
-// 匹配候选：G-123456、分组数字(123 456 / 123-456)、4-8位纯数字、6-8位字母数字混合
-var candidateRe = regexp.MustCompile(`(?:[Gg]-(\d{4,8}))|(\d{2,4}[ -]\d{2,4})|([A-Za-z0-9]{4,8})`)
+// 匹配候选：G-123456、分组数字(123 456 / 123-456)、逐位分隔数字(5 6 6 3 7 4 / 1-2-3-4-5-6)、4-8位纯数字、6-8位字母数字混合
+var candidateRe = regexp.MustCompile(`(?:[Gg]-(\d{4,8}))|(\d{2,4}[ -]\d{2,4})|(\d(?:[ -]\d){3,7})|([A-Za-z0-9]{4,8})`)
 
 type kwSpan struct{ start, end int }
 
@@ -38,17 +38,28 @@ func Extract(subject, text string) (string, bool) {
 // 60 字里找第一个通过检查的候选；没有再在其前 20 字里从最靠近关键词的候选往前找；
 // 多处关键词按出现顺序取第一个找到的码。
 func ExtractWithHint(subject, text string, aiOTP bool) (string, bool) {
-	if MailKind(subject, text) == KindAlert {
+	kind := MailKind(subject, text)
+	if kind == KindAlert {
 		return "", false
 	}
 	combined := subject + "\n" + text
 	for _, sp := range findAllKeywords(combined, keywords) {
-		afterEnd := advanceRunes(combined, sp.end, 60)
+		winRunes := 60
+		if hasDirectionalAfter(combined[sp.end:]) {
+			winRunes = 200
+		}
+		afterEnd := advanceRunes(combined, sp.end, winRunes)
 		if code, ok := findCandidateInRange(combined, sp.end, afterEnd, true); ok {
 			return code, true
 		}
 		beforeStart := rewindRunes(combined, sp.start, 20)
 		if code, ok := lastCandidateInRange(combined, beforeStart, sp.start); ok {
+			return code, true
+		}
+	}
+
+	if kind == KindCode {
+		if code, ok := findStandaloneDigitLine(text); ok {
 			return code, true
 		}
 	}
@@ -173,6 +184,11 @@ func checkCandidate(s string, winStart int, m []int, nearKeyword bool) (string, 
 	}
 	if m[4] >= 0 {
 		raw := s[winStart+m[4] : winStart+m[5]]
+		code := strings.NewReplacer(" ", "", "-", "").Replace(raw)
+		return code, len(code) >= 4 && len(code) <= 8 && !isExcluded(s, fullStart, fullEnd, code, nearKeyword)
+	}
+	if m[6] >= 0 {
+		raw := s[winStart+m[6] : winStart+m[7]]
 		code := strings.NewReplacer(" ", "", "-", "").Replace(raw)
 		return code, len(code) >= 4 && len(code) <= 8 && !isExcluded(s, fullStart, fullEnd, code, nearKeyword)
 	}
