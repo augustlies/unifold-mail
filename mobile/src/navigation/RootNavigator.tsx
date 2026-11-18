@@ -30,7 +30,7 @@ import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MailboxHomeScreen } from '../screens/MailboxHomeScreen';
 import { SearchScreen } from '../screens/SearchScreen';
-import { SettingsScreen } from '../screens/SettingsScreen';
+import { SettingsNavigator } from '../screens/settings/SettingsNavigator';
 import { ThreadDetailScreen } from '../screens/ThreadDetailScreen';
 import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
@@ -159,7 +159,7 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
         ) : tab === 'gateway' ? (
           <GatewayScreen onAddAccount={openAddAccount} />
         ) : tab === 'settings' ? (
-          <SettingsScreen />
+          <SettingsNavigator />
         ) : (
           <TabPlaceholder tab={tab} />
         )}

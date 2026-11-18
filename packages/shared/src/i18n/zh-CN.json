@@ -1034,6 +1034,9 @@
       "tabTokens": "AI 钥匙",
       "tabAccounts": "邮箱账号",
       "tabAudit": "审计日志",
+      "accountsSummary": "邮箱账号与同步状态",
+      "tokensSummary": "管理 AI Agent 访问权限",
+      "auditSummary": "查看安全与访问记录",
       "copyMcp": "一键复制 MCP 接入配置",
       "revokeTitle": "吊销这把 AI 钥匙？",
       "disableApprovalConfirm": "确定关闭",
@@ -1182,6 +1185,17 @@
       "skinKiroween": "万圣节 Kiroween"
     },
     "settings": {
+      "directory": {
+        "accounts": "邮箱账号", "accountsSummary": "邮箱账号与同步状态", "accountsCount": "{{count}} 个邮箱",
+        "security": "安全与登录", "securitySummary": "密码、两步验证与登录会话",
+        "appearance": "外观与语言", "appearanceSummary": "外观 · {{mode}}",
+        "notifications": "通知", "notificationsSummary": "通知权限与提醒方式",
+        "ai": "AI 与规则", "aiSummary": "AI 服务与发件人规则",
+        "tokens": "Agent 令牌", "tokensSummary": "管理 AI Agent 访问权限",
+        "audit": "审计日志", "auditSummary": "查看安全与访问记录",
+        "storage": "存储与缓存", "storageSummary": "离线邮件缓存与备份说明",
+        "about": "关于", "version": "版本 {{version}}", "logout": "退出登录"
+      },
       "subtitle": "账户安全、AI 与发件人规则、通知与缓存。",
       "languageSaveFailed": "语言已切换，但偏好同步失败，重启后可能恢复原语言。",
       "notifications": {

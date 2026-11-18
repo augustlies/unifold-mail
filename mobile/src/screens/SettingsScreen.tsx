@@ -1,235 +1,86 @@
-/**
- * 归一（Unifold）安卓「设置」页（M9-T15）。
- *
- * 顺序：主密钥未备份警告（置顶）→ 外观（跟随系统 / 白瓷 / 墨釉）→ 界面语言 →
- * 通知权限与系统通知设置 → 离线缓存 → 备份说明 → 账户安全 → AI 与发件人规则。
- * 外观与语言即时生效：外观直接调 `setMode`，语言先 `setMobileLocale` 再同步
- * `updatePreferences`。通知权限、缓存清理都只动本机；危险操作在账户安全分区里二次确认。
- */
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useQueryClient } from '@tanstack/react-query';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bell, ChevronRight, Database, FileText, Info, KeyRound, Mail, Palette, Shield, Sparkles } from 'lucide-react-native';
 
 import type { UnifoldClient } from '@unifold/shared';
-import type { LocalePreference } from '@unifold/shared/i18n';
-
 import { useAuthStore } from '../auth/authStore';
-import { AccountSecuritySection, MasterKeyWarning } from '../components/AccountSecuritySection';
-import { AiAndRulesSection } from '../components/AiAndRulesSection';
-import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton, AppCard, FilterChip } from '../components/ui/Primitives';
-import { setMobileLocale, t, type MobileTranslationKey } from '../i18n/mobileI18n';
-import {
-  currentMobileNotificationPermission,
-  requestMobileNotificationPermission,
-  type MobileNotificationPermission,
-} from '../notifications/mobileNotifications';
-import { purgeLocalMailCache } from '../offline/queryPersistence';
+import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { space, THEME_MODES, THEME_SKINS, type ThemeMode, type ThemeSkin } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, space, type ThemeMode } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 
-const THEME_LABELS: Record<ThemeMode, MobileTranslationKey> = {
-  system: 'mobile.appearance.system',
-  light: 'mobile.appearance.porcelain',
-  cream: 'mobile.appearance.porcelain',
-  dark: 'mobile.appearance.inkGlaze',
-};
-
-const SKIN_LABELS: Record<ThemeSkin, MobileTranslationKey> = {
-  porcelain: 'mobile.appearance.skinPorcelain',
-  kiroween: 'mobile.appearance.skinKiroween',
-};
-
-const LOCALES: { value: LocalePreference; labelKey: MobileTranslationKey }[] = [
-  { value: 'system', labelKey: 'language.system' },
-  { value: 'zh-CN', labelKey: 'language.zhCN' },
-  { value: 'en-US', labelKey: 'language.enUS' },
-];
+export type SettingsSectionId = 'accounts' | 'security' | 'appearance' | 'notifications' | 'ai' | 'tokens' | 'audit' | 'storage' | 'about';
 
 export interface SettingsScreenProps {
-  /** 缺省用登录状态机里的客户端（测试与预览可注入）。 */
   client?: UnifoldClient | null;
   serverUrl?: string;
   username?: string;
-  /** 预览 / 测试：首帧打开两步验证面板。 */
+  onOpenSection: (section: SettingsSectionId) => void;
   initialTotpOpen?: boolean;
-  /** 预览 / 测试：首帧展示这组恢复码。 */
   initialTotpRecoveryCodes?: readonly string[];
-  /** 预览 / 测试：首帧弹出「登出所有设备」确认框。 */
   initialRevokeAllOpen?: boolean;
 }
 
-/** 设置主屏：本机偏好 + 账户安全 + AI 概览。 */
-export function SettingsScreen({ client: injected, serverUrl: serverUrlProp, username: usernameProp,
-  initialTotpOpen, initialTotpRecoveryCodes, initialRevokeAllOpen }: SettingsScreenProps) {
-  // 订阅语言变化：切换后整页（含子分区）立即用新语言重渲染。
+const MODE_LABELS: Record<ThemeMode, MobileTranslationKey> = {
+  system: 'mobile.appearance.system', light: 'mobile.appearance.porcelain', cream: 'mobile.appearance.porcelain', dark: 'mobile.appearance.inkGlaze',
+};
+
+const SECTIONS: { id: SettingsSectionId; icon: typeof Mail; title: MobileTranslationKey; summary: MobileTranslationKey }[] = [
+  { id: 'accounts', icon: Mail, title: 'mobile.settings.directory.accounts', summary: 'mobile.settings.directory.accountsSummary' },
+  { id: 'security', icon: Shield, title: 'mobile.settings.directory.security', summary: 'mobile.settings.directory.securitySummary' },
+  { id: 'appearance', icon: Palette, title: 'mobile.settings.directory.appearance', summary: 'mobile.settings.directory.appearanceSummary' },
+  { id: 'notifications', icon: Bell, title: 'mobile.settings.directory.notifications', summary: 'mobile.settings.directory.notificationsSummary' },
+  { id: 'ai', icon: Sparkles, title: 'mobile.settings.directory.ai', summary: 'mobile.settings.directory.aiSummary' },
+  { id: 'tokens', icon: KeyRound, title: 'mobile.settings.directory.tokens', summary: 'mobile.settings.directory.tokensSummary' },
+  { id: 'audit', icon: FileText, title: 'mobile.settings.directory.audit', summary: 'mobile.settings.directory.auditSummary' },
+  { id: 'storage', icon: Database, title: 'mobile.settings.directory.storage', summary: 'mobile.settings.directory.storageSummary' },
+  { id: 'about', icon: Info, title: 'mobile.settings.directory.about', summary: 'mobile.settings.directory.version' },
+];
+
+/** 设置一级目录：所有分组统一通过根导航压入对应二级页。 */
+export function SettingsScreen({ client: injected, onOpenSection }: SettingsScreenProps) {
   useTranslation();
-  const { colors, mode, skin = 'porcelain', setMode, setSkin } = useTheme();
+  const { colors, mode } = useTheme();
   const insets = useSafeAreaInsets();
-  const queryClient = useQueryClient();
-  const storeClient = useAuthStore((state) => state.client);
-  const storeServerUrl = useAuthStore((state) => state.serverUrl);
-  const storeUsername = useAuthStore((state) => state.username);
-  const client = injected === undefined ? storeClient : injected;
-  const serverUrl = serverUrlProp ?? storeServerUrl;
-  const [username, setUsername] = useState(usernameProp ?? storeUsername);
-  const [localePref, setLocalePref] = useState<LocalePreference>('system');
-  const [permission, setPermission] = useState<MobileNotificationPermission>('undetermined');
-  const [notifBusy, setNotifBusy] = useState(false);
-  const [cacheBusy, setCacheBusy] = useState(false);
-
-  useEffect(() => setUsername(usernameProp ?? storeUsername), [usernameProp, storeUsername]);
-
-  // 语言偏好以服务端为准；读到后立即应用，避免设置页显示与实际界面语言不一致。
-  useEffect(() => {
-    if (!client) return;
-    let active = true;
-    client.getPreferences()
-      .then((prefs) => {
-        if (!active) return;
-        setLocalePref(prefs.locale);
-        setMobileLocale(prefs.locale);
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [client]);
-
-  useEffect(() => {
-    let active = true;
-    currentMobileNotificationPermission()
-      .then((value) => { if (active) setPermission(value); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
-
-  function chooseLocale(next: LocalePreference) {
-    setLocalePref(next);
-    setMobileLocale(next);
-    if (!client) return;
-    client.updatePreferences({ locale: next }).catch(() => showSnackbar({ message: t('mobile.settings.languageSaveFailed') }));
-  }
-
-  async function enableNotifications() {
-    setNotifBusy(true);
-    try {
-      const granted = await requestMobileNotificationPermission();
-      setPermission(granted ? 'granted' : 'denied');
-      showSnackbar({ message: granted ? t('mobile.notifications.permissionGranted') : t('mobile.notifications.permissionDenied') });
-    } catch {
-      showSnackbar({ message: t('mobile.notifications.permissionDenied') });
-    } finally {
-      setNotifBusy(false);
-    }
-  }
-
-  async function clearCache() {
-    setCacheBusy(true);
-    try {
-      // 先停持久化、取消在途查询，再清内存与磁盘（反过来会把旧数据写回磁盘）。
-      await purgeLocalMailCache(queryClient);
-      showSnackbar({ message: t('mobile.settings.cache.cleared') });
-    } catch {
-      showSnackbar({ message: t('mobile.settings.cache.failed') });
-    } finally {
-      setCacheBusy(false);
-    }
-  }
-
-  const permissionLabel = permission === 'granted'
-    ? t('mobile.settings.notifications.statusGranted')
-    : permission === 'denied'
-      ? t('mobile.settings.notifications.statusDenied')
-      : t('mobile.settings.notifications.statusUndetermined');
+  const stored = useAuthStore((state) => state.client);
+  const client = injected === undefined ? stored : injected;
+  const accounts = useQuery({ queryKey: ['accounts'], enabled: client !== null, queryFn: async () => client ? (await client.listAccounts()).accounts : [] });
+  const rows = SECTIONS.map((section) => ({ ...section,
+    summaryText: section.id === 'accounts' ? t('mobile.settings.directory.accountsCount', { count: accounts.data?.length ?? 0 })
+      : section.id === 'appearance' ? t('mobile.settings.directory.appearanceSummary', { mode: t(MODE_LABELS[mode]) })
+      : section.id === 'about' ? t(section.summary, { version: '0.1.0' }) : t(section.summary) }));
 
   return (
     <View testID="settings-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top + space.sm,
-        paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md }]}>
-        <Text accessibilityRole="header" style={[typeScale.headlineSmall, { color: colors.text }]}>{t('nav.settings')}</Text>
-        <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.settings.subtitle')}</Text>
-      </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content,
-        { paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md }]}>
-        <MasterKeyWarning client={client} />
-
-        <AppCard>
-          <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('mobile.appearance.title')}</Text>
-          <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.appearance.intro')}</Text>
-          <View style={styles.chips}>
-            {THEME_MODES.map((value) => (
-              <FilterChip key={value} testID={`theme-${value}`} label={t(THEME_LABELS[value])}
-                selected={mode === value} onPress={() => setMode(value)} />
-            ))}
-          </View>
-          <Text style={[typeScale.labelMedium, { color: colors.textMuted, marginTop: space.sm }]}>
-            {t('mobile.appearance.skinTitle')}
-          </Text>
-          <View style={styles.chips}>
-            {THEME_SKINS.map((value) => (
-              <FilterChip key={value} testID={`skin-${value}`} label={t(SKIN_LABELS[value])}
-                selected={skin === value} onPress={() => setSkin?.(value)} />
-            ))}
-          </View>
-        </AppCard>
-
-        <AppCard>
-          <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('language.label')}</Text>
-          <View style={styles.chips}>
-            {LOCALES.map(({ value, labelKey }) => (
-              <FilterChip key={value} testID={`locale-${value}`} label={t(labelKey)}
-                selected={localePref === value} onPress={() => chooseLocale(value)} />
-            ))}
-          </View>
-        </AppCard>
-
-        <AppCard>
-          <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('mobile.settings.notifications.title')}</Text>
-          <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.settings.notifications.body')}</Text>
-          <Text testID="notification-permission" style={[typeScale.bodyMedium, { color: permission === 'granted' ? colors.success : colors.textMuted }]}>
-            {permissionLabel}
-          </Text>
-          <View style={styles.actions}>
-            {permission === 'granted' ? null : (
-              <AppButton testID="notifications-enable" variant="outlined" loading={notifBusy}
-                label={notifBusy ? t('mobile.settings.notifications.opening') : t('mobile.settings.notifications.enable')}
-                onPress={() => void enableNotifications()} />
-            )}
-            <AppButton testID="notifications-open-settings" variant="text" label={t('mobile.settings.notifications.openSettings')}
-              onPress={() => { Linking.openSettings().catch(() => showSnackbar({ message: t('mobile.settings.notifications.openFailed') })); }} />
-          </View>
-          <Text style={[typeScale.bodySmall, { color: colors.textFaint }]}>{t('mobile.settings.notifications.openSettingsHint')}</Text>
-        </AppCard>
-
-        <AppCard>
-          <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('mobile.settings.cache.title')}</Text>
-          <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.settings.cache.body')}</Text>
-          <AppButton testID="cache-clear" variant="outlined" loading={cacheBusy}
-            label={cacheBusy ? t('mobile.settings.cache.clearing') : t('mobile.settings.cache.clear')}
-            onPress={() => void clearCache()} />
-        </AppCard>
-
-        <AppCard>
-          <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('mobile.settings.backup.title')}</Text>
-          <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.settings.backup.body')}</Text>
-        </AppCard>
-
-        <AccountSecuritySection client={client} serverUrl={serverUrl} username={username}
-          onUsernameChanged={setUsername} initialTotpOpen={initialTotpOpen}
-          initialTotpRecoveryCodes={initialTotpRecoveryCodes} initialRevokeAllOpen={initialRevokeAllOpen} />
-
-        <AiAndRulesSection client={client} />
-      </ScrollView>
+      <FlatList data={rows} keyExtractor={(item) => item.id} contentContainerStyle={[styles.list, { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.md }]}
+        ListFooterComponent={<Pressable testID="logout-local" accessibilityRole="button" accessibilityLabel={t('mobile.settings.directory.logout')} onPress={() => { void useAuthStore.getState().logout(); }} style={styles.logoutButton}><Text style={[typeScale.labelLarge, { color: colors.destructive }]}>{t('mobile.settings.directory.logout')}</Text></Pressable>}
+        renderItem={({ item }) => {
+          const Icon = item.icon;
+          return (
+            <Pressable testID={`settings-section-${item.id}`} accessibilityRole="button"
+              accessibilityLabel={`${t(item.title)}. ${item.summaryText}`} onPress={() => onOpenSection(item.id)}
+              style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface, borderBottomColor: colors.outline }]}>
+              <Icon size={22} strokeWidth={1.75} color={colors.textMuted} />
+              <View style={styles.copy}>
+                <Text style={[typeScale.titleSmall, { color: colors.text }]}>{t(item.title)}</Text>
+                <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{item.summaryText}</Text>
+              </View>
+              <ChevronRight size={20} color={colors.textFaint} />
+            </Pressable>
+          );
+        }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  appBar: { gap: space.xs, paddingBottom: space.md },
-  content: { gap: space.md, paddingTop: space.md, paddingBottom: space.xxl },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  list: { paddingHorizontal: space.md },
+  row: { minHeight: Math.max(56, MIN_TOUCH_SIZE), flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  copy: { flex: 1, gap: space.xs },
+  logoutButton: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: space.md, marginTop: space.md },
 });

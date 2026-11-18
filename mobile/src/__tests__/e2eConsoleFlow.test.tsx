@@ -141,7 +141,6 @@ const APPROVAL_DETAIL = {
   body_html_text: '本周完成了审批中心，下周接 SSE。', display_body: 'html', body_mismatch: false,
 };
 
-
 const TOKEN = {
   id: 't1', user_id: 'u1', name: '助手令牌', token_prefix: 'gy_pat_T17', permission_level: 'read',
   allowed_account_ids: ['*'], require_send_approval: true, daily_send_limit: 50, expires_at: 0, last_used_at: 0,
@@ -227,7 +226,6 @@ describe('M9-T17 控制台全链路', () => {
   const intervals: (() => void)[] = [];
   const realSetInterval = globalThis.setInterval;
   let server: FakeServer;
-
   beforeEach(() => {
     intervals.length = 0;
     webviews.length = 0;
@@ -242,7 +240,6 @@ describe('M9-T17 控制台全链路', () => {
       return realSetInterval(fn, ms);
     }) as typeof globalThis.setInterval);
   });
-
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -254,11 +251,9 @@ describe('M9-T17 控制台全链路', () => {
       serverUrl: SERVER, accessToken: 'at-1', refreshToken: 'rt-1', username: 'ada',
     }));
     const view = await render(<App />);
-
     await view.findByTestId('mailbox-home-screen'); await fireEvent.press(await view.findByTestId('home-quick-all'));
     expect(await view.findByTestId('inbox-screen')).toBeTruthy(); expect(await view.findByTestId('message-row-m1')).toBeTruthy();
     expect(view.queryByTestId('login-submit')).toBeNull();
-
     // 2 统一收件箱分类筛选：切到「验证码」只拉 otp 分类。
     await fireEvent.press(view.getByTestId('inbox-filter-otp'));
     expect(await view.findByTestId('message-row-m2')).toBeTruthy();
@@ -310,6 +305,8 @@ describe('M9-T17 控制台全链路', () => {
 
     // 7 创建 AI 令牌：一次性明文只在创建后出现，可一键复制。
     await fireEvent.press(view.getByTestId('nav-tab-gateway'));
+    await waitFor(() => expect(view.getByTestId('gateway-screen')).toBeTruthy());
+    await fireEvent.press(await view.findByTestId('gateway-section-tokens'));
     await fireEvent.press(await view.findByTestId('tokens-create'));
     await fireEvent.changeText(await view.findByTestId('create-token-name'), '助手令牌');
     await fireEvent.press(view.getByTestId('permission-read'));

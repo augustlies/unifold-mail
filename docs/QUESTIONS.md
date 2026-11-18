@@ -64,3 +64,32 @@
   - `lightningcss`（含 `lightningcss-linux-x64-gnu` / `-musl` 平台包，MPL-2.0）、`lru-cache`、`minimatch`（BlueOak-1.0.0）：同时出现在 `web/` 与 `mobile/` 依赖树可放行。
   - `argparse`（Python-2.0）、`caniuse-lite`（CC-BY-4.0）：因 `expo` 是生产依赖而进入 `--prod` 依赖集，可放行。
 - **未决部分**：①脚本本身（根目录无 `package.json`、pnpm 不按目录区分）与 ②`maintenance_repo_test.go` 391 行超限仍按方案 C / E 另行处理；在那之前安卓线监工门禁（施工机本地脚本，不入仓库）按上述清单精确匹配包名+协议+失败类型放行，其余失败照常拦下。本次未改 `scripts/check-licenses.sh` 与例外表；正式写入 `docs/DECISIONS.md` / 例外表留给脚本修复卡。
+
+### Q-M9-FX6 许可检查
+
+- **关联任务**：M9-FX6
+- **问题描述**：按要求运行 `bash ~/m9/lint.sh` 后，除 Q-M9-T01a 已记录的许可与后端行数失败外，本卡新增两个 350 行上限失败，必须停止施工。完整输出：
+
+  ```text
+  FAIL npm argparse@2.0.1: 协议 Python-2.0，dev-only 豁免包进入生产依赖（D-19）；引入路径提示：pnpm -r why argparse（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/argparse@2.0.1/node_modules/argparse）
+  FAIL npm caniuse-lite@1.0.30001823: 协议 CC-BY-4.0，dev-only 豁免包进入生产依赖（D-19）；引入路径提示：pnpm -r why caniuse-lite（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/caniuse-lite@1.0.30001823/node_modules/caniuse-lite）
+  FAIL npm lru-cache@11.5.3: 协议 BlueOak-1.0.0，只在 mobile/（D-21） 依赖树里豁免，但它也出现在其他目录的依赖树；引入路径提示：pnpm -r why lru-cache（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/lru-cache@11.5.3/node_modules/lru-cache）
+  FAIL npm minimatch@10.2.6: 协议 BlueOak-1.0.0，只在 mobile/（D-21） 依赖树里豁免，但它也出现在其他目录的依赖树；引入路径提示：pnpm -r why minimatch（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/minimatch@10.2.6/node_modules/minimatch）
+  FAIL npm lightningcss@1.33.0: 协议 MPL-2.0，只在 mobile/（D-21） 依赖树里豁免，但它也出现在其他目录的依赖树；引入路径提示：pnpm -r why lightningcss（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/lightningcss@1.33.0/node_modules/lightningcss）
+  FAIL npm lightningcss-linux-x64-gnu@1.33.0: 协议 MPL-2.0，只在 mobile/（D-21） 依赖树里豁免，但它也出现在其他目录的依赖树；引入路径提示：pnpm -r why lightningcss-linux-x64-gnu（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/lightningcss-linux-x64-gnu@1.33.0/node_modules/lightningcss-linux-x64-gnu）
+  FAIL npm lightningcss-linux-x64-musl@1.33.0: 协议 MPL-2.0，只在 mobile/（D-21） 依赖树里豁免，但它也出现在其他目录的依赖树；引入路径提示：pnpm -r why lightningcss-linux-x64-musl（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/lightningcss-linux-x64-musl@1.33.0/node_modules/lightningcss-linux-x64-musl）
+  FAIL npm mdn-data@2.0.14: 协议 CC0-1.0，不在白名单且无豁免；引入路径提示：pnpm -r why mdn-data（安装位置 /data/workspace/m9-wt/node_modules/.pnpm/mdn-data@2.0.14/node_modules/mdn-data）
+  FAIL lines backend/internal/db/repository/maintenance_repo_test.go: 391 行，超过上限 350 行
+  FAIL lines mobile/src/__tests__/e2eConsoleFlow.test.tsx: 352 行，超过上限 350 行
+  FAIL lines mobile/src/screens/SettingsScreen.test.tsx: 352 行，超过上限 350 行
+  lines: FAILED
+  licenses: FAILED
+  LICGATE-NEW-FAIL（新的许可/行数失败，未批准也未记录待问）:
+  FAIL lines mobile/src/__tests__/e2eConsoleFlow.test.tsx: 352 行，超过上限 350 行
+  FAIL lines mobile/src/screens/SettingsScreen.test.tsx: 352 行，超过上限 350 行
+  ```
+
+  输出中的包名与协议清单：`argparse@2.0.1` Python-2.0；`caniuse-lite@1.0.30001823` CC-BY-4.0；`lru-cache@11.5.3` BlueOak-1.0.0；`minimatch@10.2.6` BlueOak-1.0.0；`lightningcss@1.33.0` MPL-2.0；`lightningcss-linux-x64-gnu@1.33.0` MPL-2.0；`lightningcss-linux-x64-musl@1.33.0` MPL-2.0；`mdn-data@2.0.14` CC0-1.0。上述许可问题已在 Q-M9-T01a 有记录；两项新增测试行数失败是本卡新问题。
+- **可选方案**：拆分/压缩本卡测试文件至 350 行以内后重新验收；不改变许可脚本或许可例外。
+- **建议默认值**：先让两项测试文件满足行数限制，再由监工安排继续验收。
+- **处理结果**：已拆分目录测试至 `mobile/src/screens/settings/SettingsScreen.test.tsx`，两项超限消失；FX6 mobile typecheck/test、`bash ~/m9/lint.sh`（含 licgate）与 `make test` 均通过。许可门禁只剩 Q-M9-T01a 已记录/批准项。

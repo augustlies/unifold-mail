@@ -1034,6 +1034,9 @@
       "tabTokens": "AI keys",
       "tabAccounts": "Mailboxes",
       "tabAudit": "Audit log",
+      "accountsSummary": "Mailbox accounts and sync status",
+      "tokensSummary": "Manage AI Agent access",
+      "auditSummary": "Security and access history",
       "copyMcp": "Copy MCP setup config",
       "revokeTitle": "Revoke this AI key?",
       "disableApprovalConfirm": "Turn it off",
@@ -1182,6 +1185,17 @@
       "skinKiroween": "Kiroween"
     },
     "settings": {
+      "directory": {
+        "accounts": "Mailboxes", "accountsSummary": "Mailbox accounts and sync status", "accountsCount": "{{count}} mailboxes",
+        "security": "Security and sign-in", "securitySummary": "Password, two-step verification and sessions",
+        "appearance": "Appearance and language", "appearanceSummary": "Appearance · {{mode}}",
+        "notifications": "Notifications", "notificationsSummary": "Permission and notification options",
+        "ai": "AI and rules", "aiSummary": "AI services and sender rules",
+        "tokens": "Agent tokens", "tokensSummary": "Manage AI Agent access",
+        "audit": "Audit log", "auditSummary": "Security and access history",
+        "storage": "Storage and cache", "storageSummary": "Offline mail cache and backup notes",
+        "about": "About", "version": "Version {{version}}", "logout": "Sign out"
+      },
       "subtitle": "Account security, AI and sender rules, notifications and cache.",
       "languageSaveFailed": "Language switched, but the preference could not be saved. It may revert after a restart.",
       "notifications": {

@@ -1,23 +1,22 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-
 import { UnifoldApiError, type AIProfileList, type AISettings, type SenderRule, type SystemStatusPayload, type UnifoldClient } from '@unifold/shared';
-
 import { useAuthStore } from '../auth/authStore';
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { purgeLocalMailCache } from '../offline/queryPersistence';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
-import { SettingsScreen } from './SettingsScreen';
-
+import { SettingsScreen, type SettingsSectionId } from './SettingsScreen';
+import { SettingsDetailsScreen } from './settings/SettingsDetailsScreen';
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-status-bar', () => {
   const react = jest.requireActual<typeof import('react')>('react');
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { StatusBar: ({ style }: { style?: string }) => react.createElement(View, { testID: 'status-bar', accessibilityValue: { text: style } }) };
 });
-jest.mock('lucide-react-native', () => ({ X: () => null }));
+jest.mock('lucide-react-native', () => ({ X: () => null, Mail: () => null, Shield: () => null, Palette: () => null, Bell: () => null,
+  Sparkles: () => null, KeyRound: () => null, FileText: () => null, Database: () => null, Info: () => null, ChevronRight: () => null }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => undefined) }));
 jest.mock('expo-linking', () => ({ openURL: jest.fn(async () => undefined) }));
 jest.mock('../notifications/mobileNotifications', () => ({
@@ -25,7 +24,6 @@ jest.mock('../notifications/mobileNotifications', () => ({
   requestMobileNotificationPermission: jest.fn(async () => true),
 }));
 jest.mock('../offline/queryPersistence', () => ({ purgeLocalMailCache: jest.fn(async () => undefined) }));
-
 setMobileLocale('zh-CN');
 
 const STATUS: SystemStatusPayload = {
@@ -115,13 +113,13 @@ function makeTheme(setMode: (mode: 'system' | 'light' | 'cream' | 'dark') => voi
   return { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode };
 }
 
-async function renderSettings(fake: FakeClient, setMode = jest.fn()) {
+async function renderSettings(fake: FakeClient, setMode = jest.fn(), section: SettingsSectionId = 'security') {
   // mutations.gcTime=0：否则 useMutation 会在缓存里挂 5 分钟定时器，jest 进程退不出去。
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } } });
   const view = await render(
     <ThemeContext.Provider value={makeTheme(setMode)}>
       <QueryClientProvider client={queryClient}>
-        <SettingsScreen client={fake.client} serverUrl="https://mail.example.test" username="ada" />
+        <SettingsDetailsScreen section={section} client={fake.client} serverUrl="https://mail.example.test" username="ada" />
         <SnackbarHost />
       </QueryClientProvider>
     </ThemeContext.Provider>,
@@ -138,26 +136,19 @@ beforeEach(() => {
 afterEach(() => setMobileLocale('zh-CN'));
 
 describe('SettingsScreen 概览', () => {
-  it('展示外观、语言、通知、缓存、备份、账户安全与 AI 概览', async () => {
+  it('展示安全分组的主密钥警告与账户安全控件', async () => {
     const fake = fakeClient();
     const { view } = await renderSettings(fake);
-
     await waitFor(() => expect(view.getByTestId('master-key-warning')).toBeTruthy());
-    expect(view.getByTestId('theme-system')).toBeTruthy();
-    expect(view.getByTestId('locale-system')).toBeTruthy();
-    expect(view.getByText('还没有请求通知权限')).toBeTruthy();
     expect(view.getByTestId('account-security-section')).toBeTruthy();
-    expect(view.getByTestId('ai-and-rules-section')).toBeTruthy();
-    await waitFor(() => expect(view.getByText('今日 AI 调用 7 次 · 每日上限：不限')).toBeTruthy());
-    expect(view.getByText('news@example.test')).toBeTruthy();
-    expect(view.getByText('订阅推广')).toBeTruthy();
-    // 主密钥警告与分区共用同一个 system-status 查询，只发一次请求。
+    expect(view.queryByTestId('theme-system')).toBeNull();
+    expect(view.queryByTestId('ai-and-rules-section')).toBeNull();
     expect((fake.client.systemStatus as jest.Mock)).toHaveBeenCalledTimes(1);
   });
 
   it('切换外观立即调用 setMode', async () => {
     const fake = fakeClient();
-    const { view, setMode } = await renderSettings(fake);
+    const { view, setMode } = await renderSettings(fake, jest.fn(), 'appearance');
     await waitFor(() => expect(view.getByTestId('theme-dark')).toBeTruthy());
     fireEvent.press(view.getByTestId('theme-dark'));
     expect(setMode).toHaveBeenCalledWith('dark');
@@ -165,11 +156,10 @@ describe('SettingsScreen 概览', () => {
 
   it('切换语言立即改界面并同步 updatePreferences', async () => {
     const fake = fakeClient();
-    const { view } = await renderSettings(fake);
-    await waitFor(() => expect(view.getByTestId('locale-en-US')).toBeTruthy());
+    const { view } = await renderSettings(fake, jest.fn(), 'appearance');
     fireEvent.press(view.getByTestId('locale-en-US'));
     await waitFor(() => expect(fake.updatePreferences).toHaveBeenCalledWith({ locale: 'en-US' }));
-    await waitFor(() => expect(view.getByText('Settings')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('Appearance')).toBeTruthy());
   });
 
   it('主密钥未备份时确认按钮调用 ackMasterKeyBackup', async () => {
@@ -293,7 +283,7 @@ describe('SettingsScreen 危险操作', () => {
 
   it('清除本机缓存走 purgeLocalMailCache（先停写闸再清内存与磁盘）', async () => {
     const fake = fakeClient();
-    const { view } = await renderSettings(fake);
+    const { view } = await renderSettings(fake, jest.fn(), 'storage');
     await waitFor(() => expect(view.getByTestId('cache-clear')).toBeTruthy());
     await fireEvent.press(view.getByTestId('cache-clear'));
     await waitFor(() => expect(purgeLocalMailCache).toHaveBeenCalledTimes(1));
@@ -313,7 +303,7 @@ describe('SettingsScreen 危险操作', () => {
 
   it('切换 AI 配置调用 activateAIProfile', async () => {
     const fake = fakeClient();
-    const { view } = await renderSettings(fake);
+    const { view } = await renderSettings(fake, jest.fn(), 'ai');
     await waitFor(() => expect(view.getByTestId('ai-profile-classify-p2')).toBeTruthy());
     await fireEvent.press(view.getByTestId('ai-profile-classify-p2'));
     await waitFor(() => expect(fake.activateAIProfile).toHaveBeenCalledWith('p2'));
@@ -321,7 +311,7 @@ describe('SettingsScreen 危险操作', () => {
 
   it('删除发件人规则需要再确认一次', async () => {
     const fake = fakeClient();
-    const { view } = await renderSettings(fake);
+    const { view } = await renderSettings(fake, jest.fn(), 'ai');
     await waitFor(() => expect(view.getByTestId('sender-rule-delete-r1')).toBeTruthy());
     await fireEvent.press(view.getByTestId('sender-rule-delete-r1'));
     await waitFor(() => expect(view.getByTestId('sender-rule-confirm-r1')).toBeTruthy());

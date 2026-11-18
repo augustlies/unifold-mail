@@ -1,81 +1,70 @@
-/**
- * 归一（Unifold）安卓控制台外壳（M9-T10）。
- *
- * 顶栏「控制台」+ 一句说明，下面一排二级标签（AI 钥匙 / 邮箱账号 / 审计日志），分别挂
- * `AgentTokensView`、`AccountsView` 与 `AuditLogsView`。标签整行 ≥48dp，选中态是主色下划线 +
- * 主色文字，并用 `accessibilityState.selected` 报给读屏，不只靠颜色区分。
- */
-import { useState } from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { ChevronRight, FileText, KeyRound, Mail } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import type { UnifoldClient } from '@unifold/shared';
 
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
-import { useTheme } from '../theme/ThemeProvider';
+import { useTheme, useHeadingStyle } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { AccountsView } from './AccountsView';
 import { AgentTokensView } from './AgentTokensView';
 import { AuditLogsView } from './AuditLogsView';
 
-type GatewayTab = 'tokens' | 'accounts' | 'audit';
-const TABS: { id: GatewayTab; labelKey: MobileTranslationKey }[] = [
-  { id: 'tokens', labelKey: 'mobile.gateway.tabTokens' },
-  { id: 'accounts', labelKey: 'mobile.gateway.tabAccounts' },
-  { id: 'audit', labelKey: 'mobile.gateway.tabAudit' },
-];
-
 export interface GatewayScreenProps {
-  /** 缺省用登录状态机里的客户端（测试与预览可注入）。 */
   client?: UnifoldClient | null;
-  /** 缺省用登录状态机里的服务器地址，用于 MCP 配置。 */
   serverUrl?: string;
-  /** 首屏二级标签（预览用），缺省「AI 钥匙」。 */
-  initialTab?: GatewayTab;
-  /** 「邮箱账号」页的添加入口：由导航器压栈到三步向导。 */
+  initialTab?: 'tokens' | 'accounts' | 'audit';
   onAddAccount?: () => void;
-  /** 首屏就展开这一条审计记录的参数摘要（预览截图用）。 */
   initialExpandedAuditId?: number;
 }
 
-/** 控制台主标签容器：二级标签 + 各分区内容。 */
-export function GatewayScreen({ client, serverUrl, initialTab = 'tokens', onAddAccount,
-  initialExpandedAuditId }: GatewayScreenProps) {
+type GatewayStackParams = { Directory: undefined; Section: { id: 'accounts' | 'tokens' | 'audit' } };
+const Stack = createNativeStackNavigator<GatewayStackParams>();
+const SECTIONS: { id: 'accounts' | 'tokens' | 'audit'; title: MobileTranslationKey; summary: MobileTranslationKey; icon: typeof Mail }[] = [
+  { id: 'accounts', title: 'mobile.gateway.tabAccounts', summary: 'mobile.gateway.accountsSummary', icon: Mail },
+  { id: 'tokens', title: 'mobile.gateway.tabTokens', summary: 'mobile.gateway.tokensSummary', icon: KeyRound },
+  { id: 'audit', title: 'mobile.gateway.tabAudit', summary: 'mobile.gateway.auditSummary', icon: FileText },
+] as const;
+
+/** 控制台一级目录与原生二级页堆栈。 */
+export function GatewayScreen({ client, serverUrl, initialTab, onAddAccount, initialExpandedAuditId }: GatewayScreenProps) {
+  useTranslation();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<GatewayTab>(initialTab);
+  const headingStyle = useHeadingStyle();
+  const screenTitle = t('mobile.nav.gateway');
   return (
-    <View testID="gateway-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top + space.sm,
-        paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md }]}>
-        <Text accessibilityRole="header" style={[typeScale.headlineSmall, { color: colors.text }]}>{t('mobile.nav.gateway')}</Text>
-        <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.gateway.subtitle')}</Text>
-      </View>
-      <View accessibilityRole="tablist" style={[styles.tabBar, { borderBottomColor: colors.outline,
-        backgroundColor: colors.surface, paddingLeft: insets.left, paddingRight: insets.right }]}>
-        {TABS.map(({ id, labelKey }) => {
-          const selected = tab === id;
-          return (
-            <Pressable key={id} testID={`gateway-tab-${id}`} accessibilityRole="tab" accessibilityState={{ selected }}
-              onPress={() => setTab(id)} style={[styles.tab, { borderBottomColor: selected ? colors.accent : 'transparent' }]}>
-              <Text style={[typeScale.labelLarge, { color: selected ? colors.accent : colors.textMuted }]}>{t(labelKey)}</Text>
+    <Stack.Navigator initialRouteName={initialTab ? 'Section' : 'Directory'} screenOptions={{
+      headerStyle: { backgroundColor: colors.surface }, headerTintColor: colors.text,
+      headerTitleStyle: { ...headingStyle(typeScale.titleLarge, screenTitle), color: colors.text }, contentStyle: { backgroundColor: colors.background },
+    }}>
+      <Stack.Screen name="Directory" options={{ title: t('mobile.nav.gateway') }}>
+        {({ navigation }) => <View testID="gateway-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
+          {SECTIONS.map(({ id, title, summary, icon: Icon }) => (
+            <Pressable key={id} testID={`gateway-section-${id}`} accessibilityRole="button"
+              accessibilityLabel={`${t(title)}. ${t(summary)}`} onPress={() => navigation.navigate('Section', { id })}
+              style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface, borderBottomColor: colors.outline }]}>
+              <Icon size={22} color={colors.textMuted} strokeWidth={1.75} />
+              <View style={styles.copy}><Text style={[typeScale.titleSmall, { color: colors.text }]}>{t(title)}</Text>
+                <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t(summary)}</Text></View>
+              <ChevronRight size={20} color={colors.textFaint} />
             </Pressable>
-          );
-        })}
-      </View>
-      {tab === 'tokens' ? <AgentTokensView client={client} serverUrl={serverUrl} /> : tab === 'accounts' ? (
-        <AccountsView client={client} onAddAccount={onAddAccount ?? (() => undefined)} />
-      ) : (
-        <AuditLogsView client={client} initialExpandedId={initialExpandedAuditId} />
-      )}
-    </View>
+          ))}
+        </View>}
+      </Stack.Screen>
+      <Stack.Screen name="Section" initialParams={initialTab ? { id: initialTab } : undefined} options={({ route }) => ({ title: t(SECTIONS.find((item) => item.id === route.params.id)?.title ?? 'mobile.nav.gateway') })}>
+        {({ route }) => route.params.id === 'accounts'
+          ? <AccountsView client={client} onAddAccount={onAddAccount ?? (() => undefined)} />
+          : route.params.id === 'tokens' ? <AgentTokensView client={client} serverUrl={serverUrl} />
+            : <AuditLogsView client={client} initialExpandedId={initialExpandedAuditId} />}
+      </Stack.Screen>
+    </Stack.Navigator>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  appBar: { gap: space.xs, paddingBottom: space.sm },
-  tabBar: { flexDirection: 'row', borderBottomWidth: 1 },
-  tab: { minHeight: MIN_TOUCH_SIZE, minWidth: 88, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderBottomWidth: 2 },
+  screen: { flex: 1, paddingHorizontal: space.md, paddingTop: space.md },
+  row: { minHeight: Math.max(56, MIN_TOUCH_SIZE), flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  copy: { flex: 1, gap: space.xs },
 });
