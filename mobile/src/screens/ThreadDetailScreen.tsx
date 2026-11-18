@@ -1,22 +1,22 @@
 /**
  * 归一（Unifold）安卓对话串阅读页（M9-T07b）。
  *
- * 会话内邮件按时间正序排：**最新一封默认展开**，更早的历史折叠成一行摘要，点行头展开/收起
- * （`LayoutAnimation`，系统开了「移除动画」时直接切换）。展开后依次是收件人行、验证码块（分类
- * 是 `otp` 或正文里认出 4–8 位数字时）、正文（HTML 走 `SafeEmailWebView` 消毒渲染，只有纯文本
- * 时给可选中文本 + 复制）与附件列表。打开即标已读（每封只发一次）；顶栏返回 + 星标，底部快捷
- * 条回复、转发、改分类、归档、移入废纸篓，改分类是 M3 底部面板（六个目标 + 「以后都这样分」）。
- * 按钮 ≥48dp、带中英文读屏标签，颜色只用主题语义角色。
+ * 会话内邮件按时间正序排列，**每一封都完整显示**（M9-FX2 起不再把历史邮件折叠成摘要）：
+ * 依次是发件人行、收件人行、验证码块（分类是 `otp` 或正文里认出 4–8 位数字时）、正文
+ * （HTML 走 `SafeEmailWebView` 消毒渲染，只有纯文本时给可选中文本 + 复制）与附件列表。
+ * 列表与搜索结果因此不做就地展开，点一封就进到这里看整串。打开即标已读（每封只发一次）；
+ * 顶栏返回 + 星标，底部快捷条回复、转发、改分类、归档、移入废纸篓，改分类是 M3 底部面板
+ * （六个目标 + 「以后都这样分」）。按钮 ≥48dp、带中英文读屏标签，颜色只用主题语义角色。
  *
  * M9-FIX4：离线时这六个写操作全部置灰（`disabled` + `accessibilityState.disabled` +
- * 整体 0.38 不透明度），点按不触发任何动作，恢复联网自动恢复可点；正文阅读、历史折叠与
- * 已缓存附件不受影响。
+ * 整体 0.38 不透明度），点按不触发任何动作，恢复联网自动恢复可点；正文阅读与已缓存附件
+ * 不受影响。
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, LayoutAnimation, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import { Archive, ArrowLeft, ChevronDown, ChevronUp, Forward, Reply, ReplyAll, Star, Tag, Trash2 } from 'lucide-react-native';
+import { Archive, ArrowLeft, Forward, Reply, ReplyAll, Star, Tag, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UnifoldApiError, type BatchActionType, type MessageDetail, type RecategorizeTarget, type UnifoldClient } from '@unifold/shared';
@@ -58,9 +58,9 @@ function textOf(detail: MessageDetail): string {
   return (detail.body_html || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
 }
 
-/** 会话里的一封邮件：折叠时一行摘要，展开时验证码块 + 正文 + 附件。 */
-const ThreadEntry = memo(function ThreadEntry({ detail, expanded, client, otpCategory, onToggle }: {
-  detail: MessageDetail; expanded: boolean; client: UnifoldClient | null; otpCategory: boolean; onToggle: () => void;
+/** 会话里的一封邮件：默认完整显示收件人、验证码块、正文与附件。 */
+const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCategory }: {
+  detail: MessageDetail; client: UnifoldClient | null; otpCategory: boolean;
 }) {
   const { colors } = useTheme();
   const message = detail.message;
@@ -79,48 +79,33 @@ const ThreadEntry = memo(function ThreadEntry({ detail, expanded, client, otpCat
   );
 
   return (
-    <View style={[styles.entry, { borderBottomColor: colors.outline }]}>
-      <Pressable
-        testID={`thread-entry-${message.id}`}
-        accessibilityRole="button"
-        accessibilityLabel={expanded ? t('mobile.thread.collapseMessage', { name: sender }) : t('mobile.thread.expandMessage', { name: sender })}
-        onPress={onToggle}
-        style={styles.entryHead}
-      >
+    <View testID={`thread-entry-${message.id}`} style={[styles.entry, { borderBottomColor: colors.outline }]}>
+      <View style={styles.entryHead}>
         <View style={[styles.avatar, { backgroundColor: colors.selected }]}>
           <Text style={[typeScale.labelLarge, { color: colors.text }]}>{Array.from(sender)[0]?.toUpperCase() ?? '?'}</Text>
         </View>
         <View style={styles.entryText}>
           <Text numberOfLines={1} style={[typeScale.bodyMedium, styles.sender, { color: colors.text }]}>{sender}</Text>
-          {expanded ? (
-            <AddressText address={message.from_address} style={[typeScale.labelSmall, { color: colors.textMuted }]} />
-          ) : (
-            <Text numberOfLines={1} style={[typeScale.labelSmall, { color: colors.textMuted }]}>
-              {message.snippet || t('mail.reader.noSnippet')}
-            </Text>
-          )}
+          <AddressText address={message.from_address} style={[typeScale.labelSmall, { color: colors.textMuted }]} />
         </View>
         <Text style={[typeScale.labelSmall, tabularNums, { color: colors.textMuted }]}>{formatMoment(message.received_at || message.sent_at)}</Text>
-        {expanded ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
-      </Pressable>
-      {expanded ? (
-        <View style={styles.entryBody}>
-          <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mail.reader.to', { recipients: to || t('mail.reader.emptyValue') })}</Text>
-          {otpCategory || code ? <OtpCodeBanner code={code} source={sender} /> : null}
-          {detail.body_html ? (
-            <SafeEmailWebView html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} />
-          ) : (
-            <View style={styles.plain}>
-              <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mobile.thread.plainOnly')}</Text>
-              <Text selectable style={[typeScale.bodyMedium, { color: colors.text }]}>{detail.body_plain || t('mail.reader.noSnippet')}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('mobile.thread.copyBody')} onPress={copyBody} style={styles.textAction}>
-                <Text style={[typeScale.labelLarge, { color: colors.accent }]}>{t('mobile.thread.copyBody')}</Text>
-              </Pressable>
-            </View>
-          )}
-          <AttachmentList attachments={detail.attachments} client={client} />
-        </View>
-      ) : null}
+      </View>
+      <View style={styles.entryBody}>
+        <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mail.reader.to', { recipients: to || t('mail.reader.emptyValue') })}</Text>
+        {otpCategory || code ? <OtpCodeBanner code={code} source={sender} /> : null}
+        {detail.body_html ? (
+          <SafeEmailWebView html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} />
+        ) : (
+          <View style={styles.plain}>
+            <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mobile.thread.plainOnly')}</Text>
+            <Text selectable style={[typeScale.bodyMedium, { color: colors.text }]}>{detail.body_plain || t('mail.reader.noSnippet')}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('mobile.thread.copyBody')} onPress={copyBody} style={styles.textAction}>
+              <Text style={[typeScale.labelLarge, { color: colors.accent }]}>{t('mobile.thread.copyBody')}</Text>
+            </Pressable>
+          </View>
+        )}
+        <AttachmentList attachments={detail.attachments} client={client} />
+      </View>
     </View>
   );
 });
@@ -162,7 +147,6 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
   const actionsDisabled = !online;
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [starred, setStarred] = useState<Record<string, boolean>>({});
   const [sheet, setSheet] = useState({ open: initialSheetOpen, remember: false, pending: false }); // 改分类面板的开关/记住规则/请求中
   const marked = useRef<Set<string>>(new Set());
@@ -189,11 +173,6 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
     if (onCompose) onCompose(mode, latestId);
     else showSnackbar({ message: t(mode === 'forward' ? 'mobile.thread.forwardSoon' : 'mobile.thread.replySoon') });
   }, [latestId, onCompose]);
-
-  const toggle = useCallback((id: string, expanded: boolean) => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCollapsed((prev) => ({ ...prev, [id]: !expanded }));
-  }, [reduceMotion]);
 
   const batch = useCallback(async (action: BatchActionType): Promise<boolean> => {
     if (!client || !latestId) return false;
@@ -260,11 +239,9 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
         </View>
       ) : (
         <ScrollView testID="thread-scroll" contentContainerStyle={[styles.scroll, { paddingBottom: space.xl + insets.bottom }]}>
-          {messages.length > 1 ? <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mobile.thread.historyFolded', { count: messages.length - 1 })}</Text> : null}
           {messages.map((detail) => {
             const id = detail.message.id;
-            const expanded = collapsed[id] ?? id === latestId;
-            return <ThreadEntry key={id} detail={detail} expanded={expanded} client={client} otpCategory={category === 'otp' && id === latestId} onToggle={() => toggle(id, expanded)} />;
+            return <ThreadEntry key={id} detail={detail} client={client} otpCategory={category === 'otp' && id === latestId} />;
           })}
         </ScrollView>
       )}

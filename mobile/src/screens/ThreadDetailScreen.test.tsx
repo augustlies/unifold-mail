@@ -124,25 +124,15 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('ThreadDetailScreen：多封折叠与展开', () => {
+describe('ThreadDetailScreen：多封会话默认完整显示', () => {
   const thread = [makeDetail('m1'), makeDetail('m2'), makeDetail('m3', {}, { is_read: false })];
 
-  it('最新一封默认展开，历史邮件折叠成单行摘要', async () => {
+  it('会话内所有邮件默认完整显示，不折叠历史邮件', async () => {
     const view = await renderThread(makeClient(thread));
     await waitFor(() => expect(view.getByText('正文 m3')).toBeTruthy());
-    expect(view.getByText('摘要 m1')).toBeTruthy();
-    expect(view.queryByText('正文 m1')).toBeNull();
-    expect(view.getByText('更早的 2 封历史邮件')).toBeTruthy();
-  });
-
-  it('点历史邮件的行头展开、再点收起', async () => {
-    const view = await renderThread(makeClient(thread));
-    await waitFor(() => expect(view.getByTestId('thread-entry-m1')).toBeTruthy());
-    await fireEvent.press(view.getByTestId('thread-entry-m1'));
-    await waitFor(() => expect(view.getByText('正文 m1')).toBeTruthy());
-    expect(view.getByTestId('thread-entry-m1').props.accessibilityLabel).toBe('收起 Ada 的邮件');
-    await fireEvent.press(view.getByTestId('thread-entry-m1'));
-    await waitFor(() => expect(view.queryByText('正文 m1')).toBeNull());
+    expect(view.getByText('正文 m1')).toBeTruthy();
+    expect(view.getByText('正文 m2')).toBeTruthy();
+    expect(view.queryByText('更早的 2 封历史邮件')).toBeNull();
   });
 
   it('打开即把未读标为已读，且每封只发一次', async () => {

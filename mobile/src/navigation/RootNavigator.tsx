@@ -92,6 +92,7 @@ function approvalIdOf(params: RootStackParamList['Main']): string | undefined {
 function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
   const requested = route.params?.tab;
   const [tab, setTab] = useState<MainTabId>(isMainTabId(requested) ? requested : 'inbox');
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [inboxSelection, setInboxSelection] = useState<InboxSelection | null>(null);
   useEffect(() => {
     if (isMainTabId(requested)) setTab(requested);
@@ -108,6 +109,7 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
     (next: MainTabId) => {
       if (next === 'inbox' && tab === 'inbox') {
         setInboxSelection(null);
+        setSelectedAccountId(null);
         return;
       }
       setTab(next);
@@ -136,9 +138,11 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
         {tab === 'inbox' ? (
           inboxSelection === null ? (
             <MailboxHomeScreen
+              selectedAccountId={selectedAccountId}
+              onSelectAccount={setSelectedAccountId}
               onOpenInbox={setInboxSelection}
               onOpenApprovals={() => setTab('approvals')}
-              onSearch={() => openSearch()}
+              onSearch={openSearch}
               onAddAccount={openAddAccount}
             />
           ) : (
@@ -181,7 +185,13 @@ function AddAccountRoute({ navigation }: NativeStackScreenProps<RootStackParamLi
 
 /** 搜索页：顶栏返回按钮与系统返回手势都走原生堆栈 `goBack`（不自己猜历史）。 */
 function SearchRoute({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Search'>) {
-  return <SearchScreen initialAccountId={route.params?.accountId ?? null} onBack={navigation.goBack} />;
+  return (
+    <SearchScreen
+      initialAccountId={route.params?.accountId ?? null}
+      onBack={navigation.goBack}
+      onOpenThread={(threadId) => navigation.navigate('ThreadDetail', { threadId })}
+    />
+  );
 }
 
 /** 导航容器主题：颜色取语义令牌，字族取主题字阶（M3 的 regular/medium/bold/heavy）。 */

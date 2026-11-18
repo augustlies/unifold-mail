@@ -2,6 +2,7 @@ jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { Account, Folder, UnifoldClient } from '@unifold/shared';
@@ -80,22 +81,30 @@ describe('MailboxHomeScreen', () => {
     activeQc?.clear();
     activeQc = null;
   });
-  it('按账号显示动态文件夹及未读数', async () => {
-    const screen = await renderHome();
+  it('首页无折叠：每账号一行显示名称与总未读，紧随常用文件夹平铺', async () => {
+    const onOpenInbox = jest.fn();
+    const screen = await renderHome({ onOpenInbox });
     expect(await screen.findByText('工作邮箱')).toBeTruthy();
     expect(await screen.findByText('个人 Gmail')).toBeTruthy();
-    expect(await screen.findByText('Alpha 项目')).toBeTruthy();
-    expect(await screen.findByTestId('home-folder-unread-acc-1-f-1')).toHaveTextContent('5');
-    expect(await screen.findByTestId('home-folder-unread-acc-1-f-2')).toHaveTextContent('2');
-    expect(await screen.findByTestId('home-folder-unread-acc-2-f-3')).toHaveTextContent('12');
+    expect(await screen.findByTestId('home-account-unread-acc-1')).toHaveTextContent('7');
+    expect(await screen.findByTestId('home-account-unread-acc-2')).toHaveTextContent('12');
+    expect(screen.queryByTestId('home-account-toggle-acc-1')).toBeNull();
+    expect(screen.queryByText('Alpha 项目')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('home-common-folder-sent'));
+    expect(onOpenInbox).toHaveBeenCalledWith({ accountId: null, folderRole: 'sent' });
   });
 
-  it('点击账号默认进其收件箱，点击自定义文件夹传 accountId/folderId/folderRole', async () => {
+  it('点账号进入二级账号文件夹页（账号隔离），点文件夹进三级列表，点返回回到首页', async () => {
     const onOpenInbox = jest.fn();
     const screen = await renderHome({ onOpenInbox });
 
     await fireEvent.press(await screen.findByTestId('home-account-open-acc-1'));
-    expect(onOpenInbox).toHaveBeenCalledWith({ accountId: 'acc-1', folderRole: 'inbox' });
+    expect(await screen.findByTestId('account-folders-screen-acc-1')).toBeTruthy();
+    expect(await screen.findByText('Alpha 项目')).toBeTruthy();
+    expect(await screen.findByTestId('home-folder-unread-acc-1-f-1')).toHaveTextContent('5');
+    expect(await screen.findByTestId('home-folder-unread-acc-1-f-2')).toHaveTextContent('2');
+    expect(screen.queryByTestId('home-folder-acc-2-f-3')).toBeNull();
 
     await fireEvent.press(await screen.findByTestId('home-folder-acc-1-f-2'));
     expect(onOpenInbox).toHaveBeenCalledWith({
@@ -104,6 +113,9 @@ describe('MailboxHomeScreen', () => {
       folderId: 'f-2',
       folderName: 'Alpha 项目',
     });
+
+    await fireEvent.press(screen.getByTestId('home-account-back'));
+    expect(await screen.findByTestId('mailbox-home-screen')).toBeTruthy();
   });
 
   it('聚合快捷入口参数正确：所有收件箱、未读、星标、待审批', async () => {
@@ -122,19 +134,6 @@ describe('MailboxHomeScreen', () => {
 
     await fireEvent.press(screen.getByTestId('home-quick-approvals'));
     expect(onOpenApprovals).toHaveBeenCalledTimes(1);
-  });
-
-  it('账号可展开/收起', async () => {
-    const screen = await renderHome();
-    await screen.findByTestId('home-folder-acc-1-f-2');
-
-    await fireEvent.press(await screen.findByTestId('home-account-toggle-acc-1'));
-    await waitFor(() => {
-      expect(screen.queryByTestId('home-folder-acc-1-f-2')).toBeNull();
-    });
-
-    await fireEvent.press(await screen.findByTestId('home-account-toggle-acc-1'));
-    expect(await screen.findByTestId('home-folder-acc-1-f-2')).toBeTruthy();
   });
 
   it('无账号状态显示引导与添加按钮', async () => {
@@ -158,5 +157,38 @@ describe('MailboxHomeScreen', () => {
     expect(await screen.findByTestId('home-empty')).toBeTruthy();
     await fireEvent.press(await screen.findByText(/Retry|重试/));
     expect(await screen.findByText('工作邮箱')).toBeTruthy();
+  });
+
+  describe('系统返回键', () => {
+    const handlers: Array<() => boolean> = [];
+
+    beforeEach(() => {
+      handlers.length = 0;
+      jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+        handlers.push(handler as () => boolean);
+        return { remove: jest.fn() } as unknown as ReturnType<typeof BackHandler.addEventListener>;
+      });
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('账号二级文件夹页按系统返回回到首页，并吃掉这次返回', async () => {
+      const screen = await renderHome();
+      await fireEvent.press(await screen.findByTestId('home-account-open-acc-1'));
+      expect(await screen.findByTestId('account-folders-screen-acc-1')).toBeTruthy();
+      expect(handlers).toHaveLength(1);
+
+      expect(handlers[0]?.()).toBe(true);
+      await waitFor(() => expect(screen.getByTestId('mailbox-home-screen')).toBeTruthy());
+      expect(screen.queryByTestId('account-folders-screen-acc-1')).toBeNull();
+    });
+
+    it('首页根页不拦截系统返回（交给系统退出 / 预测性返回）', async () => {
+      const screen = await renderHome();
+      expect(await screen.findByTestId('mailbox-home-screen')).toBeTruthy();
+      await waitFor(() => expect(handlers).toHaveLength(0));
+    });
   });
 });

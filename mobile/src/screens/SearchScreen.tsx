@@ -56,10 +56,12 @@ export interface SearchScreenProps {
   initialScrollToEnd?: boolean;
   /** 顶栏返回按钮；缺省时按钮仍在（截图与测试），只是不动作。 */
   onBack?: () => void;
+  /** 点开搜索结果进入读信页。 */
+  onOpenThread?: (threadId: string) => void;
 }
 
 /** 搜索主屏。 */
-export function SearchScreen({ client: injected, initialAccountId = null, initialQuery = '', initialRemote = false, initialScrollToEnd = false, onBack }: SearchScreenProps) {
+export function SearchScreen({ client: injected, initialAccountId = null, initialQuery = '', initialRemote = false, initialScrollToEnd = false, onBack, onOpenThread }: SearchScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
@@ -117,7 +119,13 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
     void client.batchAction([message.id], action).then(() => { if (isArchive) showSnackbar({ message: t('mobile.inbox.archived') }); }).catch(rollback);
   }, [client]);
 
-  const openMessage = useCallback(() => showSnackbar({ message: t('mobile.inbox.readComingSoon') }), []);
+  const openMessage = useCallback(
+    (message: MessageSummary) => {
+      if (onOpenThread) onOpenThread(message.thread_id);
+      else showSnackbar({ message: t('mobile.inbox.readComingSoon') });
+    },
+    [onOpenThread],
+  );
   const paint = switchPaint(colors);
   const listRef = useRef<FlatList<MessageSummary>>(null);
   const scrolledToEnd = useRef(false);

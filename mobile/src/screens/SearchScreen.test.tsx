@@ -70,7 +70,7 @@ const RESULT: MessageSummary = {
   message_id: '<m1@example.test>',
   x_gm_msgid: '',
   x_gm_thrid: '',
-  thread_id: 'm1',
+  thread_id: 't1',
   in_reply_to: '',
   references_header: '',
   subject: '发票已开具',
@@ -129,7 +129,7 @@ function fakeClient({ messages = [RESULT], codes = [CODE] }: { messages?: Messag
 
 async function renderSearch(
   fake: FakeClient,
-  props: { initialAccountId?: string | null; initialQuery?: string } = {},
+  props: { initialAccountId?: string | null; initialQuery?: string; onOpenThread?: (threadId: string) => void } = {},
   activeTheme: ThemeContextValue = theme,
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -206,6 +206,16 @@ describe('SearchScreen 双引擎搜索', () => {
 
     await waitFor(() => expect(view.getByText('没有找到匹配的邮件')).toBeTruthy());
     expect(view.getByTestId('search-results').props.data).toEqual([]);
+  });
+
+  it('点击搜索结果行直接进入读信页，不就地展开预览', async () => {
+    const fake = fakeClient();
+    const onOpenThread = jest.fn();
+    const view = await renderSearch(fake, { initialQuery: '发票', onOpenThread });
+
+    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+    await fireEvent.press(view.getByTestId('message-row-m1'));
+    expect(onOpenThread).toHaveBeenCalledWith('t1');
   });
 });
 
