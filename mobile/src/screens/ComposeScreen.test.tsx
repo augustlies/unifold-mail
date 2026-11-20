@@ -17,6 +17,7 @@ import { light, RADIUS, space } from '../theme/tokens';
 import { ComposeScreen, type ComposeScreenProps } from './ComposeScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ dispatch: jest.fn() }), usePreventRemove: jest.fn() }));
 jest.mock('lucide-react-native', () => {
   const icons = ['Check', 'ChevronDown', 'FileText', 'Send', 'X'];
   return Object.fromEntries(icons.map((name) => [name, () => null]));
@@ -42,6 +43,7 @@ function makeMessage(overrides: Partial<MessageDetail['message']> = {}): Message
     message: {
       id: 'm1', account_id: 'a2', thread_id: 't1', subject: '周报', from_name: 'Ada', from_address: 'ada@example.test',
       to_json: '[{"address":"team@example.test"}]', cc_json: '[{"address":"cc@example.test"}]', bcc_json: '',
+      reply_to_json: '[]',
       sent_at: 1_700_000_000, received_at: 1_700_000_000, ...overrides,
     } as MessageDetail['message'],
     body_plain: '原始正文',
@@ -109,6 +111,28 @@ describe('ComposeScreen：回复与转发', () => {
     expect(view.getByTestId('compose-to-chip-ada@example.test')).toBeTruthy();
   });
 
+  it('Reply-To 优先；全部回复合并 Reply-To/To/Cc 并排除所有自有邮箱', async () => {
+    const client = makeClient([SENDABLE, makeAccount('a2', 'team@example.test')], makeMessage({
+      reply_to_json: '[{"address":"support@example.test"}]',
+      to_json: '[{"address":"ME@example.test"},{"address":"support@example.test"},{"address":"team@example.test"}]',
+      cc_json: '[{"address":"copy@example.test"},{"address":"support@example.test"}]',
+    }));
+    const view = await renderCompose(client, { mode: 'replyAll', messageId: 'm1' });
+    await waitFor(() => expect(view.getByTestId('compose-to-chip-support@example.test')).toBeTruthy());
+    expect(view.queryByTestId('compose-to-chip-team@example.test')).toBeNull();
+    expect(view.queryByTestId('compose-to-chip-ME@example.test')).toBeNull();
+    expect(view.getByTestId('compose-cc-chip-copy@example.test')).toBeTruthy();
+    expect(view.queryByTestId('compose-cc-chip-support@example.test')).toBeNull();
+  });
+
+  it('HTML-only 原信引用会抽出可读纯文本', async () => {
+    const client = makeClient([SENDABLE], makeMessage());
+    (client.getMessage as jest.Mock).mockResolvedValue({ ...makeMessage(), body_plain: '', body_html: '<p>第一段</p><p>第二段 &amp; 说明</p>' });
+    const view = await renderCompose(client, { mode: 'forward', messageId: 'm1' });
+    await waitFor(() => expect(view.getByTestId('compose-body').props.value).toContain('第一段'));
+    expect(view.getByTestId('compose-body').props.value).toContain('第二段');
+  });
+
   it('原信邮箱只收不发时回退到可发信邮箱', async () => {
     const client = makeClient([SENDABLE, RECEIVE_ONLY], makeMessage({ account_id: 'a2' }));
     const view = await renderCompose(client, { mode: 'reply', messageId: 'm1' });
@@ -129,6 +153,7 @@ describe('ComposeScreen：回复与转发', () => {
     expect(client.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
       account_id: 'a2', to: ['ada@example.test'], subject: 'Fwd: 周报', forward_of_message_id: 'm1',
     }));
+    expect((client.sendMessage as jest.Mock).mock.calls[0][0]).not.toHaveProperty('in_reply_to_message_id');
   });
 });
 
@@ -169,6 +194,19 @@ describe('ComposeScreen：草稿自动保存与发送', () => {
     expect(view.getByTestId('compose-send').props.accessibilityState.disabled).toBe(true);
     expect(client.sendMessage).not.toHaveBeenCalled();
   });
+
+  it('发送前提交未失焦的抄送输入；无效逗号项保留并阻止请求', async () => {
+    const client = makeClient([SENDABLE, makeAccount('a2', 'team@example.test')]);
+    const view = await renderCompose(client, { mode: 'reply', messageId: 'm1' });
+    await waitFor(() => expect(view.getByTestId('compose-cc')).toBeTruthy());
+    await fireEvent.changeText(view.getByTestId('compose-cc'), 'bad-address,');
+    await fireEvent.press(view.getByTestId('compose-send'));
+    expect(client.sendMessage).not.toHaveBeenCalled();
+    expect(view.getByTestId('compose-cc').props.value).toContain('bad-address');
+    await fireEvent.changeText(view.getByTestId('compose-cc'), 'copy@example.test');
+    await fireEvent.press(view.getByTestId('compose-send'));
+    await waitFor(() => expect(client.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ cc: ['copy@example.test'] })));
+  });
 });
 
 describe('ComposeScreen：收件人芯片与补全', () => {
@@ -197,23 +235,14 @@ describe('ComposeScreen：收件人芯片与补全', () => {
 });
 
 describe('ComposeScreen：返回拦截', () => {
-  function guard() {
-    const listeners: Array<(event: { preventDefault: () => void }) => void> = [];
-    const backGuard = { addListener: jest.fn((_event: 'beforeRemove', listener: (event: { preventDefault: () => void }) => void) => { listeners.push(listener); return () => {}; }) };
-    return { listeners, backGuard };
-  }
-
   it('没改动时直接放行，有改动时弹保存/放弃确认', async () => {
-    const { listeners, backGuard } = guard();
     const client = makeClient([SENDABLE]);
-    const view = await renderCompose(client, { backGuard });
+    const view = await renderCompose(client);
     await waitFor(() => expect(view.getByText('me@example.test')).toBeTruthy());
-    const prevent = jest.fn();
-    await act(async () => { listeners[0]!({ preventDefault: prevent }); });
-    expect(prevent).not.toHaveBeenCalled();
     await fireEvent.changeText(view.getByTestId('compose-body'), '改一下');
-    await act(async () => { listeners[0]!({ preventDefault: prevent }); });
-    expect(prevent).toHaveBeenCalledTimes(1);
+    const hook = jest.requireMock('@react-navigation/native').usePreventRemove as jest.Mock;
+    const callback = hook.mock.calls.at(-1)?.[1] as ((event: { data: { action: { type: string } } }) => void);
+    await act(async () => callback({ data: { action: { type: 'GO_BACK' } } }));
     await waitFor(() => expect(view.getByTestId('compose-exit-dialog')).toBeTruthy());
     await fireEvent.press(view.getByText('保存草稿'));
     await waitFor(() => expect(client.saveDraft).toHaveBeenCalledTimes(1));

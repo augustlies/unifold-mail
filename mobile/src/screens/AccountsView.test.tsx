@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 
 import type { Account, UnifoldClient } from '@unifold/shared';
 
@@ -18,7 +19,9 @@ jest.mock('expo-status-bar', () => {
   return { StatusBar: ({ style }: { style?: string }) => react.createElement(View, { testID: 'status-bar', accessibilityValue: { text: style } }) };
 });
 // lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('lucide-react-native', () => ({
+  Copy: () => null,
   KeyRound: () => null,
   MailPlus: () => null,
   Pencil: () => null,
@@ -104,6 +107,29 @@ describe('AccountsView 列表', () => {
     expect(within(view.getByTestId('account-card-a1')).getByText('最近 30 天')).toBeTruthy();
     expect(within(view.getByTestId('account-card-a2')).getByText('全部邮件')).toBeTruthy();
     expect(within(view.getByTestId('account-card-a2')).getByText('还没有同步过')).toBeTruthy();
+  });
+
+  it('复制地址会写入完整的原始地址并显示成功提示', async () => {
+    const email = 'team-engineering-all-hands@example.test';
+    const { view } = await renderView(fakeClient([makeAccount({ email_address: email })]));
+
+    await fireEvent.press(await view.findByRole('button', { name: '复制地址' }));
+
+    expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(email);
+    expect(await view.findByText('邮箱地址已复制')).toBeTruthy();
+  });
+
+  it('系统剪贴板写入失败时显示可重试的提示', async () => {
+    const copy = jest.mocked(Clipboard.setStringAsync);
+    copy.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('clipboard unavailable'));
+    const { view } = await renderView(fakeClient([makeAccount()]));
+    const copyButton = await view.findByRole('button', { name: '复制地址' });
+
+    await fireEvent.press(copyButton);
+    expect(await view.findByText('无法复制邮箱地址，请重试。')).toBeTruthy();
+    await act(() => clearSnackbars());
+    await fireEvent.press(copyButton);
+    expect(await view.findByText('无法复制邮箱地址，请重试。')).toBeTruthy();
   });
 
   it('「上次同步」只显示时间，不再重复标签', async () => {

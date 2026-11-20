@@ -12,27 +12,28 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Info, Search, SearchX, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared';
 
+import { applyMailAction } from '../hooks/mailActions';
 import { useAuthStore } from '../auth/authStore';
 import { MessageRow } from '../components/MessageRow';
 import { OtpQuickStrip } from '../components/OtpQuickStrip';
-import { SnackbarHost, showSnackbar } from '../components/SnackbarHost';
+import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, FilterChip, switchPaint } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
+import { useOnlineStatus } from '../offline/useNetworkStatus';
 
 /** 输入防抖间隔（毫秒）：停手这么久才发请求。 */
 export const SEARCH_DEBOUNCE_MS = 300;
 /** 每页条数（后端上限 100，手机上一页 20 条够滑）。 */
 const PAGE_SIZE = 20;
-const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 /** 防抖值：`value` 停止变化 `delay` 毫秒后才更新返回值。 */
 function useDebouncedValue(value: string, delay: number): string {
@@ -66,13 +67,13 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
+  const online = useOnlineStatus();
 
   const [query, setQuery] = useState(initialQuery);
   const [accountId, setAccountId] = useState<string | null>(initialAccountId);
   useEffect(() => { setAccountId(initialAccountId); }, [initialAccountId]);
   const [remote, setRemote] = useState(initialRemote);
-  const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(EMPTY_IDS);
-  const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
+  const cache = useQueryClient();
   const debounced = useDebouncedValue(query.trim(), SEARCH_DEBOUNCE_MS);
   const runes = Array.from(debounced).length;
   const shortQuery = runes > 0 && runes < 3;
@@ -83,7 +84,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
     enabled: client !== null,
   });
   const accounts = accountsQuery.data ?? [];
-  const currentAccount = accounts.find((account) => account.id === accountId);
+  const entryAccount = accounts.find((account) => account.id === initialAccountId);
 
   const resultsQuery = useInfiniteQuery({
     queryKey: ['search', debounced, accountId, remote],
@@ -96,28 +97,25 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
     enabled: client !== null && debounced.length > 0,
   });
 
-  const rows = useMemo(() => {
-    const all = resultsQuery.data?.pages.flatMap((page) => page.messages) ?? [];
-    return all.filter((message) => !archivedIds.has(message.id)).map((message) => {
-      const override = readOverrides[message.id];
-      return override === undefined ? message : { ...message, is_read: override };
-    });
-  }, [resultsQuery.data, archivedIds, readOverrides]);
+  const rows = useMemo(() => resultsQuery.data?.pages.flatMap((page) => page.messages) ?? [], [resultsQuery.data]);
   const total = resultsQuery.data?.pages[0]?.total ?? 0;
 
-  // 归档 / 已读都是乐观更新：先改本地，失败回滚并弹 Snackbar。
-  const applyAction = useCallback((message: MessageSummary, action: 'archive' | 'mark_read' | 'mark_unread') => {
-    const isArchive = action === 'archive';
-    const rollback = () => {
-      if (isArchive) setArchivedIds((prev) => { const next = new Set(prev); next.delete(message.id); return next; });
-      else setReadOverrides((prev) => { const copy = { ...prev }; delete copy[message.id]; return copy; });
+  const applyAction = useCallback(async (message: MessageSummary, action: 'archive' | 'mark_read' | 'mark_unread') => {
+    if (!client || !online) return;
+    const ok = await applyMailAction(cache, client, [message.id], action);
+    if (ok === false) {
       showSnackbar({ message: t('mail.inbox.actionFailed') });
-    };
-    if (!client) return;
-    if (isArchive) setArchivedIds((prev) => new Set(prev).add(message.id));
-    else setReadOverrides((prev) => ({ ...prev, [message.id]: action === 'mark_read' }));
-    void client.batchAction([message.id], action).then(() => { if (isArchive) showSnackbar({ message: t('mobile.inbox.archived') }); }).catch(rollback);
-  }, [client]);
+    } else if (ok && action === 'archive') {
+      showSnackbar({
+        message: t('mobile.inbox.archived'),
+        actionLabel: message.folder_id ? t('mobile.inbox.undo') : undefined,
+        onAction: () => {
+          if (message.folder_id) void applyMailAction(cache, client, [message.id], 'move', message.folder_id)
+            .then((moved) => { if (moved === false) showSnackbar({ message: t('mail.inbox.actionFailed') }); });
+        },
+      });
+    }
+  }, [cache, client, online]);
 
   const openMessage = useCallback(
     (message: MessageSummary) => {
@@ -146,7 +144,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scopeRow}>
           {initialAccountId ? (
             <FilterChip testID="search-scope-account" selected={accountId !== null} onPress={() => setAccountId(initialAccountId)}
-              label={currentAccount ? currentAccount.display_name || currentAccount.email_address : t('mobile.search.scopeCurrent')} />
+              label={entryAccount?.display_name || entryAccount?.email_address || t('mobile.search.scopeCurrent')} />
           ) : null}
           <FilterChip testID="search-scope-all" label={t('mobile.search.scopeAll')} selected={accountId === null} onPress={() => setAccountId(null)} />
         </ScrollView>
@@ -187,7 +185,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
             onChangeText={setQuery}
             placeholder={t('mail.search.placeholder')} placeholderTextColor={colors.textFaint}
             returnKeyType="search" accessibilityLabel={t('mail.search.inputLabel')}
-            autoCorrect={false} autoCapitalize="none"
+            autoCorrect={false} autoCapitalize="none" autoFocus
             onSubmitEditing={() => Keyboard.dismiss()}
             style={[typeScale.bodyLarge, styles.input, { color: colors.text }]}
           />
@@ -206,6 +204,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <MessageRow message={item} accountLabel={accountOf(item.account_id)?.display_name} accountColor={accountOf(item.account_id)?.color}
+            actionsDisabled={!online}
             onPress={openMessage} onArchive={(message) => applyAction(message, 'archive')}
             onToggleRead={(message) => applyAction(message, message.is_read ? 'mark_unread' : 'mark_read')} />
         )}
@@ -222,6 +221,9 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
             <ActivityIndicator color={colors.accent} />
             <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('mail.list.loadingMore')}</Text>
           </View>
+        ) : resultsQuery.isFetchNextPageError ? (
+          <View style={styles.footer}><Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('mail.list.loadFailed')}</Text>
+            <AppButton label={t('mobile.inbox.retry')} variant="outlined" onPress={() => void resultsQuery.fetchNextPage()} /></View>
         ) : undefined}
         onContentSizeChange={handleContentSizeChange}
         onEndReachedThreshold={0.4}
@@ -232,7 +234,6 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         maxToRenderPerBatch={12}
         windowSize={7}
       />
-      <SnackbarHost />
     </View>
   );
 }

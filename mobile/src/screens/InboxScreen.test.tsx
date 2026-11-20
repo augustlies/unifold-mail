@@ -17,6 +17,7 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual('react-nati
 jest.mock('lucide-react-native', () => ({
   Archive: () => null,
   ArrowLeft: () => null,
+  CheckCircle2: () => null,
   ChevronDown: () => null,
   FileText: () => null,
   Folder: () => null,
@@ -140,7 +141,6 @@ const INBOX_FOLDER = makeFolder({ id: 'f-inbox', unread_count: 2 });
 const SENT_FOLDER = makeFolder({ id: 'f-sent', remote_name: 'Sent', display_name: '已发送', role: 'sent' });
 const UNREAD = makeMessage({ id: 'm1', from_name: '林晓', subject: '周报：本周进展', snippet: '本周完成了收件箱与筛选', is_read: false });
 const READ = makeMessage({ id: 'm2', from_name: '账单中心', subject: '本月账单已出', has_attachments: true, is_read: true });
-
 interface FakeClient {
   client: UnifoldClient;
   listMessages: jest.Mock;
@@ -149,9 +149,20 @@ interface FakeClient {
 }
 
 function fakeClient(messages: MessageSummary[] = [UNREAD, READ]): FakeClient {
-  const listMessages = jest.fn(async () => ({ messages, next_cursor: '', total: messages.length }));
-  const batchAction = jest.fn(async () => ({ applied: 1, action: 'archive', count: 1 }));
-  const listFolders = jest.fn(async () => ({ folders: [INBOX_FOLDER, SENT_FOLDER], total: 2 }));
+  const archive = makeFolder({ id: 'f-archive', role: 'archive' });
+  let rows = [...messages];
+  const listMessages = jest.fn(async (params?: { folderRole?: string; unreadOnly?: boolean }) => {
+    const visible = rows.filter((row) => (params?.folderRole === 'archive' ? row.folder_id === archive.id : row.folder_id !== archive.id) && (!params?.unreadOnly || !row.is_read));
+    return { messages: visible, next_cursor: '', total: visible.length };
+  });
+  const batchAction = jest.fn(async (ids: string[], action: string, target?: string) => {
+    rows = rows.map((row) => !ids.includes(row.id) ? row : { ...row,
+      folder_id: action === 'archive' ? archive.id : target ?? row.folder_id,
+      is_read: action === 'mark_read' || (action !== 'mark_unread' && row.is_read),
+    });
+    return { applied: true, action, count: ids.length };
+  });
+  const listFolders = jest.fn(async () => ({ folders: [INBOX_FOLDER, SENT_FOLDER, archive], total: 3 }));
   const client = {
     listAccounts: jest.fn(async () => ({ accounts: [ACCOUNT], total: 1 })),
     listFolders,
@@ -256,45 +267,42 @@ describe('InboxScreen 整理动作', () => {
     expect(view.queryByTestId('message-row-m1')).toBeNull();
     await waitFor(() => expect(view.getByText('已归档')).toBeTruthy());
     expect(view.getByText('撤销')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('inbox-switch'));
+    await fireEvent.press(await view.findByTestId('account-sheet-folder-a1-archive'));
+    expect(await view.findByTestId('message-row-m1')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('home-quick-all'));
+    await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
   });
-
   it('点「撤销」把邮件移回原文件夹', async () => {
     const fake = fakeClient();
     const view = await renderInbox(fake);
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
-
     await fireEvent(view.getByTestId('message-row-m1'), 'accessibilityAction', { nativeEvent: { actionName: 'archive' } });
     await waitFor(() => expect(view.getByTestId('snackbar-action')).toBeTruthy());
     await fireEvent.press(view.getByTestId('snackbar-action'));
-
     await waitFor(() => expect(fake.batchAction).toHaveBeenLastCalledWith(['m1'], 'move', 'f-inbox'));
-    expect(view.getByTestId('message-row-m1')).toBeTruthy();
+    expect(await view.findByTestId('message-row-m1')).toBeTruthy();
   });
-
   it('无障碍「标为已读」动作发 mark_read 并即时去掉未读点', async () => {
     const fake = fakeClient();
     const view = await renderInbox(fake);
-    await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
-
-    await fireEvent(view.getByTestId('message-row-m1'), 'accessibilityAction', { nativeEvent: { actionName: 'toggleRead' } });
-
-    await waitFor(() => expect(fake.batchAction).toHaveBeenCalledWith(['m1'], 'mark_read'));
-    await waitFor(() => expect(view.getByTestId('message-row-m1').props.accessibilityLabel).not.toContain('未读'));
+    await fireEvent.press(view.getByTestId('home-quick-unread'));
+    const row = await view.findByTestId('message-row-m1');
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'toggleRead' } });
+    await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
+    await fireEvent.press(view.getByTestId('home-quick-all'));
+    expect((await view.findByTestId('message-row-m1')).props.accessibilityLabel).not.toContain('未读');
   });
-
   it('归档失败时回滚行并提示失败', async () => {
     const fake = fakeClient();
     fake.batchAction.mockRejectedValueOnce(new Error('boom'));
     const view = await renderInbox(fake);
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
-
     await fireEvent(view.getByTestId('message-row-m1'), 'accessibilityAction', { nativeEvent: { actionName: 'archive' } });
-
     await waitFor(() => expect(view.getByText('整理操作失败，已恢复原状态。')).toBeTruthy());
     expect(view.getByTestId('message-row-m1')).toBeTruthy();
   });
 });
-
 describe('MessageRow 滑动手势判定', () => {
   it('左滑过阈值归档、右滑过阈值切换已读、未过阈值回弹', () => {
     expect(swipeIntent(-96)).toBe('archive');
@@ -303,25 +311,20 @@ describe('MessageRow 滑动手势判定', () => {
     expect(swipeIntent(0)).toBeNull();
   });
 });
-
 describe('InboxScreen 大屏双栏', () => {
   it('窗口宽度 ≥840dp 时渲染左列表 + 右阅读位占位', async () => {
     jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 900, height: 1200, scale: 2, fontScale: 1 });
     const view = await renderInbox(fakeClient());
-
     await waitFor(() => expect(view.getByTestId('inbox-reading-pane')).toBeTruthy());
     expect(view.getByText('从左侧列表选择一封邮件，即可在这里阅读完整对话。')).toBeTruthy();
     expect(view.getByTestId('inbox-list')).toBeTruthy();
   });
-
   it('窄屏不渲染阅读位', async () => {
     jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 400, height: 800, scale: 2, fontScale: 1 });
     const view = await renderInbox(fakeClient());
-
     await waitFor(() => expect(view.getByTestId('inbox-list')).toBeTruthy());
     expect(view.queryByTestId('inbox-reading-pane')).toBeNull();
   });
-
   it('自定义文件夹与虚拟星标带正确参数，搜索带 accountId，返回按钮回首页', async () => {
     const fake = fakeClient();
     (fake.listFolders as jest.Mock).mockResolvedValue({
@@ -334,16 +337,13 @@ describe('InboxScreen 大屏双栏', () => {
     const onBack = jest.fn();
     const view = await renderInbox(fake, { initialSelection: { accountId: 'a1', folderRole: 'inbox' }, onSearch, onBack });
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
-
     await fireEvent.press(view.getByTestId('inbox-search'));
     expect(onSearch).toHaveBeenCalledWith('a1');
-
     await fireEvent.press(view.getByTestId('inbox-switch'));
     await waitFor(() => expect(view.getByTestId('account-sheet-folder-f-vip')).toBeTruthy());
     await fireEvent.press(view.getByTestId('account-sheet-folder-f-vip'));
     await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'a1', folderRole: 'custom', folderId: 'f-vip' })));
     expect(view.getByText('工作邮箱 · 重要客户')).toBeTruthy();
-
     await fireEvent.press(view.getByTestId('inbox-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

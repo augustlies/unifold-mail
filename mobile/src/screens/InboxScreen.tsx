@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Inbox, KeyRound, MailOpen, Pencil, Search } from 'lucide-react-native';
+import { useInfiniteQuery, useQueryClient, useIsRestoring, useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ChevronDown, FileText, Inbox, KeyRound, MailOpen, Pencil, Search } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, ListMessagesParams, MessageSummary, UnifoldClient } from '@unifold/shared';
 
+import { applyMailAction } from '../hooks/mailActions';
 import { useAuthStore } from '../auth/authStore';
 import { AccountFolderSheet, type InboxSelection, type SmartCategory } from '../components/AccountFolderSheet';
 import { KiroweenEmptyArt, KiroweenHomeBanner, KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
@@ -19,19 +20,20 @@ import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { ThreadDetailScreen } from './ThreadDetailScreen';
+import { InboxLoadingSkeleton } from './InboxLoadingSkeleton';
+import { InboxBatchBar } from './InboxBatchBar';
+import { useOnlineStatus } from '../offline/useNetworkStatus';
 
 /** 双栏（列表 + 阅读位）的最小窗口宽度；左列宽度；每页条数。 */
 export const TWO_PANE_MIN_WIDTH = 840;
 const LIST_PANE_WIDTH = 400;
 const PAGE_SIZE = 30;
-const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 const CATEGORY_FILTERS: { category?: SmartCategory; labelKey: MobileTranslationKey }[] = [
   { labelKey: 'mobile.inbox.categoryAll' },
   { category: 'important', labelKey: 'mail.smart.important' },
   { category: 'promo', labelKey: 'mail.smart.promo' },
   { category: 'billing', labelKey: 'mail.smart.billing' },
-  { category: 'otp', labelKey: 'mail.smart.otp' },
 ];
 
 const ROLE_LABELS: Record<string, MobileTranslationKey> = {
@@ -45,7 +47,6 @@ function roleLabel(role: string): string {
   return t(ROLE_LABELS[role] ?? 'mail.list.roleInbox');
 }
 
-/** App Bar 标题：聚合视图显示「所有收件箱」（或「未读」/「星标」），单邮箱显示「账号 · 文件夹」。 */
 export function selectionTitle(selection: InboxSelection, accounts: Account[]): string {
   const account = accounts.find((item) => item.id === selection.accountId);
   if (!account) {
@@ -64,6 +65,8 @@ export interface InboxScreenProps {
   onOpenOtp?: () => void;
   homeHeader?: ReactNode;
   onCompose?: () => void;
+  onAddAccount?: () => void;
+  onOpenDrafts?: () => void;
   onOpenThread?: (threadId: string, category?: SmartCategory) => void;
   onComposeMessage?: (mode: 'reply' | 'replyAll' | 'forward', messageId: string) => void;
   initialSelection?: InboxSelection;
@@ -72,7 +75,6 @@ export interface InboxScreenProps {
   initialScrollToEnd?: boolean;
 }
 
-/** 统一收件箱主屏。 */
 export function InboxScreen({
   client: injected,
   initialSelection,
@@ -82,6 +84,8 @@ export function InboxScreen({
   onSearch,
   onBack,
   onCompose,
+  onAddAccount,
+  onOpenDrafts,
   onOpenThread,
   onComposeMessage,
   onOpenOtp,
@@ -90,28 +94,31 @@ export function InboxScreen({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const online = useOnlineStatus();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
+  const isRestoring = useIsRestoring();
   const wide = width >= TWO_PANE_MIN_WIDTH;
   const fabBottom = insets.bottom + space.lg;
 
-  const [selection, setSelection] = useState<InboxSelection>(
+  const batchLock = useRef(false);
+  const [selection, updateSelection] = useState<InboxSelection>(
     initialSelection ?? { accountId: null, folderRole: 'inbox', category: initialCategory },
   );
-  useEffect(() => {
-    if (initialSelection) setSelection(initialSelection);
-  }, [initialSelection]);
+  useEffect(() => { if (initialSelection) updateSelection(initialSelection); }, [initialSelection]);
+  const setSelection: typeof updateSelection = (next) => { if (!batchLock.current) updateSelection(next); };
   const [sheetOpen, setSheetOpen] = useState(initialSheetOpen);
   const [selectedThread, setSelectedThread] = useState<{ threadId: string; category?: SmartCategory } | null>(null);
+  const [selectedRows, setSelectedRows] = useState<MessageSummary[]>([]);
+  const selectionMode = selectedRows.length > 0;
   const listRef = useRef<FlatList<MessageSummary>>(null);
   const scrolledToEnd = useRef(false);
-  const [archivedIds, setArchivedIds] = useState<ReadonlySet<string>>(EMPTY_IDS);
-  const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
+  const cache = useQueryClient();
 
   const accountsQuery = useQuery({
     queryKey: ['accounts'],
     queryFn: async (): Promise<Account[]> => (client ? (await client.listAccounts()).accounts : []),
-    enabled: client !== null,
+    enabled: client !== null && !isRestoring,
   });
   const accounts = accountsQuery.data ?? [];
 
@@ -135,60 +142,55 @@ export function InboxScreen({
       return client.listMessages({ ...params, cursor: pageParam || undefined });
     },
     getNextPageParam: (last) => last.next_cursor || undefined,
-    enabled: client !== null,
+    enabled: client !== null && !isRestoring,
   });
 
-  const rows = useMemo(() => {
-    const all = messagesQuery.data?.pages.flatMap((page) => page.messages) ?? [];
-    return all
-      .filter((message) => !archivedIds.has(message.id))
-      .map((message) => {
-        const override = readOverrides[message.id];
-        return override === undefined ? message : { ...message, is_read: override };
-      });
-  }, [messagesQuery.data, archivedIds, readOverrides]);
+  const rows = useMemo(() => messagesQuery.data?.pages.flatMap((page) => page.messages) ?? [], [messagesQuery.data]);
 
-  const unarchive = useCallback((id: string) => setArchivedIds((prev) => { const next = new Set(prev); next.delete(id); return next; }), []);
-
-  const undoArchive = useCallback((message: MessageSummary) => {
-    unarchive(message.id);
-    if (!client || !message.folder_id) return;
-    void client.batchAction([message.id], 'move', message.folder_id).catch(() => showSnackbar({ message: t('mail.inbox.actionFailed') }));
-  }, [client, unarchive]);
-
-  const archive = useCallback((message: MessageSummary) => {
-    if (!client) return;
-    setArchivedIds((prev) => new Set(prev).add(message.id));
-    const undo = { message: t('mobile.inbox.archived'), actionLabel: t('mobile.inbox.undo'), onAction: () => undoArchive(message) };
-    void client.batchAction([message.id], 'archive').then(() => showSnackbar(undo)).catch(() => { unarchive(message.id); showSnackbar({ message: t('mail.inbox.actionFailed') }); });
-  }, [client, undoArchive, unarchive]);
-
-  const toggleRead = useCallback((message: MessageSummary) => {
-    const next = !message.is_read;
-    setReadOverrides((prev) => ({ ...prev, [message.id]: next }));
-    if (!client) return;
-    void client.batchAction([message.id], next ? 'mark_read' : 'mark_unread').catch(() => {
-      setReadOverrides((prev) => { const copy = { ...prev }; delete copy[message.id]; return copy; });
+  const applyAction = useCallback(async (message: MessageSummary, action: 'archive' | 'mark_read' | 'mark_unread') => {
+    if (!client || !online) return;
+    const ok = await applyMailAction(cache, client, [message.id], action);
+    if (ok === false) {
       showSnackbar({ message: t('mail.inbox.actionFailed') });
-    });
-  }, [client]);
+    } else if (ok && action === 'archive') {
+      showSnackbar({
+        message: t('mobile.inbox.archived'),
+        actionLabel: message.folder_id ? t('mobile.inbox.undo') : undefined,
+        onAction: () => {
+          if (message.folder_id) void applyMailAction(cache, client, [message.id], 'move', message.folder_id)
+            .then((moved) => { if (moved === false) showSnackbar({ message: t('mail.inbox.actionFailed') }); });
+        },
+      });
+    }
+  }, [cache, client, online]);
 
   const openMessage = useCallback((message: MessageSummary) => {
     if (wide) setSelectedThread({ threadId: message.thread_id, category: selection.category });
     else onOpenThread?.(message.thread_id, selection.category);
   }, [onOpenThread, selection.category, wide]);
 
-  useEffect(() => setSelectedThread(null), [selection]);
+  useEffect(() => setSelectedThread(null), [selection]); useEffect(() => setSelectedRows([]), [selection]);
+
+  const toggleSelectedRow = useCallback((message: MessageSummary) => {
+    if (batchLock.current) return;
+    setSelectedRows((rows) => rows.some((row) => row.id === message.id)
+      ? rows.filter((row) => row.id !== message.id) : [...rows, message]);
+  }, []);
+  const startSelection = useCallback((message: MessageSummary) => {
+    if (batchLock.current) return;
+    setSelectedRows((rows) => rows.some((row) => row.id === message.id) ? rows : [...rows, message]);
+  }, []);
 
   useEffect(() => {
-    if (!selectedThread && !onBack) return undefined;
+    if (!selectionMode && !selectedThread && !onBack) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (selectionMode) { if (!batchLock.current) setSelectedRows([]); return true; }
       if (selectedThread) { setSelectedThread(null); return true; }
       if (onBack) { onBack(); return true; }
       return false;
     });
     return () => sub.remove();
-  }, [selectedThread, onBack]);
+  }, [selectionMode, selectedThread, onBack]);
 
   const handleContentSizeChange = useCallback(() => {
     if (!initialScrollToEnd || scrolledToEnd.current) return;
@@ -214,10 +216,13 @@ export function InboxScreen({
           accountLabel={accountOf(item.account_id)?.display_name}
           accountColor={accountOf(item.account_id)?.color}
           categoryLabel={categoryLabel}
-          selected={wide && selectedThread?.threadId === item.thread_id}
-          onPress={openMessage}
-          onArchive={archive}
-          onToggleRead={toggleRead}
+          selected={selectionMode ? selectedRows.some((row) => row.id === item.id) : wide && selectedThread?.threadId === item.thread_id}
+          selectionMode={selectionMode}
+          actionsDisabled={!online || selectionMode}
+          onLongPress={startSelection}
+          onPress={(message) => selectionMode ? toggleSelectedRow(message) : openMessage(message)}
+          onArchive={(message) => void applyAction(message, 'archive')}
+          onToggleRead={(message) => void applyAction(message, message.is_read ? 'mark_unread' : 'mark_read')}
         />
       )}
       refreshControl={
@@ -225,18 +230,17 @@ export function InboxScreen({
       }
       onContentSizeChange={handleContentSizeChange}
       onEndReachedThreshold={0.4}
-      onEndReached={() => {
-        if (messagesQuery.hasNextPage && !messagesQuery.isFetchingNextPage) void messagesQuery.fetchNextPage();
-      }}
+      onEndReached={() => { if (messagesQuery.hasNextPage && !messagesQuery.isFetchingNextPage && !messagesQuery.isFetchNextPageError) void messagesQuery.fetchNextPage(); }}
       ListEmptyComponent={
-        <View style={styles.state}>
-          {messagesQuery.isPending ? <KiroweenLoadingArt /> : messagesQuery.isError ? (
+        messagesQuery.isPending ? <InboxLoadingSkeleton /> : <View style={styles.state}>
+          {messagesQuery.isError ? (
             <Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />
           ) : (
             <KiroweenEmptyArt fallback={<Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />} />
           )}
           <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{emptyText}</Text>
           {messagesQuery.isError ? <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void messagesQuery.refetch()} /> : null}
+          {accountsQuery.isSuccess && accounts.length === 0 ? <AppButton testID="home-add-account" label={t('mobile.home.addAccount')} onPress={onAddAccount} /> : null}
         </View>
       }
       ListFooterComponent={
@@ -245,9 +249,12 @@ export function InboxScreen({
             <KiroweenLoadingArt size={22} art="pumpkin" />
             <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('mail.list.loadingMore')}</Text>
           </View>
+        ) : messagesQuery.isFetchNextPageError ? (
+          <View style={styles.footer}><Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('mail.list.loadFailed')}</Text>
+            <AppButton label={t('mobile.inbox.retry')} variant="outlined" onPress={() => void messagesQuery.fetchNextPage()} /></View>
         ) : undefined
       }
-      contentContainerStyle={rows.length === 0 ? [styles.emptyContent, { paddingBottom: insets.bottom }] : { paddingBottom: fabBottom + MIN_TOUCH_SIZE + space.xs }}
+      contentContainerStyle={rows.length === 0 && !messagesQuery.isPending ? [styles.emptyContent, { paddingBottom: insets.bottom }] : { paddingBottom: fabBottom + MIN_TOUCH_SIZE + space.xs }}
       initialNumToRender={12}
       maxToRenderPerBatch={12}
       windowSize={7}
@@ -260,13 +267,9 @@ export function InboxScreen({
         <KiroweenThreadAccent testID="kiroween-inbox-accent" />
         {homeHeader ? <View style={styles.homeBrand}>{homeHeader}</View> : null}
         {onBack ? (
-          <Pressable
-            testID="inbox-back"
-            accessibilityRole="button"
-            accessibilityLabel={t('mobile.thread.back')}
-            onPress={() => (wide && selectedThread ? setSelectedThread(null) : onBack())}
-            style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}
-          >
+          <Pressable testID="inbox-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')}
+            onPress={() => { if (!batchLock.current) { if (selectionMode) setSelectedRows([]); else if (wide && selectedThread) setSelectedThread(null); else onBack(); } }}
+            style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
             <ArrowLeft size={20} color={colors.text} />
           </Pressable>
         ) : null}
@@ -277,6 +280,7 @@ export function InboxScreen({
         <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={() => (onSearch ? onSearch(selection.accountId ?? undefined) : showSnackbar({ message: t('mobile.inbox.searchComingSoon') }))} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <Search size={20} color={colors.text} />
         </Pressable>
+        <Pressable testID="inbox-app-drafts" accessibilityRole="button" accessibilityLabel={t('mobile.compose.draftsTitle')} onPress={onOpenDrafts} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}><FileText size={20} color={colors.text} /></Pressable>
       </View>
       <KiroweenHomeBanner />
       <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
@@ -313,7 +317,7 @@ export function InboxScreen({
         ) : null}
       </View>
       {/* 宽屏正在阅读时藏起 FAB：它悬在右栏底部，正好压住阅读页底部的快捷操作栏。 */}
-      {wide && selectedThread ? null : (
+      {selectionMode ? <InboxBatchBar selected={selectedRows} selectionFolderRole={selection.folderRole} client={client} accounts={accounts} writeLock={batchLock} onChange={(next) => setSelectedRows((current) => current === selectedRows ? next : current)} /> : wide && selectedThread ? null : (
         <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, bottom: fabBottom, opacity: pressed ? 0.85 : 1 }]}>
           <Pencil size={18} color={colors.onPrimary} />
           <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('mobile.inbox.compose')}</Text>
@@ -335,8 +339,7 @@ const styles = StyleSheet.create({
   chipBar: { borderBottomWidth: StyleSheet.hairlineWidth },
   chipRow: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
   body: { flex: 1, flexDirection: 'row' },
-  listFill: { flex: 1 },
-  listPane: { width: LIST_PANE_WIDTH },
+  listFill: { flex: 1 }, listPane: { width: LIST_PANE_WIDTH },
   readingPane: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth },
   emptyContent: { flexGrow: 1, justifyContent: 'center' },
   state: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xl },

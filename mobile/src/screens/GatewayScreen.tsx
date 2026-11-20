@@ -4,6 +4,7 @@ import { ChevronRight, FileText, KeyRound, Mail } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import type { UnifoldClient } from '@unifold/shared';
 
+import { RouteSnackbar } from '../components/RouteSnackbar';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme, useHeadingStyle } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
@@ -35,7 +36,7 @@ export function GatewayScreen({ client, serverUrl, initialTab, onAddAccount, ini
   const headingStyle = useHeadingStyle();
   const screenTitle = t('mobile.nav.gateway');
   return (
-    <Stack.Navigator initialRouteName={initialTab ? 'Section' : 'Directory'} screenOptions={{
+    <Stack.Navigator initialRouteName={initialTab ? 'Section' : 'Directory'} screenLayout={({ children }) => <RouteSnackbar aboveTabBar>{children}</RouteSnackbar>} screenOptions={{
       headerStyle: { backgroundColor: colors.surface }, headerTintColor: colors.text,
       headerTitleStyle: { ...headingStyle(typeScale.titleLarge, screenTitle), color: colors.text }, contentStyle: { backgroundColor: colors.background },
     }}>

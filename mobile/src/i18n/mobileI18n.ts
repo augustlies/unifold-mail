@@ -66,6 +66,6 @@ export function currentMobileLocale(): Locale {
 /** 切换界面语言（`system` 按系统语言解析），返回解析后的语言。 */
 export function setMobileLocale(preference: LocalePreference): Locale {
   current = resolveLocale(preference, systemLanguages());
-  void i18n.changeLanguage(current);
+  if (i18n.language !== current) void i18n.changeLanguage(current);
   return current;
 }

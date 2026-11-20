@@ -9,7 +9,7 @@
  * 面板打开期间把状态栏图标切成浅色，遮罩压到状态栏上时时钟不会被深色图标遮没。
  */
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { KeyRound, RefreshCw, Trash2, X } from 'lucide-react-native';
@@ -135,7 +135,7 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
     <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
       {/* 遮罩盖到状态栏：压暗后深色图标看不清，面板打开期间切成浅色图标。 */}
       <StatusBar style="light" />
-      <View style={styles.root}>
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <SheetScrim testID="account-edit-scrim" accessibilityLabel={t('mobile.accounts.close')} onPress={onClose} />
         {/* 面板内容区是不透明瓷面：磨砂感只靠顶部釉边 + float 投影 + 遮罩，底下的信件标题不透字。 */}
         <SheetSurface testID="account-edit-sheet" maxHeight="88%">
@@ -154,7 +154,9 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
               <View style={styles.colorRow}>
                 {ACCOUNT_COLORS.map((option) => (
                   <Pressable key={option} testID={`account-color-${option}`} accessibilityRole="radio" accessibilityLabel={t('accounts.edit.colorOption', { color: option })} accessibilityState={{ selected: color === option }}
-                    onPress={() => setColor(option)} style={[styles.colorDot, { backgroundColor: option, borderColor: color === option ? colors.text : 'transparent' }]} />
+                    onPress={() => setColor(option)} style={styles.colorTarget}>
+                    <View style={[styles.colorDot, { backgroundColor: option, borderColor: color === option ? colors.text : 'transparent' }]} />
+                  </Pressable>
                 ))}
               </View>
             </View>
@@ -198,7 +200,7 @@ export function AccountEditSheet({ account, client, credentialOpen = false, onCl
             </View>
           </Modal>
         ) : null}
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -213,7 +215,8 @@ const styles = StyleSheet.create({
   form: { padding: space.lg, gap: space.lg, paddingBottom: space.md },
   section: { gap: space.sm },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  colorDot: { width: 36, height: 36, borderRadius: 18, borderWidth: 2 },
+  colorTarget: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },
+  colorDot: { width: 32, height: 32, borderRadius: 16, borderWidth: 2 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE, paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   switchText: { flex: 1, gap: 2 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

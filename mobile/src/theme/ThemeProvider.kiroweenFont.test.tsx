@@ -138,3 +138,15 @@ describe('ThemeProvider × Kiroween font', () => {
     expect(headingStyle!(heading, 'Inbox').fontFamily).toBe(KIROWEEN_FONT_FAMILY);
   });
 });
+
+it('restores a manually picked theme mode after remount', async () => {
+  const persisted = new Map<string, string>();
+  mockSetItem.mockImplementation(async (key: string, value: string) => { persisted.set(key, value); });
+  mockGetItem.mockImplementation(async (key: string) => persisted.get(key) ?? null);
+  const first = await render(<ThemeProvider initialSkin="porcelain"><Probe /></ThemeProvider>);
+  await act(async () => { theme!.setMode('dark'); });
+  expect(theme!.scheme).toBe('dark');
+  first.unmount();
+  await render(<ThemeProvider initialSkin="porcelain"><Probe /></ThemeProvider>);
+  await waitFor(() => expect(theme!.mode).toBe('dark'));
+});

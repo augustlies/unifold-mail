@@ -13,7 +13,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MailPlus, Pencil, Plus, ShieldAlert } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Copy, MailPlus, Pencil, Plus, ShieldAlert } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, UnifoldClient } from '@unifold/shared';
@@ -21,6 +22,7 @@ import type { Account, UnifoldClient } from '@unifold/shared';
 import { useAuthStore } from '../auth/authStore';
 import { AccountEditSheet, describeAccountError } from '../components/AccountEditSheet';
 import { ProviderAvatar } from '../components/BrandMark';
+import { showSnackbar } from '../components/SnackbarHost';
 import { formatDateTime } from '../i18n/formatDateTime';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
@@ -72,6 +74,15 @@ function AccountCard({ account, busy, onEdit, onReauth }: {
 }) {
   const { colors } = useTheme();
   const flagged = account.status === 'auth_error';
+  const copyAddress = async () => {
+    let copied = false;
+    try {
+      copied = await Clipboard.setStringAsync(account.email_address);
+    } catch {
+      // The system clipboard may be unavailable.
+    }
+    showSnackbar({ message: copied ? t('mobile.accounts.addressCopied') : t('mobile.accounts.addressCopyFailed') });
+  };
   return (
     <AppCard testID={`account-card-${account.id}`} style={flagged ? styles.flagged : undefined}>
       <View style={styles.head}>
@@ -97,6 +108,8 @@ function AccountCard({ account, busy, onEdit, onReauth }: {
         </View>
       ) : null}
       <View style={styles.actions}>
+        <AppButton testID={`account-copy-address-${account.id}`} label={t('mobile.accounts.copyAddress')} variant="text"
+          icon={<Copy size={16} color={colors.accent} />} onPress={() => void copyAddress()} />
         <AppButton testID={`account-edit-${account.id}`} label={t('accounts.card.edit')} variant="text" icon={<Pencil size={16} color={colors.accent} />} onPress={onEdit} />
         {flagged ? (
           <AppButton testID={`account-reauth-${account.id}`} label={t('mobile.accounts.reauth')} variant="tonal" loading={busy} onPress={onReauth} />

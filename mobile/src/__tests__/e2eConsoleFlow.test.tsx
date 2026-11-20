@@ -254,11 +254,11 @@ describe('M9-T17 控制台全链路', () => {
     await view.findByTestId('mailbox-home-screen'); await fireEvent.press(await view.findByTestId('home-quick-all'));
     expect(await view.findByTestId('inbox-screen')).toBeTruthy(); expect(await view.findByTestId('message-row-m1')).toBeTruthy();
     expect(view.queryByTestId('login-submit')).toBeNull();
-    // 2 统一收件箱分类筛选：切到「验证码」只拉 otp 分类。
-    await fireEvent.press(view.getByTestId('inbox-filter-otp'));
+    // 2 统一收件箱智能分类：验证码走独立快捷入口，不重复出现在分类栏。
+    await fireEvent.press(view.getByTestId('inbox-filter-important'));
     expect(await view.findByTestId('message-row-m2')).toBeTruthy();
     await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
-    expect(server.calls.some((call) => call.startsWith('/api/v1/messages?') && call.includes('category=otp'))).toBe(true);
+    expect(server.calls.some((call) => call.startsWith('/api/v1/messages?') && call.includes('category=important'))).toBe(true);
 
     // 3 打开会话：正文消毒后才进 WebView（脚本与内联事件被清掉），验证码一键复制。
     await fireEvent.press(view.getByTestId('message-row-m2'));
@@ -330,6 +330,7 @@ describe('M9-T17 控制台全链路', () => {
 
   it('断网冷启动读缓存 → 登出擦干净', async () => {
     server.down = true;
+    useAuthStore.setState({ phase: 'checking', client: null }); // 模拟新进程，保留上一轮的磁盘缓存。
     const cold = await render(<App />);
     await cold.findByTestId('mailbox-home-screen', {}, { timeout: 10_000 }); await fireEvent.press(await cold.findByTestId('home-quick-all'));
     expect(await cold.findByTestId('inbox-screen', {}, { timeout: 10_000 })).toBeTruthy();

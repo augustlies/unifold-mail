@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UnifoldClient } from '@unifold/shared';
 
+import { RouteSnackbar } from '../../components/RouteSnackbar';
 import { useAuthStore } from '../../auth/authStore';
 import { t, type MobileTranslationKey } from '../../i18n/mobileI18n';
 import { AccountsView } from '../AccountsView';
@@ -22,7 +23,7 @@ export interface SettingsNavigatorProps {
   serverUrl?: string;
   username?: string;
   initialSection?: SettingsSectionId;
-  onAddAccount?: () => void;
+  onAddAccount: () => void;
 }
 
 const TITLES: Record<SettingsSectionId, MobileTranslationKey> = {
@@ -34,7 +35,7 @@ const TITLES: Record<SettingsSectionId, MobileTranslationKey> = {
 
 /** 设置二级堆栈：系统返回和顶栏返回共享原生栈状态。 */
 export function SettingsNavigator({ client: injected, serverUrl, username, initialSection, onAddAccount }: SettingsNavigatorProps) {
-  useTranslation();
+  const { i18n } = useTranslation();
   const storeClient = useAuthStore((state) => state.client);
   const storeUrl = useAuthStore((state) => state.serverUrl);
   const storeUsername = useAuthStore((state) => state.username);
@@ -42,17 +43,17 @@ export function SettingsNavigator({ client: injected, serverUrl, username, initi
   const colors = useTheme().colors;
   const headingStyle = useHeadingStyle();
   const options = useMemo(() => ({ headerStyle: { backgroundColor: colors.surface }, headerTintColor: colors.text,
-    headerTitleStyle: { ...headingStyle(typeScale.titleLarge, t('nav.settings')), color: colors.text }, contentStyle: { backgroundColor: colors.background } }), [colors, headingStyle]);
+    headerTitleStyle: { ...headingStyle(typeScale.titleLarge, t('nav.settings')), color: colors.text }, contentStyle: { backgroundColor: colors.background } }), [colors, headingStyle, i18n.language]);
   const start = initialSection ? 'Section' : 'Directory';
   return (
-    <Stack.Navigator initialRouteName={start} screenOptions={options}>
+    <Stack.Navigator initialRouteName={start} screenOptions={options} screenLayout={({ children }) => <RouteSnackbar aboveTabBar>{children}</RouteSnackbar>}>
       <Stack.Screen name="Directory" options={{ title: t('nav.settings') }}>
         {({ navigation }) => <SettingsScreen client={client} onOpenSection={(id) => navigation.navigate('Section', { id })} />}
       </Stack.Screen>
       <Stack.Screen name="Section" initialParams={initialSection ? { id: initialSection } : undefined} options={({ route }) => ({ title: t(TITLES[route.params.id]) })}>
         {({ route }: NativeStackScreenProps<SettingsStackParamList, 'Section'>) => {
           const id = route.params.id;
-          if (id === 'accounts') return <AccountsView client={client} onAddAccount={onAddAccount ?? (() => undefined)} />;
+          if (id === 'accounts') return <AccountsView client={client} onAddAccount={onAddAccount} />;
           if (id === 'tokens') return <AgentTokensView client={client} serverUrl={serverUrl ?? storeUrl} />;
           if (id === 'audit') return <AuditLogsView client={client} />;
           const detailsProps: Omit<SettingsDetailsScreenProps, 'section'> = { client, serverUrl: serverUrl ?? storeUrl, username: username ?? storeUsername };

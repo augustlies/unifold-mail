@@ -18,6 +18,8 @@ export interface MailboxHomeScreenProps {
   onOpenThread?: (threadId: string, category?: 'important' | 'promo' | 'billing' | 'otp') => void;
   onOpenOtp?: () => void;
   onCompose?: () => void;
+  onAddAccount?: () => void;
+  onOpenDrafts?: () => void;
   onComposeMessage?: (mode: 'reply' | 'replyAll' | 'forward', messageId: string) => void;
 }
 
@@ -29,6 +31,8 @@ export function MailboxHomeScreen({
   onOpenThread,
   onOpenOtp,
   onCompose,
+  onAddAccount,
+  onOpenDrafts,
   onComposeMessage,
 }: MailboxHomeScreenProps) {
   const storeClient = useAuthStore((state) => state.client);
@@ -44,6 +48,8 @@ export function MailboxHomeScreen({
         onOpenThread={onOpenThread}
         onOpenOtp={onOpenOtp}
         onCompose={onCompose}
+        onAddAccount={onAddAccount}
+        onOpenDrafts={onOpenDrafts}
         onComposeMessage={onComposeMessage}
         homeHeader={(
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>

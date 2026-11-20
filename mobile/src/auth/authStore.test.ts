@@ -72,6 +72,44 @@ describe('authStore 启动校验会话', () => {
     expect(store.getState()).toMatchObject({ phase: 'authenticated', offline: false, username: 'ada', serverUrl: BASE });
   });
 
+  it('本地会话先恢复首页，服务端确认在后台完成', async () => {
+    let resolveSession: (response: Response) => void = () => {};
+    const remoteCheck = new Promise<Response>((resolve) => { resolveSession = resolve; });
+    const store = createAuthStore({
+      fetch: (() => remoteCheck) as unknown as typeof globalThis.fetch,
+      load: async () => STORED,
+      save: async () => {},
+      clear: async () => {},
+      retryDelayMs: 0,
+    });
+
+    let checkFinished = false;
+    const checking = store.getState().checkSession().then(() => { checkFinished = true; });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    expect(checkFinished).toBe(false);
+    expect(store.getState()).toMatchObject({ phase: 'authenticated', offline: true, username: 'ada' });
+
+    resolveSession(ok(SESSION));
+    await checking;
+    expect(store.getState()).toMatchObject({ phase: 'authenticated', offline: false });
+  });
+
+  it('没有续期令牌时，在服务端确认前不显示已缓存的邮件', async () => {
+    let resolveSession: (response: Response) => void = () => {};
+    const remoteCheck = new Promise<Response>((resolve) => { resolveSession = resolve; });
+    const store = createAuthStore({
+      fetch: (() => remoteCheck) as unknown as typeof globalThis.fetch,
+      load: async () => ({ ...STORED, refreshToken: undefined }), save: async () => {}, clear: async () => {}, retryDelayMs: 0,
+    });
+    const checking = store.getState().checkSession();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(store.getState().phase).toBe('checking');
+    resolveSession(ok(SESSION));
+    await checking;
+    expect(store.getState()).toMatchObject({ phase: 'authenticated', offline: false });
+  });
+
   it('服务端 403（会话被吊销）时清空凭据回到 anonymous', async () => {
     const { store, cleared } = harness(() => fail('FORBIDDEN', 403), STORED);
     await store.getState().checkSession();

@@ -1,3 +1,5 @@
+import { attachmentTransfer, downloadAttachment } from '../offline/downloadAttachment';
+export { safeAttachmentFileName } from '../offline/downloadAttachment';
 /**
  * 归一（Unifold）安卓附件列表（M9-T07b）。
  *
@@ -9,15 +11,15 @@
  * 令牌只从 Keystore 加密的安全存储里现取现用，不落 props、不进日志、不进错误消息
  * （AGENTS.md 铁律 6）。同一附件下载中不重复触发（行尾转圈），失败只弹 Snackbar。
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Download, Paperclip } from 'lucide-react-native';
 
 import type { AttachmentMeta, UnifoldClient } from '@unifold/shared';
 
 import { loadStoredSession } from '../auth/secureSession';
+import { useAuthStore } from '../auth/authStore';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
@@ -25,7 +27,6 @@ import { tabularNums, typeScale } from '../theme/typography';
 import { showSnackbar } from './SnackbarHost';
 
 /** 缓存目录（下载落盘处，系统清缓存时一起清掉）。 */
-const CACHE_SUBDIR = 'attachments/';
 const FALLBACK_MIME = 'application/octet-stream';
 
 /** 附件大小：B / KB / MB，保留一位小数（与网页端同一套口径）。 */
@@ -34,14 +35,6 @@ export function formatAttachmentSize(bytes: number): string {
   if (bytes < 1024) return `${Math.round(bytes)} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-/** 落盘文件名：去掉路径分隔符、控制字符与 `.`/`..` 穿越，空的用安全 id 兜底。 */
-export function safeAttachmentFileName(filename: string, id: string): string {
-  const cleaned = (filename || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
-  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '_') || 'attachment';
-  if (cleaned.length === 0 || cleaned === '.' || cleaned === '..') return safeId;
-  return cleaned.slice(0, 120);
 }
 
 export interface AttachmentListProps {
@@ -55,40 +48,49 @@ export interface AttachmentListProps {
 export function AttachmentList({ attachments, client, testID = 'attachment-list' }: AttachmentListProps) {
   const { colors } = useTheme();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+  const taskRef = useRef<ReturnType<typeof attachmentTransfer> | null>(null);
+  const alive = useRef(true);
+  const busy = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    const unsubscribe = useAuthStore.subscribe((state, previous) => {
+      if (state.phase !== previous.phase || state.client !== previous.client ||
+        state.username !== previous.username || state.serverUrl !== previous.serverUrl) taskRef.current?.cancel();
+    });
+    return () => { alive.current = false; taskRef.current?.cancel(); unsubscribe(); };
+  }, []);
 
-  const open = useCallback(
-    async (attachment: AttachmentMeta) => {
-      if (!client || busyId) return;
-      setBusyId(attachment.id);
-      const name = attachment.filename || t('mail.reader.unnamedAttachment');
-      try {
-        const session = await loadStoredSession();
-        if (!session) throw new Error('NO_SESSION');
-        const safeId = attachment.id.replace(/[^a-zA-Z0-9_-]/g, '_') || 'attachment';
-        const attDir = `${FileSystem.cacheDirectory ?? ''}${CACHE_SUBDIR}${safeId}/`;
-        await FileSystem.makeDirectoryAsync(attDir, { intermediates: true }).catch(() => undefined);
-        const target = `${attDir}${safeAttachmentFileName(attachment.filename, safeId)}`;
-        const task = FileSystem.createDownloadResumable(client.attachmentDownloadUrl(attachment.id), target, {
-          headers: { Authorization: `Bearer ${session.accessToken}` },
-        });
-        const result = await task.downloadAsync();
-        if (!result?.uri) throw new Error('DOWNLOAD_FAILED');
-        if (!(await Sharing.isAvailableAsync())) {
-          showSnackbar({ message: t('mobile.thread.shareUnavailable') });
-          return;
-        }
-        await Sharing.shareAsync(result.uri, {
-          mimeType: attachment.content_type || FALLBACK_MIME,
-          dialogTitle: name,
-        });
-      } catch {
-        showSnackbar({ message: t('mobile.thread.downloadFailed') });
-      } finally {
-        setBusyId(null);
-      }
-    },
-    [busyId, client],
-  );
+  const open = useCallback(async (attachment: AttachmentMeta) => {
+    if (!client || busy.current) return;
+    busy.current = true;
+    const transfer = attachmentTransfer();
+    taskRef.current = transfer;
+    const initial = useAuthStore.getState();
+    const current = () => {
+      const state = useAuthStore.getState();
+      return alive.current && transfer.current() && state.phase === 'authenticated' &&
+        state.phase === initial.phase && state.client === initial.client &&
+        state.username === initial.username && state.serverUrl === initial.serverUrl;
+    };
+    setBusyId(attachment.id); setProgress(0);
+    try {
+      const session = await loadStoredSession();
+      if (!session || !current()) { transfer.cancel(); return; }
+      const uri = await downloadAttachment(attachment, client, session, transfer, current, setProgress);
+      if (!current()) return;
+      const available = await Sharing.isAvailableAsync();
+      if (!current()) return;
+      if (!available) { showSnackbar({ message: t('mobile.thread.shareUnavailable') }); return; }
+      await Sharing.shareAsync(uri, { mimeType: attachment.content_type || FALLBACK_MIME,
+        dialogTitle: attachment.filename || t('mail.reader.unnamedAttachment') });
+    } catch {
+      if (alive.current) showSnackbar({ message: t(transfer.current() ? 'mobile.thread.downloadFailed' : 'mobile.compose.downloadCancelled') });
+    } finally {
+      taskRef.current = null; busy.current = false;
+      if (alive.current) { setBusyId(null); setProgress(0); }
+    }
+  }, [client]);
 
   if (attachments.length === 0) return null;
 
@@ -121,7 +123,7 @@ export function AttachmentList({ attachments, client, testID = 'attachment-list'
                 {meta}
               </Text>
             </View>
-            {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <Download size={20} color={colors.accent} />}
+            {busy ? <><ActivityIndicator size="small" color={colors.accent} /><Text style={[typeScale.labelSmall, { color: colors.accent }]}>{Math.round(progress * 100)}%</Text><Pressable testID={`attachment-cancel-${attachment.id}`} accessibilityRole="button" accessibilityLabel={t('mobile.compose.cancelDownload')} onPress={() => void taskRef.current?.cancel()}><Text style={{ color: colors.destructive }}>{t('mobile.compose.cancel')}</Text></Pressable></> : <Download size={20} color={colors.accent} />}
           </Pressable>
         );
       })}

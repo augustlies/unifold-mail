@@ -20,9 +20,10 @@ import { useAuthStore, type AuthStore } from '../auth/authStore';
 import { type InboxSelection } from '../components/AccountFolderSheet';
 import { BrandMark } from '../components/BrandMark';
 import { OfflineBannerView, useOfflineBannerVisible } from '../components/OfflineBanner';
-import { SnackbarHost } from '../components/SnackbarHost';
+import { RouteSnackbar } from '../components/RouteSnackbar';
 import { t } from '../i18n/mobileI18n';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
+import { DraftsScreen } from '../screens/DraftsScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
 import { ComposeScreen, type ComposeMode } from '../screens/ComposeScreen';
 import { GatewayScreen } from '../screens/GatewayScreen';
@@ -120,6 +121,7 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
     [navigation],
   );
   const openCompose = useCallback(() => navigation.navigate('Compose', { mode: 'new' }), [navigation]);
+  const openDrafts = useCallback(() => navigation.navigate('Drafts'), [navigation]);
   const openAddAccount = useCallback(() => navigation.navigate('AddAccount'), [navigation]);
   const openOtp = useCallback(() => navigation.navigate('OtpList'), [navigation]);
   // 窄屏点行压栈阅读页；宽屏由 InboxScreen 自己在右栏内嵌，不压栈。
@@ -133,22 +135,21 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
     [navigation],
   );
   return (
-    <View style={styles.shell}>
+    <RouteSnackbar aboveTabBar enabled={tab !== 'settings' && tab !== 'gateway'}>
       <AdaptiveScaffold activeTab={tab} onSelectTab={handleSelectTab}>
         {tab === 'inbox' ? (
-          <MailboxHomeScreen initialSelection={inboxSelection} onSearch={openSearch} onOpenOtp={openOtp} onCompose={openCompose} onOpenThread={openThread} onComposeMessage={openComposeMessage} />
+          <MailboxHomeScreen initialSelection={inboxSelection} onSearch={openSearch} onOpenOtp={openOtp} onCompose={openCompose} onAddAccount={openAddAccount} onOpenDrafts={openDrafts} onOpenThread={openThread} onComposeMessage={openComposeMessage} />
         ) : tab === 'approvals' ? (
           <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
         ) : tab === 'gateway' ? (
           <GatewayScreen onAddAccount={openAddAccount} />
         ) : tab === 'settings' ? (
-          <SettingsNavigator />
+          <SettingsNavigator onAddAccount={openAddAccount} />
         ) : (
           <TabPlaceholder tab={tab} />
         )}
       </AdaptiveScaffold>
-      <SnackbarHost />
-    </View>
+    </RouteSnackbar>
   );
 }
 
@@ -158,7 +159,10 @@ function ThreadRoute({ route, navigation }: NativeStackScreenProps<RootStackPara
 }
 
 function ComposeRoute({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Compose'>) {
-  return <ComposeScreen mode={route.params.mode} messageId={route.params.messageId} onClose={navigation.goBack} backGuard={navigation} />;
+  return <ComposeScreen mode={route.params.mode} messageId={route.params.messageId} draftId={route.params.draftId} onClose={navigation.goBack} />;
+}
+function DraftsRoute({ navigation }: NativeStackScreenProps<RootStackParamList, 'Drafts'>) {
+  return <DraftsScreen onBack={navigation.goBack} onEdit={(id) => navigation.navigate('Compose', { mode: 'new', draftId: id })} />;
 }
 
 /** 添加邮箱向导：返回按钮与系统返回手势都走原生堆栈 `goBack`（向导内部逐级退步自己处理）。 */
@@ -225,12 +229,14 @@ function AuthenticatedShell({ theme }: { theme: Theme }) {
       <OfflineBannerView visible={bannerVisible} />
       <SafeAreaInsetsContext.Provider value={contentInsets}>
         <NavigationContainer theme={theme} linking={linkingConfig} onReady={() => markNavigationReady(true)}>
-          <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+          <Stack.Navigator screenLayout={({ children, route }) => route.name === 'Main' ? children : <RouteSnackbar>{children}</RouteSnackbar>}
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="Main" component={MainShell} />
             <Stack.Screen name="Search" component={SearchRoute} />
             <Stack.Screen name="OtpList" component={OtpRoute} />
             <Stack.Screen name="ThreadDetail" component={ThreadRoute} />
             <Stack.Screen name="Compose" component={ComposeRoute} />
+            <Stack.Screen name="Drafts" component={DraftsRoute} />
             <Stack.Screen name="AddAccount" component={AddAccountRoute} />
           </Stack.Navigator>
         </NavigationContainer>

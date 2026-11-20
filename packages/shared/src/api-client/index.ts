@@ -168,6 +168,7 @@ export class UnifoldClient extends UnifoldTransport {
   disableTOTP(input: TotpDisableRequest): Promise<TotpStatusPayload> { return this.request<TotpStatusPayload>('/api/v1/auth/totp/disable', 'POST', input); }
   refresh(): Promise<SessionPayload> { return this.rotateTokens(); }
 
+
   /** Re-checks the current password, sets the new one and signs out every device. */
   changePassword(body: ChangePasswordRequest): Promise<ChangePasswordPayload> { return this.request<ChangePasswordPayload>('/api/v1/auth/password', 'POST', body); }
   changeUsername(body: ChangeUsernameRequest): Promise<ChangeUsernamePayload> { return this.request<ChangeUsernamePayload>('/api/v1/auth/username', 'POST', body); }

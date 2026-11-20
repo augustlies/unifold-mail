@@ -25,7 +25,8 @@ export type RootStackParamList = {
   /** 最近验证码列表；点邮件直接进入 ThreadDetail。 */
   OtpList: undefined;
   /** 写信页：新建 / 回复 / 全部回复 / 转发；回复与转发带原邮件 id。 */
-  Compose: { mode: ComposeMode; messageId?: string };
+  Compose: { mode: ComposeMode; messageId?: string; draftId?: string };
+  Drafts: undefined;
   /** 对话串阅读页：窄屏由收件箱点行压栈，带上从列表带过来的智能分类。 */
   ThreadDetail: { threadId: string; category?: ThreadCategory };
   /** 三步添加邮箱向导：控制台「邮箱账号」页压栈进入，也接 OAuth2 回调深链。 */

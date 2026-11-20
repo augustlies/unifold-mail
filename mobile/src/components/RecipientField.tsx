@@ -38,9 +38,12 @@ export interface RecipientFieldProps {
   autoFocus?: boolean;
   placeholder?: string;
   testID?: string;
+  disabled?: boolean;
+  onPendingChange?: () => void;
+  onRegisterSubmit?: (submit: (commitInput?: boolean) => { valid: boolean; values: string[]; pending: boolean }) => void;
 }
 
-export function RecipientField({ label, value, onChange, client = null, autoFocus = false, placeholder, testID }: RecipientFieldProps) {
+export function RecipientField({ label, value, onChange, client = null, autoFocus = false, placeholder, testID, onRegisterSubmit, onPendingChange, disabled = false }: RecipientFieldProps) {
   const { colors, scheme } = useTheme();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -81,18 +84,30 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
 
   // 分隔符一出现就落成芯片，最后一个片段继续留在输入框。
   const change = (next: string) => {
+    onPendingChange?.();
     const parts = next.split(/[\s,;]+/);
     if (parts.length === 1) { setText(next); return; }
     const rest = parts.pop() ?? '';
     commit(parts);
-    setText(rest);
+    const rejected = parts.filter((item) => item.trim() && !isValidRecipient(item));
+    setText([...rejected, rest].filter(Boolean).join(','));
     setSuggestions([]);
   };
 
   const submit = () => {
-    if (commit([text])) setText('');
+    if (commit(text.split(/[,;\s]+/))) setText('');
     setSuggestions([]);
   };
+
+  useEffect(() => {
+    onRegisterSubmit?.((commitInput = false) => {
+      const pending = text.split(/[,;\s]+/).map((item) => item.trim()).filter(Boolean);
+      const valid = pending.every(isValidRecipient);
+      if (commitInput && !valid) setError(t('mobile.compose.recipientInvalid', { value: pending.find((item) => !isValidRecipient(item)) ?? '' }));
+      if (commitInput && valid && pending.length) { commit(pending); setText(''); setSuggestions([]); }
+      return { valid, pending: Boolean(text.trim()), values: [...value, ...pending.filter(isValidRecipient)] };
+    });
+  });
 
   const pick = (suggestion: ContactSuggestion) => {
     commit([suggestion.address]);
@@ -113,7 +128,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
             <X size={14} color={colors.accent} />
           </Pressable>
         ))}
-        <TextInput testID={testID} accessibilityLabel={label} accessibilityHint={error ?? undefined}
+        <TextInput editable={!disabled} testID={testID} accessibilityLabel={label} accessibilityHint={error ?? undefined}
           value={text} onChangeText={change} onSubmitEditing={submit}
           onBlur={() => { setFocused(false); if (isValidRecipient(text)) submit(); }} onFocus={() => setFocused(true)}
           autoFocus={autoFocus} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
@@ -143,7 +158,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
 const styles = StyleSheet.create({
   field: { gap: space.xs },
   frame: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.control },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%', minHeight: 32, paddingHorizontal: space.sm, borderRadius: radius.control },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%', minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.sm, borderRadius: radius.control },
   chipText: { flexShrink: 1 },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 120, minHeight: MIN_TOUCH_SIZE - space.sm, paddingVertical: space.xs },
   suggestions: { borderWidth: 1, borderRadius: radius.control, overflow: 'hidden' },

@@ -147,6 +147,13 @@ export class UnifoldTransport {
     return { accessToken: this.token, refreshToken: this.refreshToken, csrfToken: this.csrfToken };
   }
 
+  /** Refreshes through the shared single-flight path for native streaming downloads. */
+  async refreshNativeDownloadToken(): Promise<string | null> {
+    if (!this.refreshToken) return null;
+    await this.rotateTokens();
+    return this.token ?? null;
+  }
+
   protected applySession(payload: SessionPayload): void {
     if (payload.access_token) this.token = payload.access_token;
     if (payload.refresh_token) this.refreshToken = payload.refresh_token;

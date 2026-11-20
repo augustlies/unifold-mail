@@ -1,120 +1,31 @@
-/**
- * 归一（Unifold）安卓对话串阅读页（M9-T07b）。
- *
- * 会话内邮件按时间正序排列，**每一封都完整显示**（M9-FX2 起不再把历史邮件折叠成摘要）：
- * 依次是发件人行、收件人行、验证码块（M9-FX5：主题或正文命中中英文验证码关键词、且 4–8 位
- * 数字在关键词近邻时才显示，认不出就只留一行「手动复制验证码」普通提示，不渲染空码卡片）、
- * 正文（HTML 走 `SafeEmailWebView` 消毒渲染，只有纯文本时给可选中文本 + 复制）与附件列表。
- * 列表与搜索结果因此不做就地展开，点一封就进到这里看整串。打开即标已读（每封只发一次）；
- * 顶栏返回 + 星标，底部快捷条回复、转发、改分类、归档、移入废纸篓，改分类是 M3 底部面板
- * （六个目标 + 「以后都这样分」）。按钮 ≥48dp、带中英文读屏标签，颜色只用主题语义角色。
- *
- * M9-FIX4：离线时这六个写操作全部置灰（`disabled` + `accessibilityState.disabled` +
- * 整体 0.38 不透明度），点按不触发任何动作，恢复联网自动恢复可点；正文阅读与已缓存附件
- * 不受影响。
- */
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
-import { Archive, ArrowLeft, Forward, Reply, ReplyAll, Star, Tag, Trash2 } from 'lucide-react-native';
+import { applyMailAction } from '../hooks/mailActions';
+/** 安卓读信页：逐封显示正文与操作，归档和废纸篓处理整段会话。 */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { onlineManager, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Archive, ArrowLeft, Forward, Reply, ReplyAll, Tag, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { UnifoldApiError, type BatchActionType, type MessageDetail, type RecategorizeTarget, type UnifoldClient } from '@unifold/shared';
+import { UnifoldApiError, type BatchActionType, type Folder, type MessageDetail, type RecategorizeTarget, type UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
-import { AttachmentList } from '../components/AttachmentList';
 import { KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
-import { OtpCodeBanner } from '../components/OtpCodeBanner';
-import { SafeEmailWebView } from '../components/SafeEmailWebView';
 import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, switchPaint } from '../components/ui/Primitives';
-import { AddressText } from '../components/ui/AddressText';
 import { SheetScrim, SheetSurface } from '../components/ui/Surfaces';
 import { t } from '../i18n/mobileI18n';
 export type ThreadCategory = 'important' | 'promo' | 'billing' | 'otp';
 import { useOnlineStatus } from '../offline/useNetworkStatus';
-import { extractOtpCode } from '../security/otpCode';
+import { ThreadEntry } from './ThreadEntry';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
-import { tabularNums, typeScale } from '../theme/typography';
+import { typeScale } from '../theme/typography';
 
 /** 改分类面板的目标顺序（与网页端一致）。 */
 const TARGETS: RecategorizeTarget[] = ['important', 'promo', 'billing', 'otp', 'other', 'junk'];
 const EMPTY: MessageDetail[] = []; // 稳定引用：`?? []` 每帧换引用会把标已读的 effect 拖成每帧跑
 /** M3 禁用态不透明度（38%）。 */
 const DISABLED_OPACITY = 0.38;
-
-/** 邮件时间：MM-DD HH:mm（本地时区，跨年才带年份；后端时间戳可能是秒或毫秒）。 */
-function formatMoment(value: number): string {
-  if (!value) return '';
-  const date = new Date(value > 1e11 ? value : value * 1000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const year = date.getFullYear() === new Date().getFullYear() ? '' : `${date.getFullYear()}-`;
-  return `${year}${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** 纯文本兜底：HTML 去标签后压成一行，只用于验证码提取。 */
-function textOf(detail: MessageDetail): string {
-  if (detail.body_plain) return detail.body_plain;
-  return (detail.body_html || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
-}
-
-/** 会话里的一封邮件：默认完整显示收件人、验证码块、正文与附件。 */
-const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCategory }: {
-  detail: MessageDetail; client: UnifoldClient | null; otpCategory: boolean;
-}) {
-  const { colors } = useTheme();
-  const message = detail.message;
-  const sender = message.from_name || message.from_address || t('mail.reader.unknownSender');
-  // M9-FX5：主题与正文一起判定，且只在关键词近邻处取码；认不出就是 null（卡片改手动复制提示）。
-  const code = useMemo(() => extractOtpCode(textOf(detail), message.subject), [detail, message.subject]);
-  const to = useMemo(() => {
-    try {
-      return (JSON.parse(message.to_json || '[]') as { name?: string; address?: string }[]).map((item) => [item.name, item.address].filter(Boolean).join(' ')).filter(Boolean).join('、');
-    } catch {
-      return '';
-    }
-  }, [message.to_json]);
-  const copyBody = () => void Clipboard.setStringAsync(detail.body_plain).then(
-    () => showSnackbar({ message: t('mobile.thread.bodyCopied') }),
-    () => showSnackbar({ message: t('mobile.thread.copyFailed') }),
-  );
-
-  return (
-    <View testID={`thread-entry-${message.id}`} style={[styles.entry, { borderBottomColor: colors.outline }]}>
-      <View style={styles.entryHead}>
-        <View style={[styles.avatar, { backgroundColor: colors.selected }]}>
-          <Text style={[typeScale.labelLarge, { color: colors.text }]}>{Array.from(sender)[0]?.toUpperCase() ?? '?'}</Text>
-        </View>
-        <View style={styles.entryText}>
-          <Text numberOfLines={1} style={[typeScale.bodyMedium, styles.sender, { color: colors.text }]}>{sender}</Text>
-          <AddressText address={message.from_address} style={[typeScale.labelSmall, { color: colors.textMuted }]} />
-        </View>
-        <Text style={[typeScale.labelSmall, tabularNums, { color: colors.textMuted }]}>{formatMoment(message.received_at || message.sent_at)}</Text>
-      </View>
-      <View style={styles.entryBody}>
-        <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mail.reader.to', { recipients: to || t('mail.reader.emptyValue') })}</Text>
-        {code ? <OtpCodeBanner code={code} source={sender} /> : otpCategory ? (
-          // M9-FX5：分类是 otp 但严格提取不出码时，不再渲染空码复制卡片，只留一行普通提示，正文照常可长按复制。
-          <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mobile.thread.otpManual')}</Text>
-        ) : null}
-        {detail.body_html ? (
-          <SafeEmailWebView html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} />
-        ) : (
-          <View style={styles.plain}>
-            <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mobile.thread.plainOnly')}</Text>
-            <Text selectable style={[typeScale.bodyMedium, { color: colors.text }]}>{detail.body_plain || t('mail.reader.noSnippet')}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('mobile.thread.copyBody')} onPress={copyBody} style={styles.textAction}>
-              <Text style={[typeScale.labelLarge, { color: colors.accent }]}>{t('mobile.thread.copyBody')}</Text>
-            </Pressable>
-          </View>
-        )}
-        <AttachmentList attachments={detail.attachments} client={client} />
-      </View>
-    </View>
-  );
-});
 
 /** 底部快捷条上的一枚动作：48×48dp，只有图标，读屏念标签；`disabled` 时整体 38% 不透明度。 */
 function QuickAction({ testID, label, onPress, disabled = false, children }: {
@@ -153,25 +64,56 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
   const actionsDisabled = !online;
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
-  const [starred, setStarred] = useState<Record<string, boolean>>({});
+  const writeLock = useRef(false);
+  const [writing, setWriting] = useState(false);
+  const [targetMessage, setTargetMessage] = useState<MessageDetail['message'] | null>(null);
   const [sheet, setSheet] = useState({ open: initialSheetOpen, remember: false, pending: false }); // 改分类面板的开关/记住规则/请求中
-  const marked = useRef<Set<string>>(new Set());
+  const cache = useQueryClient();
+  const marked = useRef(new Set<string>());
+  const currentView = useRef<object | null>(null);
+  useEffect(() => {
+    currentView.current = {};
+    return () => { currentView.current = null; };
+  }, [client, threadId]);
 
   const query = useQuery({ queryKey: ['thread', threadId], enabled: client !== null, queryFn: () => (client ? client.getThread(threadId) : Promise.reject(new Error('client unavailable'))) });
   const messages = query.data?.messages ?? EMPTY;
+  const accountIds = [...new Set(messages.map(({ message }) => message.account_id))];
+  const folderQueries = useQueries({ queries: accountIds.map((accountId) => ({
+    queryKey: ['folders', accountId],
+    queryFn: async (): Promise<Folder[]> => client ? (await client.listFolders(accountId)).folders : [],
+    enabled: Boolean(client), staleTime: 30_000,
+  })) });
+  const accountsQuery = useQuery({ queryKey: ['accounts'], queryFn: async () => client ? (await client.listAccounts()).accounts : [], enabled: Boolean(client), staleTime: 60_000 });
+  const folderOf = (message: MessageDetail['message']) => folderQueries[accountIds.indexOf(message.account_id)]?.data
+    ?.find((folder) => folder.id === message.folder_id && folder.account_id === message.account_id);
+  const accountLabel = (accountId: string) => accountsQuery.data?.find((account) => account.id === accountId)?.email_address ?? accountId;
   const latest = messages.length > 0 ? messages[messages.length - 1] : undefined;
   const latestId = latest?.message.id;
   const subject = messages[0]?.message.subject || t('mail.thread.noSubject');
-  const isStarred = latestId ? (starred[latestId] ?? latest?.message.is_starred ?? false) : false;
+  const foldersLoading = folderQueries.some((entry) => entry.isFetching);
+  const folderRolesReady = messages.length > 0 && !foldersLoading && folderQueries.every((entry) => entry.isSuccess)
+    && messages.every(({ message }) => Boolean(folderOf(message)));
+  const archiveRows = messages.map(({ message }) => message).filter((message) => !['archive', 'trash'].includes(folderOf(message)?.role ?? ''));
+  const trashRows = messages.map(({ message }) => message).filter((message) => folderOf(message)?.role !== 'trash');
 
-  // 打开即标已读：每封只发一次，失败静默（列表下次刷新会纠正）。
+  function beginWrite() {
+    if (!client || !online || writeLock.current) return false;
+    writeLock.current = true; setWriting(true);
+    return true;
+  }
+  function endWrite() { writeLock.current = false; setWriting(false); }
+
+  // A reader marks each mail once per visit; a failed attempt may retry on a new snapshot.
   useEffect(() => {
-    if (!client || messages.length === 0) return;
-    const ids = messages.filter((detail) => !detail.message.is_read && !marked.current.has(detail.message.id)).map((detail) => detail.message.id);
-    if (ids.length === 0) return;
+    if (!client || !online) return;
+    const ids = messages.filter(({ message }) => !message.is_read && !marked.current.has(message.id)).map(({ message }) => message.id);
+    if (!ids.length) return;
     ids.forEach((id) => marked.current.add(id));
-    void client.batchAction(ids, 'mark_read').catch(() => ids.forEach((id) => marked.current.delete(id)));
-  }, [client, messages]);
+    void applyMailAction(cache, client, ids, 'mark_read').then((ok) => {
+      if (!ok) ids.forEach((id) => marked.current.delete(id));
+    });
+  }, [cache, client, messages, online]);
 
   // 回复/转发入口：有原邮件 id 才可用；没接导航时保留「后续版本」提示。
   const compose = useCallback((mode: 'reply' | 'replyAll' | 'forward') => {
@@ -180,51 +122,71 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
     else showSnackbar({ message: t(mode === 'forward' ? 'mobile.thread.forwardSoon' : 'mobile.thread.replySoon') });
   }, [latestId, onCompose]);
 
-  const batch = useCallback(async (action: BatchActionType): Promise<boolean> => {
-    if (!client || !latestId) return false;
-    const ok = await client.batchAction([latestId], action).then(() => true, () => false);
-    if (!ok) showSnackbar({ message: t('mail.inbox.actionFailed') });
-    return ok;
-  }, [client, latestId]);
+  async function organize(action: 'archive' | 'trash', rows: MessageDetail['message'][]) {
+    if (!client || !folderRolesReady || query.isFetching || !rows.length || !beginWrite()) return;
+    const view = currentView.current;
+    const groups = new Map<string, MessageDetail['message'][]>();
+    rows.forEach((message) => groups.set(message.account_id, [...(groups.get(message.account_id) ?? []), message]));
+    const moved: MessageDetail['message'][] = [];
+    try {
+      for (const group of groups.values()) {
+        if (await applyMailAction(cache, client, group.map(({ id }) => id), action) === true) moved.push(...group);
+      }
+      if (currentView.current !== view) return;
+      const complete = moved.length === rows.length;
+      const undo = action === 'archive' && moved.length ? async () => {
+        if (!onlineManager.isOnline()) { showSnackbar({ message: t('mobile.offline.writeHint') }); return; }
+        const byFolder = new Map<string, string[]>();
+        moved.forEach(({ folder_id, id }) => byFolder.set(folder_id, [...(byFolder.get(folder_id) ?? []), id]));
+        let ok = true;
+        for (const [folderId, ids] of byFolder) {
+          if (await applyMailAction(cache, client, ids, 'move', folderId) !== true) ok = false;
+        }
+        if (!ok) showSnackbar({ message: t('mail.inbox.actionFailed') });
+      } : undefined;
+      showSnackbar({
+        message: t(!complete ? moved.length ? 'mobile.inbox.partialActionFailed' : 'mail.inbox.actionFailed' : action === 'archive' ? 'mobile.inbox.archived' : 'mobile.thread.trashed'),
+        actionLabel: undo ? t('mobile.inbox.undo') : undefined, onAction: undo,
+      });
+      if (complete && !embedded) onBack?.();
+    } finally { endWrite(); }
+  }
 
-  const toggleStar = useCallback(() => {
-    if (!latestId) return;
-    const next = !isStarred;
-    setStarred((prev) => ({ ...prev, [latestId]: next }));
-    void batch(next ? 'star' : 'unstar').then((ok) => { if (!ok) setStarred((prev) => ({ ...prev, [latestId]: !next })); });
-  }, [batch, isStarred, latestId]);
+  async function toggleStar(message: MessageDetail['message']) {
+    if (!client || !beginWrite()) return;
+    try {
+      if (await applyMailAction(cache, client, [message.id], message.is_starred ? 'unstar' : 'star') === false) {
+        showSnackbar({ message: t('mail.inbox.actionFailed') });
+      }
+    } finally { endWrite(); }
+  }
 
-  const archive = useCallback(() => {
-    const folderId = latest?.message.folder_id;
-    const undo = folderId && client && latestId ? () => void client.batchAction([latestId], 'move', folderId).catch(() => showSnackbar({ message: t('mail.inbox.actionFailed') })) : undefined;
-    void batch('archive').then((ok) => {
-      if (!ok) return;
-      showSnackbar({ message: t('mobile.inbox.archived'), actionLabel: undo ? t('mobile.inbox.undo') : undefined, onAction: undo });
-      if (!embedded) onBack?.();
-    });
-  }, [batch, client, embedded, latest, latestId, onBack]);
+  const openCategorize = useCallback((message: MessageDetail['message']) => {
+    if (writeLock.current) return;
+    setTargetMessage(message);
+    setSheet((prev) => ({ ...prev, open: true }));
+  }, []);
 
-  const trash = useCallback(() => {
-    void batch('trash').then((ok) => { if (!ok) return; showSnackbar({ message: t('mobile.thread.trashed') }); if (!embedded) onBack?.(); });
-  }, [batch, embedded, onBack]);
-
-  const pickTarget = useCallback(async (target: RecategorizeTarget) => {
-    if (!client || !latest) return;
+  const pickTarget = async (target: RecategorizeTarget) => {
+    const message = targetMessage ?? latest?.message;
+    if (!client || !message || !beginWrite()) return;
     setSheet((prev) => ({ ...prev, pending: true }));
     const label = t(`mail.recategorize.${target}`);
-    const address = latest.message.from_address;
+    const address = message.from_address;
     try {
-      const result = await client.recategorizeMessage(latest.message.id, { target, remember: sheet.remember });
+      const result = await client.recategorizeMessage(message.id, { target, remember: sheet.remember });
       showSnackbar({ message: result.rule ? t('mail.recategorize.doneWithRule', { target: label, address }) : t('mail.recategorize.done', { target: label }) });
-      setSheet({ open: false, remember: false, pending: false });
+      await Promise.all([cache.invalidateQueries({ queryKey: ['thread'] }), cache.invalidateQueries({ queryKey: ['messages'] }), cache.invalidateQueries({ queryKey: ['search'] })]);
+      setSheet({ open: false, remember: false, pending: false }); setTargetMessage(null);
     } catch (cause) {
       const code = cause instanceof UnifoldApiError ? cause.code : '';
       showSnackbar({ message: code === 'NO_JUNK_FOLDER' ? t('mail.recategorize.noJunkFolder') : t('mobile.thread.recategorizeFailed') });
       setSheet((prev) => ({ ...prev, pending: false }));
-    }
-  }, [client, latest, sheet.remember]);
+    } finally { endWrite(); }
+  };
 
-  const rememberLabel = t('mail.recategorize.remember', { address: latest?.message.from_address ?? '' });
+  const closeSheet = () => { if (!writeLock.current) setSheet({ open: false, remember: false, pending: false }); };
+  const rememberLabel = t('mail.recategorize.remember', { address: (targetMessage ?? latest?.message)?.from_address ?? '' });
 
   return (
     <View testID="thread-detail" style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -234,9 +196,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
           <Pressable testID="thread-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')} onPress={onBack} style={styles.iconButton}><ArrowLeft size={22} color={colors.text} /></Pressable>
         )}
         <Text numberOfLines={2} accessibilityRole="header" style={[typeScale.titleMedium, styles.subject, { color: colors.text }]}>{subject}</Text>
-        <Pressable testID="thread-star" accessibilityRole="button" accessibilityLabel={isStarred ? t('mail.toolbar.unstar') : t('mail.toolbar.star')} accessibilityState={{ selected: isStarred, disabled: actionsDisabled }} disabled={actionsDisabled} onPress={toggleStar} style={[styles.iconButton, actionsDisabled && { opacity: 0.38 }]}>
-          <Star size={22} color={isStarred ? colors.warning : colors.text} fill={isStarred ? colors.warning : 'transparent'} />
-        </Pressable>
+        <View style={{ width: MIN_TOUCH_SIZE }} />
       </View>
 
       {query.isPending ? <View style={styles.state}><KiroweenLoadingArt art="pumpkin" /></View> : query.isError ? (
@@ -248,29 +208,42 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
         <ScrollView testID="thread-scroll" contentContainerStyle={[styles.scroll, { paddingBottom: space.xl + insets.bottom }]}>
           {messages.map((detail) => {
             const id = detail.message.id;
-            return <ThreadEntry key={id} detail={detail} client={client} otpCategory={category === 'otp' && id === latestId} />;
+            return <ThreadEntry key={id} detail={detail} client={client} otpCategory={category === 'otp' && id === latestId}
+              accountLabel={accountLabel(detail.message.account_id)} online={online && !writing}
+              starred={detail.message.is_starred} onToggleStar={toggleStar} onCategorize={openCategorize} />;
           })}
         </ScrollView>
       )}
 
+      {online && messages.length > 0 && !folderRolesReady ? (
+        <View style={styles.folderState}>
+          <Text accessibilityLiveRegion="polite" style={[typeScale.bodySmall, { color: colors.textMuted }]}>
+            {t(foldersLoading ? 'mobile.inbox.loadingFolders' : 'mobile.inbox.foldersError')}
+          </Text>
+          {foldersLoading ? <ActivityIndicator color={colors.accent} /> : (
+            <AppButton testID="thread-folders-retry" label={t('mobile.inbox.retry')} variant="outlined"
+              onPress={() => folderQueries.forEach((entry) => void entry.refetch())} />
+          )}
+        </View>
+      ) : null}
       <View style={[styles.quickBar, { backgroundColor: colors.surface, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <QuickAction testID="thread-reply" label={t('compose.title.reply')} disabled={actionsDisabled} onPress={() => compose('reply')}><Reply size={22} color={colors.text} /></QuickAction>
         <QuickAction testID="thread-reply-all" label={t('compose.title.reply_all')} disabled={actionsDisabled} onPress={() => compose('replyAll')}><ReplyAll size={22} color={colors.text} /></QuickAction>
         <QuickAction testID="thread-forward" label={t('compose.title.forward')} disabled={actionsDisabled} onPress={() => compose('forward')}><Forward size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-recategorize" label={t('mail.recategorize.menuLabel')} disabled={actionsDisabled} onPress={() => setSheet((prev) => ({ ...prev, open: true }))}><Tag size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} disabled={actionsDisabled} onPress={archive}><Archive size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} disabled={actionsDisabled} onPress={trash}><Trash2 size={22} color={colors.destructive} /></QuickAction>
+        <QuickAction testID="thread-recategorize" label={t('mobile.thread.categorizeLatest')} disabled={actionsDisabled} onPress={() => latest && openCategorize(latest.message)}><Tag size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} disabled={actionsDisabled || writing || query.isFetching || !folderRolesReady || !archiveRows.length} onPress={() => void organize('archive', archiveRows)}><Archive size={22} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} disabled={actionsDisabled || writing || query.isFetching || !folderRolesReady || !trashRows.length} onPress={() => void organize('trash', trashRows)}><Trash2 size={22} color={colors.destructive} /></QuickAction>
       </View>
 
-      <Modal visible={sheet.open} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={() => setSheet((prev) => ({ ...prev, open: false }))}>
+      <Modal visible={sheet.open} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={closeSheet}>
         <View style={styles.sheetRoot}>
-          <SheetScrim testID="recategorize-scrim" accessibilityLabel={t('mobile.inbox.close')} onPress={() => setSheet((prev) => ({ ...prev, open: false }))} />
+          <SheetScrim testID="recategorize-scrim" accessibilityLabel={t('mobile.inbox.close')} onPress={closeSheet} />
           {/* 面板内容区是不透明瓷面：磨砂感只靠顶部釉边 + float 投影 + 遮罩，底下的正文不透字。 */}
           <SheetSurface testID="recategorize-sheet" style={styles.sheet}>
             <View style={[styles.handle, { backgroundColor: colors.outline }]} />
             <Text accessibilityRole="header" style={[typeScale.titleMedium, styles.sheetTitle, { color: colors.text }]}>{t('mail.recategorize.menuLabel')}</Text>
             {TARGETS.map((target) => (
-              <Pressable key={target} testID={`recategorize-${target}`} accessibilityRole="button" accessibilityLabel={t(`mail.recategorize.${target}`)} accessibilityState={{ disabled: sheet.pending }} disabled={sheet.pending} onPress={() => void pickTarget(target)} style={({ pressed }) => [styles.sheetRow, { backgroundColor: pressed ? colors.surfaceVariant : 'transparent' }]}>
+              <Pressable key={target} testID={`recategorize-${target}`} accessibilityRole="button" accessibilityLabel={t(`mail.recategorize.${target}`)} accessibilityState={{ disabled: !online || sheet.pending }} disabled={!online || sheet.pending} onPress={() => void pickTarget(target)} style={({ pressed }) => [styles.sheetRow, { backgroundColor: pressed ? colors.surfaceVariant : 'transparent' }]}>
                 <Text style={[typeScale.bodyLarge, { color: colors.text }]}>{t(`mail.recategorize.${target}`)}</Text>
               </Pressable>
             ))}
@@ -286,6 +259,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
 }
 
 const styles = StyleSheet.create({
+  folderState: { alignItems: 'center', padding: space.xs, gap: space.xs },
   screen: { flex: 1 },
   appBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
@@ -293,16 +267,8 @@ const styles = StyleSheet.create({
   state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.xl },
   stateText: { textAlign: 'center' },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm },
-  entry: { borderBottomWidth: StyleSheet.hairlineWidth },
-  entryHead: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
-  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  entryText: { flex: 1, gap: 2 },
-  sender: { fontWeight: '600' },
-  entryBody: { gap: space.md, paddingBottom: space.lg },
-  plain: { gap: space.sm },
-  textAction: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center' },
-  quickBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: 1, paddingTop: space.xs },
-  quickAction: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
+  quickBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, paddingTop: space.xs },
+  quickAction: { flex: 1, maxWidth: 56, minWidth: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   sheet: { paddingHorizontal: space.sm },
   handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2 },

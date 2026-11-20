@@ -1049,6 +1049,9 @@
       "detailTruncated": "Summary exceeded {{count}} characters and was truncated"
     },
     "accounts": {
+      "copyAddress": "Copy address",
+      "addressCopied": "Email address copied",
+      "addressCopyFailed": "Unable to copy the email address. Try again.",
       "syncNow": "Sync now",
       "syncingNow": "Syncing…",
       "syncStarted": "Sync started for {{email}}",
@@ -1119,7 +1122,23 @@
       "readComingSoon": "The reader arrives in a later version.",
       "archived": "Archived",
       "undo": "Undo",
-      "unreadCount": "{{count}} unread"
+      "unreadCount": "{{count}} unread",
+      "selected": "selected",
+      "notSelected": "not selected",
+      "selectedCount": "{{count}} messages selected",
+      "exitSelection": "Exit selection",
+      "move": "Move",
+      "moveTitle": "Move to folder",
+      "movePerMailbox": "Choose a destination separately for each mailbox selected.",
+      "restore": "Restore to inbox",
+      "deletePermanently": "Delete permanently",
+      "deleteConfirmTitle": "Permanently delete selected messages?",
+      "deleteConfirmBody": "{{count}} selected messages will be deleted permanently and cannot be restored.",
+      "batchFailed": "Some actions failed. Failed messages remain selected so you can retry.",
+      "loadingFolders": "Loading folders…",
+      "partialActionFailed": "Some messages could not be organized. Try again.",
+      "foldersError": "Could not load folders for this mailbox.",
+      "retry": "Retry"
     },
     "search": {
       "scopeLabel": "Search in",
@@ -1149,6 +1168,18 @@
       "plainOnly": "This message has a plain-text body only",
       "copyBody": "Copy body",
       "bodyCopied": "Body copied",
+      "showHeaders": "View full message headers",
+      "hideHeaders": "Hide message headers",
+      "headerFrom": "From",
+      "headerTo": "To",
+      "headerCc": "Cc",
+      "headerReplyTo": "Reply-To",
+      "headerDate": "Full date: {{date}}",
+      "headerAccount": "Mailbox: {{account}}",
+      "copyAddress": "Copy full address {{address}}",
+      "addressCopied": "Full address copied",
+      "categorizeMessage": "Change category for this message from {{sender}}",
+      "categorizeLatest": "Change category for the latest message",
       "collapseMessage": "Collapse the message from {{name}}",
       "expandMessage": "Expand the message from {{name}}",
       "historyFolded": "{{count}} earlier messages in this thread",
@@ -1176,6 +1207,24 @@
       "recipientInvalid": "\"{{value}}\" is not a valid email address",
       "removeRecipient": "Remove {{address}}",
       "bodyPlaceholder": "Write something…"
+      ,"draftsTitle": "Saved drafts"
+      ,"draftsDescription": "Saved compositions; remote drafts in mailbox folders are separate."
+      ,"allAccounts": "All accounts"
+      ,"loadingDrafts": "Loading saved drafts…"
+      ,"draftsFailed": "Could not load drafts"
+      ,"noDrafts": "No saved drafts"
+      ,"untitledDraft": "Untitled draft"
+      ,"deleteDraft": "Delete saved draft"
+      ,"deleteTitle": "Delete this draft?"
+      ,"deleteBody": "This cannot be undone."
+      ,"delete": "Delete"
+      ,"downloadCancelled": "Download cancelled"
+      ,"deleteFailed": "Could not delete draft; retry"
+      ,"recipientsUnsaved": "Recipient input is not saved"
+      ,"cancelDownload": "Cancel attachment download"
+      ,"cancel": "Cancel"
+      ,"initializing": "Preparing composer…"
+      ,"accountsFailed": "Could not load mailbox accounts"
     },
     "appearance": {
       "title": "Appearance",

@@ -19,7 +19,7 @@ import { ThreadDetailScreen } from './ThreadDetailScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('lucide-react-native', () => {
-  const icons = ['Archive', 'ArrowLeft', 'Copy', 'Forward', 'KeyRound', 'Reply', 'ReplyAll', 'Star', 'Tag', 'Trash2'];
+  const icons = ['Archive', 'ArrowLeft', 'ChevronDown', 'ChevronUp', 'Copy', 'Forward', 'KeyRound', 'Reply', 'ReplyAll', 'Star', 'Tag', 'Trash2'];
   return Object.fromEntries(icons.map((name) => [name, () => null]));
 });
 jest.mock('react-native-webview', () => {
@@ -48,6 +48,7 @@ function makeDetail(bodyPlain: string, subject: string): MessageDetail {
   return {
     message: {
       id: 'm-otp',
+      account_id: 'acc1',
       thread_id: 't-otp',
       subject,
       from_name: 'Ada',
@@ -76,6 +77,8 @@ function makeDetail(bodyPlain: string, subject: string): MessageDetail {
 function makeClient(messages: MessageDetail[]): UnifoldClient {
   return {
     getThread: jest.fn(async () => ({ messages })),
+    listAccounts: jest.fn(async () => ({ accounts: [{ id: 'acc1', email_address: 'test@example.test' }] })),
+    listFolders: jest.fn(async () => ({ folders: [{ id: 'f-inbox', account_id: 'acc1', role: 'inbox' }] })),
     batchAction: jest.fn(async () => ({ updated: 1 })),
     recategorizeMessage: jest.fn(async () => ({ message_id: 'm-otp', target: 'junk', moved: true })),
     attachmentDownloadUrl: jest.fn((id: string) => `https://mail.example.test/api/v1/attachments/${id}/download`),

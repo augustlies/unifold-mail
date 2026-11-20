@@ -15,6 +15,7 @@ import {
   clearPersistedMailCache,
   createMailCache,
   purgeLocalMailCache,
+  resetLocalMailCache,
   shouldPersistQueryKey,
   trimPersistedClient,
   type MailCacheStorage,
@@ -188,4 +189,41 @@ describe('登出清库', () => {
     expect(client.getQueryData(['accounts'])).toBeUndefined();
     expect(await AsyncStorage.getAllKeys()).toEqual([]);
   });
+});
+
+it('settings reset drains native writes, drops old throttled snapshots, and resumes the same scoped writer', async () => {
+  const otherKey = `${MAIL_CACHE_KEY_PREFIX}:other`;
+  await AsyncStorage.setItem(otherKey, 'other account');
+  const client = new QueryClient();
+  const cache = activateMailCache(scope);
+  const key = `${MAIL_CACHE_KEY_PREFIX}:${cache.scopeId}`;
+  const originalSet = AsyncStorage.setItem.bind(AsyncStorage);
+  let entered!: () => void;
+  const writing = new Promise<void>((resolve) => { entered = resolve; });
+  let release!: () => void;
+  const pause = new Promise<void>((resolve) => { release = resolve; });
+  const nativeWrite = jest.spyOn(AsyncStorage, 'setItem').mockImplementationOnce(async (k, value) => {
+    entered();
+    await pause;
+    await originalSet(k, value);
+  });
+  try {
+    const old = persisted([query(['accounts'], ['old'], NOW)]);
+    client.setQueryData(['accounts'], ['old in memory']);
+    const inFlight = cache.persister.persistClient(old);
+    await writing;
+    const throttled = cache.persister.persistClient(old);
+    const resetting = resetLocalMailCache(client);
+    release();
+    await Promise.all([inFlight, throttled, resetting]);
+    expect(client.getQueryData(['accounts'])).toBeUndefined();
+    await cache.persister.persistClient(persisted([query(['accounts'], ['fresh'], NOW)]));
+    const raw = await AsyncStorage.getItem(key);
+    expect(raw).toContain('fresh');
+    expect(raw).not.toContain('old');
+    expect(await AsyncStorage.getItem(otherKey)).toBe('other account');
+  } finally {
+    nativeWrite.mockRestore();
+    await purgeLocalMailCache(client);
+  }
 });

@@ -77,6 +77,7 @@ export function createAuthStore(overrides: Partial<AuthDeps> = {}): AuthStore {
   const deps: AuthDeps = { ...defaultDeps, ...overrides };
   let ticket: string | null = null; // 两步验证票据只留在内存里（5 分钟过期），不写安全存储。
   let generation = 0; // 会话代次：登出/清凭据 +1，晚到的刷新回写据此作废。
+  let request = 0;
   let queue: Promise<void> = Promise.resolve(); // 存储写入/清除的唯一串行链。
 
   function enqueue(task: () => Promise<void>): Promise<void> {
@@ -104,14 +105,15 @@ export function createAuthStore(overrides: Partial<AuthDeps> = {}): AuthStore {
 
     async function forget(): Promise<void> {
       ticket = null;
-      generation += 1; // 让任何晚到的刷新回写作废。
-      let failed = false;
+      const gen = ++generation;
+      ++request;
+      const clearing = enqueue(() => deps.clear());
+      set({ phase: 'anonymous', client: null, busy: false, offline: false, error: null });
       try {
-        await enqueue(() => deps.clear());
+        await clearing;
       } catch {
-        failed = true; // Keystore 清不掉：仍回登录页，但必须让用户看到错误。
+        if (gen === generation) set({ error: 'login.errorGeneric' });
       }
-      set({ phase: 'anonymous', client: null, busy: false, offline: false, error: failed ? 'login.errorGeneric' : null });
     }
 
     function makeClient(session: { serverUrl: string } & Partial<TokenSet>, gen = generation): UnifoldClient {
@@ -136,17 +138,28 @@ export function createAuthStore(overrides: Partial<AuthDeps> = {}): AuthStore {
       error: null,
       client: null,
       async checkSession() {
-        set({ phase: 'checking', error: null, busy: false, offline: false });
-        const stored = await deps.load();
+        const gen = ++generation;
+        const check = ++request;
+        const current = () => gen === generation && check === request;
+        ticket = null;
+        set({ phase: 'checking', client: null, error: null, busy: false, offline: false });
+        const stored = await queue.then(() => deps.load()).catch(() => null);
+        if (!current()) return;
         if (!stored) return set({ phase: 'anonymous', client: null, serverUrl: '', username: '' });
-        const client = makeClient(stored);
+        const client = makeClient(stored, gen);
         set({ serverUrl: stored.serverUrl, username: stored.username, client });
+        // 有 refresh token 的本地会话可以安全地离线恢复：先显示缓存和导航，
+        // 再确认令牌；没有续期能力的旧会话仍等服务端确认后再展示邮件。
+        if (stored.refreshToken && stored.username) set({ phase: 'authenticated', offline: true });
         for (let attempt = 0; attempt < 2; attempt += 1) {
           if (attempt > 0) await new Promise<void>((resolve) => setTimeout(resolve, deps.retryDelayMs));
+          if (!current()) return;
           try {
             await client.getSession();
+            if (!current()) return;
             return set({ phase: 'authenticated', offline: false });
           } catch (cause) {
+            if (!current()) return;
             if (cause instanceof UnifoldApiError && (cause.status === 401 || cause.status === 403)) {
               return forget();
             }
@@ -157,14 +170,17 @@ export function createAuthStore(overrides: Partial<AuthDeps> = {}): AuthStore {
         await forget();
       },
       async login({ serverUrl, username, password }) {
+        const gen = ++generation;
+        ++request;
+        ticket = null;
         const base = normalizeServerUrl(serverUrl);
         const name = username.trim();
-        if (!isSupportedServerUrl(base)) return set({ phase: 'anonymous', error: 'mobile.login.serverUrlInvalid' });
-        set({ phase: 'anonymous', busy: true, error: null, serverUrl: base, username: name, offline: false });
-        const gen = generation;
+        if (!isSupportedServerUrl(base)) return set({ phase: 'anonymous', client: null, busy: false, offline: false, error: 'mobile.login.serverUrlInvalid' });
+        set({ phase: 'anonymous', client: null, busy: true, error: null, serverUrl: base, username: name, offline: false });
         const client = makeClient({ serverUrl: base }, gen);
         try {
           const payload = await client.login({ username: name, password, client: 'mobile' });
+          if (gen !== generation) return;
           if (payload.require_totp) {
             ticket = payload.totp_ticket ?? null;
             if (!ticket) return set({ busy: false, client: null, error: 'login.errorGeneric' });
@@ -172,12 +188,13 @@ export function createAuthStore(overrides: Partial<AuthDeps> = {}): AuthStore {
           }
           if (!payload.access_token) return set({ busy: false, client: null, error: 'login.errorGeneric' });
           await saveSession({ accessToken: payload.access_token, refreshToken: payload.refresh_token }, gen);
-          set({ phase: 'authenticated', client, busy: false });
+          if (gen === generation) set({ phase: 'authenticated', client, busy: false });
         } catch (cause) {
-          set({ phase: 'anonymous', busy: false, client: null, error: describeError(cause, 'login') });
+          if (gen === generation) set({ phase: 'anonymous', busy: false, client: null, error: describeError(cause, 'login') });
         }
       },
       async verifyTotp(code, recovery) {
+        if (get().busy) return;
         const client = get().client;
         if (!client || !ticket) return set({ phase: 'anonymous', client: null, error: 'login.ticketExpired' });
         const gen = generation;
@@ -188,27 +205,33 @@ export function createAuthStore(overrides: Partial<AuthDeps> = {}): AuthStore {
             client: 'mobile',
             code: recovery ? code.trim().toUpperCase() : code.replace(/\D/g, ''),
           });
+          if (gen !== generation) return;
           if (!payload.access_token) return set({ busy: false, error: 'login.errorGeneric' });
           await saveSession({ accessToken: payload.access_token, refreshToken: payload.refresh_token }, gen);
+          if (gen !== generation) return;
           ticket = null;
           set({ phase: 'authenticated', busy: false, offline: false });
         } catch (cause) {
+          if (gen !== generation) return;
           if (cause instanceof UnifoldApiError && cause.code === 'TOTP_TICKET_INVALID') ticket = null;
           set({ busy: false, error: describeError(cause, 'totp') });
         }
       },
       backToAccount() {
+        ++generation;
+        ++request;
         ticket = null;
         set({ phase: 'anonymous', client: null, busy: false, error: null });
       },
       async logout() {
-        set({ busy: true });
+        const client = get().client;
+        const clearing = forget();
         try {
-          await get().client?.logout();
+          await client?.logout();
         } catch {
           // 断网也照常本地登出：先清本地凭据，服务端会话到期自然失效。
         }
-        await forget();
+        await clearing;
       },
       clearError() {
         set({ error: null });

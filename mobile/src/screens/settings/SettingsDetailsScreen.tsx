@@ -3,7 +3,7 @@
  *
  * 顺序：主密钥未备份警告（置顶）→ 外观（跟随系统 / 白瓷 / 墨釉）→ 界面语言 →
  * 通知权限与系统通知设置 → 离线缓存 → 备份说明 → 账户安全 → AI 与发件人规则。
- * 外观与语言即时生效：外观直接调 `setMode`，语言先 `setMobileLocale` 再同步
+ * 外观与语言即时生效：外观直接调 `setMode`，语言先应用本机偏好再同步
  * `updatePreferences`。通知权限、缓存清理都只动本机；危险操作在账户安全分区里二次确认。
  */
 import { useEffect, useState } from 'react';
@@ -21,13 +21,14 @@ import { AccountSecuritySection, MasterKeyWarning } from '../../components/Accou
 import { AiAndRulesSection } from '../../components/AiAndRulesSection';
 import { showSnackbar } from '../../components/SnackbarHost';
 import { AppButton, AppCard, FilterChip } from '../../components/ui/Primitives';
-import { setMobileLocale, t, type MobileTranslationKey } from '../../i18n/mobileI18n';
+import { chooseLocalePreference, useLocalePreference } from '../../i18n/localePreferences';
+import { t, type MobileTranslationKey } from '../../i18n/mobileI18n';
 import {
   currentMobileNotificationPermission,
   requestMobileNotificationPermission,
   type MobileNotificationPermission,
 } from '../../notifications/mobileNotifications';
-import { purgeLocalMailCache } from '../../offline/queryPersistence';
+import { resetLocalMailCache } from '../../offline/queryPersistence';
 import { useTheme } from '../../theme/ThemeProvider';
 import { space, THEME_MODES, THEME_SKINS, type ThemeMode, type ThemeSkin } from '../../theme/tokens';
 import { typeScale } from '../../theme/typography';
@@ -74,26 +75,12 @@ export function SettingsDetailsScreen({ client: injected, serverUrl: serverUrlPr
   const client = injected === undefined ? storeClient : injected;
   const serverUrl = serverUrlProp ?? storeServerUrl;
   const [username, setUsername] = useState(usernameProp ?? storeUsername);
-  const [localePref, setLocalePref] = useState<LocalePreference>('system');
+  const localePref = useLocalePreference();
   const [permission, setPermission] = useState<MobileNotificationPermission>('undetermined');
   const [notifBusy, setNotifBusy] = useState(false);
   const [cacheBusy, setCacheBusy] = useState(false);
 
   useEffect(() => setUsername(usernameProp ?? storeUsername), [usernameProp, storeUsername]);
-
-  // 语言偏好以服务端为准；读到后立即应用，避免设置页显示与实际界面语言不一致。
-  useEffect(() => {
-    if (!client || (section && section !== 'appearance')) return;
-    let active = true;
-    client.getPreferences()
-      .then((prefs) => {
-        if (!active) return;
-        setLocalePref(prefs.locale);
-        setMobileLocale(prefs.locale);
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [client]);
 
   useEffect(() => {
     if (section && section !== 'notifications') return;
@@ -105,10 +92,7 @@ export function SettingsDetailsScreen({ client: injected, serverUrl: serverUrlPr
   }, [section]);
 
   function chooseLocale(next: LocalePreference) {
-    setLocalePref(next);
-    setMobileLocale(next);
-    if (!client) return;
-    client.updatePreferences({ locale: next }).catch(() => showSnackbar({ message: t('mobile.settings.languageSaveFailed') }));
+    void chooseLocalePreference(client, next).catch(() => showSnackbar({ message: t('mobile.settings.languageSaveFailed') }));
   }
 
   async function enableNotifications() {
@@ -128,7 +112,7 @@ export function SettingsDetailsScreen({ client: injected, serverUrl: serverUrlPr
     setCacheBusy(true);
     try {
       // 先停持久化、取消在途查询，再清内存与磁盘（反过来会把旧数据写回磁盘）。
-      await purgeLocalMailCache(queryClient);
+      await resetLocalMailCache(queryClient);
       showSnackbar({ message: t('mobile.settings.cache.cleared') });
     } catch {
       showSnackbar({ message: t('mobile.settings.cache.failed') });

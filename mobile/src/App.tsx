@@ -3,7 +3,7 @@
  *
  * 启动即跑登录状态机的 `checkSession()`（读 SecureStore 并校验会话），由
  * `RootNavigator` 按 `checking | anonymous | totp_required | authenticated` 选画面。
- * `QueryClient` 只建一次：默认重试 1 次、30 秒内不重复拉取，移动端没有「窗口聚焦」
+ * `QueryClient` 按会话隔离：默认重试 1 次、30 秒内不重复拉取，移动端没有「窗口聚焦」
  * 事件故关掉 `refetchOnWindowFocus`。登录确认后升级为 `PersistQueryClientProvider`，从
  * AsyncStorage 恢复上一份邮件缓存（白名单见 `offline/queryPersistence.ts`），并把 NetInfo
  * 的在线状态同步给 React Query；登出 / 401 先停持久化再清内存与磁盘。登录后挂前台 SSE
@@ -19,8 +19,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useAuthStore } from './auth/authStore';
-import { showSnackbar } from './components/SnackbarHost';
+import { clearSnackbars, showSnackbar } from './components/SnackbarHost';
+import { retireMailActions } from './hooks/mailActions';
 import { useMobileRealtime } from './hooks/useMobileRealtime';
+import { restoreLocalePreference } from './i18n/localePreferences';
 import { t } from './i18n/mobileI18n';
 import { RootNavigator } from './navigation/RootNavigator';
 import { isNotificationDeepLink, whenNavigationReady } from './navigation/types';
@@ -77,11 +79,8 @@ export function App() {
   const client = useAuthStore((state) => state.client);
   const serverUrl = useAuthStore((state) => state.serverUrl);
   const username = useAuthStore((state) => state.username);
-  const wasAuthenticated = useRef(false);
 
-  useEffect(() => {
-    void checkSession();
-  }, [checkSession]);
+  const sessionClient = phase === 'authenticated' ? client : null;
 
   // 网络状态同步给 React Query：断网暂停请求，恢复后自动静默刷新活跃查询。
   useNetworkStatus();
@@ -91,7 +90,7 @@ export function App() {
       new QueryClient({
         defaultOptions: { queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false } },
       }),
-    [],
+    [sessionClient, serverUrl, username],
   );
 
   // 磁盘缓存只在登录确认后才恢复：未登录时退回普通 Provider，绝不读上一个账号的缓存。
@@ -99,7 +98,7 @@ export function App() {
     () => (phase === 'authenticated' && serverUrl && username ? { serverUrl, username } : null),
     [phase, serverUrl, username],
   );
-  const cache = useMemo(() => (scope ? activateMailCache(scope) : null), [scope]);
+  const cache = useMemo(() => (scope ? activateMailCache(scope) : null), [scope, sessionClient]);
   const persistOptions = useMemo(() => (cache ? mailCachePersistOptions(cache) : null), [cache]);
 
   useMobileRealtime({ client, queryClient, enabled: phase === 'authenticated' });
@@ -116,34 +115,41 @@ export function App() {
     return () => stopListening.remove();
   }, [phase]);
 
+  const queryClientRef = useRef(queryClient);
+  queryClientRef.current = queryClient;
   useEffect(() => {
-    if (phase === 'authenticated') {
-      wasAuthenticated.current = true;
-      return;
-    }
-    if (!wasAuthenticated.current) return;
-    wasAuthenticated.current = false;
-    void resetMobileNotifications();
-    // 登出 / 401：先停持久化与在途查询，再清内存与磁盘，防止旧账号的信件被写回。
-    void purgeLocalMailCache(queryClient);
-  }, [phase, queryClient]);
-
-  const shell = (
-    <ThemeProvider>
-      <RootNavigator />
-    </ThemeProvider>
-  );
+    const syncLocale = (state: ReturnType<typeof useAuthStore.getState>) => {
+      if (state.phase === 'authenticated') restoreLocalePreference(state.client, state);
+      else restoreLocalePreference(null);
+    };
+    const unsubscribe = useAuthStore.subscribe((state, previous) => {
+      if (state.phase === previous.phase && state.client === previous.client
+        && state.username === previous.username && state.serverUrl === previous.serverUrl) return;
+      if (previous.phase === 'authenticated') {
+        retireMailActions(queryClientRef.current);
+        clearSnackbars();
+        void resetMobileNotifications();
+        void purgeLocalMailCache(queryClientRef.current).catch(() => {});
+      }
+      syncLocale(state);
+    });
+    syncLocale(useAuthStore.getState());
+    if (useAuthStore.getState().phase === 'checking') void checkSession();
+    return () => { unsubscribe(); restoreLocalePreference(null); };
+  }, [checkSession]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        {persistOptions ? (
-          <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
-            {shell}
-          </PersistQueryClientProvider>
-        ) : (
-          <QueryClientProvider client={queryClient}>{shell}</QueryClientProvider>
-        )}
+        <ThemeProvider>
+          {persistOptions ? (
+            <PersistQueryClientProvider key={cache?.scopeId} client={queryClient} persistOptions={persistOptions}>
+              <RootNavigator />
+            </PersistQueryClientProvider>
+          ) : (
+            <QueryClientProvider client={queryClient}><RootNavigator /></QueryClientProvider>
+          )}
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

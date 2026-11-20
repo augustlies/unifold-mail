@@ -10,7 +10,7 @@
  */
 import { memo, useMemo, useRef } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Archive, Mail, MailOpen, Paperclip } from 'lucide-react-native';
+import { Archive, CheckCircle2, Mail, MailOpen, Paperclip } from 'lucide-react-native';
 
 import type { MessageSummary } from '@unifold/shared';
 
@@ -64,13 +64,16 @@ export interface MessageRowProps {
   categoryLabel?: string;
   /** 宽屏主从视图里当前选中的会话（右侧已内嵌阅读页），选中行用 `selected` 底色并告知读屏。 */
   selected?: boolean;
+  selectionMode?: boolean;
+  actionsDisabled?: boolean;
+  onLongPress?: (message: MessageSummary) => void;
   onPress: (message: MessageSummary) => void;
   onArchive: (message: MessageSummary) => void;
   onToggleRead: (message: MessageSummary) => void;
 }
 
-function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, onPress, onArchive, onToggleRead }: MessageRowProps) {
-  const { colors } = useTheme();
+function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, selectionMode = false, actionsDisabled = false, onLongPress, onPress, onArchive, onToggleRead }: MessageRowProps) {
+  const { colors, reduceMotion } = useTheme();
   const translateX = useRef(new Animated.Value(0)).current;
   const unread = !message.is_read;
   const sender = message.from_name || message.from_address || t('mail.list.unknownSender');
@@ -80,14 +83,15 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
   const readActionLabel = unread ? t('mail.toolbar.markRead') : t('mail.toolbar.markUnread');
 
   const panResponder = useMemo(() => {
-    const settle = () => Animated.spring(translateX, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
+    const settle = () => reduceMotion ? translateX.setValue(0) : Animated.spring(translateX, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
     const slideOut = (direction: 1 | -1) =>
-      Animated.timing(translateX, { toValue: direction * SWIPE_OUT, duration: 160, useNativeDriver: false }).start(() => translateX.setValue(0));
+      reduceMotion ? translateX.setValue(0) : Animated.timing(translateX, { toValue: direction * SWIPE_OUT, duration: 160, useNativeDriver: false }).start(() => translateX.setValue(0));
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_event, gesture) =>
-        Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+        !selectionMode && !actionsDisabled && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
       onPanResponderMove: (_event, gesture) => translateX.setValue(Math.max(-SWIPE_MAX, Math.min(SWIPE_MAX, gesture.dx))),
       onPanResponderRelease: (_event, gesture) => {
+        if (selectionMode || actionsDisabled) { settle(); return; }
         const intent = swipeIntent(gesture.dx);
         if (!intent) {
           settle();
@@ -99,7 +103,7 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
       },
       onPanResponderTerminate: settle,
     });
-  }, [message, onArchive, onToggleRead, translateX]);
+  }, [actionsDisabled, message, onArchive, onToggleRead, reduceMotion, selectionMode, translateX]);
 
   const accessibilityLabel = [unread ? t('mail.list.unreadDot') : null, sender, subject, time, message.has_attachments ? t('mail.list.hasAttachments') : null]
     .filter(Boolean)
@@ -134,24 +138,26 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
         <Pressable
           testID={`message-row-${message.id}`}
           accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
+          accessibilityLabel={selectionMode ? `${accessibilityLabel}, ${selected ? t('mobile.inbox.selected') : t('mobile.inbox.notSelected')}` : accessibilityLabel}
           accessibilityState={{ selected }}
-          accessibilityActions={[
+          accessibilityActions={actionsDisabled ? [] : [
             { name: 'archive', label: t('mail.toolbar.archive') },
             { name: 'toggleRead', label: readActionLabel },
           ]}
           onAccessibilityAction={(event) => {
+            if (actionsDisabled) return;
             const name = event.nativeEvent.actionName;
             if (name === 'archive') onArchive(message);
             else if (name === 'toggleRead') onToggleRead(message);
           }}
           onPress={() => onPress(message)}
+          onLongPress={() => onLongPress?.(message)}
           style={({ pressed }) => [
             styles.pressable,
             { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.selected : colors.reading },
           ]}
         >
-          <View style={[styles.dot, { backgroundColor: unread ? colors.accent : 'transparent' }]} />
+          {selectionMode ? <CheckCircle2 size={22} color={selected ? colors.accent : colors.textFaint} fill={selected ? colors.accentSoft : 'transparent'} /> : <View style={[styles.dot, { backgroundColor: unread ? colors.accent : 'transparent' }]} />}
           <View style={styles.body}>
             <View style={styles.line}>
               <Text

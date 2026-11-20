@@ -1049,6 +1049,9 @@
       "detailTruncated": "参数摘要超过 {{count}} 字，已截断"
     },
     "accounts": {
+      "copyAddress": "复制地址",
+      "addressCopied": "邮箱地址已复制",
+      "addressCopyFailed": "无法复制邮箱地址，请重试。",
       "syncNow": "立即同步",
       "syncingNow": "正在同步…",
       "syncStarted": "已开始同步 {{email}}",
@@ -1119,7 +1122,23 @@
       "readComingSoon": "读信界面将在后续版本接入。",
       "archived": "已归档",
       "undo": "撤销",
-      "unreadCount": "{{count}} 封未读"
+      "unreadCount": "{{count}} 封未读",
+      "selected": "已选中",
+      "notSelected": "未选中",
+      "selectedCount": "已选 {{count}} 封邮件",
+      "exitSelection": "退出多选",
+      "move": "移动",
+      "moveTitle": "移动到文件夹",
+      "movePerMailbox": "跨邮箱选择时，请按邮箱分别选择目标文件夹。",
+      "restore": "恢复到收件箱",
+      "deletePermanently": "彻底删除",
+      "deleteConfirmTitle": "彻底删除所选邮件？",
+      "deleteConfirmBody": "将永久删除选中的 {{count}} 封邮件，无法撤销。",
+      "batchFailed": "部分操作失败；所选邮件仍保留，可重试。",
+      "loadingFolders": "正在读取文件夹…",
+      "partialActionFailed": "部分邮件未能整理，请重试。",
+      "foldersError": "无法读取这个邮箱的文件夹。",
+      "retry": "重试"
     },
     "search": {
       "scopeLabel": "搜索范围",
@@ -1149,6 +1168,18 @@
       "plainOnly": "这封邮件只有纯文本正文",
       "copyBody": "复制正文",
       "bodyCopied": "正文已复制",
+      "showHeaders": "查看完整邮件头",
+      "hideHeaders": "收起邮件头详情",
+      "headerFrom": "发件人",
+      "headerTo": "收件人",
+      "headerCc": "抄送",
+      "headerReplyTo": "回复地址",
+      "headerDate": "完整日期：{{date}}",
+      "headerAccount": "所属邮箱：{{account}}",
+      "copyAddress": "复制完整地址 {{address}}",
+      "addressCopied": "完整地址已复制",
+      "categorizeMessage": "为来自 {{sender}} 的这封邮件改分类",
+      "categorizeLatest": "为当前最新邮件改分类",
       "collapseMessage": "收起 {{name}} 的邮件",
       "expandMessage": "展开 {{name}} 的邮件",
       "historyFolded": "更早的 {{count}} 封历史邮件",
@@ -1176,6 +1207,24 @@
       "recipientInvalid": "「{{value}}」不是有效的邮箱地址",
       "removeRecipient": "移除 {{address}}",
       "bodyPlaceholder": "写点什么…"
+      ,"draftsTitle": "应用草稿"
+      ,"draftsDescription": "已保存的写信内容；邮箱文件夹里的远端草稿另行查看。"
+      ,"allAccounts": "所有邮箱"
+      ,"loadingDrafts": "正在读取已保存草稿…"
+      ,"draftsFailed": "草稿读取失败"
+      ,"noDrafts": "暂无已保存草稿"
+      ,"untitledDraft": "无主题草稿"
+      ,"deleteDraft": "删除已保存草稿"
+      ,"deleteTitle": "删除这份草稿？"
+      ,"deleteBody": "删除后无法恢复。"
+      ,"delete": "删除"
+      ,"downloadCancelled": "下载已取消"
+      ,"deleteFailed": "删除草稿失败，请重试"
+      ,"recipientsUnsaved": "收件人输入尚未保存"
+      ,"cancelDownload": "取消附件下载"
+      ,"cancel": "取消"
+      ,"initializing": "正在准备写信…"
+      ,"accountsFailed": "邮箱账号加载失败"
     },
     "appearance": {
       "title": "外观",

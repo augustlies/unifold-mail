@@ -62,15 +62,24 @@ describe('MailboxHomeScreen', () => {
   });
 
   it('快捷入口有验证码且没有待审批入口，范围面板选择账号/文件夹后原地刷新', async () => {
-    const { view, appClient } = await renderHome();
+    const onSearch = jest.fn();
+    const onOpenOtp = jest.fn();
+    const { view, appClient } = await renderHome({ onSearch, onOpenOtp });
     await waitFor(() => expect(view.getByTestId('message-row-m-1')).toBeTruthy());
     expect(view.getByTestId('home-quick-otp')).toBeTruthy();
+    expect(view.queryByTestId('inbox-filter-otp')).toBeNull();
     expect(view.queryByTestId('home-quick-approvals')).toBeNull();
+    await fireEvent.press(view.getByTestId('home-quick-otp'));
+    expect(onOpenOtp).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByTestId('inbox-search'));
+    expect(onSearch).toHaveBeenLastCalledWith(undefined);
 
     await fireEvent.press(view.getByTestId('inbox-switch'));
     await fireEvent.press(await view.findByTestId('account-sheet-folder-acc-1-sent'));
     await waitFor(() => expect(appClient.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'acc-1', folderRole: 'sent', folderId: 'f-sent' })));
     expect(view.getByTestId('mailbox-home-screen')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('inbox-search'));
+    expect(onSearch).toHaveBeenLastCalledWith('acc-1');
   });
 
   it('品牌名按当前中英文显示', async () => {

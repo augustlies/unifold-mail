@@ -14,6 +14,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, useColorScheme, type TextStyle } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 
@@ -36,7 +37,10 @@ import {
   palettes, resolvePalette, resolveScheme,
   type ResolvedScheme, type ThemeColors, type ThemeMode, type ThemeSkin,
 } from './tokens';
+import { mobileI18n } from '../i18n/mobileI18n';
 import { kiroweenHeadingStyle, loadKiroweenFont } from './typography';
+
+const MODE_STORAGE_KEY = 'unifold.mobile.themeMode';
 
 export const SKIN_STORAGE_KEY = 'unifold.mobile.skin';
 
@@ -51,7 +55,7 @@ export interface ThemeContextValue {
   colors: ThemeColors;
   /** 系统是否要求减少动画。 */
   reduceMotion: boolean;
-  /** 切换模式（后续卡接持久化）。 */
+  /** 切换模式并持久化。 */
   setMode: (mode: ThemeMode) => void;
   /** 切换皮肤并持久化到本地存储（存储不可用时本次运行仍生效）。 */
   setSkin?: (skin: ThemeSkin) => void;
@@ -83,9 +87,11 @@ export interface ThemeProviderProps {
   initialSkin?: ThemeSkin;
 }
 
-export function ThemeProvider({ children, initialMode = 'system', initialSkin }: ThemeProviderProps) {
+export function ThemeProvider({ children, initialMode, initialSkin }: ThemeProviderProps) {
+  const { i18n } = useTranslation(undefined, { i18n: mobileI18n });
   const systemScheme = useColorScheme();
-  const [mode, setMode] = useState<ThemeMode>(initialMode);
+  const [mode, setModeState] = useState<ThemeMode>(initialMode ?? 'system');
+  const userPickedMode = useRef(false);
   const [skin, setSkinState] = useState<ThemeSkin>(initialSkin ?? 'porcelain');
   const [reduceMotion, setReduceMotion] = useState(false);
   const [kiroweenFontLoaded, setKiroweenFontLoaded] = useState(false);
@@ -126,6 +132,24 @@ export function ThemeProvider({ children, initialMode = 'system', initialSkin }:
       active = false;
     };
   }, [initialSkin, preloadFont]);
+
+  useEffect(() => {
+    if (initialMode !== undefined) return;
+    let active = true;
+    getSkinStorage()?.getItem(MODE_STORAGE_KEY).then((stored) => {
+      if (active && !userPickedMode.current && (stored === 'system' || stored === 'light' || stored === 'dark' || stored === 'cream')) {
+        setModeState(stored);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [initialMode]);
+
+  const modeWrites = useRef(Promise.resolve());
+  const setMode = useCallback((next: ThemeMode) => {
+    userPickedMode.current = true;
+    setModeState(next);
+    modeWrites.current = modeWrites.current.then(() => getSkinStorage()?.setItem(MODE_STORAGE_KEY, next)).catch(() => {});
+  }, []);
 
   // 兜底（测试/预览直接用 initialSkin 指定 Kiroween 时）：皮肤一到位就补加载字族。
   useEffect(() => {

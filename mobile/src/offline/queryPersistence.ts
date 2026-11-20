@@ -10,7 +10,8 @@
 import AsyncStorage, { type AsyncStorageStatic } from '@react-native-async-storage/async-storage';
 import type { DehydratedState, QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import type { PersistedClient, Persister, PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
+import { clearAttachmentCache } from './attachmentCache';
+import { persistQueryClientSave, type PersistedClient, type Persister, type PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 
 /** 缓存键前缀（真实键为 `<前缀>:<scope>`，一个账号一把键）。 */
 export const MAIL_CACHE_KEY_PREFIX = 'unifold.mailCache.v1';
@@ -24,26 +25,9 @@ export const PERSISTED_QUERY_ROOTS = ['accounts', 'folders', 'messages', 'thread
 /** 存储适配器（`AsyncStorage` 的子集，测试注入内存实现）。 */
 export type MailCacheStorage = Pick<AsyncStorageStatic, 'getItem' | 'setItem' | 'removeItem' | 'getAllKeys' | 'multiRemove'>;
 
-/** 缓存作用域：服务器地址 + 用户名。 */
-export interface MailCacheScope {
-  serverUrl: string;
-  username: string;
-}
-
+export { cacheScopeId, type MailCacheScope } from './cacheScope';
+import { cacheScopeId, type MailCacheScope } from './cacheScope';
 type PersistedQuery = DehydratedState['queries'][number];
-
-/** 作用域短哈希（双 FNV-1a → 16 位 hex）：不把用户名明文写进键名。 */
-export function cacheScopeId(scope: MailCacheScope): string {
-  const input = `${scope.serverUrl.trim().toLowerCase()}\u0000${scope.username.trim()}`;
-  let first = 0x811c9dc5;
-  let second = 0x9e3779b9;
-  for (let index = 0; index < input.length; index += 1) {
-    const code = input.charCodeAt(index);
-    first = Math.imul(first ^ code, 0x01000193) >>> 0;
-    second = Math.imul(second ^ code, 0x85ebca6b) >>> 0;
-  }
-  return `${first.toString(16).padStart(8, '0')}${second.toString(16).padStart(8, '0')}`;
-}
 
 /** 查询键是否在白名单内（只认根键，其余查询不落盘）。 */
 export function shouldPersistQueryKey(queryKey: readonly unknown[]): boolean {
@@ -87,6 +71,15 @@ async function removeMailCacheKeys(storage: MailCacheStorage): Promise<void> {
   if (mine.length > 0) await storage.multiRemove(mine);
 }
 
+// Disk operations are serialized across handles: a late native write must
+// finish before deletion, and the next account must restore after deletion.
+let disk = Promise.resolve<unknown>(undefined);
+function onDisk<T>(operation: () => Promise<T>): Promise<T> {
+  const next = disk.then(operation);
+  disk = next.catch(() => undefined);
+  return next;
+}
+
 /** 一个账号的缓存句柄。 */
 export interface MailCache {
   persister: Persister;
@@ -96,6 +89,7 @@ export interface MailCache {
   close(): void;
   /** 关写闸并删掉本机所有账号的缓存。 */
   clear(): Promise<void>;
+  reset(clean: () => Promise<void>): Promise<void>;
 }
 
 /** 建一个绑定作用域的缓存（键与 buster 都带 scopeId，换号不串数据）。 */
@@ -105,25 +99,50 @@ export function createMailCache(
   now: () => number = Date.now,
 ): MailCache {
   const scopeId = cacheScopeId(scope);
+  const key = `${MAIL_CACHE_KEY_PREFIX}:${scopeId}`;
   let closed = false;
-  const persister = createAsyncStoragePersister({
-    storage: {
-      getItem: (key) => (closed ? Promise.resolve(null) : storage.getItem(key)),
-      setItem: (key, value) => (closed ? Promise.resolve() : storage.setItem(key, value)),
-      removeItem: (key) => (closed ? Promise.resolve() : storage.removeItem(key)),
-    },
-    key: `${MAIL_CACHE_KEY_PREFIX}:${scopeId}`,
-    serialize: (client) => JSON.stringify(trimPersistedClient(client, now())),
-  });
+  let writer: Persister | null = null;
+  function openWriter(): Persister {
+    const active = () => !closed && writer === instance;
+    const instance = createAsyncStoragePersister({
+      storage: {
+        getItem: () => onDisk(() => active() ? storage.getItem(key) : Promise.resolve(null)),
+        setItem: (_key, value) => onDisk(() => active() ? storage.setItem(key, value) : Promise.resolve()),
+        removeItem: () => onDisk(() => active() ? storage.removeItem(key) : Promise.resolve()),
+      },
+      key,
+      serialize: (client) => JSON.stringify(trimPersistedClient(client, now())),
+    });
+    return instance;
+  }
+  writer = openWriter();
   return {
-    persister,
-    scopeId,
-    close: () => {
-      closed = true;
+    persister: {
+      persistClient: (client) => writer?.persistClient(client),
+      restoreClient: async () => {
+        const restoring = writer;
+        const data = await restoring?.restoreClient();
+        return restoring === writer && !closed ? data : undefined;
+      },
+      removeClient: () => writer?.removeClient(),
     },
-    clear: async () => {
+    scopeId,
+    close: () => { closed = true; writer = null; },
+    clear: () => {
       closed = true;
-      await removeMailCacheKeys(storage);
+      writer = null;
+      return onDisk(() => removeMailCacheKeys(storage));
+    },
+    reset: async (clean) => {
+      if (closed || !writer) return;
+      writer = null;
+      try {
+        const results = await Promise.allSettled([onDisk(() => storage.removeItem(key)), clean()]);
+        const failure = results.find((result) => result.status === 'rejected');
+        if (failure?.status === 'rejected') throw failure.reason;
+      } finally {
+        if (!closed) writer = openWriter();
+      }
     },
   };
 }
@@ -154,14 +173,39 @@ export function activateMailCache(scope: MailCacheScope): MailCache {
 export async function clearPersistedMailCache(): Promise<void> {
   const cache = activeCache;
   activeCache = null;
-  cache?.close();
-  await removeMailCacheKeys(AsyncStorage);
+  await (cache ? cache.clear() : onDisk(() => removeMailCacheKeys(AsyncStorage)));
 }
 
-/** 登出 / 401 全量清退：先停持久化与在途查询，再清内存与磁盘（顺序不能反，防止旧数据被写回）。 */
+async function emptyQueries(client: QueryClient) {
+  await client.cancelQueries();
+  client.removeQueries({ predicate: (query) => shouldPersistQueryKey(query.queryKey) && !query.isActive() });
+  void client.resetQueries({ predicate: (query) => shouldPersistQueryKey(query.queryKey) && query.isActive() }, { cancelRefetch: true });
+}
+
+/** Settings clears only the current scope, then resumes persistence on the same provider. */
+export async function resetLocalMailCache(queryClient: QueryClient): Promise<void> {
+  const cache = activeCache;
+  const clean = async () => {
+    // Evict inactive mail; reset active mail in place so mounted observers can refetch.
+    await emptyQueries(queryClient);
+  };
+  // Clear attachments even when persistence is unavailable.
+  const attachments = clearAttachmentCache();
+  const results = await Promise.allSettled([attachments, cache ? cache.reset(clean) : clean()]);
+  // Fresh queries can finish while the writer is paused. Trigger a snapshot
+  // after reopening, without needing another network request.
+  if (cache && cache === activeCache) {
+    const { dehydrateOptions } = mailCachePersistOptions(cache);
+    await persistQueryClientSave({ queryClient, persister: cache.persister, buster: cache.scopeId, dehydrateOptions });
+  }
+  const error = results.find((result) => result.status === 'rejected');
+  if (error?.status === 'rejected') throw error.reason;
+}
+
+/** Logout closes the writer permanently and removes persisted mail and attachments. */
 export async function purgeLocalMailCache(queryClient: QueryClient): Promise<void> {
-  activeCache?.close();
-  await queryClient.cancelQueries();
-  queryClient.clear();
-  await clearPersistedMailCache();
+  const clearing = clearPersistedMailCache();
+  const attachments = clearAttachmentCache();
+  const memory = queryClient.cancelQueries().then(() => queryClient.clear());
+  await Promise.all([clearing, attachments, memory]);
 }

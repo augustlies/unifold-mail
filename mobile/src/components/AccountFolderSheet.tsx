@@ -8,7 +8,7 @@
  * 每行 ≥48dp；选中项用 `accentSoft` 底色 + 强调色文字，不只靠颜色区分。
  */
 import { Fragment, type ComponentType, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
 import { Archive, FileText, Folder as FolderIcon, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
 
@@ -104,7 +104,7 @@ function SheetRow({ icon, avatarEmail, label, sublabel, count, selected, onPress
 
 /** 邮箱与文件夹切换面板本体。 */
 export function AccountFolderSheet({ visible, onClose, accounts, client, selection, onSelect }: AccountFolderSheetProps) {
-  const { colors } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const folderQueries = useQueries({
     queries: accounts.map((account) => ({
       queryKey: ['folders', account.id],
@@ -134,7 +134,7 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
         <SheetScrim testID="account-sheet-scrim" accessibilityLabel={t('mobile.inbox.close')} onPress={onClose} />
         {/* 面板内容区是不透明瓷面：磨砂感只靠顶部釉边 + float 投影 + 遮罩，底下的信件标题不透字。 */}
@@ -187,6 +187,8 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                       />
                     );
                   })}
+                  {folderQueries[index]?.isPending ? <View style={styles.queryState}><ActivityIndicator color={colors.accent} /><Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.home.foldersLoading')}</Text></View> : null}
+                  {folderQueries[index]?.isError ? <View style={styles.queryState}><Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('mobile.home.foldersError')}</Text><Pressable testID={`account-folder-retry-${account.id}`} accessibilityRole="button" onPress={() => void folderQueries[index]?.refetch()} style={styles.retry}><Text style={[typeScale.labelLarge, { color: colors.accent }]}>{t('mobile.inbox.retry')}</Text></Pressable></View> : null}
                   {folders.filter((folder) => !ROLE_ITEMS.some((item) => item.role === folder.role)).map((folder) => {
                     const active = selection.accountId === account.id && selection.folderId === folder.id && !selection.category;
                     return (
@@ -220,4 +222,6 @@ const styles = StyleSheet.create({
   row: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.control },
   rowText: { flex: 1, gap: 2 },
   section: { paddingHorizontal: space.md, paddingTop: space.md, paddingBottom: space.xs },
+  queryState: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  retry: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md },
 });

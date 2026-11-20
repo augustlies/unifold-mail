@@ -2,7 +2,7 @@
  * 归一（Unifold）安卓全局 Material 3 Snackbar。
  *
  * 瞬态反馈只走 Snackbar（打断式决定才用 Dialog）。队列是模块级单例，任何屏幕调
- * `showSnackbar()` 入队，`SnackbarHost` 挂在主壳上渲染队首那条：4 秒自动收起，可带一枚
+ * `showSnackbar()` 入队，`SnackbarHost` 在聚焦的原生屏内渲染队首那条：4 秒自动收起，可带一枚
  * 「撤销」按钮。位置在底栏上方（宽窗口用侧轨时贴底）并叠加手势区 inset。颜色取反色面
  * （`primary` / `onPrimary`）、动作文字用 `accentSoft`，两套主题都在 4.5:1 以上。
  */
@@ -33,6 +33,7 @@ const BOTTOM_BAR_HEIGHT = 80;
 
 let queue: SnackbarItem[] = [];
 let nextId = 1;
+let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -48,10 +49,17 @@ function readCurrent(): SnackbarItem | null {
   return queue[0] ?? null;
 }
 
+function startTimer(): void {
+  clearTimeout(timer);
+  const item = readCurrent();
+  timer = item ? setTimeout(dismissSnackbar, item.durationMs ?? SNACKBAR_DURATION_MS) : undefined;
+}
+
 /** 入队一条 Snackbar（同一时刻只显示队首，其余排队）。 */
 export function showSnackbar(options: SnackbarOptions): void {
   queue = [...queue, { ...options, id: nextId }];
   nextId += 1;
+  if (queue.length === 1) startTimer();
   emit();
 }
 
@@ -59,17 +67,19 @@ export function showSnackbar(options: SnackbarOptions): void {
 export function dismissSnackbar(): void {
   if (queue.length === 0) return;
   queue = queue.slice(1);
+  startTimer();
   emit();
 }
 
 /** 清空队列（登出或测试收尾用）。 */
 export function clearSnackbars(): void {
   queue = [];
+  startTimer();
   emit();
 }
 
-/** 全局 Snackbar 宿主：挂在主壳上，绝对定位在底栏上方。 */
-export function SnackbarHost() {
+/** 全局队列的当前反馈；计时由队列负责，跳转页面不会重置。 */
+export function SnackbarHost({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -78,13 +88,13 @@ export function SnackbarHost() {
   useEffect(() => {
     if (!item) return;
     progress.setValue(0);
-    Animated.timing(progress, { toValue: 1, duration: 150, useNativeDriver: true }).start();
-    const timer = setTimeout(dismissSnackbar, item.durationMs ?? SNACKBAR_DURATION_MS);
-    return () => clearTimeout(timer);
+    const animation = Animated.timing(progress, { toValue: 1, duration: 150, useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
   }, [item, progress]);
 
   if (!item) return null;
-  const bottom = insets.bottom + (width >= RAIL_MIN_WIDTH ? space.lg : BOTTOM_BAR_HEIGHT + space.sm);
+  const bottom = insets.bottom + (aboveTabBar && width < RAIL_MIN_WIDTH ? BOTTOM_BAR_HEIGHT + space.sm : space.lg);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <Animated.View
@@ -95,7 +105,7 @@ export function SnackbarHost() {
       >
         <Text style={[typeScale.bodyMedium, styles.message, { color: colors.onPrimary }]}>{item.message}</Text>
         {item.actionLabel ? (
-          <Pressable testID="snackbar-action" accessibilityRole="button" accessibilityLabel={item.actionLabel} onPress={() => { const action = item.onAction; dismissSnackbar(); action?.(); }} style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}>
+          <Pressable testID="snackbar-action" accessibilityRole="button" accessibilityLabel={item.actionLabel} onPress={() => { if (readCurrent()?.id !== item.id) return; dismissSnackbar(); item.onAction?.(); }} style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}>
             <Text style={[typeScale.labelLarge, { color: colors.accentSoft }]}>{item.actionLabel}</Text>
           </Pressable>
         ) : null}

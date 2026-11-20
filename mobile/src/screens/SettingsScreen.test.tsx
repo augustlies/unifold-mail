@@ -4,7 +4,7 @@ import { UnifoldApiError, type AIProfileList, type AISettings, type SenderRule, 
 import { useAuthStore } from '../auth/authStore';
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
-import { purgeLocalMailCache } from '../offline/queryPersistence';
+import { purgeLocalMailCache, resetLocalMailCache } from '../offline/queryPersistence';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { SettingsScreen, type SettingsSectionId } from './SettingsScreen';
@@ -23,7 +23,10 @@ jest.mock('../notifications/mobileNotifications', () => ({
   currentMobileNotificationPermission: jest.fn(async () => 'undetermined'),
   requestMobileNotificationPermission: jest.fn(async () => true),
 }));
-jest.mock('../offline/queryPersistence', () => ({ purgeLocalMailCache: jest.fn(async () => undefined) }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('../offline/queryPersistence', () => ({ purgeLocalMailCache: jest.fn(async () => undefined), resetLocalMailCache: jest.fn(async () => undefined) }));
 setMobileLocale('zh-CN');
 
 const STATUS: SystemStatusPayload = {
@@ -281,12 +284,12 @@ describe('SettingsScreen 危险操作', () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
-  it('清除本机缓存走 purgeLocalMailCache（先停写闸再清内存与磁盘）', async () => {
+  it('清除本机缓存走可恢复持久化的 resetLocalMailCache', async () => {
     const fake = fakeClient();
     const { view } = await renderSettings(fake, jest.fn(), 'storage');
     await waitFor(() => expect(view.getByTestId('cache-clear')).toBeTruthy());
     await fireEvent.press(view.getByTestId('cache-clear'));
-    await waitFor(() => expect(purgeLocalMailCache).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(resetLocalMailCache).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(view.getByText('本机邮件缓存已清除')).toBeTruthy());
   });
 

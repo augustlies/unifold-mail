@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 
 import type { Account, MessageSummary, UnifoldClient, VerificationCode } from '@unifold/shared';
 
-import { clearSnackbars } from '../components/SnackbarHost';
+import { clearSnackbars, SnackbarHost } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { dark, light } from '../theme/tokens';
@@ -136,7 +136,7 @@ async function renderSearch(
   return render(
     <ThemeContext.Provider value={activeTheme}>
       <QueryClientProvider client={queryClient}>
-        <SearchScreen client={fake.client} {...props} />
+        <SearchScreen client={fake.client} {...props} /><SnackbarHost />
       </QueryClientProvider>
     </ThemeContext.Provider>,
   );
@@ -184,7 +184,7 @@ describe('SearchScreen 双引擎搜索', () => {
     expect(view.getByTestId('search-remote-row').props.accessibilityState).toMatchObject({ checked: true });
   });
 
-  it('带当前邮箱进入时默认只搜该邮箱，切「全部邮箱」后不再带 accountId', async () => {
+  it('可在具名的当前邮箱和全部邮箱之间来回切换', async () => {
     const fake = fakeClient();
     const view = await renderSearch(fake, { initialAccountId: 'a1', initialQuery: '发票' });
 
@@ -198,6 +198,9 @@ describe('SearchScreen 双引擎搜索', () => {
       expect(last).toEqual(expect.objectContaining({ q: '发票' }));
       expect(last).not.toHaveProperty('accountId');
     });
+
+    await fireEvent.press(view.getByText('工作邮箱'));
+    await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'a1', q: '发票' })));
   });
 
   it('没有命中时给出空态文案', async () => {
