@@ -1,4 +1,4 @@
-import type { OAuth2Provider, UnifoldClient } from '@unifold/shared'
+import { UnifoldApiError, type Account, type OAuth2Provider, type UnifoldClient } from '@unifold/shared'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { t } from '../appI18n'
@@ -16,6 +16,45 @@ function detectProvider(email: string): OAuth2Provider | null {
   if (GOOGLE_DOMAINS.has(domain)) return 'google'
   if (MICROSOFT_DOMAINS.has(domain)) return 'microsoft'
   return null
+}
+
+async function authorize(client: UnifoldClient, provider: OAuth2Provider, email: string) {
+  const res = await client.startOAuth2Authorize({ provider, email_address: email.trim() })
+  window.location.assign(res.authorize_url)
+}
+
+export function ReauthorizeAccountButton({ client, account }: { client: UnifoldClient; account: Account }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function reauthorize() {
+    const provider = detectProvider(account.email_address) ??
+      (account.provider_code === 'gmail' ? 'google' : account.provider_code === 'outlook' ? 'microsoft' : null)
+    if (!provider) {
+      setError(t('accounts.recovery.providerUnknown'))
+      return
+    }
+
+    setBusy(true)
+    setError(null)
+    try {
+      await authorize(client, provider, account.email_address)
+    } catch (cause) {
+      setError(t(cause instanceof UnifoldApiError && cause.code === 'ERR_OAUTH2_PROVIDER_DISABLED'
+        ? 'accounts.recovery.providerDisabled' : 'accounts.recovery.authorizeFailed'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void reauthorize()}>
+        {busy ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
+        {t(busy ? 'accounts.recovery.authorizing' : 'accounts.recovery.reauthorize')}
+      </Button>
+      {error ? <Alert variant="destructive" className="basis-full">{error}</Alert> : null}
+    </>
+  )
 }
 
 function labelFor(provider: OAuth2Provider): string {
@@ -56,8 +95,7 @@ export function AddAccountOAuthButtons({ client, email, onError }: AddAccountOAu
     setBusy(provider)
     setError(null)
     try {
-      const res = await client.startOAuth2Authorize({ provider, email_address: email.trim() })
-      window.location.assign(res.authorize_url)
+      await authorize(client, provider, email)
     } catch (cause) {
       const msg = describeError(cause)
       setError(msg)

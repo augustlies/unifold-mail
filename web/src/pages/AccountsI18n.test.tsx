@@ -93,7 +93,7 @@ describe('AccountsPage / AddAccountModal / AddAccountModalStep3 双语化', () =
     expect(screen.getByText('授权失效')).toBeTruthy()
     expect(screen.getByText('只收不发')).toBeTruthy()
     expect(screen.getByText('imap.163.com:993 · 同步 最近 30 天')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '编辑' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '更新授权码' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '删除' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '退出登录' })).toBeTruthy()
 
@@ -119,7 +119,7 @@ describe('AccountsPage / AddAccountModal / AddAccountModalStep3 双语化', () =
     expect(screen.getByText('Authorization expired')).toBeTruthy()
     expect(screen.getByText('Receive only')).toBeTruthy()
     expect(screen.getByText('imap.163.com:993 · Sync Last 30 days')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Update app password' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
 
