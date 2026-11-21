@@ -5,6 +5,68 @@ import (
 	"testing"
 )
 
+func TestMarkAccountSyncedClearsNetworkError(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	user := mustUser(t, repo, "network-error-user")
+	account := createAccountForSyncStatusTest(t, repo, ctx, user.ID, "network@example.com")
+	setAccountSyncStatus(t, repo, ctx, user.ID, account.ID, "network_error", "dial timeout")
+
+	const syncedAt int64 = 1730000000000
+	if err := repo.MarkAccountSynced(ctx, user.ID, account.ID, syncedAt); err != nil {
+		t.Fatalf("MarkAccountSynced(network_error): %v", err)
+	}
+	got, err := repo.GetAccount(ctx, user.ID, account.ID)
+	if err != nil {
+		t.Fatalf("GetAccount(network_error): %v", err)
+	}
+	if got.Status != "active" || got.LastError != "" || got.LastSyncedAt != syncedAt {
+		t.Fatalf("after successful sync: status=%q last_error=%q last_synced_at=%d, want active, empty, %d", got.Status, got.LastError, got.LastSyncedAt, syncedAt)
+	}
+}
+
+func TestMarkAccountSyncedRetainsAuthError(t *testing.T) {
+	ctx := context.Background()
+	repo := newTestRepo(t)
+	user := mustUser(t, repo, "auth-error-user")
+	account := createAccountForSyncStatusTest(t, repo, ctx, user.ID, "auth@example.com")
+	setAccountSyncStatus(t, repo, ctx, user.ID, account.ID, "auth_error", "invalid credentials")
+
+	const syncedAt int64 = 1730000000000
+	if err := repo.MarkAccountSynced(ctx, user.ID, account.ID, syncedAt); err != nil {
+		t.Fatalf("MarkAccountSynced(auth_error): %v", err)
+	}
+	got, err := repo.GetAccount(ctx, user.ID, account.ID)
+	if err != nil {
+		t.Fatalf("GetAccount(auth_error): %v", err)
+	}
+	if got.Status != "auth_error" || got.LastError != "invalid credentials" || got.LastSyncedAt != syncedAt {
+		t.Fatalf("after successful sync: status=%q last_error=%q last_synced_at=%d, want auth_error, preserved error, %d", got.Status, got.LastError, got.LastSyncedAt, syncedAt)
+	}
+}
+
+func createAccountForSyncStatusTest(t *testing.T, repo *Repository, ctx context.Context, userID, email string) *Account {
+	t.Helper()
+	account, err := repo.CreateAccount(ctx, userID, NewAccount{
+		EmailAddress: email, ProviderCode: "custom", AuthType: "password",
+		IMAPHost: "imap.example.com", IMAPPort: 993, IMAPSecurity: "tls", IMAPUsername: email,
+		SMTPHost: "smtp.example.com", SMTPPort: 465, SMTPSecurity: "tls", SMTPUsername: email,
+		EncryptedCredential: "test-credential", EncryptedDEK: "test-dek", KeyVersion: 1,
+	})
+	if err != nil {
+		t.Fatalf("CreateAccount: %v", err)
+	}
+	return account
+}
+
+func setAccountSyncStatus(t *testing.T, repo *Repository, ctx context.Context, userID, accountID, status, lastError string) {
+	t.Helper()
+	_, err := repo.db.ExecContext(ctx, `UPDATE email_accounts SET status = ?, last_error = ? WHERE user_id = ? AND id = ?`, status, lastError, userID, accountID)
+	if err != nil {
+		t.Fatalf("set account status %q: %v", status, err)
+	}
+}
+
 func TestUpdateAccountCredentialResetsAuthError(t *testing.T) {
 	ctx := context.Background()
 	repo := newTestRepo(t)
