@@ -1,20 +1,19 @@
 import {
-  UnifoldApiError, type Account, type PatchAccountRequest, type UnifoldClient,
+  UnifoldApiError, type Account, type UnifoldClient,
 } from '@unifold/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, MailPlus, Plus } from 'lucide-react'
+import { MailPlus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../appI18n'
-import { ACCOUNT_COLORS, AddAccountModal } from '../components/AddAccountModal'
+import { AddAccountModal } from '../components/AddAccountModal'
 import { ProviderIcon } from '../components/ProviderIcon'
 import { Alert } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { Input } from '../components/ui/input'
-import { Label } from '../components/ui/label'
+import { EditAccountForm } from '../components/EditAccountForm'
+import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog'
 import { Skeleton } from '../components/ui/skeleton'
-import { Switch } from '../components/ui/switch'
 
 export interface AccountsPageProps {
   client: UnifoldClient
@@ -44,13 +43,6 @@ const STATUS_STYLES: Record<string, { variant: 'success' | 'warning' | 'secondar
 }
 const FALLBACK_STATUS = STATUS_STYLES.syncing!
 
-/**
- * 行内编辑区的内凹暖釉槽：层级只靠上方一道柔和分隔线与内凹暖底表达，
- * 绝不再套一层带阴影的子卡片（白瓷改版「禁止卡片套卡片」）。
- */
-const editSlot =
-  'space-y-4 rounded-md border border-porcelain-rim/70 bg-muted/55 p-4 [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]'
-
 function syncLabel(days: number): string {
   return days === 0 ? t('accounts.sync.all') : t('accounts.sync.recentDays', { days })
 }
@@ -61,79 +53,6 @@ function describeError(error: unknown): string {
     return error.message
   }
   return t('errors.network')
-}
-
-interface EditFormProps {
-  client: UnifoldClient
-  account: Account
-  onSaved: () => void
-  onCancel: () => void
-}
-
-/** 列表内的轻量编辑面板：名称、颜色标签、只收不发与同步开关。 */
-function EditAccountForm({ client, account, onSaved, onCancel }: EditFormProps) {
-  const [displayName, setDisplayName] = useState(account.display_name)
-  const [color, setColor] = useState(account.color)
-  const [receiveOnly, setReceiveOnly] = useState(account.receive_only)
-  const [syncEnabled, setSyncEnabled] = useState(account.sync_enabled)
-  const [error, setError] = useState<string | null>(null)
-
-  const save = useMutation({
-    mutationFn: (patch: PatchAccountRequest) => client.updateAccount(account.id, patch),
-    onSuccess: () => onSaved(),
-    onError: (cause) => setError(describeError(cause)),
-  })
-
-  return (
-    <form className="mt-4 border-t border-border/70 pt-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        save.mutate({
-          display_name: displayName.trim() || account.email_address,
-          color, receive_only: receiveOnly, sync_enabled: syncEnabled,
-        })
-      }}>
-      <div className={editSlot}>
-        {error ? <Alert variant="destructive">{error}</Alert> : null}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor={`name-${account.id}`}>{t('accounts.edit.displayName')}</Label>
-            <Input id={`name-${account.id}`} value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <span className="text-sm font-medium leading-none">{t('accounts.edit.colorLabel')}</span>
-            <div className="flex flex-wrap gap-2 pt-1.5">
-              {ACCOUNT_COLORS.map((item) => (
-                <button key={item} type="button" aria-pressed={color === item}
-                  aria-label={t('accounts.edit.colorOption', { color: item })}
-                  onClick={() => setColor(item)} style={{ backgroundColor: item }}
-                  className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${color === item
-                    ? 'ring-2 ring-foreground ring-offset-2 ring-offset-muted' : ''}`} />
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-6 text-sm">
-          <div className="flex items-center gap-2">
-            <Switch id={`receive-only-${account.id}`} checked={receiveOnly} onCheckedChange={setReceiveOnly} />
-            <Label htmlFor={`receive-only-${account.id}`} className="font-normal">{t('accounts.edit.receiveOnly')}</Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <Switch id={`sync-enabled-${account.id}`} checked={syncEnabled} onCheckedChange={setSyncEnabled} />
-            <Label htmlFor={`sync-enabled-${account.id}`} className="font-normal">{t('accounts.edit.syncEnabled')}</Label>
-          </div>
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onCancel}>{t('accounts.edit.cancel')}</Button>
-          <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
-            {save.isPending ? t('accounts.edit.saving') : t('accounts.edit.save')}
-          </Button>
-        </div>
-      </div>
-    </form>
-  )
 }
 
 interface CardProps {
@@ -152,6 +71,7 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
   const look = STATUS_STYLES[status] ?? FALLBACK_STATUS
   return (
     <li>
+      <Dialog open={editing} onOpenChange={(open) => { if (!open) onCancelEdit() }}>
       <Card className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
@@ -184,17 +104,22 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${look.dot}`} />
               {STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status}
             </Badge>
-            <Button type="button" variant="outline" size="sm" onClick={onEdit}>{t('accounts.card.edit')}</Button>
+            <DialogTrigger asChild><Button type="button" variant="outline" size="sm" onClick={onEdit}>{t('accounts.card.edit')}</Button></DialogTrigger>
             <Button type="button" variant="outline" size="sm" onClick={onDelete}
               className="text-destructive hover:bg-destructive-soft hover:text-destructive">
               {t('accounts.card.delete')}
             </Button>
           </div>
         </div>
-        {editing ? (
-          <EditAccountForm client={client} account={account} onSaved={onSaved} onCancel={onCancelEdit} />
-        ) : null}
       </Card>
+      {editing ? <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t('accounts.card.edit')}</DialogTitle>
+          <DialogDescription className="break-all font-mono">{account.email_address}</DialogDescription>
+        </DialogHeader>
+        <EditAccountForm client={client} account={account} onSaved={onSaved} onCancel={onCancelEdit} />
+      </DialogContent> : null}
+      </Dialog>
     </li>
   )
 }

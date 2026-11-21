@@ -111,17 +111,20 @@ describe('AccountsPage 白瓷账户卡', () => {
     expect(remove.className).toContain('text-destructive')
   })
 
-  it('行内编辑区是内凹暖釉槽，不再套带阴影的子卡片', async () => {
+  it('编辑在居中白瓷弹窗中，不再插入账户卡', async () => {
     renderWithClient(
       <AccountsPage client={fakeClient() as unknown as UnifoldClient} username="admin" onSignOut={async () => {}} />,
     )
 
     fireEvent.click(await screen.findByRole('button', { name: '编辑' }))
-    const slot = screen.getByLabelText('显示名称').closest('form')?.firstElementChild
-    expect(slot?.className).toContain('bg-muted/55')
-    expect(slot?.className).toContain('border-porcelain-rim/70')
-    expect(slot?.className).toContain('inset_0_1px_2px_0')
-    expect(slot?.className).not.toContain('shadow-porcelain')
+    const dialog = screen.getByRole('dialog', { name: '编辑' })
+    expect(dialog.className).toContain('shadow-porcelain-float')
+    expect(dialog.className).toContain('max-h-[calc(100dvh-2rem)]')
+    for (const position of ['fixed', 'left-[50%]', 'top-[50%]', 'translate-x-[-50%]', 'translate-y-[-50%]']) {
+      expect(dialog.className.split(' ')).toContain(position)
+    }
+    expect(dialog.className).toContain('sm:max-w-lg')
+    expect(dialog.closest('li')).toBeNull()
     expect(screen.getByRole('button', { name: '保存修改' }).className).toContain('bg-primary')
   })
 })
