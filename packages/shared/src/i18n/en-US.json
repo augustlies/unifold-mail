@@ -409,6 +409,9 @@
       "deleteConfirm": "Delete {{email}}? Cached messages will be removed as well."
     },
     "edit": {
+      "invalidServer": "Enter a server host and a port between 1 and 65535.",
+      "hostCredentialRequired": "Enter a new credential when changing a server host.",
+      "credentialHint": "Leave blank to keep the saved credential",
       "displayName": "Display name",
       "colorLabel": "Color label",
       "colorOption": "Color {{color}}",
