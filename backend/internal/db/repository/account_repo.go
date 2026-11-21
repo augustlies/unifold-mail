@@ -237,13 +237,15 @@ func (r *Repository) UpdateAccountCredential(ctx context.Context, userID, accoun
 	return requireAffected(res, "update account credential")
 }
 
-// MarkAccountSynced records the latest successful sync timestamp on the account.
+// MarkAccountSynced records a successful sync and clears stale network errors.
 func (r *Repository) MarkAccountSynced(ctx context.Context, userID, accountID string, at int64) error {
 	if userID == "" || accountID == "" {
 		return fmt.Errorf("%w: user id and account id are required", ErrInvalidArgument)
 	}
 	res, err := r.db.ExecContext(ctx, `
-		UPDATE email_accounts SET last_synced_at = ?, updated_at = ?
+		UPDATE email_accounts SET last_synced_at = ?, updated_at = ?,
+			status = CASE WHEN status = 'network_error' THEN 'active' ELSE status END,
+			last_error = CASE WHEN status = 'network_error' THEN '' ELSE last_error END
 		WHERE id = ? AND user_id = ?`,
 		at, nowMillis(), accountID, userID)
 	if err != nil {
