@@ -362,6 +362,20 @@
     }
   },
   "accounts": {
+    "recovery": {
+      "repairConnection": "Repair connection",
+      "connectionHint": "Check the server addresses, ports, and encryption settings with your mail provider, then save and retry.",
+      "serverSettings": "IMAP / SMTP settings",
+      "saveAndRetry": "Save and retry connection",
+      "updateCredential": "Update app password",
+      "newCredential": "New app password",
+      "credentialHint": "Enter a new app password to replace the saved credential. Leave it blank to keep the saved credential.",
+      "reauthorize": "Reauthorize",
+      "authorizing": "Opening authorization…",
+      "providerUnknown": "Could not identify the authorization provider for this mailbox.",
+      "providerDisabled": "OAuth authorization is disabled for this provider. Contact your administrator.",
+      "authorizeFailed": "Could not open the authorization page. Try again."
+    },
     "oauth2": {
       "google": "Sign in with Google",
       "microsoft": "Sign in with Microsoft",

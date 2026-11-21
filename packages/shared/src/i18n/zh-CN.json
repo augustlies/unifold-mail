@@ -362,6 +362,20 @@
     }
   },
   "accounts": {
+    "recovery": {
+      "repairConnection": "修复连接",
+      "connectionHint": "核对邮箱服务商的服务器地址、端口和加密方式，然后保存并重试。",
+      "serverSettings": "IMAP / SMTP 设置",
+      "saveAndRetry": "保存并重试连接",
+      "updateCredential": "更新授权码",
+      "newCredential": "新授权码 / 应用专用密码",
+      "credentialHint": "输入新的应用专用密码会替换已保存的授权码。留空则保留原授权码。",
+      "reauthorize": "重新授权",
+      "authorizing": "正在打开授权页…",
+      "providerUnknown": "无法识别此邮箱的授权服务商。",
+      "providerDisabled": "此邮箱服务商的 OAuth 授权未启用，请联系管理员。",
+      "authorizeFailed": "无法打开授权页，请重试。"
+    },
     "oauth2": {
       "google": "使用 Google 账号授权",
       "microsoft": "使用 Microsoft 账号授权",
