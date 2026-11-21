@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MailPlus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../appI18n'
+import { ReauthorizeAccountButton } from '../components/AddAccountOAuthButtons'
 import { AddAccountModal } from '../components/AddAccountModal'
 import { ProviderIcon } from '../components/ProviderIcon'
 import { Alert } from '../components/ui/alert'
@@ -69,6 +70,10 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
   const providerName = t(PROVIDERS[account.provider_code] ?? 'accounts.provider.custom')
   const status = account.status || 'active'
   const look = STATUS_STYLES[status] ?? FALLBACK_STATUS
+  const repairNetwork = status === 'network_error'
+  const replaceCredential = status === 'auth_error' && account.auth_type === 'password'
+  const editLabel = t(repairNetwork ? 'accounts.recovery.repairConnection'
+    : replaceCredential ? 'accounts.recovery.updateCredential' : 'accounts.card.edit')
   return (
     <li>
       <Dialog open={editing} onOpenChange={(open) => { if (!open) onCancelEdit() }}>
@@ -104,7 +109,9 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${look.dot}`} />
               {STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status}
             </Badge>
-            <DialogTrigger asChild><Button type="button" variant="outline" size="sm" onClick={onEdit}>{t('accounts.card.edit')}</Button></DialogTrigger>
+            {status === 'auth_error' && account.auth_type === 'oauth2'
+              ? <ReauthorizeAccountButton client={client} account={account} /> : null}
+            <DialogTrigger asChild><Button type="button" variant="outline" size="sm" onClick={onEdit}>{editLabel}</Button></DialogTrigger>
             <Button type="button" variant="outline" size="sm" onClick={onDelete}
               className="text-destructive hover:bg-destructive-soft hover:text-destructive">
               {t('accounts.card.delete')}
@@ -114,7 +121,7 @@ function AccountCard({ client, account, editing, onEdit, onCancelEdit, onDelete,
       </Card>
       {editing ? <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('accounts.card.edit')}</DialogTitle>
+          <DialogTitle>{editLabel}</DialogTitle>
           <DialogDescription className="break-all font-mono">{account.email_address}</DialogDescription>
         </DialogHeader>
         <EditAccountForm client={client} account={account} onSaved={onSaved} onCancel={onCancelEdit} />

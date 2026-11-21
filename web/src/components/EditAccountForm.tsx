@@ -37,6 +37,28 @@ export function EditAccountForm({ client, account, onSaved, onCancel }: EditForm
   const [credential, setCredential] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  const repairNetwork = account.status === 'network_error'
+  const replaceCredential = account.status === 'auth_error' && account.auth_type === 'password'
+  const credentialField = (
+    <div className="space-y-1.5">
+      <Label htmlFor={`credential-${account.id}`}>{t(replaceCredential ? 'accounts.recovery.newCredential' : 'accounts.credential.label')}</Label>
+      <Input id={`credential-${account.id}`} type="password" autoComplete="new-password" value={credential}
+        aria-describedby={`credential-hint-${account.id}`}
+        onChange={(event) => setCredential(event.target.value)} />
+      <p id={`credential-hint-${account.id}`} className="text-xs text-muted-foreground">{t(replaceCredential ? 'accounts.recovery.credentialHint' : 'accounts.edit.credentialHint')}</p>
+    </div>
+  )
+
+  const serverSettings = (
+    <details open={repairNetwork || undefined}>
+      <summary className="cursor-pointer text-sm font-medium">{t(repairNetwork ? 'accounts.recovery.serverSettings' : 'accounts.wizard.advanced')}</summary>
+      <div className="mt-4 space-y-4">
+        <ServerFields kind="imap" title={t('accounts.wizard.imapTitle')} server={imap} disabled={false} onChange={(next) => setImap({ ...imap, ...next })} />
+        <ServerFields kind="smtp" title={t('accounts.wizard.smtpTitle')} server={smtp} disabled={receiveOnly} onChange={(next) => setSmtp({ ...smtp, ...next })} />
+      </div>
+    </details>
+  )
+
   const save = useMutation({
     mutationFn: (patch: PatchAccountRequest) => client.updateAccount(account.id, patch),
     onSuccess: () => onSaved(),
@@ -72,6 +94,16 @@ export function EditAccountForm({ client, account, onSaved, onCancel }: EditForm
       }}>
       <div className="space-y-4">
         {error ? <Alert variant="destructive">{error}</Alert> : null}
+        {repairNetwork ? (
+          <>
+            <div className="space-y-1.5 text-sm">
+              {account.last_error ? <p className="break-words text-destructive">{account.last_error}</p> : null}
+              <p className="text-muted-foreground">{t('accounts.recovery.connectionHint')}</p>
+            </div>
+            {serverSettings}
+          </>
+        ) : null}
+        {replaceCredential ? credentialField : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={`name-${account.id}`}>{t('accounts.edit.displayName')}</Label>
@@ -101,25 +133,13 @@ export function EditAccountForm({ client, account, onSaved, onCancel }: EditForm
             <Label htmlFor={`sync-enabled-${account.id}`} className="font-normal">{t('accounts.edit.syncEnabled')}</Label>
           </div>
         </div>
-        <details>
-          <summary className="cursor-pointer text-sm font-medium">{t('accounts.wizard.advanced')}</summary>
-          <div className="mt-4 space-y-4">
-            <ServerFields kind="imap" title={t('accounts.wizard.imapTitle')} server={imap} disabled={false} onChange={(next) => setImap({ ...imap, ...next })} />
-            <ServerFields kind="smtp" title={t('accounts.wizard.smtpTitle')} server={smtp} disabled={receiveOnly} onChange={(next) => setSmtp({ ...smtp, ...next })} />
-          </div>
-        </details>
-        {account.auth_type === 'password' ? <div className="space-y-1.5">
-          <Label htmlFor={`credential-${account.id}`}>{t('accounts.credential.label')}</Label>
-          <Input id={`credential-${account.id}`} type="password" autoComplete="new-password" value={credential}
-            aria-describedby={`credential-hint-${account.id}`}
-            onChange={(event) => setCredential(event.target.value)} />
-          <p id={`credential-hint-${account.id}`} className="text-xs text-muted-foreground">{t('accounts.edit.credentialHint')}</p>
-        </div> : null}
+        {!repairNetwork ? serverSettings : null}
+        {account.auth_type === 'password' && !replaceCredential ? credentialField : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel}>{t('accounts.edit.cancel')}</Button>
           <Button type="submit" disabled={save.isPending}>
             {save.isPending ? <Loader2 aria-hidden="true" strokeWidth={1.75} className="animate-spin" /> : null}
-            {save.isPending ? t('accounts.edit.saving') : t('accounts.edit.save')}
+            {save.isPending ? t('accounts.edit.saving') : t(repairNetwork ? 'accounts.recovery.saveAndRetry' : 'accounts.edit.save')}
           </Button>
         </div>
       </div>

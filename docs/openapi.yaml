@@ -1231,7 +1231,7 @@ components:
         display_name: {type: string}
         color: {type: string}
         provider_code: {type: string}
-        auth_type: {type: string, enum: [password]}
+        auth_type: {type: string, enum: [password, oauth2]}
         imap_host: {type: string}
         imap_port: {type: integer}
         imap_security: {type: string, enum: [tls, starttls, none]}
