@@ -409,6 +409,9 @@
       "deleteConfirm": "确定删除 {{email}} 吗？本地缓存的邮件也会一并清理。"
     },
     "edit": {
+      "invalidServer": "请填写服务器主机和 1–65535 之间的端口。",
+      "hostCredentialRequired": "修改服务器主机时，请输入新的授权码。",
+      "credentialHint": "留空保留已保存的授权码",
       "displayName": "显示名称",
       "colorLabel": "颜色标签",
       "colorOption": "颜色 {{color}}",
