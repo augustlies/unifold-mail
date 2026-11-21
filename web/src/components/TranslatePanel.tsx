@@ -4,9 +4,9 @@ import {
   type TranslateTargetLocale,
   type UnifoldClient,
 } from '@unifold/shared'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Languages, Loader2 } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { pushViewUrl } from '../App'
 import { t, useLocale } from '../appI18n'
 import { openSecurityTab } from './SecuritySettingsTabs'
@@ -28,38 +28,38 @@ export function useMessageTranslation(client: UnifoldClient, messageId: string |
   const targetLocale: TranslateTargetLocale = locale.startsWith('zh') ? 'zh-CN' : 'en-US'
   const queryClient = useQueryClient()
   const cacheKey = ['translate', messageId ?? '', targetLocale] as const
-  const [open, setOpen] = useState(false)
+  const selectionKey = JSON.stringify(cacheKey)
+  const [pane, setPane] = useState({ selectionKey, open: false })
+  // Reset on selection changes; the open gate below keeps the first frame original.
+  useEffect(() => {
+    setPane({ selectionKey, open: false })
+  }, [selectionKey])
+  const setOpen = (open: boolean) => setPane({ selectionKey, open })
 
-  const cached = messageId ? queryClient.getQueryData<TranslateMessagePayload>(cacheKey) : undefined
-
-  const mutation = useMutation({
-    mutationFn: () => {
+  const query = useQuery({
+    queryKey: cacheKey,
+    queryFn: () => {
       if (!messageId) return Promise.reject(new Error('missing messageId'))
       return client.translateMessage(messageId, targetLocale)
     },
-    onSuccess: (data) => {
-      if (messageId) queryClient.setQueryData(cacheKey, data)
-      setOpen(true)
-    },
+    enabled: false,
+    retry: false,
+    staleTime: Infinity,
   })
 
-  const data = cached ?? mutation.data
-
-  const start = useCallback(() => {
+  const start = () => {
     if (!messageId) return
-    const hit = queryClient.getQueryData<TranslateMessagePayload>(cacheKey)
-    if (hit) {
-      setOpen(true)
-      return
+    setOpen(true)
+    if (!queryClient.getQueryData<TranslateMessagePayload>(cacheKey)) {
+      void query.refetch()
     }
-    mutation.mutate()
-  }, [cacheKey, messageId, mutation, queryClient])
+  }
 
   return {
-    data,
-    isPending: mutation.isPending,
-    error: mutation.isError ? mutation.error : null,
-    open,
+    data: messageId ? query.data : undefined,
+    isPending: Boolean(messageId && query.isFetching),
+    error: messageId ? query.error : null,
+    open: pane.selectionKey === selectionKey && pane.open && Boolean(query.data),
     setOpen,
     start,
   }
