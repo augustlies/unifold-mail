@@ -1,25 +1,28 @@
 /**
  * 归一（Unifold）安卓导航参数表与深链映射。
  *
- * 主壳只有一层原生堆栈（`Main`），四个主目的地由 `AdaptiveScaffold` 的底栏 / 侧轨切换，
+ * 主壳只有一层原生堆栈（`Main`），三个主目的地由 `AdaptiveScaffold` 的底栏 / 侧轨切换，
  * 不各占一个堆栈屏——这样切换目的地不会层层压栈，系统返回键的语义才可控（见
  * `AdaptiveScaffold` 的 `hardwareBackPress`）。深链 `unifold://<目的地>` 由
  * `linkingConfig` 的 `:tab` 路径参数带进 `Main`，非法值在 `RootNavigator` 里退回收件箱。
  */
 import type { LinkingOptions } from '@react-navigation/native';
 
+import type { InboxSelection } from '../components/AccountFolderSheet';
 import type { ComposeMode } from '../screens/ComposeScreen';
 import type { ThreadCategory } from '../screens/ThreadDetailScreen';
 
-/** 四个主目的地（Material 3 Navigation Bar / Rail 的条目）。 */
-export type MainTabId = 'inbox' | 'approvals' | 'gateway' | 'settings';
+/** 三个主目的地（Material 3 Navigation Bar / Rail 的条目）。 */
+export type MainTabId = 'inbox' | 'approvals' | 'settings';
 
 /** 目的地的固定顺序：底栏、侧轨与深链校验共用同一份。 */
-export const MAIN_TAB_IDS: readonly MainTabId[] = ['inbox', 'approvals', 'gateway', 'settings'];
+export const MAIN_TAB_IDS: readonly MainTabId[] = ['inbox', 'approvals', 'settings'];
 
 /** 根堆栈：`Main` 是壳屏（`tab` 只由深链带入，缺省收件箱），`Search` 由收件箱顶栏压栈。 */
 export type RootStackParamList = {
   Main: { tab?: MainTabId; accountId?: string; folder?: string } | undefined;
+  /** 目录选择的邮箱范围；不携带回调或类实例。 */
+  MailboxList: { selection: InboxSelection; title?: string };
   /** 搜索页：带上从收件箱进来的当前邮箱；缺省搜全部邮箱。 */
   Search: { accountId?: string } | undefined;
   /** 最近验证码列表；点邮件直接进入 ThreadDetail。 */
@@ -87,6 +90,7 @@ export const linkingConfig: LinkingOptions<RootStackParamList> = {
       Main: {
         path: ':tab',
         parse: {
+          tab: (value: string) => value === 'gateway' ? 'settings' : value,
           accountId: (value: string) => value,
           folder: (value: string) => value,
         },

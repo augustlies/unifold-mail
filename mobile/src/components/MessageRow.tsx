@@ -1,30 +1,22 @@
-/**
- * 归一（Unifold）安卓会话行（Material 3 list item）。
- *
- * 行的职责只有「一眼判断要不要读」：未读圆点 + 加粗发件人/主题、单行摘要（≤150 字，
- * 正文不进列表）、附件与分类标记、等宽数字的相对时间。行高 ≥72dp，整行可点；
- * TalkBack 用 `accessibilityActions` 提供「归档」「标为已读/未读」，读屏不必滑动。
- *
- * 滑动整理：左滑露出「归档」、右滑露出「标为已读/未读」，松手超过 72dp 触发。手势用
- * `PanResponder`（纯 JS，零新依赖），只在横向位移明显大于纵向时抢手势，纵向滚动不受影响。
- */
 import { memo, useMemo, useRef } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Archive, CheckCircle2, Mail, MailOpen, Paperclip } from 'lucide-react-native';
+import { Archive, CheckCircle2, Mail, MailOpen, Paperclip, Star } from 'lucide-react-native';
 
 import type { MessageSummary } from '@unifold/shared';
 
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
+import { avatarInitial, resolveAvatarTone } from '../theme/avatarTones';
+import { formatCompactMessageTime } from '../screens/inboxGrouping';
 import { space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 import { AppBadge } from './ui/Primitives';
 
-/** 行最小高度（紧凑三行列表 56dp，满足 ≥48dp 触控目标）与摘要字数上限。 */
-export const MESSAGE_ROW_MIN_HEIGHT = 56;
+/** 行最小高度（宽松三层列表 82dp，满足 ≥48dp 触控目标）与摘要字数上限。 */
+export const MESSAGE_ROW_MIN_HEIGHT = 82;
 export const SNIPPET_MAX_CHARS = 150;
 /** 触发阈值 / 跟随上限 / 滑出距离（dp）。 */
-const SWIPE_TRIGGER = 72;
+const SWIPE_TRIGGER = 88;
 const SWIPE_MAX = 112;
 const SWIPE_OUT = 360;
 
@@ -35,24 +27,8 @@ export function swipeIntent(dx: number): 'archive' | 'toggleRead' | null {
   return null;
 }
 
-/** 后端时间戳可能是秒或毫秒，统一成毫秒。 */
-function toEpochMs(value: number): number {
-  return value > 1e11 ? value : value * 1000;
-}
-
-/** 列表里的相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前，更早显示日期。 */
-export function formatMessageTime(value: number, now: number = Date.now()): string {
-  const at = toEpochMs(value);
-  const minutes = Math.max(0, Math.floor((now - at) / 60_000));
-  if (minutes < 1) return t('mail.list.justNow');
-  if (minutes < 60) return t('mail.list.minutesAgo', { count: minutes });
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return t('mail.list.hoursAgo', { count: hours });
-  const days = Math.floor(hours / 24);
-  if (days < 7) return t('mail.list.daysAgo', { count: days });
-  const date = new Date(at);
-  return `${date.getMonth() + 1}/${date.getDate()}`;
-}
+/** 与审批卡片共用的紧凑日历时间。 */
+export const formatMessageTime = formatCompactMessageTime;
 
 export interface MessageRowProps {
   message: MessageSummary;
@@ -66,17 +42,19 @@ export interface MessageRowProps {
   selected?: boolean;
   selectionMode?: boolean;
   actionsDisabled?: boolean;
+  onToggleStar?: (message: MessageSummary) => void;
   onLongPress?: (message: MessageSummary) => void;
   onPress: (message: MessageSummary) => void;
   onArchive: (message: MessageSummary) => void;
   onToggleRead: (message: MessageSummary) => void;
 }
 
-function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, selectionMode = false, actionsDisabled = false, onLongPress, onPress, onArchive, onToggleRead }: MessageRowProps) {
-  const { colors, reduceMotion } = useTheme();
+function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, selectionMode = false, actionsDisabled = false, onToggleStar, onLongPress, onPress, onArchive, onToggleRead }: MessageRowProps) {
+  const { colors, reduceMotion, skin, scheme } = useTheme();
   const translateX = useRef(new Animated.Value(0)).current;
   const unread = !message.is_read;
   const sender = message.from_name || message.from_address || t('mail.list.unknownSender');
+  const tone = resolveAvatarTone(sender || message.from_address, skin, scheme);
   const subject = message.subject || t('mail.list.noSubject');
   const snippet = message.snippet.length > SNIPPET_MAX_CHARS ? `${message.snippet.slice(0, SNIPPET_MAX_CHARS)}…` : message.snippet;
   const time = formatMessageTime(message.received_at);
@@ -88,7 +66,7 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
       reduceMotion ? translateX.setValue(0) : Animated.timing(translateX, { toValue: direction * SWIPE_OUT, duration: 160, useNativeDriver: false }).start(() => translateX.setValue(0));
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_event, gesture) =>
-        !selectionMode && !actionsDisabled && Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+        !selectionMode && !actionsDisabled && Math.abs(gesture.dx) > 16 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.8,
       onPanResponderMove: (_event, gesture) => translateX.setValue(Math.max(-SWIPE_MAX, Math.min(SWIPE_MAX, gesture.dx))),
       onPanResponderRelease: (_event, gesture) => {
         if (selectionMode || actionsDisabled) { settle(); return; }
@@ -115,8 +93,8 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
         styles.row,
         {
           backgroundColor: selected ? colors.selected : colors.reading,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colors.outline,
+
+
         },
       ]}
     >
@@ -157,27 +135,37 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
             { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.selected : colors.reading },
           ]}
         >
-          {selectionMode ? <CheckCircle2 size={22} color={selected ? colors.accent : colors.textFaint} fill={selected ? colors.accentSoft : 'transparent'} /> : <View style={[styles.dot, { backgroundColor: unread ? colors.accent : 'transparent' }]} />}
+          <View style={styles.avatarSlot}>
+            {selectionMode ? <CheckCircle2 size={32} color={selected ? colors.accent : colors.textFaint} fill={selected ? colors.accentSoft : 'transparent'} /> :
+              <View testID={`message-avatar-${message.id}`} style={[styles.avatar, { backgroundColor: tone.bg }]}>
+                <Text style={{ color: tone.fg, fontSize: 17, fontWeight: '600' }}>{avatarInitial(sender)}</Text>
+              </View>}
+            {!selectionMode && unread ? <View testID={`message-unread-${message.id}`} style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.reading }]} /> : null}
+          </View>
           <View style={styles.body}>
             <View style={styles.line}>
               <Text
                 numberOfLines={1}
-                style={[typeScale.titleSmall, styles.sender, { color: colors.text, fontWeight: unread ? '700' : '500' }]}
+                style={[typeScale.titleSmall, styles.sender, { fontSize: 15, color: unread ? colors.text : colors.textMuted, fontWeight: unread ? '700' : '400' }]}
               >
                 {sender}
               </Text>
-              <Text style={[typeScale.labelMedium, tabularNums, { color: colors.textFaint }]}>{time}</Text>
+              <Text style={[typeScale.labelMedium, { fontSize: 12 }, tabularNums, { color: colors.textFaint }]}>{time}</Text>
             </View>
-            <Text
-              numberOfLines={1}
-              style={[typeScale.bodyMedium, { color: unread ? colors.text : colors.textMuted, fontWeight: unread ? '600' : '400' }]}
-            >
-              {subject}
-            </Text>
-            <Text numberOfLines={1} style={[typeScale.bodySmall, { color: colors.textMuted }]}>
-              {snippet}
-            </Text>
-            {accountLabel || message.has_attachments || categoryLabel ? (
+            <View style={styles.line}>
+              <Text numberOfLines={1} style={[styles.sender, { fontSize: 14, color: unread ? colors.text : colors.textMuted, fontWeight: unread ? '600' : '400' }]}>{subject}</Text>
+              {message.has_attachments ? <Paperclip size={14} color={colors.textFaint} /> : null}
+              <Pressable testID={`message-star-${message.id}`} accessibilityRole="button"
+                accessibilityLabel={t(message.is_starred ? 'mail.toolbar.unstar' : 'mail.toolbar.star')}
+                accessibilityState={{ disabled: actionsDisabled || !onToggleStar, selected: message.is_starred }}
+                disabled={actionsDisabled || !onToggleStar} hitSlop={8}
+                onPress={(event) => { event.stopPropagation(); if (!actionsDisabled) onToggleStar?.(message); }}
+                style={({ pressed }) => ({ opacity: actionsDisabled ? 0.4 : pressed ? 0.6 : 1 })}>
+                <Star size={16} color={message.is_starred ? colors.warning : colors.textFaint} fill={message.is_starred ? colors.warning : 'transparent'} />
+              </Pressable>
+            </View>
+            <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, color: colors.textFaint }}>{snippet}</Text>
+            {accountLabel || categoryLabel ? (
               <View style={styles.meta}>
                 {accountLabel ? (
                   <View style={styles.metaItem}>
@@ -187,18 +175,13 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
                     </Text>
                   </View>
                 ) : null}
-                {message.has_attachments ? (
-                  <View style={styles.metaItem}>
-                    <Paperclip size={12} color={colors.textFaint} />
-                    <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mail.list.hasAttachments')}</Text>
-                  </View>
-                ) : null}
                 {categoryLabel ? <AppBadge label={categoryLabel} testID={`message-row-category-${message.id}`} /> : null}
               </View>
             ) : null}
           </View>
         </Pressable>
       </Animated.View>
+      <View testID={`message-divider-${message.id}`} style={{ marginLeft: 72, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.outline }} />
     </View>
   );
 }
@@ -217,10 +200,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: space.sm,
     paddingHorizontal: space.lg,
-    paddingVertical: 6,
+    paddingVertical: 12,
   },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
-  body: { flex: 1, gap: 1 },
+  avatarSlot: { width: 44, alignItems: 'center', paddingTop: 2 },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', left: 0, top: 0, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
+  body: { flex: 1, gap: 3 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   sender: { flex: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, marginTop: 2 },

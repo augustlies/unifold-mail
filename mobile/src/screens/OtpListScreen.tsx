@@ -69,7 +69,7 @@ export function OtpListScreen({ client: injected, onBack, onOpenThread }: OtpLis
   };
   return (
     <View testID="otp-list-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: insets.top, paddingLeft: insets.left + space.sm, paddingRight: insets.right + space.sm }]}>
+      <View style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: insets.top + space.sm, paddingLeft: insets.left + space.md, paddingRight: insets.right + space.md }]}>
         <Pressable testID="otp-list-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')} onPress={onBack} style={styles.iconButton}><ArrowLeft size={20} color={colors.text} /></Pressable>
         <KeyRound size={20} color={colors.accent} />
         <Text accessibilityRole="header" style={[typeScale.titleLarge, styles.title, { color: colors.text }]}>{t('mobile.search.otpTitle')}</Text>

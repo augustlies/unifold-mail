@@ -1,4 +1,6 @@
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('../components/SafeEmailWebView', () => ({ SafeEmailWebView: () => null }));
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -116,7 +118,7 @@ describe('KiroweenArt 小部件', () => {
     expect(land.getByTestId('kiroween-home-banner', { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it('首页挂上夜空横幅与南瓜未读标，白瓷下两者都不出节点', async () => {
+  it('目录首页保留夜空横幅，白瓷下不出装饰节点', async () => {
     const client = {
       listAccounts: jest.fn(async () => ({
         accounts: [{ id: 'acc-1', email_address: 'alice@example.com', display_name: '工作邮箱', provider_code: 'imap', color: '#1B3B8B' }],
@@ -125,6 +127,7 @@ describe('KiroweenArt 小部件', () => {
       listFolders: jest.fn(async () => ({
         folders: [{ id: 'f-trash', account_id: 'acc-1', remote_name: 'Trash', display_name: '废纸篓', role: 'trash', unread_count: 4, total_count: 9, sync_enabled: true }],
       })),
+      listDrafts: jest.fn(async () => ({ drafts: [] })),
       listMessages: jest.fn(async () => ({ messages: [], next_cursor: '', total: 0 })),
     } as unknown as UnifoldClient;
     const renderHome = (skin: ThemeSkin) => render(
@@ -138,11 +141,11 @@ describe('KiroweenArt 小部件', () => {
     );
 
     const porcelain = await renderHome('porcelain');
-    expect(await porcelain.findByTestId('inbox-list')).toBeTruthy();
+    expect(await porcelain.findByTestId('home-search-bar')).toBeTruthy();
     expect(porcelain.queryByTestId('kiroween-home-banner', { includeHiddenElements: true })).toBeNull();
 
     const kiroween = await renderHome('kiroween');
-    expect(await kiroween.findByTestId('inbox-list')).toBeTruthy();
+    expect(await kiroween.findByTestId('home-search-bar')).toBeTruthy();
     expect(kiroween.getByTestId('kiroween-home-banner', { includeHiddenElements: true })).toBeTruthy();
   });
 });

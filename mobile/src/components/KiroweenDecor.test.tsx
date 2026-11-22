@@ -3,6 +3,8 @@ import { AccessibilityInfo, Animated, Dimensions, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 jest.mock('lucide-react-native', () => ({
+  Mail: () => null,
+  User: () => null,
   ClipboardCheck: () => null,
   Inbox: () => null,
   LayoutDashboard: () => null,

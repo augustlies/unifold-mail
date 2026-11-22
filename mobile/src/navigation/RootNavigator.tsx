@@ -4,8 +4,8 @@
  * 登录状态机（`auth/authStore.ts`）驱动三种画面：`checking` 启动校验页、
  * `anonymous` / `totp_required` 登录页、`authenticated` 主壳。主壳是一层原生堆栈
  * （`Main`）+ `AdaptiveScaffold`：深链 `unifold://<目的地>` 由 `linkingConfig` 带进
- * `Main.tab`，非法值退回收件箱；后续功能页往这层堆栈里注册即可（底部导航不压栈，
- * 系统返回键的「先回收件箱、根页退出」由 `AdaptiveScaffold` 负责）。收件箱点行时窄屏把
+ * `Main.tab`，旧 gateway 深链映射到我的，非法值退回目录；后续功能页往这层堆栈里注册即可（底部导航不压栈，
+ * 系统返回键的「先回收件箱、根页退出」由 `AdaptiveScaffold` 负责）。目录点选进入 MailboxList，列表点行时窄屏把
  * `ThreadDetail` 压栈，宽屏（≥840dp）不压栈、直接把阅读页嵌进右侧窗格。
  * 导航主题跟随 `useTheme()`，深浅色与 App 其余部分一致。控制台「邮箱账号」页的「添加邮箱」
  * 压栈到 `AddAccount` 三步向导，同一屏也接 `unifold://oauth2/callback` 深链。
@@ -25,8 +25,8 @@ import { t } from '../i18n/mobileI18n';
 import { AddAccountScreen } from '../screens/AddAccountScreen';
 import { DraftsScreen } from '../screens/DraftsScreen';
 import { ApprovalsScreen } from '../screens/ApprovalsScreen';
-import { ComposeScreen, type ComposeMode } from '../screens/ComposeScreen';
-import { GatewayScreen } from '../screens/GatewayScreen';
+import { ComposeScreen } from '../screens/ComposeScreen';
+import { InboxScreen } from '../screens/InboxScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MailboxHomeScreen } from '../screens/MailboxHomeScreen';
 import { OtpListScreen } from '../screens/OtpListScreen';
@@ -36,7 +36,7 @@ import { ThreadDetailScreen } from '../screens/ThreadDetailScreen';
 import { useHeadingStyle, useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
 import { fontFamily, typeScale } from '../theme/typography';
-import { AdaptiveScaffold, MAIN_TAB_ITEMS, useWideLayout } from './AdaptiveScaffold';
+import { AdaptiveScaffold } from './AdaptiveScaffold';
 import { isMainTabId, linkingConfig, markNavigationReady, type MainTabId, type RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -56,34 +56,6 @@ function StartupSplash() {
   );
 }
 
-/** 主目的地内容占位：后续卡把真实页面填进对应槽位。 */
-function TabPlaceholder({ tab }: { tab: MainTabId }) {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const wide = useWideLayout();
-  const item = MAIN_TAB_ITEMS.find((entry) => entry.id === tab) ?? MAIN_TAB_ITEMS[0];
-  const Icon = item.icon;
-  return (
-    <View
-      testID={`tab-screen-${tab}`}
-      style={[styles.screen, { paddingTop: insets.top + space.md, paddingLeft: insets.left + space.lg, paddingRight: insets.right + space.lg }]}
-    >
-      <View style={styles.header}>
-        {wide ? null : <BrandMark size={24} />}
-        <Text accessibilityRole="header" style={[typeScale.headlineSmall, { color: colors.text }]}>
-          {t(item.labelKey)}
-        </Text>
-      </View>
-      <View style={styles.placeholder}>
-        <Icon size={28} strokeWidth={1.5} color={colors.textFaint} />
-        <Text style={[typeScale.bodyMedium, { color: colors.textMuted, marginTop: space.sm, textAlign: 'center' }]}>
-          {t('mobile.nav.placeholder')}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
 /** 深链 `unifold://approvals?approvalId=` 带进来的审批单 id（`Main` 参数表里没有声明的可选查询参数）。 */
 function approvalIdOf(params: RootStackParamList['Main']): string | undefined {
   const value = (params as { approvalId?: unknown } | undefined)?.approvalId;
@@ -92,7 +64,8 @@ function approvalIdOf(params: RootStackParamList['Main']): string | undefined {
 
 /** 主壳：持有当前目的地，深链参数变化时跟过去；顶栏搜索压栈到 `Search`。 */
 function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) {
-  const requested = route.params?.tab;
+  const rawTab = route.params?.tab as string | undefined;
+  const requested = rawTab === 'gateway' ? 'settings' : rawTab;
   const [tab, setTab] = useState<MainTabId>(isMainTabId(requested) ? requested : 'inbox');
   const inboxSelection = useMemo<InboxSelection>(() => {
     const folder = route.params?.folder;
@@ -105,7 +78,13 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
   }, [route.params?.accountId, route.params?.folder]);
   useEffect(() => {
     if (isMainTabId(requested)) setTab(requested);
-  }, [requested]);
+  }, [requested, route.params]);
+  useEffect(() => {
+    if (requested === 'inbox' && (route.params?.accountId || route.params?.folder)) {
+      navigation.setParams({ accountId: undefined, folder: undefined });
+      navigation.push('MailboxList', { selection: inboxSelection });
+    }
+  }, [requested, route.params?.accountId, route.params?.folder, inboxSelection, navigation]);
   const handleSelectTab = useCallback(
     (next: MainTabId) => {
       if (next === 'inbox' && tab === 'inbox') {
@@ -124,33 +103,29 @@ function MainShell({ route, navigation }: NativeStackScreenProps<RootStackParamL
   const openDrafts = useCallback(() => navigation.navigate('Drafts'), [navigation]);
   const openAddAccount = useCallback(() => navigation.navigate('AddAccount'), [navigation]);
   const openOtp = useCallback(() => navigation.navigate('OtpList'), [navigation]);
-  // 窄屏点行压栈阅读页；宽屏由 InboxScreen 自己在右栏内嵌，不压栈。
-  const openThread = useCallback(
-    (threadId: string, category?: RootStackParamList['ThreadDetail']['category']) =>
-      navigation.navigate('ThreadDetail', category ? { threadId, category } : { threadId }),
-    [navigation],
-  );
-  const openComposeMessage = useCallback(
-    (mode: ComposeMode, messageId: string) => navigation.navigate('Compose', { mode, messageId }),
-    [navigation],
-  );
   return (
-    <RouteSnackbar aboveTabBar enabled={tab !== 'settings' && tab !== 'gateway'}>
+    <RouteSnackbar aboveTabBar enabled={tab !== 'settings'}>
       <AdaptiveScaffold activeTab={tab} onSelectTab={handleSelectTab}>
         {tab === 'inbox' ? (
-          <MailboxHomeScreen initialSelection={inboxSelection} onSearch={openSearch} onOpenOtp={openOtp} onCompose={openCompose} onAddAccount={openAddAccount} onOpenDrafts={openDrafts} onOpenThread={openThread} onComposeMessage={openComposeMessage} />
+          <MailboxHomeScreen onOpenMailbox={(selection) => navigation.push('MailboxList', { selection })} onSearch={openSearch} onOpenOtp={openOtp} onCompose={openCompose} onAddAccount={openAddAccount} onOpenDrafts={openDrafts} />
         ) : tab === 'approvals' ? (
           <ApprovalsScreen key={approvalIdOf(route.params) ?? 'approvals'} approvalId={approvalIdOf(route.params)} />
-        ) : tab === 'gateway' ? (
-          <GatewayScreen onAddAccount={openAddAccount} />
         ) : tab === 'settings' ? (
           <SettingsNavigator onAddAccount={openAddAccount} />
-        ) : (
-          <TabPlaceholder tab={tab} />
-        )}
+        ) : null}
       </AdaptiveScaffold>
     </RouteSnackbar>
   );
+}
+
+/** 目录选中的邮箱范围在独立列表屏呈现，返回回到目录。 */
+function MailboxListRoute({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'MailboxList'>) {
+  return <InboxScreen initialSelection={route.params.selection} onBack={navigation.goBack}
+    onSearch={(accountId) => navigation.navigate('Search', accountId ? { accountId } : undefined)}
+    onOpenOtp={() => navigation.navigate('OtpList')} onCompose={() => navigation.navigate('Compose', { mode: 'new' })}
+    onAddAccount={() => navigation.navigate('AddAccount')} onOpenDrafts={() => navigation.navigate('Drafts')}
+    onOpenThread={(threadId, category) => navigation.navigate('ThreadDetail', { threadId, category })}
+    onComposeMessage={(mode, messageId) => navigation.navigate('Compose', { mode, messageId })} />;
 }
 
 /** 对话串阅读页：返回按钮与系统返回手势都走原生堆栈 `goBack`。 */
@@ -232,6 +207,7 @@ function AuthenticatedShell({ theme }: { theme: Theme }) {
           <Stack.Navigator screenLayout={({ children, route }) => route.name === 'Main' ? children : <RouteSnackbar>{children}</RouteSnackbar>}
             screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
             <Stack.Screen name="Main" component={MainShell} />
+            <Stack.Screen name="MailboxList" component={MailboxListRoute} />
             <Stack.Screen name="Search" component={SearchRoute} />
             <Stack.Screen name="OtpList" component={OtpRoute} />
             <Stack.Screen name="ThreadDetail" component={ThreadRoute} />
@@ -264,7 +240,4 @@ const styles = StyleSheet.create({
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   spinner: { marginTop: space.lg },
   shell: { flex: 1 },
-  screen: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: space.xxl },
 });

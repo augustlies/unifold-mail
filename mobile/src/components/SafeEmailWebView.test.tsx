@@ -55,6 +55,10 @@ describe('SafeEmailWebView：交给原生层的配置', () => {
     expect(html).toContain('referrer" content="no-referrer');
     expect(html).toMatch(/script-src 'nonce-[0-9a-f]{32}'/);
     expect(html).toContain('<img src="https://cdn.test/a.png">');
+    expect(html).toContain('<div id="uf-wrap"><div id="uf-content"><p>你好</p>');
+    expect(html).toContain('Math.max(0.45, vw / width)');
+    expect(html).toContain("wrap.style.height = height + 'px'");
+    expect(html.match(/<script\b/g)).toHaveLength(1);
   });
 
   it('字号跟随系统字体缩放（textZoom 取 fontScale 百分比）', async () => {

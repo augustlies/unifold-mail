@@ -2,17 +2,18 @@ import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { ChevronDown, ChevronUp, Copy, Star, Tag } from 'lucide-react-native';
-import type { MessageDetail, UnifoldClient } from '@unifold/shared';
+import type { MessageDetail, TranslateMessagePayload, UnifoldClient } from '@unifold/shared';
 
 import { AttachmentList } from '../components/AttachmentList';
 import { OtpCodeBanner } from '../components/OtpCodeBanner';
 import { SafeEmailWebView } from '../components/SafeEmailWebView';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AddressText } from '../components/ui/AddressText';
+import { avatarInitial, resolveAvatarTone } from '../theme/avatarTones';
+import { formatCompactMessageTime } from './inboxGrouping';
 import { t } from '../i18n/mobileI18n';
 import { extractOtpCode } from '../security/otpCode';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 
 type Address = { name?: string; address?: string };
@@ -31,6 +32,8 @@ function formatFullDate(value: number): string {
 }
 
 export interface ThreadEntryProps {
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   detail: MessageDetail;
   client: UnifoldClient | null;
   otpCategory: boolean;
@@ -39,11 +42,12 @@ export interface ThreadEntryProps {
   starred: boolean;
   onToggleStar: (message: MessageDetail['message']) => void;
   onCategorize: (message: MessageDetail['message']) => void;
+  translated?: TranslateMessagePayload;
 }
 
 /** One fully expanded message in a thread, including per-message actions and copyable headers. */
-export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCategory, accountLabel, online, starred, onToggleStar, onCategorize }: ThreadEntryProps) {
-  const { colors } = useTheme();
+export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCategory, accountLabel, online, starred, onToggleStar, onCategorize, collapsed = false, onToggleCollapse, translated }: ThreadEntryProps) {
+  const { colors, skin, scheme } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const message = detail.message;
   const sender = message.from_name || message.from_address || t('mail.reader.unknownSender');
@@ -77,33 +81,44 @@ export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCatego
     </View>
   );
 
+  const tone = resolveAvatarTone(sender || message.from_address, skin, scheme);
+  const time = formatCompactMessageTime(message.received_at || message.sent_at);
+  if (collapsed) return (
+    <Pressable testID={`thread-entry-collapsed-${message.id}`} accessibilityRole="button" accessibilityLabel={t('mobile.thread.expandEntry')}
+      onPress={onToggleCollapse} style={[styles.collapsed, { backgroundColor: colors.surface, borderColor: colors.rim }]}>
+      <View style={[styles.avatar, { width: 32, height: 32, borderRadius: 16, backgroundColor: tone.bg }]}><Text style={{ color: tone.fg, fontWeight: '600' }}>{avatarInitial(sender)}</Text></View>
+      <View style={styles.entryText}>
+        <Text numberOfLines={1} style={[styles.sender, { color: colors.text }]}>{sender}</Text>
+        <Text numberOfLines={1} style={[typeScale.bodySmall, { color: colors.textMuted }]}>{message.snippet}</Text>
+      </View>
+      <Text style={[typeScale.labelSmall, tabularNums, { color: colors.textMuted }]}>{time}</Text>
+    </Pressable>
+  );
   return (
-    <View testID={`thread-entry-${message.id}`} style={[styles.entry, { borderBottomColor: colors.outline }]}>
+    <View testID={`thread-entry-${message.id}`} style={[styles.entry, { backgroundColor: colors.reading, borderColor: colors.outline }]}>
       <View style={styles.entryHead}>
-        <View style={[styles.avatar, { backgroundColor: colors.selected }]}>
-          <Text style={[typeScale.labelLarge, { color: colors.text }]}>{Array.from(sender)[0]?.toUpperCase() ?? '?'}</Text>
-        </View>
-        <View style={styles.entryText}>
-          <Text style={[typeScale.bodyMedium, styles.sender, { color: colors.text }]}>{sender}</Text>
-          <Text selectable style={[typeScale.labelSmall, styles.address, { color: colors.textMuted }]}>{message.from_address}</Text>
-        </View>
-        <Text style={[typeScale.labelSmall, tabularNums, { color: colors.textMuted }]}>{formatFullDate(message.received_at || message.sent_at)}</Text>
+        <Pressable disabled={!onToggleCollapse} onPress={onToggleCollapse} accessibilityRole="button"
+          accessibilityLabel={t('mobile.thread.collapseMessage', { name: sender })} style={styles.senderButton}>
+          <View style={[styles.avatar, { backgroundColor: tone.bg }]}>
+            <Text style={[typeScale.labelLarge, { color: tone.fg }]}>{avatarInitial(sender)}</Text>
+          </View>
+          <Text numberOfLines={1} style={[styles.sender, styles.entryText, { color: colors.text }]}>{sender}</Text>
+        </Pressable>
+        <Text style={[typeScale.labelSmall, tabularNums, { color: colors.textMuted }]}>{time}</Text>
         <Pressable testID={`thread-star-${message.id}`} accessibilityRole="button" accessibilityLabel={starred ? t('mail.toolbar.unstar') : t('mail.toolbar.star')}
           accessibilityState={{ selected: starred, disabled: !online }} disabled={!online} onPress={() => onToggleStar(message)} style={[styles.action, { opacity: online ? 1 : 0.38 }]}>
           <Star size={20} color={starred ? colors.warning : colors.text} fill={starred ? colors.warning : 'transparent'} />
         </Pressable>
-        <Pressable testID={`thread-categorize-${message.id}`} accessibilityRole="button" accessibilityLabel={t('mobile.thread.categorizeMessage', { sender })}
-          accessibilityState={{ disabled: !online }} disabled={!online} onPress={() => onCategorize(message)} style={[styles.action, { opacity: online ? 1 : 0.38 }]}>
-          <Tag size={18} color={colors.textMuted} />
-        </Pressable>
       </View>
       <View style={styles.entryBody}>
-        <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mail.reader.to', { recipients: to.map((item) => item.address).join(', ') || t('mail.reader.emptyValue') })}</Text>
-        <Pressable testID={`thread-headers-toggle-${message.id}`} accessibilityRole="button" accessibilityState={{ expanded }}
-          accessibilityLabel={expanded ? t('mobile.thread.hideHeaders') : t('mobile.thread.showHeaders')} onPress={() => setExpanded((value) => !value)} style={styles.headersToggle}>
-          <Text style={[typeScale.labelMedium, { color: colors.accent }]}>{expanded ? t('mobile.thread.hideHeaders') : t('mobile.thread.showHeaders')}</Text>
-          {expanded ? <ChevronUp size={16} color={colors.accent} /> : <ChevronDown size={16} color={colors.accent} />}
-        </Pressable>
+        <View style={styles.recipientRow}>
+          <Text numberOfLines={1} style={[styles.entryText, { fontSize: 12, color: colors.textMuted }]}>{t('mobile.thread.toRecipient', { name: to[0]?.name || to[0]?.address || t('mail.reader.emptyValue') })}</Text>
+          <Pressable testID={`thread-headers-toggle-${message.id}`} accessibilityRole="button" accessibilityState={{ expanded }} hitSlop={12}
+            accessibilityLabel={expanded ? t('mobile.thread.hideDetails') : t('mobile.thread.details')} onPress={() => setExpanded((value) => !value)} style={styles.headersToggle}>
+            <Text style={{ fontSize: 12, color: colors.accent }}>{expanded ? t('mobile.thread.hideDetails') : t('mobile.thread.details')}</Text>
+            {expanded ? <ChevronUp size={14} color={colors.accent} /> : <ChevronDown size={14} color={colors.accent} />}
+          </Pressable>
+        </View>
         {expanded ? (
           <View testID={`thread-headers-${message.id}`} style={[styles.headers, { backgroundColor: colors.surfaceVariant }]}>
             {addressLine(t('mobile.thread.headerFrom'), [{ name: message.from_name, address: message.from_address }])}
@@ -112,10 +127,22 @@ export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCatego
             {addressLine(t('mobile.thread.headerReplyTo'), replyTo)}
             <Text style={[typeScale.bodySmall, { color: colors.text }]}>{t('mobile.thread.headerDate', { date: formatFullDate(message.sent_at || message.received_at) })}</Text>
             <Text selectable style={[typeScale.bodySmall, { color: colors.text }]}>{t('mobile.thread.headerAccount', { account: accountLabel || message.account_id })}</Text>
+            <Pressable testID={`thread-categorize-${message.id}`} accessibilityRole="button" accessibilityLabel={t('mobile.thread.categorizeMessage', { sender })}
+              accessibilityState={{ disabled: !online }} disabled={!online} onPress={() => onCategorize(message)} style={[styles.textAction, styles.recipientRow, { opacity: online ? 1 : 0.38 }]}>
+              <Tag size={16} color={colors.accent} /><Text style={[typeScale.bodySmall, { color: colors.accent }]}>{t('mail.recategorize.menuLabel')}</Text>
+            </Pressable>
           </View>
         ) : null}
         {code ? <OtpCodeBanner code={code} source={sender} /> : otpCategory ? <Text style={[typeScale.labelSmall, { color: colors.textMuted }]}>{t('mobile.thread.otpManual')}</Text> : null}
-        {detail.body_html ? <SafeEmailWebView html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} /> : (
+        {translated ? (
+          <View testID={`thread-translated-${message.id}`} style={styles.plain}>
+            <Text style={[typeScale.labelSmall, { color: colors.accent }]}>{t('mail.translate.translated')}</Text>
+            {translated.subject ? <Text selectable style={[typeScale.titleMedium, { color: colors.text }]}>{translated.subject}</Text> : null}
+            {translated.html ? <SafeEmailWebView html={translated.html} plainText={translated.text} title={t('mail.reader.bodyTitleWithId', { id: message.id })} /> : (
+              <Text selectable style={[typeScale.bodyMedium, { color: colors.text }]}>{translated.text}</Text>
+            )}
+          </View>
+        ) : detail.body_html ? <SafeEmailWebView html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} /> : (
           <View style={styles.plain}>
             <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mobile.thread.plainOnly')}</Text>
             <Text selectable style={[typeScale.bodyMedium, { color: colors.text }]}>{detail.body_plain || t('mail.reader.noSnippet')}</Text>
@@ -131,15 +158,18 @@ export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCatego
 });
 
 const styles = StyleSheet.create({
-  entry: { borderBottomWidth: StyleSheet.hairlineWidth },
+  entry: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.row, paddingHorizontal: space.md },
+  collapsed: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.row },
+  senderButton: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  recipientRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   entryHead: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
-  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   entryText: { flex: 1, minWidth: 0, gap: 2 },
-  sender: { fontWeight: '600' },
+  sender: { fontSize: 15, fontWeight: '700' },
   address: { flexShrink: 1 },
   action: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },
   entryBody: { gap: space.md, paddingBottom: space.lg },
-  headersToggle: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  headersToggle: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   headers: { gap: space.sm, padding: space.md, borderRadius: 12 },
   detailLine: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   detailLabel: { width: 64, paddingTop: 3 },

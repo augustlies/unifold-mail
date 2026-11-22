@@ -14,7 +14,12 @@ import { SearchScreen } from './SearchScreen';
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 // lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
 jest.mock('lucide-react-native', () => ({
+  CheckCircle2: () => null,
+  ChevronUp: () => null,
+  ChevronDown: () => null,
+
   Archive: () => null,
+  Star: () => null,
   ArrowLeft: () => null,
   Info: () => null,
   KeyRound: () => null,
@@ -169,6 +174,14 @@ describe('SearchScreen 双引擎搜索', () => {
     await waitFor(() => expect(fake.listMessages).toHaveBeenCalledWith(expect.objectContaining({ q: '发票报销' })));
     expect(view.queryByTestId('search-short-hint')).toBeNull();
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
+  });
+
+  it.each([[false, 'star'], [true, 'unstar']] as const)('在搜索结果切换标星（已标星：%s）', async (starred, action) => {
+    const fake = fakeClient({ messages: [{ ...RESULT, is_starred: starred }] });
+    const view = await renderSearch(fake, { initialQuery: '发票' });
+    const button = await view.findByTestId('message-star-m1');
+    await fireEvent.press(button, { stopPropagation: jest.fn() });
+    await waitFor(() => expect(fake.client.batchAction).toHaveBeenCalledWith(['m1'], action));
   });
 
   it('打开「穿透搜索远端服务器」后带 remote=true 重查', async () => {

@@ -26,7 +26,7 @@ import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, FilterChip, switchPaint } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, RADIUS, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { useOnlineStatus } from '../offline/useNetworkStatus';
 
@@ -100,7 +100,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
   const rows = useMemo(() => resultsQuery.data?.pages.flatMap((page) => page.messages) ?? [], [resultsQuery.data]);
   const total = resultsQuery.data?.pages[0]?.total ?? 0;
 
-  const applyAction = useCallback(async (message: MessageSummary, action: 'archive' | 'mark_read' | 'mark_unread') => {
+  const applyAction = useCallback(async (message: MessageSummary, action: 'archive' | 'mark_read' | 'mark_unread' | 'star' | 'unstar') => {
     if (!client || !online) return;
     const ok = await applyMailAction(cache, client, [message.id], action);
     if (ok === false) {
@@ -177,7 +177,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         <Pressable testID="search-back" accessibilityRole="button" accessibilityLabel={t('mail.mobile.back')} onPress={onBack} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
-        <View style={[styles.field, { backgroundColor: colors.background, borderColor: colors.inputBorder }]}>
+        <View style={[styles.field, { backgroundColor: colors.surfaceVariant }]}>
           <Search size={18} color={colors.textMuted} />
           <TextInput
             testID="search-input"
@@ -205,7 +205,8 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         renderItem={({ item }) => (
           <MessageRow message={item} accountLabel={accountOf(item.account_id)?.display_name} accountColor={accountOf(item.account_id)?.color}
             actionsDisabled={!online}
-            onPress={openMessage} onArchive={(message) => applyAction(message, 'archive')}
+            onPress={openMessage} onToggleStar={(message) => applyAction(message, message.is_starred ? 'unstar' : 'star')}
+            onArchive={(message) => applyAction(message, 'archive')}
             onToggleRead={(message) => applyAction(message, message.is_read ? 'mark_unread' : 'mark_read')} />
         )}
         ListHeaderComponent={header}
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   appBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
-  field: { flex: 1, minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: RADIUS, borderWidth: 1 },
+  field: { flex: 1, minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill },
   input: { flex: 1, paddingVertical: space.sm },
   // 图标只有 16dp，靠 8dp 横向 hitSlop 把触控区补到 48dp。
   clear: { width: 32, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },

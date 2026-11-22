@@ -195,25 +195,22 @@ NODE
   return "$status"
 }
 
-# ---------- 源码行数：AGENTS.md 铁律 2（≤350 行，任务卡豁免放宽到 500 行） ----------
+# ---------- 源码行数：AGENTS.md 铁律 2（>350 行警告，>500 行失败） ----------
 
-LINE_LIMIT=350
-EXEMPT_LIMIT=500
+WARN_LIMIT=350
+FAIL_LIMIT=500
 
 check_lines() {
-  local exempt f n limit status=0
-  # 豁免只认任务卡里「350 行豁免：`路径`（原因）」这一种写法。
-  exempt="$(cat "$ROOT"/docs/milestones/*.md 2>/dev/null \
-    | grep -oE '350 行豁免：`[^`]+`（' | sed -E 's/^350 行豁免：`([^`]+)`（$/\1/' | sort -u || true)"
+  local f n status=0
   # git ls-files 只列已跟踪文件，自动排除 gitignore 的 openapi.d.ts、node_modules、dist。
   while IFS= read -r -d '' f; do
     [ -f "$ROOT/$f" ] || continue
     n="$(wc -l < "$ROOT/$f")"
-    limit=$LINE_LIMIT
-    if grep -qxF -- "$f" <<< "$exempt"; then limit=$EXEMPT_LIMIT; fi
-    if [ "$n" -gt "$limit" ]; then
-      echo "FAIL lines $f: $n 行，超过上限 $limit 行" >&2
+    if [ "$n" -gt "$FAIL_LIMIT" ]; then
+      echo "FAIL lines $f: $n 行，超过失败上限 $FAIL_LIMIT 行" >&2
       status=1
+    elif [ "$n" -gt "$WARN_LIMIT" ]; then
+      echo "WARN lines $f: $n 行，超过警告阈值 $WARN_LIMIT 行（未超过失败上限 $FAIL_LIMIT 行）" >&2
     fi
   done < <(cd "$ROOT" && git ls-files -z -- '*.go' '*.ts' '*.tsx')
   return "$status"

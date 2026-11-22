@@ -19,7 +19,7 @@ import { ThreadDetailScreen } from './ThreadDetailScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('lucide-react-native', () => {
-  const icons = ['Archive', 'ArrowLeft', 'ChevronDown', 'ChevronUp', 'Copy', 'Forward', 'KeyRound', 'Reply', 'ReplyAll', 'Star', 'Tag', 'Trash2'];
+  const icons = ['Archive', 'ArrowLeft', 'ChevronDown', 'ChevronUp', 'Copy', 'Forward', 'KeyRound', 'Languages', 'Mail', 'MoreHorizontal', 'Reply', 'ReplyAll', 'Star', 'Tag', 'Trash2'];
   return Object.fromEntries(icons.map((name) => [name, () => null]));
 });
 jest.mock('react-native-webview', () => {

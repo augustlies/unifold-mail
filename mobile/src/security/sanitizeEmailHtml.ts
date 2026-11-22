@@ -4,7 +4,7 @@
  * base/link/style/svg 等连内容一起丢，`on*`、`srcdoc`、`srcset` 不认，`href`/`src` 只放行
  * `https:`/`http:`（链接另加 `mailto:`）、图片另加 `cid:` 与 `data:image/*;base64`；属性值全部重新
  * 转义。每次渲染用 `expo-crypto` 的密码学随机数生成一次性 nonce 拼严格 CSP（`default-src 'none'`），
- * 只放行内置的 12 行高度上报脚本；外链图片按 D-22 默认保留、靠 `no-referrer` 不带 Referer。深色
+ * 只放行内置的 宽度适配和高度上报脚本；外链图片按 D-22 默认保留、靠 `no-referrer` 不带 Referer。深色
  * 下把邮件自带的近白底改成暗底、近黑字改成亮字；字号只用相对单位（`100%` + `rem`）随系统字体缩放。
  */
 import * as Crypto from 'expo-crypto';
@@ -144,18 +144,38 @@ const plainTextToHtml = (text: string): string => text.split(/\r?\n/).map(escape
 /** 一次性 CSP nonce（16 字节密码学随机 hex；只用于放行内置高度脚本，不参与任何凭据）。 */
 const randomNonce = (): string =>
   Array.from(Crypto.getRandomBytes(16), (byte) => byte.toString(16).padStart(2, '0')).join('');
-/** 12 行高度上报脚本：唯一被 nonce 放行的脚本。 */
+/** 宽度适配和高度上报脚本：唯一被 nonce 放行的脚本。 */
 function heightScript(nonce: string): string {
   return `<script nonce="${nonce}">
   (function () {
+    var wrap = document.getElementById('uf-wrap'), content = document.getElementById('uf-content');
+    var busy = false, lastH = 0;
     function report() {
-      var d = document.documentElement, b = document.body;
-      var h = Math.max(d ? d.scrollHeight : 0, b ? b.scrollHeight : 0, b ? b.offsetHeight : 0);
-      if (h > 0) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'height', height: h }));
+      if (busy) return;
+      busy = true;
+      content.style.transform = content.style.width = '';
+      var width = content.scrollWidth;
+      var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      var height;
+      if (vw > 0 && width > vw + 2) {
+        var scale = Math.max(0.45, vw / width);
+        content.style.width = width + 'px';
+        content.style.transform = 'scale(' + scale + ')';
+        height = Math.ceil(content.scrollHeight * scale);
+        wrap.style.height = height + 'px';
+      } else {
+        wrap.style.height = '';
+        height = wrap.scrollHeight;
+      }
+      setTimeout(function(){ busy = false; }, 0);
+      if (height > 0 && height !== lastH) {
+        lastH = height;
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'height', height: height }));
+      }
     }
     window.addEventListener('load', report);
     window.addEventListener('resize', report);
-    if (window.ResizeObserver) new ResizeObserver(report).observe(document.body);
+    if (window.ResizeObserver) new ResizeObserver(report).observe(content);
     setTimeout(report, 80);
     setTimeout(report, 400);
   })();
@@ -165,7 +185,8 @@ function heightScript(nonce: string): string {
 function baseStyle(palette: EmailPalette, dark: boolean): string {
   return [
     'html,body{margin:0;padding:0}',
-    `body{background:${palette.background};color:${palette.text};font-family:sans-serif;font-size:100%;line-height:1.5;overflow-wrap:break-word;-webkit-text-size-adjust:100%}`,
+    `body{background:${palette.background};color:${palette.text};font-family:sans-serif;font-size:100%;line-height:1.65;overflow-wrap:break-word;word-break:break-word;-webkit-text-size-adjust:100%}`,
+    '#uf-wrap{width:100%;overflow:hidden}', '#uf-content{display:flow-root;transform-origin:top left}',
     `a{color:${palette.link}}`, 'img{max-width:100%;height:auto}', 'pre{white-space:pre-wrap}', 'table{max-width:100%;border-collapse:collapse}', 'td,th{overflow-wrap:break-word}',
     `blockquote{margin:0 0 0 12px;padding-left:12px;border-left:1px solid ${palette.border};color:${palette.muted}}`,
     dark ? `hr{border:0;border-top:1px solid ${palette.border}}` : ''].join('');
@@ -181,7 +202,8 @@ export function sanitizeEmailHtml(rawHtml: string, options: SanitizeEmailHtmlOpt
     '<!doctype html><html><head>', '<meta charset="utf-8">', '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="referrer" content="no-referrer">', `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
     `<style>${baseStyle(palette, dark)}</style>`, '</head><body>',
-    serialize(tree.children ?? [], dark, palette), heightScript(nonce), '</body></html>',
+    '<div id="uf-wrap"><div id="uf-content">', serialize(tree.children ?? [], dark, palette), '</div></div>',
+    heightScript(nonce), '</body></html>',
   ].join('');
   return { html, nonce, palette };
 }

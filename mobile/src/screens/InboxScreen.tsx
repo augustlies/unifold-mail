@@ -1,9 +1,9 @@
 /** 安卓统一收件箱：游标列表、就地范围切换与响应式读信。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { BackHandler, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, FlatList, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useInfiniteQuery, useQueryClient, useIsRestoring, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, FileText, Inbox, KeyRound, MailOpen, Pencil, Search } from 'lucide-react-native';
+import { ArrowLeft, ChevronDown, Inbox, MailOpen, Pencil, Search } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, ListMessagesParams, MessageSummary, UnifoldClient } from '@unifold/shared';
@@ -11,16 +11,18 @@ import type { Account, ListMessagesParams, MessageSummary, UnifoldClient } from 
 import { applyMailAction } from '../hooks/mailActions';
 import { useAuthStore } from '../auth/authStore';
 import { AccountFolderSheet, type InboxSelection, type SmartCategory } from '../components/AccountFolderSheet';
-import { KiroweenEmptyArt, KiroweenHomeBanner, KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
+import { KiroweenEmptyArt, KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
 import { MessageRow } from '../components/MessageRow';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton, FilterChip } from '../components/ui/Primitives';
+import { AppButton } from '../components/ui/Primitives';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, shadows, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { ThreadDetailScreen } from './ThreadDetailScreen';
 import { InboxLoadingSkeleton } from './InboxLoadingSkeleton';
+import { groupMessagesByDate, type InboxListItem } from './inboxGrouping';
+import { InboxFilterBar, type InboxQuickFilter } from './InboxFilterBar';
 import { InboxBatchBar } from './InboxBatchBar';
 import { useOnlineStatus } from '../offline/useNetworkStatus';
 
@@ -28,13 +30,6 @@ import { useOnlineStatus } from '../offline/useNetworkStatus';
 export const TWO_PANE_MIN_WIDTH = 840;
 const LIST_PANE_WIDTH = 400;
 const PAGE_SIZE = 30;
-
-const CATEGORY_FILTERS: { category?: SmartCategory; labelKey: MobileTranslationKey }[] = [
-  { labelKey: 'mobile.inbox.categoryAll' },
-  { category: 'important', labelKey: 'mail.smart.important' },
-  { category: 'promo', labelKey: 'mail.smart.promo' },
-  { category: 'billing', labelKey: 'mail.smart.billing' },
-];
 
 const ROLE_LABELS: Record<string, MobileTranslationKey> = {
   inbox: 'mail.list.roleInbox', sent: 'mail.list.roleSent', drafts: 'mail.list.roleDrafts',
@@ -85,13 +80,11 @@ export function InboxScreen({
   onBack,
   onCompose,
   onAddAccount,
-  onOpenDrafts,
   onOpenThread,
   onComposeMessage,
-  onOpenOtp,
   homeHeader,
 }: InboxScreenProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const online = useOnlineStatus();
@@ -107,11 +100,14 @@ export function InboxScreen({
   );
   useEffect(() => { if (initialSelection) updateSelection(initialSelection); }, [initialSelection]);
   const setSelection: typeof updateSelection = (next) => { if (!batchLock.current) updateSelection(next); };
+  const [quickFilter, setQuickFilter] = useState<InboxQuickFilter>({ category: selection.category });
+  useEffect(() => setQuickFilter({ category: selection.category }), [selection]);
+  const activeCategory = quickFilter.category;
   const [sheetOpen, setSheetOpen] = useState(initialSheetOpen);
   const [selectedThread, setSelectedThread] = useState<{ threadId: string; category?: SmartCategory } | null>(null);
   const [selectedRows, setSelectedRows] = useState<MessageSummary[]>([]);
   const selectionMode = selectedRows.length > 0;
-  const listRef = useRef<FlatList<MessageSummary>>(null);
+  const listRef = useRef<FlatList<InboxListItem>>(null);
   const scrolledToEnd = useRef(false);
   const cache = useQueryClient();
 
@@ -127,11 +123,11 @@ export function InboxScreen({
       ...(selection.accountId ? { accountId: selection.accountId } : {}),
       folderRole: selection.folderRole,
       ...(selection.folderId ? { folderId: selection.folderId } : {}),
-      ...(selection.unreadOnly ? { unreadOnly: true } : {}),
-      ...(selection.category ? { category: selection.category } : {}),
+      ...(selection.unreadOnly || quickFilter.unread ? { unreadOnly: true } : {}),
+      ...(activeCategory ? { category: activeCategory } : {}),
       limit: PAGE_SIZE,
     }),
-    [selection],
+    [selection, quickFilter, activeCategory],
   );
 
   const messagesQuery = useInfiniteQuery({
@@ -165,11 +161,11 @@ export function InboxScreen({
   }, [cache, client, online]);
 
   const openMessage = useCallback((message: MessageSummary) => {
-    if (wide) setSelectedThread({ threadId: message.thread_id, category: selection.category });
-    else onOpenThread?.(message.thread_id, selection.category);
-  }, [onOpenThread, selection.category, wide]);
+    if (wide) setSelectedThread({ threadId: message.thread_id, category: activeCategory });
+    else onOpenThread?.(message.thread_id, activeCategory);
+  }, [onOpenThread, activeCategory, wide]);
 
-  useEffect(() => setSelectedThread(null), [selection]); useEffect(() => setSelectedRows([]), [selection]);
+  useEffect(() => setSelectedThread(null), [selection, quickFilter]); useEffect(() => setSelectedRows([]), [selection, quickFilter]);
 
   const toggleSelectedRow = useCallback((message: MessageSummary) => {
     if (batchLock.current) return;
@@ -198,7 +194,7 @@ export function InboxScreen({
     listRef.current?.scrollToEnd({ animated: false });
   }, [initialScrollToEnd]);
   const title = selectionTitle(selection, accounts);
-  const categoryLabel = selection.category ? t(`mail.smart.${selection.category}` as MobileTranslationKey) : undefined;
+  const categoryLabel = activeCategory ? t(`mail.smart.${activeCategory}` as MobileTranslationKey) : undefined;
   const showAccountLabel = selection.accountId === null && accounts.length > 1;
   const accountOf = (id: string) => (showAccountLabel ? accounts.find((account) => account.id === id) : undefined);
   const emptyKey = messagesQuery.isPending ? 'mail.list.loading' : messagesQuery.isError ? 'mail.list.loadFailed' : selection.category ? 'mail.smart.empty' : 'mail.list.empty';
@@ -208,23 +204,27 @@ export function InboxScreen({
     <FlatList
       ref={listRef}
       testID="inbox-list"
-      data={rows}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item }) => (
+      data={groupMessagesByDate(rows)}
+      keyExtractor={(item) => `${item.type}-${item.key}`}
+      renderItem={({ item: entry }) => {
+        if (entry.type === 'header') return <Text testID={`inbox-group-${entry.key}`} accessibilityRole="header" style={[typeScale.labelMedium, { color: colors.textFaint, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }]}>{t(entry.labelKey)}</Text>;
+        const item = entry.message;
+        return (
         <MessageRow
           message={item}
-          accountLabel={accountOf(item.account_id)?.display_name}
+          accountLabel={accountOf(item.account_id)?.display_name || accountOf(item.account_id)?.email_address}
           accountColor={accountOf(item.account_id)?.color}
           categoryLabel={categoryLabel}
           selected={selectionMode ? selectedRows.some((row) => row.id === item.id) : wide && selectedThread?.threadId === item.thread_id}
           selectionMode={selectionMode}
           actionsDisabled={!online || selectionMode}
+          onToggleStar={(message) => { if (client && online && !selectionMode) void applyMailAction(cache, client, [message.id], message.is_starred ? 'unstar' : 'star').then((ok) => { if (ok === false) showSnackbar({ message: t('mail.inbox.actionFailed') }); }); }}
           onLongPress={startSelection}
           onPress={(message) => selectionMode ? toggleSelectedRow(message) : openMessage(message)}
           onArchive={(message) => void applyAction(message, 'archive')}
           onToggleRead={(message) => void applyAction(message, message.is_read ? 'mark_unread' : 'mark_read')}
         />
-      )}
+      ); }}
       refreshControl={
         <RefreshControl refreshing={messagesQuery.isRefetching && !messagesQuery.isFetchingNextPage} onRefresh={() => void messagesQuery.refetch()} colors={[colors.accent]} tintColor={colors.accent} progressBackgroundColor={colors.surface} />
       }
@@ -254,7 +254,7 @@ export function InboxScreen({
             <AppButton label={t('mobile.inbox.retry')} variant="outlined" onPress={() => void messagesQuery.fetchNextPage()} /></View>
         ) : undefined
       }
-      contentContainerStyle={rows.length === 0 && !messagesQuery.isPending ? [styles.emptyContent, { paddingBottom: insets.bottom }] : { paddingBottom: fabBottom + MIN_TOUCH_SIZE + space.xs }}
+      contentContainerStyle={rows.length === 0 && !messagesQuery.isPending ? [styles.emptyContent, { paddingBottom: insets.bottom }] : { paddingBottom: fabBottom + 56 + space.xs }}
       initialNumToRender={12}
       maxToRenderPerBatch={12}
       windowSize={7}
@@ -274,33 +274,19 @@ export function InboxScreen({
           </Pressable>
         ) : null}
         <Pressable testID="inbox-switch" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.switchMailbox', { name: title })} onPress={() => setSheetOpen(true)} style={({ pressed }) => [styles.titleButton, { opacity: pressed ? 0.7 : 1 }]}>
-          <Text numberOfLines={1} style={[typeScale.headlineSmall, styles.title, { color: colors.text }]}>{title}</Text>
-          <ChevronDown size={20} color={colors.textMuted} />
+          <View style={styles.title}>
+            <Text numberOfLines={1} style={[typeScale.titleMedium, { fontSize: 18, color: colors.text }]}>{title}</Text>
+            {selection.accountId ? <Text numberOfLines={1} style={[typeScale.labelSmall, { color: colors.textFaint }]}>{accounts.find((account) => account.id === selection.accountId)?.email_address}</Text> : null}
+          </View>
+          <ChevronDown size={16} color={colors.textMuted} />
         </Pressable>
         <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={() => (onSearch ? onSearch(selection.accountId ?? undefined) : showSnackbar({ message: t('mobile.inbox.searchComingSoon') }))} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <Search size={20} color={colors.text} />
         </Pressable>
-        <Pressable testID="inbox-app-drafts" accessibilityRole="button" accessibilityLabel={t('mobile.compose.draftsTitle')} onPress={onOpenDrafts} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}><FileText size={20} color={colors.text} /></Pressable>
       </View>
-      <KiroweenHomeBanner />
-      <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          <FilterChip testID="home-quick-all" label={t('mobile.inbox.categoryAll')} selected={!selection.unreadOnly && selection.folderRole === 'inbox' && !selection.category} onPress={() => setSelection({ accountId: selection.accountId, folderRole: 'inbox' })} />
-          <FilterChip testID="home-quick-unread" label={t('mobile.home.unread')} selected={Boolean(selection.unreadOnly)} onPress={() => setSelection({ accountId: selection.accountId, folderRole: 'inbox', unreadOnly: true })} />
-          <FilterChip testID="home-quick-starred" label={t('mobile.home.starred')} selected={selection.folderRole === 'starred'} onPress={() => setSelection({ accountId: selection.accountId, folderRole: 'starred' })} />
-          <Pressable testID="home-quick-otp" accessibilityRole="button" accessibilityLabel={t('mobile.search.otpTitle')} onPress={onOpenOtp} style={({ pressed }) => [styles.otpChip, { backgroundColor: colors.secondaryButton, borderColor: colors.inputBorder, opacity: pressed ? 0.72 : 1 }]}>
-            <KeyRound size={16} color={colors.accent} />
-            <Text style={[typeScale.labelLarge, { color: colors.text }]}>{t('mobile.search.otpTitle')}</Text>
-          </Pressable>
-        </ScrollView>
-      </View>
-      <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          {CATEGORY_FILTERS.map(({ category, labelKey }) => (
-            <FilterChip key={category ?? 'all'} testID={`inbox-filter-${category ?? 'all'}`} label={t(labelKey)} selected={(selection.category ?? null) === (category ?? null)} onPress={() => setSelection((prev) => ({ ...prev, category }))} />
-          ))}
-        </ScrollView>
-      </View>
+      {selection.folderRole === 'inbox' && !selection.unreadOnly ? <InboxFilterBar value={{ ...quickFilter, category: activeCategory }} onChange={(next) => {
+        if (!batchLock.current) { setQuickFilter(next); }
+      }} /> : null}
       <View style={styles.body}>
         <View style={wide ? styles.listPane : styles.listFill}>{list}</View>
         {wide ? (
@@ -318,9 +304,8 @@ export function InboxScreen({
       </View>
       {/* 宽屏正在阅读时藏起 FAB：它悬在右栏底部，正好压住阅读页底部的快捷操作栏。 */}
       {selectionMode ? <InboxBatchBar selected={selectedRows} selectionFolderRole={selection.folderRole} client={client} accounts={accounts} writeLock={batchLock} onChange={(next) => setSelectedRows((current) => current === selectedRows ? next : current)} /> : wide && selectedThread ? null : (
-        <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, bottom: fabBottom, opacity: pressed ? 0.85 : 1 }]}>
-          <Pencil size={18} color={colors.onPrimary} />
-          <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('mobile.inbox.compose')}</Text>
+        <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { boxShadow: shadows[scheme].cobalt, backgroundColor: colors.primary, bottom: fabBottom, opacity: pressed ? 0.85 : 1 }]}>
+          <Pencil size={24} color={colors.onPrimary} />
         </Pressable>
       )}
       <AccountFolderSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} accounts={accounts} client={client} selection={selection} onSelect={setSelection} />
@@ -332,12 +317,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   appBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.sm },
   homeBrand: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  otpChip: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1 },
   titleButton: { flex: 1, minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.sm },
-  title: { flexShrink: 1 },
+  title: { flex: 1 },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
-  chipBar: { borderBottomWidth: StyleSheet.hairlineWidth },
-  chipRow: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
   body: { flex: 1, flexDirection: 'row' },
   listFill: { flex: 1 }, listPane: { width: LIST_PANE_WIDTH },
   readingPane: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth },
@@ -345,5 +327,5 @@ const styles = StyleSheet.create({
   state: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.xl },
   stateText: { textAlign: 'center' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingVertical: space.lg },
-  fab: { position: 'absolute', right: space.lg, minHeight: MIN_TOUCH_SIZE + space.xs, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.card },
+  fab: { position: 'absolute', right: space.lg, width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28 },
 });

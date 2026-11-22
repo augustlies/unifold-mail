@@ -19,7 +19,7 @@ import { InboxScreen } from './InboxScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('lucide-react-native', () => {
-  const icons = ['Archive', 'ArrowLeft', 'ChevronDown', 'ChevronUp', 'Copy', 'Download', 'FileText', 'Forward', 'Inbox', 'KeyRound', 'Mail', 'MailOpen', 'Paperclip', 'Pencil', 'Reply', 'ReplyAll', 'Search', 'Send', 'ShieldAlert', 'Star', 'Tag', 'Trash2', 'X'];
+  const icons = ['Archive', 'ArrowLeft', 'ChevronDown', 'ChevronUp', 'Copy', 'Download', 'FileText', 'Forward', 'Inbox', 'KeyRound', 'Languages', 'Mail', 'MailOpen', 'MoreHorizontal', 'Paperclip', 'Pencil', 'Reply', 'ReplyAll', 'Search', 'Send', 'ShieldAlert', 'Star', 'Tag', 'Trash2', 'X'];
   return Object.fromEntries(icons.map((name) => [name, () => null]));
 });
 // 阅读页会连带载入原生 WebView / 剪贴板 / 分享面板 / 文件系统，jest 里没有原生模块，换成假实现。
@@ -140,12 +140,12 @@ describe('InboxScreen 底部安全区', () => {
     const view = await renderWithBottomInset(width);
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
 
-    const fab = StyleSheet.flatten(view.getByTestId('inbox-compose').props.style) as { bottom: number; minHeight: number };
+    const fab = StyleSheet.flatten(view.getByTestId('inbox-compose').props.style) as { bottom: number; height: number };
     // bottom 里必须含 insets.bottom，否则三键导航条会盖住按钮下半截。
     expect(fab.bottom).toBe(BOTTOM_INSET + space.lg);
     expect(fab.bottom).toBeGreaterThan(BOTTOM_INSET);
 
     const list = StyleSheet.flatten(view.getByTestId('inbox-list').props.contentContainerStyle) as { paddingBottom: number };
-    expect(list.paddingBottom).toBeGreaterThanOrEqual(fab.bottom + fab.minHeight);
+    expect(list.paddingBottom).toBeGreaterThanOrEqual(fab.bottom + fab.height);
   });
 });

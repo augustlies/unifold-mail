@@ -274,9 +274,10 @@ export interface FilterChipProps {
   onPress?: () => void;
   disabled?: boolean;
   testID?: string;
+  compact?: boolean;
 }
 
-export function FilterChip({ label, selected = false, onPress, disabled = false, testID }: FilterChipProps) {
+export function FilterChip({ label, selected = false, onPress, disabled = false, testID, compact = false }: FilterChipProps) {
   const { colors, scheme } = useTheme();
   const shadows = shadowTokens[scheme];
   return (
@@ -287,8 +288,10 @@ export function FilterChip({ label, selected = false, onPress, disabled = false,
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected, disabled }}
+      hitSlop={compact ? { top: 6, bottom: 6 } : undefined}
       style={({ pressed }) => [
         styles.chip,
+        compact && styles.compactChip,
         {
           backgroundColor: selected ? colors.raised : 'transparent',
           borderColor: selected ? colors.rim : colors.outline,
@@ -315,5 +318,6 @@ const styles = StyleSheet.create({
   field: { gap: space.xs, alignSelf: 'stretch' },
   inputFrame: { minHeight: MIN_TOUCH_SIZE, borderRadius: radius.control, paddingHorizontal: space.md, justifyContent: 'center' },
   inputText: { paddingVertical: space.md, textAlignVertical: 'center' },
+  compactChip: { minHeight: 36 },
   chip: { minHeight: MIN_TOUCH_SIZE, minWidth: MIN_TOUCH_SIZE, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
 });

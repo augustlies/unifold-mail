@@ -24,7 +24,7 @@ jest.mock('react-native-safe-area-context', () =>
 jest.mock('lucide-react-native', () => {
   const { View } = jest.requireActual('react-native');
   const Icon = () => <View />;
-  return { Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon };
+  return { Mail: Icon, User: Icon, Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon };
 });
 // `react-native` 的 useWindowDimensions 直接转出这个模块，mock 它即可模拟 390 / 800dp。
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -40,6 +40,7 @@ setMobileLocale('zh-CN');
 // 轮询用例会开假定时器；任何用例失败都不许把假定时器漏给下一个用例。
 afterEach(() => {
   jest.useRealTimers();
+  setMobileLocale('zh-CN');
 });
 
 const mockWidth = (width: number) => {
@@ -59,12 +60,13 @@ async function renderScaffold(options: { activeTab?: MainTabId; pendingCount?: n
 }
 
 describe('AdaptiveScaffold 断点', () => {
-  it('390dp 手机竖屏：底部 4 项导航栏，无侧轨', async () => {
+  it('390dp 手机竖屏：底部 3 项导航栏，无侧轨', async () => {
     mockWidth(390);
     const { getByTestId, queryByTestId } = await renderScaffold();
     expect(getByTestId('nav-bar')).toBeTruthy();
     expect(queryByTestId('nav-rail')).toBeNull();
-    for (const id of ['inbox', 'approvals', 'gateway', 'settings']) {
+    expect(queryByTestId('nav-tab-gateway')).toBeNull();
+    for (const id of ['inbox', 'approvals', 'settings']) {
       expect(getByTestId(`nav-tab-${id}`)).toBeTruthy();
     }
     expect(getByTestId('nav-tab-inbox').props.accessibilityState).toEqual({ selected: true });
@@ -83,8 +85,8 @@ describe('AdaptiveScaffold 断点', () => {
   it('点目的地就切换', async () => {
     mockWidth(390);
     const { getByTestId, onSelectTab } = await renderScaffold();
-    await fireEvent.press(getByTestId('nav-tab-gateway'));
-    expect(onSelectTab).toHaveBeenCalledWith('gateway');
+    await fireEvent.press(getByTestId('nav-tab-settings'));
+    expect(onSelectTab).toHaveBeenCalledWith('settings');
   });
 });
 
@@ -176,4 +178,12 @@ describe('系统返回键', () => {
     expect(handlers[0]?.()).toBe(false);
     expect(onSelectTab).not.toHaveBeenCalled();
   });
+});
+
+it('三栏文案随语言切换实时更新', async () => {
+  mockWidth(390);
+  const view = await renderScaffold();
+  expect(view.getByText('邮件')).toBeTruthy(); expect(view.getByText('我的')).toBeTruthy();
+  await act(async () => { setMobileLocale('en-US'); });
+  expect(view.getByText('Mail')).toBeTruthy(); expect(view.getByText('Me')).toBeTruthy();
 });

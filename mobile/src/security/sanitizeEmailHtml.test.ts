@@ -16,10 +16,33 @@ jest.mock('expo-crypto', () => ({
 /** 取 `<body>` 与内置高度脚本之间的正文，避免把 CSP/脚本本身算进断言。 */
 function bodyOf(html: string): string {
   const start = html.indexOf('<body>') + '<body>'.length;
-  return html.slice(start, html.indexOf('<script nonce='));
+  const body = html.slice(start, html.indexOf('<script nonce='));
+  return body.replace(/^<div id="uf-wrap"><div id="uf-content">([\s\S]*)<\/div><\/div>$/, '$1');
 }
 
 describe('sanitizeEmailHtml：标签与属性白名单', () => {
+  it('高度脚本阻止同步重入，并且只上报变化后的正高度', () => {
+    const { html } = sanitizeEmailHtml('<p>正文</p>');
+    expect(html).toMatch(/var busy = false, lastH = 0;\s*function report\(\) \{\s*if \(busy\) return;\s*busy = true;\s*content.style/);
+    expect(html).toContain('setTimeout(function(){ busy = false; }, 0)');
+    expect(html).toMatch(/if \(height > 0 && height !== lastH\) \{\s*lastH = height;\s*window.ReactNativeWebView.postMessage/);
+  });
+
+  it('邮件节点位于可缩放内容包装层，固定宽内容等比缩放并按缩放高度上报', () => {
+    const { html, nonce } = sanitizeEmailHtml('<table style="width:680px"><tr><td>账单</td></tr></table>');
+    expect(html).toContain('<div id="uf-wrap"><div id="uf-content"><table');
+    expect(html).toContain('#uf-wrap{width:100%;overflow:hidden}');
+    expect(html).toContain('#uf-content{display:flow-root;transform-origin:top left}');
+    expect(html).toContain('line-height:1.65;overflow-wrap:break-word;word-break:break-word;');
+    expect(html).toContain('Math.max(0.45, vw / width)');
+    expect(html).toContain("content.style.transform = 'scale(' + scale + ')'");
+    expect(html).toContain("wrap.style.height = height + 'px'");
+    expect(html).toContain('height: height');
+    expect(html.match(/<script\b/g)).toHaveLength(1);
+    expect(html).toContain(`script-src 'nonce-${nonce}'`);
+    expect(html).toContain(`<script nonce="${nonce}">`);
+  });
+
   it('丢弃 <script> 及其内容，保留正常段落', () => {
     const { html } = sanitizeEmailHtml('<p>你好</p><script>alert(1)</script><p>再见</p>');
     expect(bodyOf(html)).toBe('<p>你好</p><p>再见</p>');

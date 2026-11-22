@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +8,7 @@ import type { UnifoldClient } from '@unifold/shared';
 import { useAuthStore } from '../auth/authStore';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, space, type ThemeMode } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, radius, space, type ThemeMode } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 
 export type SettingsSectionId = 'accounts' | 'security' | 'appearance' | 'notifications' | 'ai' | 'tokens' | 'audit' | 'storage' | 'about';
@@ -53,26 +52,41 @@ export function SettingsScreen({ client: injected, onOpenSection }: SettingsScre
       : section.id === 'appearance' ? t('mobile.settings.directory.appearanceSummary', { mode: t(MODE_LABELS[mode]) })
       : section.id === 'about' ? t(section.summary, { version: '0.1.0' }) : t(section.summary) }));
 
+  const groups: { id: string; title: MobileTranslationKey; sections: SettingsSectionId[] }[] = [
+    { id: 'mail-ai', title: 'mobile.settings.groupMailAi', sections: ['accounts', 'ai', 'tokens', 'audit'] },
+    { id: 'prefs', title: 'mobile.settings.groupPrefs', sections: ['appearance', 'notifications'] },
+    { id: 'system', title: 'mobile.settings.groupSystem', sections: ['security', 'storage', 'about'] },
+  ];
   return (
     <View testID="settings-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <FlatList data={rows} keyExtractor={(item) => item.id} contentContainerStyle={[styles.list, { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.md }]}
-        ListFooterComponent={<Pressable testID="logout-local" accessibilityRole="button" accessibilityLabel={t('mobile.settings.directory.logout')} onPress={() => { void useAuthStore.getState().logout(); }} style={styles.logoutButton}><Text style={[typeScale.labelLarge, { color: colors.destructive }]}>{t('mobile.settings.directory.logout')}</Text></Pressable>}
-        renderItem={({ item }) => {
-          const Icon = item.icon;
-          return (
-            <Pressable testID={`settings-section-${item.id}`} accessibilityRole="button"
-              accessibilityLabel={`${t(item.title)}. ${item.summaryText}`} onPress={() => onOpenSection(item.id)}
-              style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface, borderBottomColor: colors.outline }]}>
-              <Icon size={22} strokeWidth={1.75} color={colors.textMuted} />
-              <View style={styles.copy}>
-                <Text style={[typeScale.titleSmall, { color: colors.text }]}>{t(item.title)}</Text>
-                <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{item.summaryText}</Text>
-              </View>
-              <ChevronRight size={20} color={colors.textFaint} />
-            </Pressable>
-          );
-        }}
-      />
+      <ScrollView contentContainerStyle={[styles.list, { paddingTop: space.md, paddingBottom: insets.bottom + space.md }]}>
+        {groups.map((group) => <View key={group.id} testID={`settings-group-${group.id}`} style={styles.group}>
+          <Text accessibilityRole="header" style={[typeScale.labelMedium, { color: colors.textFaint }]}>{t(group.title)}</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.rim }]}>
+          {group.sections.map((id, index) => {
+            const item = rows.find((row) => row.id === id)!;
+            const Icon = item.icon;
+            return (
+              <Pressable key={item.id} testID={`settings-section-${item.id}`} accessibilityRole="button"
+                accessibilityLabel={`${t(item.title)}. ${item.summaryText}`} onPress={() => onOpenSection(item.id)}
+                style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface, borderTopColor: colors.outline, borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth }]}>
+                <Icon size={22} strokeWidth={1.75} color={colors.textMuted} />
+                <View style={styles.copy}>
+                  <Text style={[typeScale.titleSmall, { color: colors.text }]}>{t(item.title)}</Text>
+                  <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{item.summaryText}</Text>
+                </View>
+                <ChevronRight size={20} color={colors.textFaint} />
+              </Pressable>
+            );
+          })}
+          </View>
+        </View>)}
+        <Pressable testID="logout-local" accessibilityRole="button" accessibilityLabel={t('mobile.settings.directory.logout')}
+          onPress={() => { void useAuthStore.getState().logout(); }}
+          style={[styles.logoutButton, styles.card, { backgroundColor: colors.surface, borderColor: colors.rim }]}>
+          <Text style={[typeScale.labelLarge, { color: colors.destructive }]}>{t('mobile.settings.directory.logout')}</Text>
+        </Pressable>
+      </ScrollView>
     </View>
   );
 }
@@ -80,7 +94,9 @@ export function SettingsScreen({ client: injected, onOpenSection }: SettingsScre
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   list: { paddingHorizontal: space.md },
-  row: { minHeight: Math.max(56, MIN_TOUCH_SIZE), flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { minHeight: Math.max(56, MIN_TOUCH_SIZE), flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm },
+  group: { gap: space.sm, marginBottom: space.lg },
+  card: { borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
   copy: { flex: 1, gap: space.xs },
-  logoutButton: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: space.md, marginTop: space.md },
+  logoutButton: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.md, marginTop: space.md },
 });

@@ -43,11 +43,11 @@ export function SettingsNavigator({ client: injected, serverUrl, username, initi
   const colors = useTheme().colors;
   const headingStyle = useHeadingStyle();
   const options = useMemo(() => ({ headerStyle: { backgroundColor: colors.surface }, headerTintColor: colors.text,
-    headerTitleStyle: { ...headingStyle(typeScale.titleLarge, t('nav.settings')), color: colors.text }, contentStyle: { backgroundColor: colors.background } }), [colors, headingStyle, i18n.language]);
+    headerTitleStyle: { ...headingStyle(typeScale.titleLarge, t('mobile.nav.me')), color: colors.text }, contentStyle: { backgroundColor: colors.background } }), [colors, headingStyle, i18n.language]);
   const start = initialSection ? 'Section' : 'Directory';
   return (
     <Stack.Navigator initialRouteName={start} screenOptions={options} screenLayout={({ children }) => <RouteSnackbar aboveTabBar>{children}</RouteSnackbar>}>
-      <Stack.Screen name="Directory" options={{ title: t('nav.settings') }}>
+      <Stack.Screen name="Directory" options={{ title: t('mobile.nav.me') }}>
         {({ navigation }) => <SettingsScreen client={client} onOpenSection={(id) => navigation.navigate('Section', { id })} />}
       </Stack.Screen>
       <Stack.Screen name="Section" initialParams={initialSection ? { id: initialSection } : undefined} options={({ route }) => ({ title: t(TITLES[route.params.id]) })}>

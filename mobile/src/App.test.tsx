@@ -16,7 +16,7 @@ jest.mock('react-native-webview', () => {
 jest.mock('lucide-react-native', () => {
   const { View } = jest.requireActual('react-native');
   const Icon = () => <View />;
-  return { Eye: Icon, EyeOff: Icon, Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon, WifiOff: Icon };
+  return { Mail: Icon, User: Icon, Search: Icon, Pencil: Icon, Plus: Icon, ChevronRight: Icon, ChevronDown: Icon, ChevronUp: Icon, Star: Icon, KeyRound: Icon, FileText: Icon, Send: Icon, Archive: Icon, ShieldAlert: Icon, Trash2: Icon, Folder: Icon, Eye: Icon, EyeOff: Icon, Inbox: Icon, ClipboardCheck: Icon, LayoutDashboard: Icon, Settings: Icon, WifiOff: Icon };
 });
 // 邮件缓存持久化与网络状态各依赖一个原生模块：用官方 jest mock 换成内存实现。
 jest.mock('@react-native-async-storage/async-storage', () =>

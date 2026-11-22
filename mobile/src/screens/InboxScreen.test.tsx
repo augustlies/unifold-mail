@@ -15,6 +15,8 @@ import { InboxScreen } from './InboxScreen';
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 // lucide 只发 ESM，jest 默认不转 node_modules；图标不参与断言，全部替换成空组件。
 jest.mock('lucide-react-native', () => ({
+  ChevronUp: () => null,
+
   Archive: () => null,
   ArrowLeft: () => null,
   CheckCircle2: () => null,
@@ -43,146 +45,7 @@ jest.mock('react-native-webview', () => {
 
 setMobileLocale('zh-CN');
 
-const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
-
-function makeAccount(overrides: Partial<Account> = {}): Account {
-  return {
-    id: 'a1',
-    user_id: 'u1',
-    email_address: 'ada@example.test',
-    display_name: '工作邮箱',
-    color: '#2E2963',
-    provider_code: 'generic',
-    auth_type: 'password',
-    imap_host: 'imap.example.test',
-    imap_port: 993,
-    imap_security: 'tls',
-    imap_username: 'ada@example.test',
-    send_imap_id: false,
-    receive_only: false,
-    smtp_host: 'smtp.example.test',
-    smtp_port: 465,
-    smtp_security: 'tls',
-    smtp_username: 'ada@example.test',
-    key_version: 1,
-    sync_days: 30,
-    sync_enabled: true,
-    status: 'active',
-    last_error: '',
-    last_synced_at: 0,
-    created_at: 0,
-    updated_at: 0,
-    ...overrides,
-  };
-}
-
-function makeFolder({ id, ...overrides }: Partial<Folder> & { id: string }): Folder {
-  return {
-    id,
-    user_id: 'u1',
-    account_id: 'a1',
-    remote_name: 'INBOX',
-    display_name: '收件箱',
-    role: 'inbox',
-    sync_enabled: true,
-    uid_validity: 1,
-    uid_next: 1,
-    highest_modseq: 1,
-    unread_count: 0,
-    total_count: 0,
-    created_at: 0,
-    updated_at: 0,
-    ...overrides,
-  };
-}
-
-function makeMessage({ id, ...overrides }: Partial<MessageSummary> & { id: string }): MessageSummary {
-  return {
-    id,
-    user_id: 'u1',
-    account_id: 'a1',
-    folder_id: 'f-inbox',
-    remote_uid: 1,
-    modseq: 1,
-    message_id: `<${id}@example.test>`,
-    x_gm_msgid: '',
-    x_gm_thrid: '',
-    thread_id: id,
-    in_reply_to: '',
-    references_header: '',
-    subject: '（无主题）',
-    from_name: '',
-    from_address: 'sender@example.test',
-    to_json: '[]',
-    cc_json: '[]',
-    bcc_json: '[]',
-    reply_to_json: '[]',
-    snippet: '',
-    body_fetched: true,
-    is_read: true,
-    is_starred: false,
-    is_answered: false,
-    is_draft: false,
-    has_attachments: false,
-    attachment_names: '',
-    size_bytes: 1024,
-    sent_at: 0,
-    received_at: Date.now() - 120_000,
-    created_at: 0,
-    updated_at: 0,
-    locations: [],
-    thread_count: 1,
-    ...overrides,
-  };
-}
-
-const ACCOUNT = makeAccount();
-const INBOX_FOLDER = makeFolder({ id: 'f-inbox', unread_count: 2 });
-const SENT_FOLDER = makeFolder({ id: 'f-sent', remote_name: 'Sent', display_name: '已发送', role: 'sent' });
-const UNREAD = makeMessage({ id: 'm1', from_name: '林晓', subject: '周报：本周进展', snippet: '本周完成了收件箱与筛选', is_read: false });
-const READ = makeMessage({ id: 'm2', from_name: '账单中心', subject: '本月账单已出', has_attachments: true, is_read: true });
-interface FakeClient {
-  client: UnifoldClient;
-  listMessages: jest.Mock;
-  batchAction: jest.Mock;
-  listFolders: jest.Mock;
-}
-
-function fakeClient(messages: MessageSummary[] = [UNREAD, READ]): FakeClient {
-  const archive = makeFolder({ id: 'f-archive', role: 'archive' });
-  let rows = [...messages];
-  const listMessages = jest.fn(async (params?: { folderRole?: string; unreadOnly?: boolean }) => {
-    const visible = rows.filter((row) => (params?.folderRole === 'archive' ? row.folder_id === archive.id : row.folder_id !== archive.id) && (!params?.unreadOnly || !row.is_read));
-    return { messages: visible, next_cursor: '', total: visible.length };
-  });
-  const batchAction = jest.fn(async (ids: string[], action: string, target?: string) => {
-    rows = rows.map((row) => !ids.includes(row.id) ? row : { ...row,
-      folder_id: action === 'archive' ? archive.id : target ?? row.folder_id,
-      is_read: action === 'mark_read' || (action !== 'mark_unread' && row.is_read),
-    });
-    return { applied: true, action, count: ids.length };
-  });
-  const listFolders = jest.fn(async () => ({ folders: [INBOX_FOLDER, SENT_FOLDER, archive], total: 3 }));
-  const client = {
-    listAccounts: jest.fn(async () => ({ accounts: [ACCOUNT], total: 1 })),
-    listFolders,
-    listMessages,
-    batchAction,
-  } as unknown as UnifoldClient;
-  return { client, listMessages, batchAction, listFolders };
-}
-
-async function renderInbox(fake: FakeClient, extra?: { initialSelection?: { accountId: string | null; folderRole: string }; onSearch?: (id?: string) => void; onBack?: () => void }) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
-    <ThemeContext.Provider value={theme}>
-      <QueryClientProvider client={queryClient}>
-        <InboxScreen client={fake.client} {...extra} />
-        <SnackbarHost />
-      </QueryClientProvider>
-    </ThemeContext.Provider>,
-  );
-}
+import { fakeClient, renderInbox } from './inboxTestFixtures';
 
 beforeEach(() => clearSnackbars());
 afterEach(() => jest.restoreAllMocks());
@@ -270,7 +133,8 @@ describe('InboxScreen 整理动作', () => {
     await fireEvent.press(view.getByTestId('inbox-switch'));
     await fireEvent.press(await view.findByTestId('account-sheet-folder-a1-archive'));
     expect(await view.findByTestId('message-row-m1')).toBeTruthy();
-    await fireEvent.press(view.getByTestId('home-quick-all'));
+    await fireEvent.press(view.getByTestId('inbox-switch'));
+    await fireEvent.press(await view.findByTestId('account-sheet-all'));
     await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
   });
   it('点「撤销」把邮件移回原文件夹', async () => {
@@ -286,11 +150,11 @@ describe('InboxScreen 整理动作', () => {
   it('无障碍「标为已读」动作发 mark_read 并即时去掉未读点', async () => {
     const fake = fakeClient();
     const view = await renderInbox(fake);
-    await fireEvent.press(view.getByTestId('home-quick-unread'));
+    await fireEvent.press(view.getByTestId('inbox-filter-unread'));
     const row = await view.findByTestId('message-row-m1');
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'toggleRead' } });
     await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
-    await fireEvent.press(view.getByTestId('home-quick-all'));
+    await fireEvent.press(view.getByTestId('inbox-filter-all'));
     expect((await view.findByTestId('message-row-m1')).props.accessibilityLabel).not.toContain('未读');
   });
   it('归档失败时回滚行并提示失败', async () => {

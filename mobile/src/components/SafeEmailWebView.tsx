@@ -7,7 +7,7 @@
  * 隐身模式；页面里任何跳转都被 `onShouldStartLoadWithRequest` 拦下，只有合法的
  * `https:`/`http:`/`mailto:` 交给系统浏览器/邮件应用打开，WebView 内永远不导航。
  *
- * 滚动交给外层统一处理（`scrollEnabled={false}`），高度由内置 12 行脚本 `postMessage` 上报后
+ * 滚动交给外层统一处理（`scrollEnabled={false}`），高度由内置脚本按正文实际缩放后的尺寸通过 `postMessage` 上报后
  * 自适应；`textZoom` 取系统字体缩放倍数，配合正文的相对字号让邮件文字跟着系统设置变大。
  */
 import { useCallback, useMemo, useState } from 'react';

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePreventRemove, useNavigation } from '@react-navigation/native';
-import { ChevronDown, FileText, Send, X } from 'lucide-react-native';
+import { FileText, Send, X } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,17 +8,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UnifoldApiError, type Account, type DraftRequest, type SendMessageRequest, type UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
-import { ProviderAvatar } from '../components/BrandMark';
-import { RecipientField } from '../components/RecipientField';
 import { SenderIdentityPicker, sendableAccounts } from '../components/SenderIdentityPicker';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AddressText } from '../components/ui/AddressText';
-import { AppButton, AppInput } from '../components/ui/Primitives';
+import { AppButton } from '../components/ui/Primitives';
 import { DialogSurface, SheetScrim } from '../components/ui/Surfaces';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
+import { ComposeHeader } from './ComposeHeader';
 import { sanitizedHtmlText } from './composeHtmlText';
 
 export const COMPOSE_DRAFT_DEBOUNCE_MS = 1200;
@@ -63,6 +61,7 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
   const [to, setTo] = useState<string[]>([]);
   const [cc, setCc] = useState<string[]>([]);
   const [bcc, setBcc] = useState<string[]>([]);
+  const [ccBccExpanded, setCcBccExpanded] = useState(false);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [senderOpen, setSenderOpen] = useState(initialSenderOpen);
@@ -114,7 +113,7 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
     seeded.current = true;
     const detail = original.data;
     const draft = existingDraft.data;
-    if (draft) { replyId.current = draft.in_reply_to_message_id; draftId.current = draft.id; setAccountId(draft.account_id); setTo(draft.to); setCc(draft.cc); setBcc(draft.bcc); setSubject(draft.subject); setBody(draft.body_text || sanitizedHtmlText(draft.body_html || '')); setSeed(JSON.stringify([draft.account_id, draft.to, draft.cc, draft.bcc, draft.subject, draft.body_text || sanitizedHtmlText(draft.body_html || '')])); return; }
+    if (draft) { replyId.current = draft.in_reply_to_message_id; draftId.current = draft.id; setAccountId(draft.account_id); setTo(draft.to); setCc(draft.cc); setBcc(draft.bcc); if (draft.cc.length || draft.bcc.length) setCcBccExpanded(true); setSubject(draft.subject); setBody(draft.body_text || sanitizedHtmlText(draft.body_html || '')); setSeed(JSON.stringify([draft.account_id, draft.to, draft.cc, draft.bcc, draft.subject, draft.body_text || sanitizedHtmlText(draft.body_html || '')])); return; }
     const preferred = detail?.message.account_id ?? null;
     const next = sendable.some((account) => account.id === preferred) ? preferred : sendable[0]?.id ?? null;
     setAccountId(next);
@@ -128,6 +127,7 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
     const nextCc = mode === 'replyAll' ? others(addresses(m.cc_json)).filter((address) => !nextTo.some((item) => item.toLowerCase() === address.toLowerCase())) : [];
     const nextSubject = prefixed(m.subject, mode === 'forward' ? 'Fwd' : 'Re');
     const nextBody = `\n\n${quoted(detail)}\n`;
+    if (nextCc.length) setCcBccExpanded(true);
     setTo(nextTo); setCc(nextCc); setSubject(nextSubject); setBody(nextBody);
     setSeed(JSON.stringify([next, nextTo, nextCc, [], nextSubject, nextBody]));
   }, [accounts, accountsQuery.data, existingDraft.data, restoredDraftId, mode, original.data, sendable]);
@@ -212,6 +212,16 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
     showSnackbar({ message: ok ? t('compose.draftSavedAt', { time: clock() }) : t('mobile.compose.saveFailed') });
   }, [bcc, cc, persistDraft, to]);
 
+  const toggleCcBcc = () => {
+    if (ccBccExpanded) {
+      const { to: submitTo, cc: submitCc, bcc: submitBcc } = submitRecipients.current;
+      const submitted = [submitCc?.(true), submitBcc?.(true)];
+      if (submitted.some((result) => result && !result.valid)) return;
+      setRecipientPending(Boolean(submitTo?.().pending));
+    }
+    setCcBccExpanded(!ccBccExpanded);
+  };
+
   // 关闭：有改动先问「保存 / 放弃 / 继续编辑」，没改动直接走。
   const requestClose = () => { if (sendingRef.current || exiting.current || seed === null) return; if (dirty || recipientPending) setExitOpen(true); else onClose(); };
   const discard = async () => {
@@ -260,14 +270,16 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
 
   const selected = sendable.find((account) => account.id === accountId) ?? null;
   const canSend = Boolean(client && selected && (to.length > 0 || recipientPending) && !sending && !exitBusy);
-  const status = recipientPending ? t('mobile.compose.recipientsUnsaved') : saving ? t('compose.saving') : saveFailed ? t('mobile.compose.saveFailed') : savedAt ? t('compose.draftSavedAt', { time: savedAt }) : ' ';
+  const status = recipientPending ? t('mobile.compose.recipientsUnsaved') : saving ? t('compose.saving') : saveFailed ? t('mobile.compose.retrySave') : savedAt ? t('compose.draftSavedAt', { time: savedAt }) : ' ';
   return (
     <View testID="compose-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View testID="compose-appbar" style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: insets.top, paddingLeft: insets.left + space.xs, paddingRight: insets.right + space.md, minHeight: APP_BAR_MIN_HEIGHT + insets.top }]}>
         <Pressable testID="compose-close" accessibilityRole="button" accessibilityLabel={t('compose.close')} onPress={requestClose} style={styles.iconButton}><X size={22} color={colors.text} /></Pressable>
         <View style={styles.appBarText}>
           <Text accessibilityRole="header" numberOfLines={1} style={[typeScale.titleMedium, { color: colors.text }]}>{t(TITLES[mode])}</Text>
-          <Text numberOfLines={1} accessibilityLiveRegion="polite" style={[typeScale.labelSmall, { color: colors.textFaint }]}>{status}</Text>
+          <Text numberOfLines={1} accessibilityLiveRegion="polite" accessibilityRole={saveFailed && !recipientPending ? 'button' : undefined}
+            onPress={saveFailed && !recipientPending ? () => void saveDraftNow() : undefined}
+            style={[typeScale.labelSmall, { color: saveFailed && !recipientPending ? colors.accent : colors.textFaint }]}>{status}</Text>
         </View>
         <Pressable testID="compose-save" accessibilityRole="button" accessibilityLabel={t('mobile.compose.saveDraft')} onPress={() => void saveDraftNow()} style={styles.iconButton}><FileText size={20} color={colors.text} /></Pressable>
         <Pressable testID="compose-send" accessibilityRole="button" accessibilityLabel={t('compose.send')} accessibilityState={{ disabled: !canSend, busy: sending }} disabled={!canSend} onPress={() => void send()} hitSlop={{ top: space.xs, bottom: space.xs }} style={({ pressed }) => [styles.sendButton, { backgroundColor: colors.primary, opacity: !canSend ? DISABLED_OPACITY : pressed ? 0.85 : 1 }]}>
@@ -277,26 +289,19 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <ScrollView style={styles.flex} contentContainerStyle={[styles.form, { paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
-          <Pressable testID="compose-sender" accessibilityRole="button" accessibilityLabel={t('mobile.compose.changeSender')} onPress={() => setSenderOpen(true)} style={({ pressed }) => [styles.senderRow, { borderBottomColor: colors.outline, opacity: pressed ? 0.7 : 1 }]}>
-            {selected ? <ProviderAvatar email={selected.email_address} size={28} /> : null}
-            <View style={styles.flex}>
-              <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('compose.from')}</Text>
-              {selected ? (
-                <AddressText address={selected.email_address} style={[typeScale.bodyLarge, { color: colors.text }]} />
-              ) : (
-                <Text numberOfLines={1} style={[typeScale.bodyLarge, { color: colors.text }]}>{t('compose.noSendable')}</Text>
-              )}
-            </View>
-            <ChevronDown size={20} color={colors.textMuted} />
-          </Pressable>
-          <RecipientField testID="compose-to" label={t('compose.to')} value={to} onChange={setTo} client={client} autoFocus={initialFocus === 'to'} disabled={sending || exitBusy} onPendingChange={() => { setSavedAt(null); setRecipientPending(true); saveVersion.current += 1; }} onRegisterSubmit={(submit) => { submitRecipients.current.to = submit; }} />
-          <RecipientField testID="compose-cc" label={t('compose.cc')} value={cc} onChange={setCc} client={client} disabled={sending || exitBusy} onPendingChange={() => { setSavedAt(null); setRecipientPending(true); saveVersion.current += 1; }} onRegisterSubmit={(submit) => { submitRecipients.current.cc = submit; }} />
-          <RecipientField testID="compose-bcc" label={t('compose.bcc')} value={bcc} onChange={setBcc} client={client} disabled={sending || exitBusy} onPendingChange={() => { setSavedAt(null); setRecipientPending(true); saveVersion.current += 1; }} onRegisterSubmit={(submit) => { submitRecipients.current.bcc = submit; }} />
-          <AppInput label={t('compose.subject')} value={subject} onChangeText={setSubject} editable={!sending && !exitBusy} placeholder={t('compose.subject')} testID="compose-subject" containerStyle={styles.field} />
+        <ScrollView style={styles.flex} contentContainerStyle={[styles.form, { backgroundColor: colors.reading, paddingBottom: insets.bottom + space.xl }]} keyboardShouldPersistTaps="handled">
+          <ComposeHeader selected={selected} onSenderPress={() => setSenderOpen(true)} client={client}
+            recipients={{
+              to: { value: to, onChange: setTo, onRegisterSubmit: (submit) => { submitRecipients.current.to = submit; } },
+              cc: { value: cc, onChange: setCc, onRegisterSubmit: (submit) => { submitRecipients.current.cc = submit; } },
+              bcc: { value: bcc, onChange: setBcc, onRegisterSubmit: (submit) => { submitRecipients.current.bcc = submit; } },
+            }}
+            onPendingChange={() => { setSavedAt(null); setRecipientPending(true); saveVersion.current += 1; }}
+            expanded={ccBccExpanded} onToggle={toggleCcBcc} disabled={sending || exitBusy}
+            focusTo={initialFocus === 'to'} subject={subject} onSubjectChange={setSubject} />
           <View style={styles.field}>
             <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('compose.body')}</Text>
-            <TextInput editable={!sending && !exitBusy} testID="compose-body" accessibilityLabel={t('compose.body')} value={body} onChangeText={setBody} placeholder={t('mobile.compose.bodyPlaceholder')} placeholderTextColor={colors.textFaint} multiline textAlignVertical="top" autoFocus={initialFocus === 'body'} style={[typeScale.bodyLarge, styles.bodyInput, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.reading }]} />
+            <TextInput editable={!sending && !exitBusy} testID="compose-body" accessibilityLabel={t('compose.body')} value={body} onChangeText={setBody} placeholder={t('mobile.compose.bodyPlaceholder')} placeholderTextColor={colors.textFaint} multiline textAlignVertical="top" autoFocus={initialFocus === 'body'} style={[typeScale.bodyLarge, styles.bodyInput, { color: colors.text, backgroundColor: colors.reading }]} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -330,10 +335,9 @@ const styles = StyleSheet.create({
   appBarText: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xs },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },
   sendButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, height: 40, minWidth: 64, paddingHorizontal: space.md, borderRadius: radius.control },
-  form: { gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm },
-  senderRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: MIN_TOUCH_SIZE + space.xs, borderBottomWidth: 1 },
+  form: { flexGrow: 1, gap: space.md, paddingHorizontal: space.lg },
   field: { gap: space.xs },
-  bodyInput: { minHeight: 240, borderWidth: 1, borderRadius: radius.card, paddingHorizontal: space.md, paddingVertical: space.sm },
+  bodyInput: { minHeight: 280, paddingVertical: space.sm },
   dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg },
   dialog: { width: '100%', maxWidth: 420, gap: space.sm, padding: space.lg },
   dialogActions: { alignItems: 'flex-end', gap: space.xs, marginTop: space.xs },

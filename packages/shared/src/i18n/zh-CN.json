@@ -230,7 +230,12 @@
       "roleAll": "所有邮件",
       "roleImportant": "重要",
       "roleStarred": "已加星标",
-      "roleCustom": "自定义"
+      "roleCustom": "自定义",
+      "yesterday": "昨天",
+      "groupToday": "今天",
+      "groupYesterday": "昨天",
+      "groupThisWeek": "本周",
+      "groupEarlier": "更早"
     },
     "search": {
       "inputLabel": "搜索邮件",
@@ -342,6 +347,7 @@
       "showOriginal": "显示原文",
       "viewSwitch": "切换原文和译文",
       "notConfigured": "还没有配置翻译服务",
+      "failedSafe": "翻译失败，请重试",
       "goSettings": "去设置",
       "limit": "今天的 AI 调用次数用完了",
       "failed": "翻译失败：{{reason}}",
@@ -972,7 +978,7 @@
     "sent": "已发送",
     "sendFailed": "发送失败",
     "draftSavedAt": "草稿已保存于 {{time}}",
-    "saving": "保存中",
+    "saving": "正在保存…",
     "minimize": "最小化",
     "expand": "展开",
     "restore": "还原",
@@ -1023,11 +1029,29 @@
       "noFolders": "暂无文件夹",
       "accountsError": "邮箱列表加载失败",
       "noAccounts": "还没有绑定邮箱",
-      "addAccount": "添加邮箱"
+      "addAccount": "添加邮箱",
+      "searchPlaceholder": "搜索全部邮件…",
+      "quickSection": "收件与快捷",
+      "allInbox": "所有收件箱",
+      "orderAccount": "调整 {{name}} 的顺序",
+      "orderHint": "长按后拖动，或使用上移和下移操作。",
+      "orderUp": "上移",
+      "orderDown": "下移",
+      "orderDragging": "正在调整邮箱顺序",
+      "orderMoved": "邮箱已移到第 {{position}} 位，共 {{total}} 个",
+      "orderEnded": "已结束调整邮箱顺序",
+      "smartSection": "智能分类",
+      "accountsSection": "我的邮箱",
+      "draftsApp": "草稿箱",
+      "emptyHint": "绑定你的第一个邮箱后即可开始收发邮件",
+      "unreadMail": "未读邮件",
+      "starredMail": "星标邮件"
     },
     "nav": {
       "gateway": "控制台",
-      "placeholder": "界面正在建设中，后续版本接入。"
+      "placeholder": "界面正在建设中，后续版本接入。",
+      "mail": "邮件",
+      "me": "我的"
     },
     "gateway": {
       "subtitle": "AI 钥匙、邮箱账号与审计日志都在这里管理。",
@@ -1159,6 +1183,19 @@
       "copyOtp": "复制验证码"
     },
     "thread": {
+      "details": "详情",
+      "hideDetails": "收起",
+      "toRecipient": "致 {{name}}",
+      "messageCount": "{{count}} 封对话",
+      "more": "更多",
+      "replySheetTitle": "回复与转发",
+      "moreSheetTitle": "更多操作",
+      "replyAction": "回复",
+      "replyAllAction": "全部回复",
+      "forwardAction": "转发",
+      "markedUnread": "已标为未读",
+      "expandEntry": "展开这封邮件",
+      "title": "邮件详情",
       "back": "返回",
       "otpTitle": "验证码",
       "otpManual": "手动复制验证码",
@@ -1191,6 +1228,9 @@
       "replySoon": "回复界面将在后续版本接入。",
       "forwardSoon": "转发界面将在后续版本接入。"
     },
+    "approvals": {
+      "reviewSubtitle": "审核 AI 助手的发信请求。"
+    },
     "compose": {
       "exitTitle": "保存这封草稿？",
       "exitBody": "还有没发出的改动。可以存成草稿稍后继续，或放弃这次编辑。",
@@ -1198,6 +1238,10 @@
       "discard": "放弃",
       "keepEditing": "继续编辑",
       "saveFailed": "草稿保存失败，请稍后再试",
+      "retrySave": "保存失败，点此重试",
+      "ccBccToggle": "抄送/密送",
+      "hideCcBcc": "收起抄送/密送",
+      "collapseCcBcc": "收起",
       "loadingOriginal": "正在读取原邮件…",
       "loadFailed": "原邮件加载失败",
       "quoteHeader": "—— 原始邮件 ——",
@@ -1206,25 +1250,25 @@
       "changeSender": "更换发件邮箱",
       "recipientInvalid": "「{{value}}」不是有效的邮箱地址",
       "removeRecipient": "移除 {{address}}",
-      "bodyPlaceholder": "写点什么…"
-      ,"draftsTitle": "应用草稿"
-      ,"draftsDescription": "已保存的写信内容；邮箱文件夹里的远端草稿另行查看。"
-      ,"allAccounts": "所有邮箱"
-      ,"loadingDrafts": "正在读取已保存草稿…"
-      ,"draftsFailed": "草稿读取失败"
-      ,"noDrafts": "暂无已保存草稿"
-      ,"untitledDraft": "无主题草稿"
-      ,"deleteDraft": "删除已保存草稿"
-      ,"deleteTitle": "删除这份草稿？"
-      ,"deleteBody": "删除后无法恢复。"
-      ,"delete": "删除"
-      ,"downloadCancelled": "下载已取消"
-      ,"deleteFailed": "删除草稿失败，请重试"
-      ,"recipientsUnsaved": "收件人输入尚未保存"
-      ,"cancelDownload": "取消附件下载"
-      ,"cancel": "取消"
-      ,"initializing": "正在准备写信…"
-      ,"accountsFailed": "邮箱账号加载失败"
+      "bodyPlaceholder": "写点什么…",
+      "draftsTitle": "应用草稿",
+      "draftsDescription": "已保存的写信内容；邮箱文件夹里的远端草稿另行查看。",
+      "allAccounts": "所有邮箱",
+      "loadingDrafts": "正在读取已保存草稿…",
+      "draftsFailed": "草稿读取失败",
+      "noDrafts": "暂无已保存草稿",
+      "untitledDraft": "无主题草稿",
+      "deleteDraft": "删除已保存草稿",
+      "deleteTitle": "删除这份草稿？",
+      "deleteBody": "删除后无法恢复。",
+      "delete": "删除",
+      "downloadCancelled": "下载已取消",
+      "deleteFailed": "删除草稿失败，请重试",
+      "recipientsUnsaved": "收件人输入尚未保存",
+      "cancelDownload": "取消附件下载",
+      "cancel": "取消",
+      "initializing": "正在准备写信…",
+      "accountsFailed": "邮箱账号加载失败"
     },
     "appearance": {
       "title": "外观",
@@ -1238,15 +1282,26 @@
     },
     "settings": {
       "directory": {
-        "accounts": "邮箱账号", "accountsSummary": "邮箱账号与同步状态", "accountsCount": "{{count}} 个邮箱",
-        "security": "安全与登录", "securitySummary": "密码、两步验证与登录会话",
-        "appearance": "外观与语言", "appearanceSummary": "外观 · {{mode}}",
-        "notifications": "通知", "notificationsSummary": "通知权限与提醒方式",
-        "ai": "AI 与规则", "aiSummary": "AI 服务与发件人规则",
-        "tokens": "Agent 令牌", "tokensSummary": "管理 AI Agent 访问权限",
-        "audit": "审计日志", "auditSummary": "查看安全与访问记录",
-        "storage": "存储与缓存", "storageSummary": "离线邮件缓存与备份说明",
-        "about": "关于", "version": "版本 {{version}}", "logout": "退出登录"
+        "accounts": "邮箱账号",
+        "accountsSummary": "邮箱账号与同步状态",
+        "accountsCount": "{{count}} 个邮箱",
+        "security": "安全与登录",
+        "securitySummary": "密码、两步验证与登录会话",
+        "appearance": "外观与语言",
+        "appearanceSummary": "外观 · {{mode}}",
+        "notifications": "通知",
+        "notificationsSummary": "通知权限与提醒方式",
+        "ai": "AI 与规则",
+        "aiSummary": "AI 服务与发件人规则",
+        "tokens": "Agent 令牌",
+        "tokensSummary": "管理 AI Agent 访问权限",
+        "audit": "审计日志",
+        "auditSummary": "查看安全与访问记录",
+        "storage": "存储与缓存",
+        "storageSummary": "离线邮件缓存与备份说明",
+        "about": "关于",
+        "version": "版本 {{version}}",
+        "logout": "退出登录"
       },
       "subtitle": "账户安全、AI 与发件人规则、通知与缓存。",
       "languageSaveFailed": "语言已切换，但偏好同步失败，重启后可能恢复原语言。",
@@ -1352,7 +1407,10 @@
         "ruleDeleteFailed": "删除失败，请稍后再试",
         "loadFailed": "加载失败，请稍后重试",
         "retry": "重试"
-      }
+      },
+      "groupMailAi": "邮箱与 AI 网关",
+      "groupPrefs": "外观与提醒",
+      "groupSystem": "安全与系统"
     },
     "notifications": {
       "channelApprovals": "AI 待确认发信",

@@ -122,6 +122,7 @@ describe('ComposeScreen：回复与转发', () => {
     expect(view.queryByTestId('compose-to-chip-team@example.test')).toBeNull();
     expect(view.queryByTestId('compose-to-chip-ME@example.test')).toBeNull();
     expect(view.getByTestId('compose-cc-chip-copy@example.test')).toBeTruthy();
+    expect(view.getByTestId('compose-bcc')).toBeTruthy();
     expect(view.queryByTestId('compose-cc-chip-support@example.test')).toBeNull();
   });
 
@@ -192,13 +193,32 @@ describe('ComposeScreen：草稿自动保存与发送', () => {
     const view = await renderCompose(client);
     await waitFor(() => expect(view.getByTestId('compose-send')).toBeTruthy());
     expect(view.getByTestId('compose-send').props.accessibilityState.disabled).toBe(true);
+    expect(view.queryByTestId('compose-cc')).toBeNull();
+    expect(view.queryByTestId('compose-bcc')).toBeNull();
     expect(client.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('带抄送的草稿自动展开，折叠后仍按原地址发送', async () => {
+    const client = makeClient([SENDABLE]);
+    const draft = await client.saveDraft({ account_id: 'a1', to: ['ada@example.test'], cc: ['copy@example.test'] });
+    client.listDrafts = jest.fn(async () => ({ drafts: [draft], total: 1 }));
+    const view = await renderCompose(client, { draftId: draft.id });
+    await waitFor(() => expect(view.getByTestId('compose-cc-chip-copy@example.test')).toBeTruthy());
+    expect(view.getByTestId('compose-bcc')).toBeTruthy();
+    await fireEvent.press(view.getByTestId('compose-toggle-cc-bcc'));
+    expect(view.queryByTestId('compose-cc')).toBeNull();
+    expect(view.queryByTestId('compose-bcc')).toBeNull();
+    await fireEvent.press(view.getByTestId('compose-send'));
+    await waitFor(() => expect(client.sendMessage).toHaveBeenCalledWith(expect.objectContaining({ cc: ['copy@example.test'], draft_id: draft.id })));
   });
 
   it('发送前提交未失焦的抄送输入；无效逗号项保留并阻止请求', async () => {
     const client = makeClient([SENDABLE, makeAccount('a2', 'team@example.test')]);
     const view = await renderCompose(client, { mode: 'reply', messageId: 'm1' });
-    await waitFor(() => expect(view.getByTestId('compose-cc')).toBeTruthy());
+    await waitFor(() => expect(view.getByTestId('compose-toggle-cc-bcc')).toBeTruthy());
+    expect(view.queryByTestId('compose-cc')).toBeNull();
+    expect(view.queryByTestId('compose-bcc')).toBeNull();
+    await fireEvent.press(view.getByTestId('compose-toggle-cc-bcc'));
     await fireEvent.changeText(view.getByTestId('compose-cc'), 'bad-address,');
     await fireEvent.press(view.getByTestId('compose-send'));
     expect(client.sendMessage).not.toHaveBeenCalled();

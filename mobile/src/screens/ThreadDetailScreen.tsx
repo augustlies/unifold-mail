@@ -1,18 +1,18 @@
 import { applyMailAction } from '../hooks/mailActions';
 /** 安卓读信页：逐封显示正文与操作，归档和废纸篓处理整段会话。 */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { onlineManager, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArrowLeft, Forward, Reply, ReplyAll, Tag, Trash2 } from 'lucide-react-native';
+import { Archive, ArrowLeft, Languages, Mail, MoreHorizontal, Reply, Trash2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { UnifoldApiError, type BatchActionType, type Folder, type MessageDetail, type RecategorizeTarget, type UnifoldClient } from '@unifold/shared';
+import { UnifoldApiError, type Folder, type MessageDetail, type RecategorizeTarget, type UnifoldClient } from '@unifold/shared';
 
 import { useAuthStore } from '../auth/authStore';
-import { KiroweenLoadingArt, KiroweenThreadAccent } from '../components/KiroweenArt';
+import { KiroweenLoadingArt } from '../components/KiroweenArt';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton, switchPaint } from '../components/ui/Primitives';
-import { SheetScrim, SheetSurface } from '../components/ui/Surfaces';
+import { AppButton } from '../components/ui/Primitives';
+import { RecategorizeSheet, ThreadMoreSheet, ThreadReplySheet } from '../components/ThreadActionSheets';
 import { t } from '../i18n/mobileI18n';
 export type ThreadCategory = 'important' | 'promo' | 'billing' | 'otp';
 import { useOnlineStatus } from '../offline/useNetworkStatus';
@@ -20,21 +20,21 @@ import { ThreadEntry } from './ThreadEntry';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
+import { useThreadTranslation } from './useThreadTranslation';
 
-/** 改分类面板的目标顺序（与网页端一致）。 */
-const TARGETS: RecategorizeTarget[] = ['important', 'promo', 'billing', 'otp', 'other', 'junk'];
 const EMPTY: MessageDetail[] = []; // 稳定引用：`?? []` 每帧换引用会把标已读的 effect 拖成每帧跑
 /** M3 禁用态不透明度（38%）。 */
 const DISABLED_OPACITY = 0.38;
 
 /** 底部快捷条上的一枚动作：48×48dp，只有图标，读屏念标签；`disabled` 时整体 38% 不透明度。 */
-function QuickAction({ testID, label, onPress, disabled = false, children }: {
-  testID: string; label: string; onPress: () => void; disabled?: boolean; children: ReactNode;
+function QuickAction({ testID, label, onPress, disabled = false, color, children }: {
+  testID: string; label: string; onPress: () => void; disabled?: boolean; color?: string; children: ReactNode;
 }) {
+  const { colors } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
       onPress={onPress} style={({ pressed }) => [styles.quickAction, { opacity: disabled ? DISABLED_OPACITY : pressed ? 0.7 : 1 }]}>
-      {children}
+      {children}<Text style={{ fontSize: 11, color: color ?? colors.text }}>{label}</Text>
     </Pressable>
   );
 }
@@ -56,20 +56,29 @@ export interface ThreadDetailScreenProps {
 
 /** 对话串阅读页。 */
 export function ThreadDetailScreen({ threadId, client: injected, category, embedded = false, onBack, initialSheetOpen = false, onCompose }: ThreadDetailScreenProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const paint = switchPaint(colors);
   // 离线时写操作一律不可点：只靠顶部提示条不够，按钮必须自己说明状态。
   const online = useOnlineStatus();
-  const actionsDisabled = !online;
+
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
   const writeLock = useRef(false);
   const [writing, setWriting] = useState(false);
+  const actionsDisabled = !online || writing;
+  const [actionSheet, setActionSheet] = useState<'reply' | 'more' | null>(null);
+  const marked = useRef(new Set<string>());
+  const [manualExpanded, setManualExpanded] = useState<Record<string, boolean>>({});
+  const [currentCategory, setCurrentCategory] = useState<RecategorizeTarget | undefined>(category);
+  const unreadVisit = useRef(new Set<string>());
+  const suppressRead = useRef(false);
+  useEffect(() => {
+    setManualExpanded({}); unreadVisit.current.clear(); suppressRead.current = false;
+    marked.current.clear(); setCurrentCategory(category); setActionSheet(null);
+  }, [threadId, client, category]);
   const [targetMessage, setTargetMessage] = useState<MessageDetail['message'] | null>(null);
   const [sheet, setSheet] = useState({ open: initialSheetOpen, remember: false, pending: false }); // 改分类面板的开关/记住规则/请求中
   const cache = useQueryClient();
-  const marked = useRef(new Set<string>());
   const currentView = useRef<object | null>(null);
   useEffect(() => {
     currentView.current = {};
@@ -90,6 +99,8 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
   const accountLabel = (accountId: string) => accountsQuery.data?.find((account) => account.id === accountId)?.email_address ?? accountId;
   const latest = messages.length > 0 ? messages[messages.length - 1] : undefined;
   const latestId = latest?.message.id;
+  const translation = useThreadTranslation(threadId, latestId, client);
+  const { cachedTranslation, translationOpenForCurrent, translationErrorForCurrent, isPending: translationPending, toggle: toggleTranslation, start: startTranslation } = translation;
   const subject = messages[0]?.message.subject || t('mail.thread.noSubject');
   const foldersLoading = folderQueries.some((entry) => entry.isFetching);
   const folderRolesReady = messages.length > 0 && !foldersLoading && folderQueries.every((entry) => entry.isSuccess)
@@ -106,10 +117,10 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
 
   // A reader marks each mail once per visit; a failed attempt may retry on a new snapshot.
   useEffect(() => {
-    if (!client || !online) return;
+    if (!client || !online || suppressRead.current) return;
     const ids = messages.filter(({ message }) => !message.is_read && !marked.current.has(message.id)).map(({ message }) => message.id);
     if (!ids.length) return;
-    ids.forEach((id) => marked.current.add(id));
+    ids.forEach((id) => { marked.current.add(id); unreadVisit.current.add(id); });
     void applyMailAction(cache, client, ids, 'mark_read').then((ok) => {
       if (!ok) ids.forEach((id) => marked.current.delete(id));
     });
@@ -177,6 +188,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
       const result = await client.recategorizeMessage(message.id, { target, remember: sheet.remember });
       showSnackbar({ message: result.rule ? t('mail.recategorize.doneWithRule', { target: label, address }) : t('mail.recategorize.done', { target: label }) });
       await Promise.all([cache.invalidateQueries({ queryKey: ['thread'] }), cache.invalidateQueries({ queryKey: ['messages'] }), cache.invalidateQueries({ queryKey: ['search'] })]);
+      setCurrentCategory(target);
       setSheet({ open: false, remember: false, pending: false }); setTargetMessage(null);
     } catch (cause) {
       const code = cause instanceof UnifoldApiError ? cause.code : '';
@@ -185,18 +197,33 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
     } finally { endWrite(); }
   };
 
+  async function markUnread() {
+    if (!client || !messages.length || !beginWrite()) return;
+    suppressRead.current = true;
+    try {
+      const ok = await applyMailAction(cache, client, messages.map(({ message }) => message.id), 'mark_unread');
+      if (ok === true) {
+        showSnackbar({ message: t('mobile.thread.markedUnread') });
+        if (!embedded) onBack?.();
+      } else {
+        suppressRead.current = false;
+        showSnackbar({ message: t('mail.inbox.actionFailed') });
+      }
+    } finally { endWrite(); }
+  }
+
   const closeSheet = () => { if (!writeLock.current) setSheet({ open: false, remember: false, pending: false }); };
-  const rememberLabel = t('mail.recategorize.remember', { address: (targetMessage ?? latest?.message)?.from_address ?? '' });
 
   return (
     <View testID="thread-detail" style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: embedded ? space.sm : insets.top, paddingLeft: insets.left + space.xs, paddingRight: insets.right + space.xs }]}>
-        {embedded ? null : <KiroweenThreadAccent />}
         {embedded ? null : (
           <Pressable testID="thread-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')} onPress={onBack} style={styles.iconButton}><ArrowLeft size={22} color={colors.text} /></Pressable>
         )}
-        <Text numberOfLines={2} accessibilityRole="header" style={[typeScale.titleMedium, styles.subject, { color: colors.text }]}>{subject}</Text>
-        <View style={{ width: MIN_TOUCH_SIZE }} />
+        <Text accessibilityRole="header" style={[typeScale.titleMedium, styles.subject, { color: colors.text }]}>{t('mobile.thread.title')}</Text>
+        <Pressable testID="thread-mark-unread" accessibilityRole="button" accessibilityLabel={t('mail.toolbar.markUnread')}
+          accessibilityState={{ disabled: actionsDisabled || !messages.length }} disabled={actionsDisabled || !messages.length}
+          onPress={() => void markUnread()} style={[styles.iconButton, { opacity: actionsDisabled ? 0.38 : 1 }]}><Mail size={20} color={colors.text} /></Pressable>
       </View>
 
       {query.isPending ? <View style={styles.state}><KiroweenLoadingArt art="pumpkin" /></View> : query.isError ? (
@@ -206,11 +233,41 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
         </View>
       ) : (
         <ScrollView testID="thread-scroll" contentContainerStyle={[styles.scroll, { paddingBottom: space.xl + insets.bottom }]}>
-          {messages.map((detail) => {
+          <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>{subject}</Text>
+          <View style={styles.translationRow}>
+            <Pressable testID="thread-translate" accessibilityRole="button"
+              accessibilityLabel={translationPending ? t('mail.translate.loading') : cachedTranslation && translationOpenForCurrent ? t('mail.translate.showOriginal') : t('mail.translate.action')}
+              accessibilityState={{ disabled: !client || !latestId || translationPending }}
+              disabled={!client || !latestId || translationPending}
+              onPress={toggleTranslation}
+              style={({ pressed }) => [styles.translateButton, { borderColor: colors.outline, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+              {translationPending ? <ActivityIndicator size="small" color={colors.accent} /> : <Languages size={18} color={colors.accent} />}
+              <Text style={[typeScale.labelLarge, { color: colors.accent }]}>{translationPending ? t('mail.translate.loading') : cachedTranslation && translationOpenForCurrent ? t('mail.translate.showOriginal') : t('mail.translate.action')}</Text>
+            </Pressable>
+          </View>
+          {translationErrorForCurrent ? <View testID="thread-translate-error" accessibilityLiveRegion="polite" style={[styles.translateError, { borderColor: colors.destructive }]}>
+            <Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{translationErrorForCurrent instanceof UnifoldApiError && translationErrorForCurrent.status === 409
+              ? t('mail.translate.notConfigured') : translationErrorForCurrent instanceof UnifoldApiError && translationErrorForCurrent.status === 429
+                ? t('mail.translate.limit') : t('mail.translate.failedSafe')}</Text>
+            {!(translationErrorForCurrent instanceof UnifoldApiError && (translationErrorForCurrent.status === 409 || translationErrorForCurrent.status === 429)) ? (
+              <Pressable testID="thread-translate-retry" accessibilityRole="button" onPress={startTranslation} style={styles.retryButton}>
+                <Text style={[typeScale.labelLarge, { color: colors.accent }]}>{t('mail.translate.retry')}</Text>
+              </Pressable>
+            ) : null}
+          </View> : null}
+          <View style={styles.meta}>
+            {messages.length > 1 ? <Text style={[styles.pill, { backgroundColor: colors.surface, color: colors.textMuted }]}>{t('mobile.thread.messageCount', { count: messages.length })}</Text> : null}
+            {currentCategory ? <Pressable testID="thread-category" accessibilityRole="button" disabled={actionsDisabled} accessibilityState={{ disabled: actionsDisabled }}
+              onPress={() => latest && openCategorize(latest.message)}><Text style={[styles.pill, { backgroundColor: colors.selected, color: colors.accent }]}>{t(`mail.recategorize.${currentCategory}`)}</Text></Pressable> : null}
+          </View>
+          {messages.map((detail, index) => {
             const id = detail.message.id;
-            return <ThreadEntry key={id} detail={detail} client={client} otpCategory={category === 'otp' && id === latestId}
+            const isExpanded = manualExpanded[id] ?? (index === messages.length - 1 || !detail.message.is_read || unreadVisit.current.has(id));
+            return <ThreadEntry collapsed={!isExpanded}
+              onToggleCollapse={index < messages.length - 1 ? () => setManualExpanded((prev) => ({ ...prev, [id]: !isExpanded })) : undefined} key={id} detail={detail} client={client} otpCategory={category === 'otp' && id === latestId}
               accountLabel={accountLabel(detail.message.account_id)} online={online && !writing}
-              starred={detail.message.is_starred} onToggleStar={toggleStar} onCategorize={openCategorize} />;
+              starred={detail.message.is_starred} onToggleStar={toggleStar} onCategorize={openCategorize}
+              translated={id === latestId && translationOpenForCurrent ? cachedTranslation : undefined} />;
           })}
         </ScrollView>
       )}
@@ -227,33 +284,21 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
         </View>
       ) : null}
       <View style={[styles.quickBar, { backgroundColor: colors.surface, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs, paddingLeft: insets.left, paddingRight: insets.right }]}>
-        <QuickAction testID="thread-reply" label={t('compose.title.reply')} disabled={actionsDisabled} onPress={() => compose('reply')}><Reply size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-reply-all" label={t('compose.title.reply_all')} disabled={actionsDisabled} onPress={() => compose('replyAll')}><ReplyAll size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-forward" label={t('compose.title.forward')} disabled={actionsDisabled} onPress={() => compose('forward')}><Forward size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-recategorize" label={t('mobile.thread.categorizeLatest')} disabled={actionsDisabled} onPress={() => latest && openCategorize(latest.message)}><Tag size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} disabled={actionsDisabled || writing || query.isFetching || !folderRolesReady || !archiveRows.length} onPress={() => void organize('archive', archiveRows)}><Archive size={22} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} disabled={actionsDisabled || writing || query.isFetching || !folderRolesReady || !trashRows.length} onPress={() => void organize('trash', trashRows)}><Trash2 size={22} color={colors.destructive} /></QuickAction>
+        <QuickAction testID="thread-reply" label={t('mobile.thread.replyAction')} disabled={actionsDisabled || !latestId} onPress={() => setActionSheet('reply')}><Reply size={20} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} disabled={actionsDisabled || query.isFetching || !folderRolesReady || !archiveRows.length} onPress={() => void organize('archive', archiveRows)}><Archive size={20} color={colors.text} /></QuickAction>
+        <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} color={colors.destructive} disabled={actionsDisabled || query.isFetching || !folderRolesReady || !trashRows.length} onPress={() => void organize('trash', trashRows)}><Trash2 size={20} color={colors.destructive} /></QuickAction>
+        <QuickAction testID="thread-more" label={t('mobile.thread.more')} disabled={actionsDisabled || !latestId} onPress={() => setActionSheet('more')}><MoreHorizontal size={20} color={colors.text} /></QuickAction>
       </View>
 
-      <Modal visible={sheet.open} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={closeSheet}>
-        <View style={styles.sheetRoot}>
-          <SheetScrim testID="recategorize-scrim" accessibilityLabel={t('mobile.inbox.close')} onPress={closeSheet} />
-          {/* 面板内容区是不透明瓷面：磨砂感只靠顶部釉边 + float 投影 + 遮罩，底下的正文不透字。 */}
-          <SheetSurface testID="recategorize-sheet" style={styles.sheet}>
-            <View style={[styles.handle, { backgroundColor: colors.outline }]} />
-            <Text accessibilityRole="header" style={[typeScale.titleMedium, styles.sheetTitle, { color: colors.text }]}>{t('mail.recategorize.menuLabel')}</Text>
-            {TARGETS.map((target) => (
-              <Pressable key={target} testID={`recategorize-${target}`} accessibilityRole="button" accessibilityLabel={t(`mail.recategorize.${target}`)} accessibilityState={{ disabled: !online || sheet.pending }} disabled={!online || sheet.pending} onPress={() => void pickTarget(target)} style={({ pressed }) => [styles.sheetRow, { backgroundColor: pressed ? colors.surfaceVariant : 'transparent' }]}>
-                <Text style={[typeScale.bodyLarge, { color: colors.text }]}>{t(`mail.recategorize.${target}`)}</Text>
-              </Pressable>
-            ))}
-            <View style={styles.rememberRow}>
-              <Text style={[typeScale.bodySmall, styles.rememberText, { color: colors.textMuted }]}>{rememberLabel}</Text>
-              <Switch testID="recategorize-remember" value={sheet.remember} onValueChange={(value) => setSheet((prev) => ({ ...prev, remember: value }))} accessibilityLabel={rememberLabel} trackColor={{ false: paint.trackOff, true: paint.trackOn }} thumbColor={sheet.remember ? paint.thumbOn : paint.thumbOff} />
-            </View>
-          </SheetSurface>
-        </View>
-      </Modal>
+      <ThreadReplySheet open={actionSheet === 'reply'} disabled={actionsDisabled || !latestId} onClose={() => setActionSheet(null)}
+        onCompose={(mode) => { setActionSheet(null); compose(mode); }} />
+      <ThreadMoreSheet open={actionSheet === 'more'} disabled={actionsDisabled || !latestId} starred={latest?.message.is_starred ?? false} onClose={() => setActionSheet(null)}
+        onCategorize={() => { setActionSheet(null); if (latest) openCategorize(latest.message); }}
+        onUnread={() => { setActionSheet(null); void markUnread(); }}
+        onStar={() => { setActionSheet(null); if (latest) void toggleStar(latest.message); }} />
+      <RecategorizeSheet open={sheet.open} disabled={!online || writing} onClose={closeSheet} remember={sheet.remember}
+        address={(targetMessage ?? latest?.message)?.from_address ?? ''} onPick={(target) => void pickTarget(target)}
+        onRemember={(remember) => setSheet((prev) => ({ ...prev, remember }))} />
     </View>
   );
 }
@@ -268,12 +313,11 @@ const styles = StyleSheet.create({
   stateText: { textAlign: 'center' },
   scroll: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.sm },
   quickBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, paddingTop: space.xs },
-  quickAction: { flex: 1, maxWidth: 56, minWidth: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { paddingHorizontal: space.sm },
-  handle: { alignSelf: 'center', width: 32, height: 4, borderRadius: 2 },
-  sheetTitle: { paddingHorizontal: space.md, paddingVertical: space.sm },
-  sheetRow: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.control },
-  rememberRow: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm },
-  rememberText: { flex: 1 },
+  quickAction: { flex: 1, minHeight: 54, gap: 4, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  translationRow: { minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  translateButton: { minHeight: MIN_TOUCH_SIZE, minWidth: 112, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs },
+  translateError: { borderWidth: 1, borderRadius: radius.row, padding: space.sm, gap: space.xs },
+  retryButton: { minHeight: MIN_TOUCH_SIZE, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: space.xs },
+  pill: { fontSize: 12, paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.row },
 });

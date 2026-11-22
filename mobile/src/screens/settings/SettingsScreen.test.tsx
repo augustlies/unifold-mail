@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeContext, type ThemeContextValue } from '../../theme/ThemeProvider';
 import { light } from '../../theme/tokens';
@@ -26,6 +26,11 @@ test('一级设置目录列出九个分组并把每项导航到对应二级页',
       </QueryClientProvider>
     </ThemeContext.Provider>,
   );
+  for (const [group, ids] of Object.entries({ 'mail-ai': ['accounts', 'ai', 'tokens', 'audit'], prefs: ['appearance', 'notifications'], system: ['security', 'storage', 'about'] })) {
+    const card = within(view.getByTestId(`settings-group-${group}`));
+    expect(card.getAllByRole('button')).toHaveLength(ids.length);
+    for (const id of ids) expect(card.getByTestId(`settings-section-${id}`)).toBeTruthy();
+  }
   const ids = ['accounts', 'security', 'appearance', 'notifications', 'ai', 'tokens', 'audit', 'storage', 'about'];
   for (const id of ids) expect(view.getByTestId(`settings-section-${id}`)).toBeTruthy();
   for (const id of ids) fireEvent.press(view.getByTestId(`settings-section-${id}`));

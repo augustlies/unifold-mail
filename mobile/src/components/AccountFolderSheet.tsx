@@ -7,10 +7,10 @@
  * `unread_count`，不额外造接口。系统返回键与点遮罩都能收起（`Modal.onRequestClose`），
  * 每行 ≥48dp；选中项用 `accentSoft` 底色 + 强调色文字，不只靠颜色区分。
  */
-import { Fragment, type ComponentType, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
-import { Archive, FileText, Folder as FolderIcon, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Archive, FileText, Folder as FolderIcon, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
 
 import type { Account, Folder, ListMessagesParams, UnifoldClient } from '@unifold/shared';
 
@@ -105,6 +105,8 @@ function SheetRow({ icon, avatarEmail, label, sublabel, count, selected, onPress
 /** 邮箱与文件夹切换面板本体。 */
 export function AccountFolderSheet({ visible, onClose, accounts, client, selection, onSelect }: AccountFolderSheetProps) {
   const { colors, reduceMotion } = useTheme();
+  const [expandedAccounts, setExpandedAccounts] = useState<Record<string, boolean>>({});
+  const isExpanded = (id: string) => expandedAccounts[id] ?? (accounts.length === 1 || selection.accountId === id);
   const folderQueries = useQueries({
     queries: accounts.map((account) => ({
       queryKey: ['folders', account.id],
@@ -161,7 +163,9 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
             {accounts.map((account, index) => {
               const folders = folderQueries[index]?.data ?? [];
               return (
-                <Fragment key={account.id}>
+                <View key={account.id}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ flex: 1 }}>
                   <SheetRow
                     testID={`account-sheet-account-${account.id}`}
                     avatarEmail={account.email_address}
@@ -171,6 +175,16 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                     selected={selection.accountId === account.id && selection.folderRole === 'inbox' && !selection.category}
                     onPress={() => pick({ accountId: account.id, folderRole: 'inbox' })}
                   />
+                  </View>
+                  <Pressable testID={`account-sheet-toggle-${account.id}`} accessibilityRole="button"
+                    accessibilityState={{ expanded: isExpanded(account.id) }}
+                    accessibilityLabel={t(isExpanded(account.id) ? 'mobile.home.collapseAccount' : 'mobile.home.expandAccount', { name: account.display_name || account.email_address })}
+                    onPress={() => setExpandedAccounts((prev) => ({ ...prev, [account.id]: !isExpanded(account.id) }))}
+                    style={({ pressed }) => [styles.closeButton, { backgroundColor: pressed ? colors.surfaceVariant : 'transparent' }]}>
+                    {isExpanded(account.id) ? <ChevronUp size={20} color={colors.textMuted} /> : <ChevronDown size={20} color={colors.textMuted} />}
+                  </Pressable>
+                  </View>
+                  {isExpanded(account.id) ? <View style={{ marginLeft: 24 }}>
                   {ROLE_ITEMS.map(({ role, labelKey, Icon }) => {
                     const folder = folders.find((item) => item.role === role);
                     if (role !== 'starred' && !folder) return null;
@@ -203,7 +217,8 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                       />
                     );
                   })}
-                </Fragment>
+                  </View> : null}
+                </View>
               );
             })}
           </ScrollView>

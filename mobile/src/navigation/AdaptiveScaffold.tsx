@@ -10,8 +10,9 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ClipboardCheck, Inbox, LayoutDashboard, Settings, type LucideIcon } from 'lucide-react-native';
+import { ClipboardCheck, Mail, User, type LucideIcon } from 'lucide-react-native';
 
 import type { UnifoldClient } from '@unifold/shared';
 
@@ -31,8 +32,8 @@ export const PENDING_POLL_MS = 30_000;
 /** 一次最多数这么多条待审批，够判断「超过 99」即可。 */
 const PENDING_FETCH_LIMIT = 100;
 const ICON_SIZE = 20;
-const PILL_WIDTH = 56;
-const PILL_HEIGHT = 32;
+const PILL_WIDTH = 48;
+const PILL_HEIGHT = 28;
 
 /** 一个主目的地：图标 + 词典键，底栏与侧轨共用。 */
 export interface MainTabItem {
@@ -41,12 +42,11 @@ export interface MainTabItem {
   labelKey: MobileTranslationKey;
 }
 
-/** 四个主目的地（顺序与 `MAIN_TAB_IDS` 一致）。 */
+/** 三个主目的地（顺序与 `MAIN_TAB_IDS` 一致）。 */
 export const MAIN_TAB_ITEMS = [
-  { id: 'inbox', icon: Inbox, labelKey: 'nav.inbox' },
+  { id: 'inbox', icon: Mail, labelKey: 'mobile.nav.mail' },
   { id: 'approvals', icon: ClipboardCheck, labelKey: 'nav.approvals' },
-  { id: 'gateway', icon: LayoutDashboard, labelKey: 'mobile.nav.gateway' },
-  { id: 'settings', icon: Settings, labelKey: 'nav.settings' },
+  { id: 'settings', icon: User, labelKey: 'mobile.nav.me' },
 ] as const satisfies readonly MainTabItem[];
 
 /** 当前窗口是否够宽到用侧轨（≥600dp）。 */
@@ -144,7 +144,7 @@ function TabButton({ item, selected, badgeCount, layout, onPress }: {
   );
 }
 
-/** 导航条：紧凑窗口是底部 4 项 Navigation Bar（M3 80dp + 手势区 inset），宽窗口是左侧 Rail。 */
+/** 导航条：紧凑窗口是底部 3 项 Navigation Bar（62dp + 手势区 inset），宽窗口是左侧 Rail。 */
 function NavigationStrip({ wide, activeTab, onSelectTab, badgeCount }: {
   wide: boolean;
   activeTab: MainTabId;
@@ -179,7 +179,7 @@ function NavigationStrip({ wide, activeTab, onSelectTab, badgeCount }: {
     );
   }
   return (
-    <View testID="nav-bar" accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.sidebar, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs }]}>
+    <View testID="nav-bar" accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.sidebar, borderTopColor: colors.outline, paddingBottom: insets.bottom, minHeight: 62 + insets.bottom }]}>
       {items}
     </View>
   );
@@ -197,6 +197,7 @@ export interface AdaptiveScaffoldProps {
 
 /** 自适应外壳：底栏 / 侧轨 + 内容区 + 返回键协同。 */
 export function AdaptiveScaffold({ activeTab, onSelectTab, pendingCount, client, children }: AdaptiveScaffoldProps) {
+  useTranslation();
   const { colors } = useTheme();
   const wide = useWideLayout();
   const polled = usePendingApprovalCount(client);
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
   rootCompact: { flexDirection: 'column' },
   rootWide: { flexDirection: 'row' },
   content: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'flex-start', borderTopWidth: 1, minHeight: 80, paddingTop: space.sm },
+  bar: { flexDirection: 'row', alignItems: 'flex-start', borderTopWidth: 1, minHeight: 62, paddingTop: space.sm },
   tab: { alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
   tabBar: { flex: 1, minHeight: MIN_TOUCH_SIZE },
   tabRail: { minHeight: MIN_TOUCH_SIZE, paddingVertical: space.sm, marginBottom: space.sm },

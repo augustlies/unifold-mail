@@ -152,13 +152,13 @@ export function ApprovalsScreen({ client: injected, approvalId, initialStatus, i
         paddingLeft: insets.left + space.md,
         paddingRight: insets.right + space.md,
       }]}>
-        <Text accessibilityRole="header" style={[typeScale.headlineSmall, { color: colors.text }]}>{t('approvals.page.title')}</Text>
-        <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('approvals.page.subtitle')}</Text>
+        <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>{t('approvals.page.title')}</Text>
+        <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.approvals.reviewSubtitle')}</Text>
       </View>
       <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} accessibilityRole="tablist">
           {FILTERS.map(({ status: value, labelKey }) => (
-            <FilterChip key={labelKey} testID={`approvals-filter-${value ?? 'all'}`} label={t(labelKey)}
+            <FilterChip compact key={labelKey} testID={`approvals-filter-${value ?? 'all'}`} label={t(labelKey)}
               selected={status === (value ?? null)} onPress={() => setStatus(value ?? null)} />
           ))}
         </ScrollView>
@@ -210,9 +210,9 @@ export function ApprovalsScreen({ client: injected, approvalId, initialStatus, i
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  appBar: { gap: space.xs, paddingBottom: space.md },
-  chipBar: { borderBottomWidth: 1 },
-  chipRow: { gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.sm },
+  appBar: { gap: space.xs, paddingBottom: space.sm },
+  chipBar: { borderBottomWidth: StyleSheet.hairlineWidth },
+  chipRow: { gap: space.sm, paddingHorizontal: space.md, paddingVertical: 6 },
   gap: { height: space.md },
   emptyContent: { flexGrow: 1, justifyContent: 'center' },
   state: { alignItems: 'center', gap: space.sm, padding: space.xl },

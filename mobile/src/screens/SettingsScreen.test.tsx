@@ -323,3 +323,12 @@ describe('SettingsScreen 危险操作', () => {
     await waitFor(() => expect(view.getByText('规则已删除')).toBeTruthy());
   });
 });
+
+it('我的目录显示三组卡片和完整九项入口', async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const view = await render(<QueryClientProvider client={cache}><SettingsScreen client={null} onOpenSection={jest.fn()} /></QueryClientProvider>);
+  for (const title of ['邮箱与 AI 网关', '外观与提醒', '安全与系统']) expect(view.getByText(title)).toBeTruthy();
+  expect(within(view.getByTestId('settings-group-mail-ai')).getAllByRole('button')).toHaveLength(4);
+  expect(within(view.getByTestId('settings-group-prefs')).getAllByRole('button')).toHaveLength(2);
+  expect(within(view.getByTestId('settings-group-system')).getAllByRole('button')).toHaveLength(3);
+});

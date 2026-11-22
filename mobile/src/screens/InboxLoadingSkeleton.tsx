@@ -19,6 +19,7 @@ export function InboxLoadingSkeleton() {
             </View>
             <View style={[styles.subject, { backgroundColor: colors.surfaceVariant }]} />
             <View style={[styles.snippet, { backgroundColor: colors.surfaceVariant }]} />
+            <View style={[styles.snippet, { width: '65%', backgroundColor: colors.surfaceVariant }]} />
           </View>
         </View>
       ))}
@@ -28,8 +29,8 @@ export function InboxLoadingSkeleton() {
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: space.lg },
-  row: { minHeight: 76, flexDirection: 'row', gap: space.sm, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
-  dot: { width: 8, height: 8, marginTop: 7, borderRadius: 4 },
+  row: { minHeight: 82, flexDirection: 'row', gap: space.sm, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  dot: { width: 40, height: 40, marginTop: 2, borderRadius: 20 },
   content: { flex: 1, justifyContent: 'center', gap: space.sm },
   topLine: { flexDirection: 'row', justifyContent: 'space-between', gap: space.lg },
   sender: { width: '48%', height: 14, borderRadius: 4 },

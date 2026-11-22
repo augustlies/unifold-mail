@@ -13,7 +13,6 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { AppState } from 'react-native';
 import type { Account, ApprovalListItem, MessageSummary } from '@unifold/shared';
-
 import { App } from '../App';
 import { useAuthStore } from '../auth/authStore';
 import { SESSION_STORAGE_KEY } from '../auth/secureSession';
@@ -21,7 +20,6 @@ import { clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { PENDING_POLL_MS } from '../navigation/AdaptiveScaffold';
 import { MAIL_CACHE_KEY_PREFIX } from '../offline/queryPersistence';
-
 // 双栏布局：读信内嵌右栏，不压原生栈（见文件头注释）。
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -33,7 +31,12 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual('react-nati
 jest.mock('lucide-react-native', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const Icon = () => <View />;
-  return new Proxy({}, { get: () => Icon });
+  return new Proxy({
+  Star: () => null,
+  CheckCircle2: () => null,
+  ChevronUp: () => null,
+  ChevronDown: () => null,
+}, { get: () => Icon });
 });
 // WebView 没有原生模块：换成 View 并把 props 收集起来，用来断言「进 WebView 的 HTML 已消毒」。
 jest.mock('react-native-webview', () => {
@@ -67,7 +70,6 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: async (key: string) => { store.delete(key); },
   };
 });
-
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@react-native-community/netinfo', () => jest.requireActual('@react-native-community/netinfo/jest/netinfo-mock'));
@@ -91,20 +93,16 @@ jest.mock('expo-background-fetch', () => ({
   getStatusAsync: jest.fn(async () => 3), registerTaskAsync: jest.fn(async () => undefined),
   unregisterTaskAsync: jest.fn(async () => undefined),
 }));
-
 const SERVER = 'https://mail.example.test';
 const NOW = 1_760_000_000_000;
 const PLAINTEXT = 'gy_pat_T17OneTimePlaintext';
 const OTP_CODE = '482913';
 const XSS_HTML = `<p>您好，本次登录验证码是 ${OTP_CODE}。</p><script>alert(1)</script><img src=x onerror="alert(2)">`;
-
 const fetchState = jest.requireMock<{ __state: { handler: ((url: string, init?: RequestInit) => Promise<Response>) | null } }>('expo/fetch').__state;
 const secureStore = jest.requireMock<{ __store: Map<string, string> }>('expo-secure-store').__store;
 const webviews = jest.requireMock<{ __seen: Record<string, unknown>[] }>('react-native-webview').__seen;
 const clipboard = jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboard');
-
 setMobileLocale('zh-CN');
-
 const ACCOUNT = {
   id: 'a1', user_id: 'u1', email_address: 'ada@example.test', display_name: '工作邮箱', color: '#1B3B8B',
   provider_code: 'generic', auth_type: 'password', imap_host: 'imap.example.test', imap_port: 993,
@@ -113,7 +111,6 @@ const ACCOUNT = {
   key_version: 1, sync_days: 30, sync_enabled: true, status: 'active', last_error: '', last_synced_at: NOW,
   created_at: NOW, updated_at: NOW,
 } as unknown as Account;
-
 function makeMessage(id: string, overrides: Partial<MessageSummary> = {}): MessageSummary {
   return {
     id, user_id: 'u1', account_id: 'a1', folder_id: 'f1', remote_uid: 1, modseq: 1,
@@ -125,32 +122,26 @@ function makeMessage(id: string, overrides: Partial<MessageSummary> = {}): Messa
     locations: [{ account_id: 'a1', folder_id: 'f1', folder_role: 'inbox' }], thread_count: 1, ...overrides,
   };
 }
-
 const MESSAGES: MessageSummary[] = [makeMessage('m1', { subject: '周报：本周进展', snippet: '本周完成了控制台' }),
   makeMessage('m2', { subject: '登录验证码', is_read: true })];
-
 const APPROVAL: ApprovalListItem = {
   id: 'ap1', status: 'pending', from_account_id: 'a1',
   from_account: { id: 'a1', email_address: 'ada@example.test', display_name: '工作邮箱' },
   to: ['boss@example.test'], cc: [], bcc: [], subject: '周报：本周进展', body_preview: '本周完成了审批中心',
   token_id: 't1', token_name: '助手令牌', token_prefix: 'gy_pat_abcd', created_at: NOW, reviewed_at: 0, sent_at: 0, error_message: '',
 };
-
 const APPROVAL_DETAIL = {
   ...APPROVAL, body_text: '本周完成了审批中心，下周接 SSE。', body_html: '<p>本周完成了审批中心，下周接 SSE。</p>',
   body_html_text: '本周完成了审批中心，下周接 SSE。', display_body: 'html', body_mismatch: false,
 };
-
 const TOKEN = {
   id: 't1', user_id: 'u1', name: '助手令牌', token_prefix: 'gy_pat_T17', permission_level: 'read',
   allowed_account_ids: ['*'], require_send_approval: true, daily_send_limit: 50, expires_at: 0, last_used_at: 0,
   revoked_at: 0, created_at: NOW,
 };
-
 const ok = (data: unknown): Response => ({ ok: true, status: 200, json: async () => ({ data }) }) as unknown as Response;
 const fail = (status: number, code: string): Response =>
   ({ ok: false, status, json: async () => ({ error: { code, message: code } }) }) as unknown as Response;
-
 /** 可手动推帧的 SSE 流：读端只回 `value/done`，不依赖真实网络。 */
 function createSseStream() {
   const queue: string[] = [];
@@ -170,7 +161,6 @@ function createSseStream() {
     },
   };
 }
-
 interface FakeServer {
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
   calls: string[];
@@ -179,7 +169,6 @@ interface FakeServer {
   down: boolean;
   emit: (frame: Record<string, unknown>) => void;
 }
-
 function createFakeServer(): FakeServer {
   const sse = createSseStream();
   const server: FakeServer = {
@@ -221,7 +210,6 @@ function createFakeServer(): FakeServer {
   };
   return server;
 }
-
 describe('M9-T17 控制台全链路', () => {
   const intervals: (() => void)[] = [];
   const realSetInterval = globalThis.setInterval;
@@ -243,7 +231,6 @@ describe('M9-T17 控制台全链路', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
-
   it('启动恢复 → 筛选 → 读信 → SSE 角标 → 审批 → 令牌', async () => {
     secureStore.clear();
     await AsyncStorage.clear();
@@ -259,7 +246,6 @@ describe('M9-T17 控制台全链路', () => {
     expect(await view.findByTestId('message-row-m2')).toBeTruthy();
     await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
     expect(server.calls.some((call) => call.startsWith('/api/v1/messages?') && call.includes('category=important'))).toBe(true);
-
     // 3 打开会话：正文消毒后才进 WebView（脚本与内联事件被清掉），验证码一键复制。
     await fireEvent.press(view.getByTestId('message-row-m2'));
     expect(await view.findByTestId('thread-detail')).toBeTruthy();
@@ -273,7 +259,7 @@ describe('M9-T17 控制台全链路', () => {
     expect(html).not.toMatch(/javascript:/i);
     await fireEvent.press(view.getByTestId('otp-code-banner'));
     await waitFor(() => expect(clipboard.setStringAsync).toHaveBeenCalledWith(OTP_CODE));
-
+    await fireEvent.press(view.getByTestId('inbox-back')); await fireEvent.press(view.getByTestId('inbox-back'));
     // 4 SSE approval.pending：弹提示，待审批角标 +1（轮询兜底那一跳）。
     await act(async () => { clearSnackbars(); });
     server.approvals = [APPROVAL];
@@ -286,14 +272,12 @@ describe('M9-T17 控制台全链路', () => {
     });
     expect(view.getByTestId('nav-badge-approvals')).toHaveTextContent('1');
     expect(await view.findByText('有 1 封 AI 待确认发信')).toBeTruthy();
-
     // 5 进审批页：未读全文直接点批准被拦下，不产生任何发信请求。
     await fireEvent.press(view.getByTestId('nav-tab-approvals'));
     expect(await view.findByTestId('approval-card-ap1')).toBeTruthy();
     await fireEvent.press(view.getByTestId('approval-approve'));
     expect(await view.findByTestId('approval-hint')).toHaveTextContent(/我已阅读/);
     expect(server.approved).toEqual([]);
-
     // 6 展开全文 → 勾选已读 → 批准 → 二次确认后才真正提交。
     expect(await view.findByTestId('approval-read-confirm')).toBeTruthy();
     await fireEvent.press(view.getByTestId('approval-read-confirm'));
@@ -302,11 +286,10 @@ describe('M9-T17 控制台全链路', () => {
     expect(server.approved).toEqual([]);
     await fireEvent.press(view.getByTestId('approval-confirm-ok'));
     await waitFor(() => expect(server.approved).toEqual(['ap1']));
-
     // 7 创建 AI 令牌：一次性明文只在创建后出现，可一键复制。
-    await fireEvent.press(view.getByTestId('nav-tab-gateway'));
-    await waitFor(() => expect(view.getByTestId('gateway-screen')).toBeTruthy());
-    await fireEvent.press(await view.findByTestId('gateway-section-tokens'));
+    await fireEvent.press(view.getByTestId('nav-tab-settings'));
+    await waitFor(() => expect(view.getByTestId('settings-screen')).toBeTruthy());
+    await fireEvent.press(await view.findByTestId('settings-section-tokens'));
     await fireEvent.press(await view.findByTestId('tokens-create'));
     await fireEvent.changeText(await view.findByTestId('create-token-name'), '助手令牌');
     await fireEvent.press(view.getByTestId('permission-read'));
@@ -317,7 +300,6 @@ describe('M9-T17 控制台全链路', () => {
     await waitFor(() => expect(clipboard.setStringAsync).toHaveBeenCalledWith(PLAINTEXT));
     await fireEvent.press(view.getByTestId('token-close'));
     await fireEvent.press(await view.findByTestId('token-close-confirm'));
-
     // 8 会话与信件落到磁盘缓存（节流 1s 写一次，等它真的写进 messages 再收工）。
     await waitFor(async () => {
       const keys = await AsyncStorage.getAllKeys();
@@ -327,7 +309,6 @@ describe('M9-T17 控制台全链路', () => {
     }, { timeout: 8000 });
     view.unmount();
   });
-
   it('断网冷启动读缓存 → 登出擦干净', async () => {
     server.down = true;
     useAuthStore.setState({ phase: 'checking', client: null }); // 模拟新进程，保留上一轮的磁盘缓存。
@@ -336,9 +317,8 @@ describe('M9-T17 控制台全链路', () => {
     expect(await cold.findByTestId('inbox-screen', {}, { timeout: 10_000 })).toBeTruthy();
     expect(useAuthStore.getState().offline).toBe(true);
     expect(await cold.findByTestId('message-row-m1')).toBeTruthy();
-
     // 9 登出：SecureStore 与 AsyncStorage 都不许留下会话或缓存。
-    await fireEvent.press(cold.getByTestId('nav-tab-settings'));
+    await fireEvent.press(cold.getByTestId('inbox-back')); await fireEvent.press(cold.getByTestId('nav-tab-settings'));
     await fireEvent.press(await cold.findByTestId('logout-local'));
     expect(await cold.findByTestId('login-submit')).toBeTruthy();
     await waitFor(() => expect(secureStore.get(SESSION_STORAGE_KEY)).toBeUndefined());

@@ -7,7 +7,7 @@
  * M9-FIX3：芯片与补全里的地址走 `AddressText`，长地址单行中间省略而不是硬截尾。
  */
 import { X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { ContactSuggestion, UnifoldClient } from '@unifold/shared';
@@ -39,11 +39,13 @@ export interface RecipientFieldProps {
   placeholder?: string;
   testID?: string;
   disabled?: boolean;
+  compact?: boolean;
+  accessory?: ReactNode;
   onPendingChange?: () => void;
-  onRegisterSubmit?: (submit: (commitInput?: boolean) => { valid: boolean; values: string[]; pending: boolean }) => void;
+  onRegisterSubmit?: (submit?: (commitInput?: boolean) => { valid: boolean; values: string[]; pending: boolean }) => void;
 }
 
-export function RecipientField({ label, value, onChange, client = null, autoFocus = false, placeholder, testID, onRegisterSubmit, onPendingChange, disabled = false }: RecipientFieldProps) {
+export function RecipientField({ label, value, onChange, client = null, autoFocus = false, placeholder, testID, onRegisterSubmit, onPendingChange, disabled = false, compact = false, accessory }: RecipientFieldProps) {
   const { colors, scheme } = useTheme();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +101,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
     setSuggestions([]);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onRegisterSubmit?.((commitInput = false) => {
       const pending = text.split(/[,;\s]+/).map((item) => item.trim()).filter(Boolean);
       const valid = pending.every(isValidRecipient);
@@ -107,6 +109,7 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
       if (commitInput && valid && pending.length) { commit(pending); setText(''); setSuggestions([]); }
       return { valid, pending: Boolean(text.trim()), values: [...value, ...pending.filter(isValidRecipient)] };
     });
+    return () => onRegisterSubmit?.(undefined);
   });
 
   const pick = (suggestion: ContactSuggestion) => {
@@ -118,24 +121,27 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
   const borderColor = error ? colors.destructive : focused ? colors.accent : colors.inputBorder;
   return (
     <View style={styles.field}>
-      <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{label}</Text>
-      <View style={[styles.frame, { borderColor, borderWidth: focused || error ? 2 : 1, backgroundColor: colors.surface }]}>
-        {value.map((address) => (
-          <Pressable key={address} testID={`${testID ?? 'recipient'}-chip-${address}`} accessibilityRole="button"
-            accessibilityLabel={t('mobile.compose.removeRecipient', { address })} onPress={() => { setError(null); onChange(value.filter((entry) => entry !== address)); }}
-            style={({ pressed }) => [styles.chip, { backgroundColor: colors.accentSoft, opacity: pressed ? 0.7 : 1 }]}>
-            <AddressText address={address} style={[typeScale.labelLarge, styles.chipText, { color: colors.accent }]} />
-            <X size={14} color={colors.accent} />
-          </Pressable>
-        ))}
-        <TextInput editable={!disabled} testID={testID} accessibilityLabel={label} accessibilityHint={error ?? undefined}
-          value={text} onChangeText={change} onSubmitEditing={submit}
-          onBlur={() => { setFocused(false); if (isValidRecipient(text)) submit(); }} onFocus={() => setFocused(true)}
-          autoFocus={autoFocus} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
-          returnKeyType="done" submitBehavior="submit"
-          placeholder={value.length === 0 ? placeholder ?? t('compose.toPlaceholder') : undefined}
-          placeholderTextColor={colors.textFaint}
-          style={[typeScale.bodyLarge, styles.input, { color: colors.text }]} />
+      <View style={compact && [styles.compactRow, { borderBottomColor: focused ? colors.accent : colors.outline }]}>
+        <Text style={[typeScale.labelMedium, !compact && styles.label, { color: colors.textMuted }]}>{label}</Text>
+        <View style={[styles.frame, compact ? styles.compactFrame : { borderColor, borderWidth: focused || error ? 2 : 1, backgroundColor: colors.surface }]}>
+          {value.map((address) => (
+            <Pressable key={address} testID={`${testID ?? 'recipient'}-chip-${address}`} accessibilityRole="button"
+              accessibilityLabel={t('mobile.compose.removeRecipient', { address })} onPress={() => { setError(null); onChange(value.filter((entry) => entry !== address)); }}
+              style={({ pressed }) => [styles.chip, { backgroundColor: colors.accentSoft, opacity: pressed ? 0.7 : 1 }]}>
+              <AddressText address={address} style={[typeScale.labelLarge, styles.chipText, { color: colors.accent }]} />
+              <X size={14} color={colors.accent} />
+            </Pressable>
+          ))}
+          <TextInput editable={!disabled} testID={testID} accessibilityLabel={label} accessibilityHint={error ?? undefined}
+            value={text} onChangeText={change} onSubmitEditing={submit}
+            onBlur={() => { setFocused(false); if (isValidRecipient(text)) submit(); }} onFocus={() => setFocused(true)}
+            autoFocus={autoFocus} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+            returnKeyType="done" submitBehavior="submit"
+            placeholder={value.length === 0 ? placeholder ?? t('compose.toPlaceholder') : undefined}
+            placeholderTextColor={colors.textFaint}
+            style={[typeScale.bodyLarge, styles.input, compact && styles.compactInput, { color: colors.text }]} />
+        </View>
+        {accessory}
       </View>
       {error ? <Text accessibilityLiveRegion="polite" style={[typeScale.bodySmall, { color: colors.destructive }]}>{error}</Text> : null}
       {suggestions.length > 0 ? (
@@ -157,6 +163,10 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
 
 const styles = StyleSheet.create({
   field: { gap: space.xs },
+  label: { marginBottom: space.xs },
+  compactRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  compactFrame: { flex: 1, minWidth: 0, paddingHorizontal: 0, paddingVertical: 0, borderRadius: 0 },
+  compactInput: { minWidth: 64, minHeight: MIN_TOUCH_SIZE },
   frame: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.control },
   chip: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%', minHeight: MIN_TOUCH_SIZE, paddingHorizontal: space.sm, borderRadius: radius.control },
   chipText: { flexShrink: 1 },

@@ -230,7 +230,12 @@
       "roleAll": "All mail",
       "roleImportant": "Important",
       "roleStarred": "Starred",
-      "roleCustom": "Custom"
+      "roleCustom": "Custom",
+      "yesterday": "Yesterday",
+      "groupToday": "Today",
+      "groupYesterday": "Yesterday",
+      "groupThisWeek": "This week",
+      "groupEarlier": "Earlier"
     },
     "search": {
       "inputLabel": "Search mail",
@@ -342,6 +347,7 @@
       "showOriginal": "Show original",
       "viewSwitch": "Switch between original and translation",
       "notConfigured": "Translation service is not configured yet",
+      "failedSafe": "Translation failed. Please try again.",
       "goSettings": "Open settings",
       "limit": "Today's AI call limit has been reached",
       "failed": "Translation failed: {{reason}}",
@@ -972,7 +978,7 @@
     "sent": "Sent",
     "sendFailed": "Failed to send",
     "draftSavedAt": "Draft saved at {{time}}",
-    "saving": "Saving",
+    "saving": "Saving…",
     "minimize": "Minimize",
     "expand": "Expand",
     "restore": "Restore",
@@ -1023,11 +1029,29 @@
       "noFolders": "No folders",
       "accountsError": "Failed to load mailboxes",
       "noAccounts": "No mailboxes connected yet",
-      "addAccount": "Add mailbox"
+      "addAccount": "Add mailbox",
+      "searchPlaceholder": "Search all mail…",
+      "quickSection": "Mailboxes & Quick",
+      "allInbox": "All Inboxes",
+      "orderAccount": "Reorder {{name}}",
+      "orderHint": "Press and hold, then drag. Or use the move up and move down actions.",
+      "orderUp": "Move up",
+      "orderDown": "Move down",
+      "orderDragging": "Reordering mailbox",
+      "orderMoved": "Mailbox moved to position {{position}} of {{total}}",
+      "orderEnded": "Mailbox reorder ended",
+      "smartSection": "Smart Categories",
+      "accountsSection": "My Accounts",
+      "draftsApp": "Drafts",
+      "emptyHint": "Add your first mailbox to start reading and sending mail",
+      "unreadMail": "Unread Mail",
+      "starredMail": "Starred Mail"
     },
     "nav": {
       "gateway": "Console",
-      "placeholder": "This screen is still being built."
+      "placeholder": "This screen is still being built.",
+      "mail": "Mail",
+      "me": "Me"
     },
     "gateway": {
       "subtitle": "Manage AI keys, mailboxes and the audit trail in one place.",
@@ -1159,6 +1183,19 @@
       "copyOtp": "Copy verification code"
     },
     "thread": {
+      "details": "Details",
+      "hideDetails": "Hide",
+      "toRecipient": "To {{name}}",
+      "messageCount": "{{count}} messages",
+      "more": "More",
+      "replySheetTitle": "Reply & Forward",
+      "moreSheetTitle": "More actions",
+      "replyAction": "Reply",
+      "replyAllAction": "Reply all",
+      "forwardAction": "Forward",
+      "markedUnread": "Marked as unread",
+      "expandEntry": "Expand message",
+      "title": "Message",
       "back": "Back",
       "otpTitle": "Verification code",
       "otpManual": "Copy the code manually",
@@ -1191,6 +1228,9 @@
       "replySoon": "The reply screen arrives in a later update.",
       "forwardSoon": "The forward screen arrives in a later update."
     },
+    "approvals": {
+      "reviewSubtitle": "Review AI send requests."
+    },
     "compose": {
       "exitTitle": "Save this draft?",
       "exitBody": "You have unsent changes. Keep them as a draft, or discard this edit.",
@@ -1198,6 +1238,10 @@
       "discard": "Discard",
       "keepEditing": "Keep editing",
       "saveFailed": "Could not save the draft, try again later",
+      "retrySave": "Save failed. Tap to retry",
+      "ccBccToggle": "Cc/Bcc",
+      "hideCcBcc": "Hide Cc/Bcc",
+      "collapseCcBcc": "Hide",
       "loadingOriginal": "Loading the original message…",
       "loadFailed": "Could not load the original message",
       "quoteHeader": "—— Original message ——",
@@ -1206,25 +1250,25 @@
       "changeSender": "Change sending mailbox",
       "recipientInvalid": "\"{{value}}\" is not a valid email address",
       "removeRecipient": "Remove {{address}}",
-      "bodyPlaceholder": "Write something…"
-      ,"draftsTitle": "Saved drafts"
-      ,"draftsDescription": "Saved compositions; remote drafts in mailbox folders are separate."
-      ,"allAccounts": "All accounts"
-      ,"loadingDrafts": "Loading saved drafts…"
-      ,"draftsFailed": "Could not load drafts"
-      ,"noDrafts": "No saved drafts"
-      ,"untitledDraft": "Untitled draft"
-      ,"deleteDraft": "Delete saved draft"
-      ,"deleteTitle": "Delete this draft?"
-      ,"deleteBody": "This cannot be undone."
-      ,"delete": "Delete"
-      ,"downloadCancelled": "Download cancelled"
-      ,"deleteFailed": "Could not delete draft; retry"
-      ,"recipientsUnsaved": "Recipient input is not saved"
-      ,"cancelDownload": "Cancel attachment download"
-      ,"cancel": "Cancel"
-      ,"initializing": "Preparing composer…"
-      ,"accountsFailed": "Could not load mailbox accounts"
+      "bodyPlaceholder": "Write something…",
+      "draftsTitle": "Saved drafts",
+      "draftsDescription": "Saved compositions; remote drafts in mailbox folders are separate.",
+      "allAccounts": "All accounts",
+      "loadingDrafts": "Loading saved drafts…",
+      "draftsFailed": "Could not load drafts",
+      "noDrafts": "No saved drafts",
+      "untitledDraft": "Untitled draft",
+      "deleteDraft": "Delete saved draft",
+      "deleteTitle": "Delete this draft?",
+      "deleteBody": "This cannot be undone.",
+      "delete": "Delete",
+      "downloadCancelled": "Download cancelled",
+      "deleteFailed": "Could not delete draft; retry",
+      "recipientsUnsaved": "Recipient input is not saved",
+      "cancelDownload": "Cancel attachment download",
+      "cancel": "Cancel",
+      "initializing": "Preparing composer…",
+      "accountsFailed": "Could not load mailbox accounts"
     },
     "appearance": {
       "title": "Appearance",
@@ -1238,15 +1282,26 @@
     },
     "settings": {
       "directory": {
-        "accounts": "Mailboxes", "accountsSummary": "Mailbox accounts and sync status", "accountsCount": "{{count}} mailboxes",
-        "security": "Security and sign-in", "securitySummary": "Password, two-step verification and sessions",
-        "appearance": "Appearance and language", "appearanceSummary": "Appearance · {{mode}}",
-        "notifications": "Notifications", "notificationsSummary": "Permission and notification options",
-        "ai": "AI and rules", "aiSummary": "AI services and sender rules",
-        "tokens": "Agent tokens", "tokensSummary": "Manage AI Agent access",
-        "audit": "Audit log", "auditSummary": "Security and access history",
-        "storage": "Storage and cache", "storageSummary": "Offline mail cache and backup notes",
-        "about": "About", "version": "Version {{version}}", "logout": "Sign out"
+        "accounts": "Mailboxes",
+        "accountsSummary": "Mailbox accounts and sync status",
+        "accountsCount": "{{count}} mailboxes",
+        "security": "Security and sign-in",
+        "securitySummary": "Password, two-step verification and sessions",
+        "appearance": "Appearance and language",
+        "appearanceSummary": "Appearance · {{mode}}",
+        "notifications": "Notifications",
+        "notificationsSummary": "Permission and notification options",
+        "ai": "AI and rules",
+        "aiSummary": "AI services and sender rules",
+        "tokens": "Agent tokens",
+        "tokensSummary": "Manage AI Agent access",
+        "audit": "Audit log",
+        "auditSummary": "Security and access history",
+        "storage": "Storage and cache",
+        "storageSummary": "Offline mail cache and backup notes",
+        "about": "About",
+        "version": "Version {{version}}",
+        "logout": "Sign out"
       },
       "subtitle": "Account security, AI and sender rules, notifications and cache.",
       "languageSaveFailed": "Language switched, but the preference could not be saved. It may revert after a restart.",
@@ -1352,7 +1407,10 @@
         "ruleDeleteFailed": "Could not delete. Try again later.",
         "loadFailed": "Could not load. Try again later.",
         "retry": "Retry"
-      }
+      },
+      "groupMailAi": "Mail & AI Gateway",
+      "groupPrefs": "Appearance & Alerts",
+      "groupSystem": "Security & System"
     },
     "notifications": {
       "channelApprovals": "AI mail awaiting approval",

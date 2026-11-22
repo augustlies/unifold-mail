@@ -100,6 +100,7 @@ it('does not report success or exit when a retired cache drops the operation', a
 it('expands the complete message headers, copies the full Reply-To, and stars only that entry', async () => {
   const { view, batchAction } = await setup();
   expect(view.queryByTestId('thread-headers-m0')).toBeNull();
+  await fireEvent.press(await view.findByTestId('thread-entry-collapsed-m0'));
   await fireEvent.press(await view.findByTestId('thread-headers-toggle-m0'));
   const headers = within(view.getByTestId('thread-headers-m0'));
   for (const value of ['from@example.test', 'to@example.test', 'cc@example.test', address, 'account@example.test', String(new Date(1_700_000_000_000).getFullYear())]) {
