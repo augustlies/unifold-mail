@@ -33,7 +33,8 @@ func TestShouldSkipImapAppend(t *testing.T) {
 	}{
 		{"gmail", "smtp.gmail.com", true},
 		{"qq", "smtp.qq.com", true},
-		{"tencent_exmail", "smtp.exmail.qq.com", true},
+		{"tencent_exmail", "smtp.exmail.qq.com", false},
+		{"custom", "smtp.exmail.qq.com", false},
 		{"outlook", "smtp.office365.com", true},
 		{"custom", "smtp.gmail.com", true},
 		{"custom", "smtp-mail.outlook.com", true},
@@ -110,6 +111,7 @@ func TestHandleSentCopyAppendsForNetEaseAndCustom(t *testing.T) {
 	}{
 		{"netease", "smtp.163.com"},
 		{"custom", "mail.university.edu.cn"},
+		{"tencent_exmail", "smtp.exmail.qq.com"},
 	} {
 		server := newFakeServer(t)
 		server.AddMailbox(testSentBox, []string{`\Sent`}, 1)
@@ -316,3 +318,37 @@ func TestHandleSentCopyWithWorkerAppenderAndSQLite(t *testing.T) {
 	}
 }
 
+
+type failingAppender struct{}
+
+func (f *failingAppender) AppendToMailbox(ctx context.Context, _, _, mailbox string, flags []string, raw []byte) (int64, error) {
+	return 0, errors.New("imap append disconnected")
+}
+
+func TestHandleSentCopyFallsBackToLocalStoreWhenAppendFails(t *testing.T) {
+	ctx := context.Background()
+	kek := bytes.Repeat([]byte{7}, crypto.KeySize)
+	accID := "acc-fallback"
+	account := newTestAccount(t, kek, accID, testFromEmail, "tencent_exmail", "smtp.exmail.qq.com")
+	folders := &fakeFolders{
+		folders: []repository.Folder{
+			{ID: "fld-sent", UserID: testUserID, AccountID: accID, RemoteName: testSentBox, Role: "sent"},
+		},
+	}
+	local := &fakeLocal{}
+	handler := NewSentCopyHandler(SentCopyOptions{
+		Store:    folders,
+		Appender: &failingAppender{},
+		Local:    local,
+		Delay:    -1,
+	})
+
+	raw := []byte("Subject: Fallback\r\n\r\nTest body\r\n")
+	err := handler.HandleSentCopy(ctx, testUserID, account, raw)
+	if err == nil {
+		t.Fatalf("HandleSentCopy expected append error, got nil")
+	}
+	if local.count != 1 {
+		t.Fatalf("local.count = %d, want 1 (should store local copy as fallback)", local.count)
+	}
+}

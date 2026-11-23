@@ -14,17 +14,21 @@ import (
 var (
 	ErrSentFolderMissing = errors.New("smtpengine: account has no sent folder")
 	localSentUIDSeq      atomic.Int64
-	autoSaveProviders    = map[string]bool{"gmail": true, "qq": true, "tencent_exmail": true, "outlook": true}
+	autoSaveProviders    = map[string]bool{"gmail": true, "qq": true, "outlook": true}
 	autoSaveHosts        = []string{"gmail.com", "qq.com", "outlook.com", "office365.com"}
 )
 
 const SentCopyDelay = 2 * time.Second
 
 func ShouldSkipImapAppend(providerCode, smtpHost string) bool {
-	if autoSaveProviders[strings.ToLower(strings.TrimSpace(providerCode))] {
+	p := strings.ToLower(strings.TrimSpace(providerCode))
+	host := strings.ToLower(strings.TrimSpace(smtpHost))
+	if p == "tencent_exmail" || strings.Contains(host, "exmail") {
+		return false
+	}
+	if autoSaveProviders[p] {
 		return true
 	}
-	host := strings.ToLower(strings.TrimSpace(smtpHost))
 	for _, suffix := range autoSaveHosts {
 		if host == suffix || strings.HasSuffix(host, "."+suffix) {
 			return true
@@ -131,15 +135,23 @@ func (h *SentCopyHandler) appendSentCopy(ctx context.Context, userID string, acc
 	if h.opts.Appender == nil {
 		return fmt.Errorf("smtpengine: no IMAP appender configured for account %s", account.ID)
 	}
-	remoteUID, err := h.opts.Appender.AppendToMailbox(ctx, userID, account.ID, folder.RemoteName, []string{`\Seen`}, rawRFC822)
-	if err != nil {
-		return fmt.Errorf("smtpengine: append sent copy of account %s: %w", account.ID, err)
+	remoteUID, appendErr := h.opts.Appender.AppendToMailbox(ctx, userID, account.ID, folder.RemoteName, []string{`\Seen`}, rawRFC822)
+	var localStoreErr error
+	if h.opts.Local != nil {
+		var localUID int64
+		if appendErr == nil {
+			localUID = remoteUID
+		}
+		localStoreErr = h.opts.Local.StoreSentCopy(ctx, userID, account, folder, rawRFC822, localUID)
 	}
-	if h.opts.Local == nil {
-		return nil
+	if appendErr != nil {
+		if localStoreErr != nil {
+			return fmt.Errorf("smtpengine: append failed (%v) and local store failed: %w", appendErr, localStoreErr)
+		}
+		return fmt.Errorf("smtpengine: append sent copy of account %s: %w", account.ID, appendErr)
 	}
-	if err := h.opts.Local.StoreSentCopy(ctx, userID, account, folder, rawRFC822, remoteUID); err != nil {
-		return fmt.Errorf("smtpengine: store sent copy of account %s: %w", account.ID, err)
+	if localStoreErr != nil {
+		return fmt.Errorf("smtpengine: store sent copy of account %s: %w", account.ID, localStoreErr)
 	}
 	return nil
 }
