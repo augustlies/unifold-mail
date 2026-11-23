@@ -48,6 +48,11 @@ func MailKind(subject, text string) Kind {
 	if _, ok := strongKeywordCode(combined); ok {
 		return KindCode
 	}
+	if len(findAllKeywords(combined, strongKeywords)) > 0 {
+		if _, ok := findStandaloneDigitLine(text); ok {
+			return KindCode
+		}
+	}
 	lower := strings.ToLower(combined)
 	if containsAny(lower, alertPhrases) {
 		return KindAlert
