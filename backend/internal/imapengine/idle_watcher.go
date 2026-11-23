@@ -11,14 +11,14 @@ import (
 // IDLE policy (docs/BLUEPRINT.md §2.1). IDLE is re-issued every 14 minutes so
 // NAT sessions and server inactivity timers never drop the connection; when the
 // server has no IDLE extension the watcher closes slot 1 and the worker polls
-// INBOX every 1 minute instead.
+// INBOX every 30 seconds instead.
 // IdleStableWindow is the minimum time an IDLE session must stay alive before
 // the reconnect backoff is reset, so a server that accepts IDLE and immediately
 // drops the connection still triggers exponential backoff.
 const (
 	IdleRestartInterval = 14 * time.Minute
 	IdleStableWindow    = 500 * time.Millisecond
-	InboxPollInterval   = 1 * time.Minute
+	InboxPollInterval   = 30 * time.Second
 )
 
 // runIdleWatcher owns slot 1 for the lifetime of the manager. The reconnect

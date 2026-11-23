@@ -11,6 +11,9 @@ describe('extractOtpCode：中英文真验证码', () => {
   it.each([
     ['您的验证码是 482913，5 分钟内有效。', '', '482913'],
     ['验证码：739104', '', '739104'],
+    ['验证码：A7K9Q2', '', 'A7K9Q2'],
+    ['验证码：ABCD12', '', 'ABCD12'],
+    ['Your verification code is X9B2M4K1.', '', 'X9B2M4K1'],
     ['482913 是本次登录验证码', '', '482913'],
     ['安全码 8392，请勿告诉他人', '', '8392'],
     ['Your verification code is 20481536.', '', '20481536'],
@@ -84,6 +87,8 @@ describe('extractOtpCode：URL、邮箱与占位数字', () => {
   it.each([
     ['验证码已发送 https://example.com/order/482913'],
     ['验证码已发送，联系 482913@example.com'],
+    ['验证码已发送，参考订单号 X9B2M4'],
+    ['验证码已发送 https://example.com/X9B2M4'],
     ['验证码已发送 000000'],
     ['验证码已发送 111111'],
     ['验证码已发送 123456'],
@@ -110,11 +115,11 @@ describe('extractOtpCode：数字离关键词太远', () => {
 });
 
 describe('isPlausibleOtpCode：服务端返回值的形状复核', () => {
-  it.each(['482913', '739104', '8392', '20481536', ' 4821 '])('%s 通过', (code) => {
+  it.each(['482913', '739104', '8392', '20481536', 'A7K9Q2', 'X9B2M4K1', 'ABCD12', '48a913', ' 4821 '])('%s 通过', (code) => {
     expect(isPlausibleOtpCode(code)).toBe(true);
   });
 
-  it.each(['', '123', '123456789', '000000', '123456', '87654321', '48a913'])('%s 不过', (code) => {
+  it.each(['', '123', '123456789', '000000', '123456', '87654321', 'ABCDEF', 'A1B2', 'abc123', '123456px'])('%s 不过', (code) => {
     expect(isPlausibleOtpCode(code)).toBe(false);
   });
 });

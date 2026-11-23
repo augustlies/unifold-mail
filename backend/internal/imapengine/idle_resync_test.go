@@ -239,6 +239,12 @@ func TestIdleResyncLoopExits(t *testing.T) {
 // TestIdleResyncIntervalDefaults proves zero selects the 15-minute default and
 // a negative value is kept as "disabled".
 func TestIdleResyncIntervalDefaults(t *testing.T) {
+	if got := (ConnManagerOptions{}).withDefaults().PollInterval; got != InboxPollInterval {
+		t.Fatalf("default PollInterval = %v, want %v", got, InboxPollInterval)
+	}
+	if InboxPollInterval != 30*time.Second {
+		t.Fatalf("InboxPollInterval = %v, want 30s", InboxPollInterval)
+	}
 	if got := (ConnManagerOptions{}).withDefaults().ResyncInterval; got != PeriodicResyncInterval {
 		t.Fatalf("default ResyncInterval = %v, want %v", got, PeriodicResyncInterval)
 	}

@@ -19,7 +19,7 @@ const AFTER_WINDOW = 60;
 const BEFORE_WINDOW = 20;
 /** 中英文验证码关键词；`g` 供 `matchAll` 逐个扫描，`i` 让英文大小写都算。 */
 const OTP_KEYWORDS = /(验证码|校验码|动态码|确认码|安全码|激活码|登录码|认证码|动态密码|一次性密码|verification code|confirmation code|security code|access code|login code|sign[- ]?in code|your code|code\s*(?:is|:)|one[- ]?time (?:code|password|passcode)|passcode|otp|2fa)/gi;
-const CANDIDATES = /\d{4,8}/g;
+const CANDIDATES = /[A-Za-z0-9]{4,8}/g;
 const DIGIT = /[0-9]/;
 const LATIN_ALNUM = /[A-Za-z0-9]/;
 const URL_TOKEN_CHARS = /[A-Za-z0-9@._~:/?#%&=+-]/;
@@ -34,6 +34,15 @@ const LATIN_LABELS = /(order|invoice|ticket|ref|reference|tracking|version|build
 const CURRENCY = /[¥$￥€£]/;
 /** 数字后紧跟的单位/百分号说明它是金额、百分比或尺寸，不是验证码。 */
 const UNIT_AFTER = /^\s*(?:元|美元|人民币|万元|亿|%|usd|cny|rmb|eur|gbp|px|kb|mb|gb|ms|cents?|dollars?|euros?)(?![a-z])/i;
+
+/** Mixed alphanumeric OTPs must contain both letters and digits, and no run of 3 lowercase letters. */
+function isValidAlnumMix(code: string): boolean {
+  return /^[A-Za-z0-9]{6,8}$/.test(code)
+    && /[A-Za-z]/.test(code)
+    && /\d/.test(code)
+    && !(/[a-z]{3}/.test(code))
+    && !(/px$/i.test(code) && /^\d+$/.test(code.slice(0, -2)));
+}
 
 interface KeywordSpan { start: number; end: number }
 
@@ -108,6 +117,7 @@ function hasNoiseNeighborhood(source: string, start: number, end: number): boole
 /** 单个候选是否可当验证码：形状、上下文、相邻标签全部过关才算。 */
 function isCandidate(source: string, start: number, end: number): boolean {
   const code = source.slice(start, end);
+  if (/^[A-Za-z0-9]+$/.test(code) && !/^\d+$/.test(code) && !isValidAlnumMix(code)) return false;
   if (DIGIT.test(source.charAt(start - 1)) || DIGIT.test(source.charAt(end))) return false;
   if (LATIN_ALNUM.test(source.charAt(start - 1)) || LATIN_ALNUM.test(source.charAt(end))) return false;
   if (REPEATED.test(code) || isSequential(code)) return false;
@@ -156,5 +166,9 @@ export function extractOtpCode(text: string, subject = ''): string | null {
 /** 形状复核：服务端已返回的验证码在客户端再过一遍（4–8 位，非全同，非 6 位以上顺序数字）。 */
 export function isPlausibleOtpCode(code: string): boolean {
   const value = (code ?? '').trim();
-  return /^\d{4,8}$/.test(value) && !REPEATED.test(value) && !isSequential(value);
+  const numeric = /^\d{4,8}$/.test(value);
+  const mixed = isValidAlnumMix(value);
+  return (numeric || mixed)
+    && !REPEATED.test(value)
+    && !isSequential(value);
 }
