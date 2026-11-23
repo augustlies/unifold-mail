@@ -58,7 +58,7 @@ func ExtractWithHint(subject, text string, aiOTP bool) (string, bool) {
 		}
 	}
 
-	if kind == KindCode {
+	if kind == KindCode || (kind != KindAlert && kind != KindBulk && len(findAllKeywords(combined, keywords)) > 0) {
 		if code, ok := findStandaloneDigitLine(text); ok {
 			return code, true
 		}

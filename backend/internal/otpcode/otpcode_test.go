@@ -134,3 +134,21 @@ func TestExtractGateEnglishAndSpacedDigits(t *testing.T) {
 		t.Fatalf("Extract(promo standalone amount) = (%q, %v), want ('', false)", got4, ok4)
 	}
 }
+
+func TestExtractTokenHarborSpacedDigits(t *testing.T) {
+	subj := "Your Token Harbor verification code"
+	body := "VERIFICATION CODE\n" +
+		"Confirm it's you\n\n" +
+		"Enter this 6-digit code in the Token Harbor window to continue — to sign in, or to reveal your Universal Key if that is what you asked for.\n\n" +
+		"1 5 6 8 3 9\n\n" +
+		"This code expires in 5 minutes and can be used once.\n\n" +
+		"Didn't request this? Someone may have typed your email address."
+	got, ok := Extract(subj, body)
+	if !ok || got != "156839" {
+		t.Fatalf("Extract(Token Harbor) = (%q, %v), want (156839, true)", got, ok)
+	}
+	hit, ok2 := JudgeByRule(subj, body)
+	if !ok2 || hit.Code != "156839" || hit.Source != "rule" {
+		t.Fatalf("JudgeByRule(Token Harbor) = (%+v, %v), want (Code: 156839, Source: rule, true)", hit, ok2)
+	}
+}
