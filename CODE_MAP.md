@@ -385,3 +385,4 @@ DONE
 - 安卓 WCAG 测试共用工具 → mobile/src/theme/contrast.test-support.ts : `contrast`（复用原有相对亮度公式，供旧令牌与 M3 对比度测试使用）。
 - 安卓 M3 按钮组基元（M32，不接页面）：mobile/src/components/m3/M3Button.tsx : `M3Button`、`M3ButtonProps`（filled/tonal/outlined/text）；M3IconButton.tsx : `M3IconButton`、`M3IconButtonProps`（原生水纹、48dp 触域）；M3Fab.tsx : `M3Fab`、`M3FabProps`（标准/小号/扩展与按压层级）；M3Switch.tsx : `M3Switch`、`M3SwitchProps`（受控 RN Switch 兼容接口）；M3Badge.tsx : `M3Badge`、`M3BadgeProps`（圆点/99+ 数字）。
 - 安卓 M3 容器与反馈（M33，不接页面），位于 `mobile/src/components/m3/`：`M3Card`（三种卡面）、`M3FilterChip`（受控筛选）、`M3ListItem`（可操作行）、`M3Snackbar`（定时反馈）、`M3Dialog`（受控确认弹窗），各在同名 `.tsx` 文件。
+- 安卓 M3 导航与输入（M34，不接页面），位于 `mobile/src/components/m3/`：`M3TopAppBar` / `M3TopAppBarProps`（双行与滚动层级）、`M3SearchBar` / `M3SearchBarProps`（受控搜索与尾随动作）、`M3NavBar` / `M3NavBarProps` / `M3NavDestination`（受控页签与角标）、`M3BottomSheet` / `M3BottomSheetProps`（滚动底部面板）、`M3TextField` / `M3TextFieldProps`（浮动标签与原生输入接口），各在同名 `.tsx` 文件。
