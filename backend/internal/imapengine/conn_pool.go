@@ -57,6 +57,7 @@ type ConnManagerOptions struct {
 	// PeriodicResyncInterval and a negative value disables it.
 	ResyncInterval time.Duration
 	OnNewMail      func(accountID string)
+	OnResync       func(accountID string)
 }
 
 // AccountConnManager owns the two connection slots of one mailbox account.
