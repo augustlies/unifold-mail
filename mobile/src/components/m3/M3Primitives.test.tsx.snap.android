@@ -1,0 +1,4657 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`kiroween/dark renders every variant with semantic roles (visual snapshot) 1`] = `
+<View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#FF7518",
+          "borderColor": "#8A72B3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#1A0B2E",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#1A0B2E",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        filled
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="tonal"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#342052",
+          "borderColor": "#8A72B3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#F4EEFF",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#F4EEFF",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        tonal
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="outlined"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#8A72B3",
+          "borderRadius": 9999,
+          "borderWidth": 1,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#FF7518",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#FF7518",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        outlined
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="text"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#8A72B3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#FF7518",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#FF7518",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        text
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="禁用"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": true,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#F4EEFF1F",
+          "borderColor": "#F4EEFF1F",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#F4EEFF61",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        禁用
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="standard"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 533314784,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#C9BCE0",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 533314784,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#271543",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#C9BCE0",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="toggle-selected"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": true,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 521800494,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#FF7518",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#1A0B2E",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="写信"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#4B2770",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "rgba(6,2,14,0.55)",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#F4EEFF",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="小号"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#4B2770",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "minWidth": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "rgba(6,2,14,0.55)",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#F4EEFF",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="扩展"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#4B2770",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 16,
+          "paddingVertical": 8,
+          "shadowColor": "rgba(6,2,14,0.55)",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#F4EEFF",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#F4EEFF",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        写新邮件
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="关闭"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": false,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 536145663,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#271543",
+          "borderColor": "#8A72B3",
+          "borderRadius": 9999,
+          "borderWidth": 2,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#8A72B3",
+            "borderRadius": 9999,
+            "height": 16,
+            "left": 6,
+            "position": "absolute",
+            "width": 16,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessibilityLabel="开启"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": true,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 521800494,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#FF7518",
+          "borderColor": "#8A72B3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#1A0B2E",
+            "borderRadius": 9999,
+            "height": 24,
+            "left": 24,
+            "position": "absolute",
+            "width": 24,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessible={false}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#3D1428",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 6,
+        "minWidth": 6,
+        "paddingHorizontal": 0,
+      }
+    }
+  />
+  <View
+    accessibilityLabel="1"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#3D1428",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#FF7088",
+          },
+        ]
+      }
+    >
+      1
+    </Text>
+  </View>
+  <View
+    accessibilityLabel="99+"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#3D1428",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#FF7088",
+          },
+        ]
+      }
+    >
+      99+
+    </Text>
+  </View>
+</View>
+`;
+
+exports[`kiroween/light renders every variant with semantic roles (visual snapshot) 1`] = `
+<View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#A8410A",
+          "borderColor": "#8E7A5C",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#FFF8EE",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#FFF8EE",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        filled
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="tonal"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#E5D8C2",
+          "borderColor": "#8E7A5C",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#22122E",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#22122E",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        tonal
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="outlined"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#8E7A5C",
+          "borderRadius": 9999,
+          "borderWidth": 1,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#A8410A",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#A8410A",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        outlined
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="text"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#8E7A5C",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#A8410A",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#A8410A",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        text
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="禁用"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": true,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#22122E1F",
+          "borderColor": "#22122E1F",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#22122E61",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        禁用
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="standard"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 525682267,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#55465B",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 525682267,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#ECE2D0",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#55465B",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="toggle-selected"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": true,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 536869102,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#A8410A",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#FFF8EE",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="写信"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#EBDDF7",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "rgba(34,18,46,0.32)",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#22122E",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="小号"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#EBDDF7",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "minWidth": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "rgba(34,18,46,0.32)",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#22122E",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="扩展"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#EBDDF7",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 16,
+          "paddingVertical": 8,
+          "shadowColor": "rgba(34,18,46,0.32)",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#22122E",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#22122E",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        写新邮件
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="关闭"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": false,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 522326574,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#ECE2D0",
+          "borderColor": "#8E7A5C",
+          "borderRadius": 9999,
+          "borderWidth": 2,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#8E7A5C",
+            "borderRadius": 9999,
+            "height": 16,
+            "left": 6,
+            "position": "absolute",
+            "width": 16,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessibilityLabel="开启"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": true,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 536869102,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#A8410A",
+          "borderColor": "#8E7A5C",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#FFF8EE",
+            "borderRadius": 9999,
+            "height": 24,
+            "left": 24,
+            "position": "absolute",
+            "width": 24,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessible={false}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#F8E1E3",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 6,
+        "minWidth": 6,
+        "paddingHorizontal": 0,
+      }
+    }
+  />
+  <View
+    accessibilityLabel="1"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#F8E1E3",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#A3202F",
+          },
+        ]
+      }
+    >
+      1
+    </Text>
+  </View>
+  <View
+    accessibilityLabel="99+"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#F8E1E3",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#A3202F",
+          },
+        ]
+      }
+    >
+      99+
+    </Text>
+  </View>
+</View>
+`;
+
+exports[`porcelain/dark renders every variant with semantic roles (visual snapshot) 1`] = `
+<View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#B7C5ED",
+          "borderColor": "#9095A3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#20305E",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#20305E",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        filled
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="tonal"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#3F4459",
+          "borderColor": "#9095A3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#DBE2F3",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#DBE2F3",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        tonal
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="outlined"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#9095A3",
+          "borderRadius": 9999,
+          "borderWidth": 1,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#B7C5ED",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#B7C5ED",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        outlined
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="text"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#9095A3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#B7C5ED",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#B7C5ED",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        text
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="禁用"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": true,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#E2E3EB1F",
+          "borderColor": "#E2E3EB1F",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#E2E3EB61",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        禁用
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="standard"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 533055700,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#C5C8D4",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 533055700,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#34363F",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#C5C8D4",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="toggle-selected"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": true,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 522203230,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#B7C5ED",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#20305E",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="写信"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#2F4388",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "#000000",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#D7DFF7",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="小号"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#2F4388",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "minWidth": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "#000000",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#D7DFF7",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="扩展"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#2F4388",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 16,
+          "paddingVertical": 8,
+          "shadowColor": "#000000",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#D7DFF7",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#D7DFF7",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        写新邮件
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="关闭"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": false,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 534963179,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#34363F",
+          "borderColor": "#9095A3",
+          "borderRadius": 9999,
+          "borderWidth": 2,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#9095A3",
+            "borderRadius": 9999,
+            "height": 16,
+            "left": 6,
+            "position": "absolute",
+            "width": 16,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessibilityLabel="开启"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": true,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 522203230,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#B7C5ED",
+          "borderColor": "#9095A3",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#20305E",
+            "borderRadius": 9999,
+            "height": 24,
+            "left": 24,
+            "position": "absolute",
+            "width": 24,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessible={false}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#8C1D18",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 6,
+        "minWidth": 6,
+        "paddingHorizontal": 0,
+      }
+    }
+  />
+  <View
+    accessibilityLabel="1"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#8C1D18",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#F9DEDC",
+          },
+        ]
+      }
+    >
+      1
+    </Text>
+  </View>
+  <View
+    accessibilityLabel="99+"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#8C1D18",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#F9DEDC",
+          },
+        ]
+      }
+    >
+      99+
+    </Text>
+  </View>
+</View>
+`;
+
+exports[`porcelain/light renders every variant with semantic roles (visual snapshot) 1`] = `
+<View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#1B3B8B",
+          "borderColor": "#767B87",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#FFFFFF",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#FFFFFF",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        filled
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="tonal"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#DCE1F1",
+          "borderColor": "#767B87",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#141B2E",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#141B2E",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        tonal
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="outlined"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#767B87",
+          "borderRadius": 9999,
+          "borderWidth": 1,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#1B3B8B",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#1B3B8B",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        outlined
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="text"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderColor": "#767B87",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#1B3B8B",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#1B3B8B",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        text
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="禁用"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": true,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "justifyContent": "center",
+        "minHeight": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#1A1B201F",
+          "borderColor": "#1A1B201F",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 24,
+          "paddingVertical": 8,
+        }
+      }
+    >
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#1A1B2061",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        禁用
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="standard"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 524700244,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": undefined,
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#464A54",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="filled"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 524700244,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#E3E7EE",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#464A54",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="toggle-selected"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": true,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 536870911,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "borderRadius": 9999,
+        "height": 48,
+        "justifyContent": "center",
+        "overflow": "hidden",
+        "width": 48,
+      }
+    }
+  >
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#1B3B8B",
+          "borderRadius": 9999,
+          "height": 40,
+          "justifyContent": "center",
+          "width": 40,
+        }
+      }
+    >
+      <Text
+        style={
+          {
+            "color": "#FFFFFF",
+          }
+        }
+      >
+        图标
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="写信"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#DBE2F9",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "#000000",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#0D1E52",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="小号"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#DBE2F9",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 40,
+          "minWidth": 40,
+          "overflow": "hidden",
+          "paddingHorizontal": 0,
+          "paddingVertical": 8,
+          "shadowColor": "#000000",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#0D1E52",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="扩展"
+    accessibilityRole="button"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": undefined,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "alignItems": "center",
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
+      }
+    }
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "backgroundColor": "#DBE2F9",
+          "borderRadius": 16,
+          "elevation": 6,
+          "flexDirection": "row",
+          "gap": 8,
+          "justifyContent": "center",
+          "minHeight": 56,
+          "minWidth": 56,
+          "overflow": "hidden",
+          "paddingHorizontal": 16,
+          "paddingVertical": 8,
+          "shadowColor": "#000000",
+        }
+      }
+    >
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Text
+          style={
+            {
+              "color": "#0D1E52",
+            }
+          }
+        >
+          图标
+        </Text>
+      </View>
+      <Text
+        style={
+          [
+            {
+              "fontSize": 14,
+              "fontWeight": "500",
+              "letterSpacing": 0.1,
+              "lineHeight": 20,
+            },
+            {
+              "color": "#0D1E52",
+              "flexShrink": 1,
+            },
+          ]
+        }
+      >
+        写新邮件
+      </Text>
+    </View>
+  </View>
+  <View
+    accessibilityLabel="关闭"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": false,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 521804576,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#E3E7EE",
+          "borderColor": "#767B87",
+          "borderRadius": 9999,
+          "borderWidth": 2,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#767B87",
+            "borderRadius": 9999,
+            "height": 16,
+            "left": 6,
+            "position": "absolute",
+            "width": 16,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessibilityLabel="开启"
+    accessibilityRole="switch"
+    accessibilityState={
+      {
+        "busy": undefined,
+        "checked": true,
+        "disabled": false,
+        "expanded": undefined,
+        "selected": undefined,
+      }
+    }
+    accessibilityValue={
+      {
+        "max": undefined,
+        "min": undefined,
+        "now": undefined,
+        "text": undefined,
+      }
+    }
+    accessible={true}
+    collapsable={false}
+    focusable={true}
+    nativeForegroundAndroid={
+      {
+        "alpha": null,
+        "borderless": false,
+        "color": 536870911,
+        "rippleRadius": undefined,
+        "type": "RippleAndroid",
+      }
+    }
+    onBlur={[Function]}
+    onClick={[Function]}
+    onFocus={[Function]}
+    onResponderGrant={[Function]}
+    onResponderMove={[Function]}
+    onResponderRelease={[Function]}
+    onResponderTerminate={[Function]}
+    onResponderTerminationRequest={[Function]}
+    onStartShouldSetResponder={[Function]}
+    style={
+      {
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 52,
+        "overflow": "hidden",
+      }
+    }
+  >
+    <View
+      pointerEvents="none"
+      style={
+        {
+          "backgroundColor": "#1B3B8B",
+          "borderColor": "#767B87",
+          "borderRadius": 9999,
+          "borderWidth": 0,
+          "height": 32,
+          "justifyContent": "center",
+          "width": 52,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "backgroundColor": "#FFFFFF",
+            "borderRadius": 9999,
+            "height": 24,
+            "left": 24,
+            "position": "absolute",
+            "width": 24,
+          }
+        }
+      />
+    </View>
+  </View>
+  <View
+    accessible={false}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#F9DEDC",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 6,
+        "minWidth": 6,
+        "paddingHorizontal": 0,
+      }
+    }
+  />
+  <View
+    accessibilityLabel="1"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#F9DEDC",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#410E0B",
+          },
+        ]
+      }
+    >
+      1
+    </Text>
+  </View>
+  <View
+    accessibilityLabel="99+"
+    accessible={true}
+    style={
+      {
+        "alignItems": "center",
+        "backgroundColor": "#F9DEDC",
+        "borderRadius": 9999,
+        "justifyContent": "center",
+        "minHeight": 16,
+        "minWidth": 16,
+        "paddingHorizontal": 4,
+      }
+    }
+  >
+    <Text
+      style={
+        [
+          {
+            "fontSize": 11,
+            "fontWeight": "500",
+            "letterSpacing": 0.5,
+            "lineHeight": 16,
+          },
+          {
+            "color": "#410E0B",
+          },
+        ]
+      }
+    >
+      99+
+    </Text>
+  </View>
+</View>
+`;
