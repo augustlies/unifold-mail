@@ -1,5 +1,5 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import { setMobileLocale } from '../i18n/mobileI18n';
+import { t, setMobileLocale } from '../i18n/mobileI18n';
 import { fakeClient, makeMessage, renderInbox } from './inboxTestFixtures';
 // SafeAreaProvider 依赖原生模块，测试里用官方 jest mock 提供固定的 insets / frame。
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -47,28 +47,28 @@ it('日期分组、单排互斥筛选与星标切换', async () => {
   await waitFor(() => expect(view.getByTestId('message-star-m1').props.accessibilityState.selected).toBe(true));
   await fireEvent.press(view.getByTestId('message-star-m1'), { stopPropagation: jest.fn() });
   await waitFor(() => expect(fake.batchAction).toHaveBeenLastCalledWith(['m1'], 'unstar'));
-  await fireEvent.press(view.getByTestId('inbox-filter-important'));
+  await fireEvent.press(view.getByRole('button', { name: t('mail.smart.important') }));
   await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'important' })));
-  await fireEvent.press(view.getByTestId('inbox-filter-unread'));
+  await fireEvent.press(view.getByRole('button', { name: t('mobile.home.unread') }));
   await waitFor(() => {
     const params = fake.listMessages.mock.calls.at(-1)?.[0];
     expect(params).toMatchObject({ unreadOnly: true });
     expect(params).not.toHaveProperty('category');
   });
-  await fireEvent.press(view.getByTestId('inbox-filter-all'));
-  await waitFor(() => expect(view.getByTestId('inbox-filter-all').props.accessibilityState.selected).toBe(true));
+  await fireEvent.press(view.getByRole('button', { name: t('mobile.inbox.categoryAll') }));
+  await waitFor(() => expect(view.getByRole('button', { name: t('mobile.inbox.categoryAll') }).props.accessibilityState.selected).toBe(true));
 });
 
 it.each(['sent', 'archive', 'starred', 'trash'])('%s 范围完全隐藏微条', async (folderRole) => {
   const view = await renderInbox(fakeClient(), { initialSelection: { accountId: null, folderRole } });
   await waitFor(() => expect(view.getByTestId('inbox-list')).toBeTruthy());
-  expect(view.queryByTestId('inbox-filter-all')).toBeNull();
+  expect(view.queryByRole('button', { name: t('mobile.inbox.categoryAll') })).toBeNull();
 });
 
 it('目录未读范围隐藏微条', async () => {
   const view = await renderInbox(fakeClient(), { initialSelection: { accountId: null, folderRole: 'inbox', unreadOnly: true } });
   await view.findByTestId('message-row-m1');
-  expect(view.queryByTestId('inbox-filter-unread')).toBeNull();
+  expect(view.queryByRole('button', { name: t('mobile.home.unread') })).toBeNull();
 });
 
 it('单账号默认展开，独立折叠按钮不切换范围', async () => {

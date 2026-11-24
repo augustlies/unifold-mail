@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared';
 
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
-import { setMobileLocale } from '../i18n/mobileI18n';
+import { t, setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light, space } from '../theme/tokens';
 import { InboxScreen } from './InboxScreen';
@@ -83,8 +83,8 @@ describe('InboxScreen 点行进阅读页', () => {
     const view = await renderInbox(fakeClient(), { onOpenThread });
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
 
-    await fireEvent.press(view.getByTestId('inbox-filter-important'));
-    await waitFor(() => expect(view.getByTestId('inbox-filter-important').props.accessibilityState).toMatchObject({ selected: true }));
+    await fireEvent.press(view.getByRole('button', { name: t('mail.smart.important') }));
+    await waitFor(() => expect(view.getByRole('button', { name: t('mail.smart.important') }).props.accessibilityState).toMatchObject({ selected: true }));
     // 换分类会重新拉取列表，行会先消失再回来：等新一页渲染出来再点，避免抢在加载态上。
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
     await fireEvent.press(view.getByTestId('message-row-m1'));
@@ -140,12 +140,12 @@ describe('InboxScreen 底部安全区', () => {
     const view = await renderWithBottomInset(width);
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
 
-    const fab = StyleSheet.flatten(view.getByTestId('inbox-compose').props.style) as { bottom: number; height: number };
+    const fab = StyleSheet.flatten(view.getByTestId('inbox-compose-anchor').props.style) as { bottom: number };
     // bottom 里必须含 insets.bottom，否则三键导航条会盖住按钮下半截。
     expect(fab.bottom).toBe(BOTTOM_INSET + space.lg);
     expect(fab.bottom).toBeGreaterThan(BOTTOM_INSET);
 
     const list = StyleSheet.flatten(view.getByTestId('inbox-list').props.contentContainerStyle) as { paddingBottom: number };
-    expect(list.paddingBottom).toBeGreaterThanOrEqual(fab.bottom + fab.height);
+    expect(list.paddingBottom).toBeGreaterThanOrEqual(fab.bottom + 56);
   });
 });

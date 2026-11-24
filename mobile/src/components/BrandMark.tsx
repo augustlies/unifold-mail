@@ -107,7 +107,7 @@ function ProviderGlyph({ provider, size }: { provider: MailProvider; size: numbe
       );
   }
 }
-export type ProviderAvatarSize = 24 | 28 | 32;
+export type ProviderAvatarSize = 24 | 28 | 32 | 40;
 
 export interface ProviderAvatarProps {
   email: string;

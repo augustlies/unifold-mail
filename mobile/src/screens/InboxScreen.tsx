@@ -1,3 +1,5 @@
+import { m3Typography } from '../theme/m3Tokens';
+import { M3Fab } from '../components/m3/M3Fab';
 /** 安卓统一收件箱：游标列表、就地范围切换与响应式读信。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -17,7 +19,7 @@ import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton } from '../components/ui/Primitives';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, shadows, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { ThreadDetailScreen } from './ThreadDetailScreen';
 import { InboxLoadingSkeleton } from './InboxLoadingSkeleton';
@@ -84,7 +86,7 @@ export function InboxScreen({
   onComposeMessage,
   homeHeader,
 }: InboxScreenProps) {
-  const { colors, scheme } = useTheme();
+  const { m3Colors: colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const online = useOnlineStatus();
@@ -207,7 +209,7 @@ export function InboxScreen({
       data={groupMessagesByDate(rows)}
       keyExtractor={(item) => `${item.type}-${item.key}`}
       renderItem={({ item: entry }) => {
-        if (entry.type === 'header') return <Text testID={`inbox-group-${entry.key}`} accessibilityRole="header" style={[typeScale.labelMedium, { color: colors.textFaint, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }]}>{t(entry.labelKey)}</Text>;
+        if (entry.type === 'header') return <Text testID={`inbox-group-${entry.key}`} accessibilityRole="header" style={[m3Typography.labelLg, { color: colors.onSurfaceVariant, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }]}>{t(entry.labelKey)}</Text>;
         const item = entry.message;
         return (
         <MessageRow
@@ -226,7 +228,7 @@ export function InboxScreen({
         />
       ); }}
       refreshControl={
-        <RefreshControl refreshing={messagesQuery.isRefetching && !messagesQuery.isFetchingNextPage} onRefresh={() => void messagesQuery.refetch()} colors={[colors.accent]} tintColor={colors.accent} progressBackgroundColor={colors.surface} />
+        <RefreshControl refreshing={messagesQuery.isRefetching && !messagesQuery.isFetchingNextPage} onRefresh={() => void messagesQuery.refetch()} colors={[colors.primary]} tintColor={colors.primary} progressBackgroundColor={colors.surface} />
       }
       onContentSizeChange={handleContentSizeChange}
       onEndReachedThreshold={0.4}
@@ -234,11 +236,11 @@ export function InboxScreen({
       ListEmptyComponent={
         messagesQuery.isPending ? <InboxLoadingSkeleton /> : <View style={styles.state}>
           {messagesQuery.isError ? (
-            <Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />
+            <Inbox size={28} strokeWidth={1.5} color={colors.onSurfaceVariant} />
           ) : (
-            <KiroweenEmptyArt fallback={<Inbox size={28} strokeWidth={1.5} color={colors.textFaint} />} />
+            <KiroweenEmptyArt fallback={<Inbox size={28} strokeWidth={1.5} color={colors.onSurfaceVariant} />} />
           )}
-          <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{emptyText}</Text>
+          <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.onSurfaceVariant }]}>{emptyText}</Text>
           {messagesQuery.isError ? <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void messagesQuery.refetch()} /> : null}
           {accountsQuery.isSuccess && accounts.length === 0 ? <AppButton testID="home-add-account" label={t('mobile.home.addAccount')} onPress={onAddAccount} /> : null}
         </View>
@@ -247,10 +249,10 @@ export function InboxScreen({
         messagesQuery.isFetchingNextPage ? (
           <View style={styles.footer}>
             <KiroweenLoadingArt size={22} art="pumpkin" />
-            <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('mail.list.loadingMore')}</Text>
+            <Text style={[typeScale.labelMedium, { color: colors.onSurfaceVariant }]}>{t('mail.list.loadingMore')}</Text>
           </View>
         ) : messagesQuery.isFetchNextPageError ? (
-          <View style={styles.footer}><Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('mail.list.loadFailed')}</Text>
+          <View style={styles.footer}><Text style={[typeScale.bodySmall, { color: colors.error }]}>{t('mail.list.loadFailed')}</Text>
             <AppButton label={t('mobile.inbox.retry')} variant="outlined" onPress={() => void messagesQuery.fetchNextPage()} /></View>
         ) : undefined
       }
@@ -262,7 +264,7 @@ export function InboxScreen({
   );
 
   return (
-    <View testID="inbox-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View testID="inbox-screen" style={[styles.screen, { backgroundColor: colors.surface }]}>
       <View style={[styles.appBar, { backgroundColor: colors.surface, paddingTop: insets.top, paddingLeft: insets.left + space.sm, paddingRight: insets.right + space.sm }]}>
         <KiroweenThreadAccent testID="kiroween-inbox-accent" />
         {homeHeader ? <View style={styles.homeBrand}>{homeHeader}</View> : null}
@@ -270,18 +272,18 @@ export function InboxScreen({
           <Pressable testID="inbox-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')}
             onPress={() => { if (!batchLock.current) { if (selectionMode) setSelectedRows([]); else if (wide && selectedThread) setSelectedThread(null); else onBack(); } }}
             style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
-            <ArrowLeft size={20} color={colors.text} />
+            <ArrowLeft size={20} color={colors.onSurface} />
           </Pressable>
         ) : null}
         <Pressable testID="inbox-switch" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.switchMailbox', { name: title })} onPress={() => setSheetOpen(true)} style={({ pressed }) => [styles.titleButton, { opacity: pressed ? 0.7 : 1 }]}>
           <View style={styles.title}>
-            <Text numberOfLines={1} style={[typeScale.titleMedium, { fontSize: 18, color: colors.text }]}>{title}</Text>
-            {selection.accountId ? <Text numberOfLines={1} style={[typeScale.labelSmall, { color: colors.textFaint }]}>{accounts.find((account) => account.id === selection.accountId)?.email_address}</Text> : null}
+            <Text numberOfLines={1} style={[typeScale.titleMedium, { fontSize: 18, color: colors.onSurface }]}>{title}</Text>
+            {selection.accountId ? <Text numberOfLines={1} style={[typeScale.labelSmall, { color: colors.onSurfaceVariant }]}>{accounts.find((account) => account.id === selection.accountId)?.email_address}</Text> : null}
           </View>
-          <ChevronDown size={16} color={colors.textMuted} />
+          <ChevronDown size={16} color={colors.onSurfaceVariant} />
         </Pressable>
         <Pressable testID="inbox-search" accessibilityRole="button" accessibilityLabel={t('mail.search.inputLabel')} onPress={() => (onSearch ? onSearch(selection.accountId ?? undefined) : showSnackbar({ message: t('mobile.inbox.searchComingSoon') }))} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
-          <Search size={20} color={colors.text} />
+          <Search size={20} color={colors.onSurface} />
         </Pressable>
       </View>
       {selection.folderRole === 'inbox' && !selection.unreadOnly ? <InboxFilterBar value={{ ...quickFilter, category: activeCategory }} onChange={(next) => {
@@ -290,13 +292,13 @@ export function InboxScreen({
       <View style={styles.body}>
         <View style={wide ? styles.listPane : styles.listFill}>{list}</View>
         {wide ? (
-          <View testID="inbox-reading-pane" style={[styles.readingPane, { borderLeftColor: colors.outline }]}>
+          <View testID="inbox-reading-pane" style={[styles.readingPane, { borderLeftColor: colors.outlineVariant }]}>
             {selectedThread ? (
               <ThreadDetailScreen threadId={selectedThread.threadId} client={client} category={selectedThread.category} embedded onBack={() => setSelectedThread(null)} onCompose={onComposeMessage} />
             ) : (
               <View style={styles.state}>
-                <MailOpen size={28} strokeWidth={1.5} color={colors.textFaint} />
-                <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{t('mail.inbox.selectPrompt')}</Text>
+                <MailOpen size={28} strokeWidth={1.5} color={colors.onSurfaceVariant} />
+                <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.onSurfaceVariant }]}>{t('mail.inbox.selectPrompt')}</Text>
               </View>
             )}
           </View>
@@ -304,9 +306,8 @@ export function InboxScreen({
       </View>
       {/* 宽屏正在阅读时藏起 FAB：它悬在右栏底部，正好压住阅读页底部的快捷操作栏。 */}
       {selectionMode ? <InboxBatchBar selected={selectedRows} selectionFolderRole={selection.folderRole} client={client} accounts={accounts} writeLock={batchLock} onChange={(next) => setSelectedRows((current) => current === selectedRows ? next : current)} /> : wide && selectedThread ? null : (
-        <Pressable testID="inbox-compose" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.compose')} onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} style={({ pressed }) => [styles.fab, { boxShadow: shadows[scheme].cobalt, backgroundColor: colors.primary, bottom: fabBottom, opacity: pressed ? 0.85 : 1 }]}>
-          <Pencil size={24} color={colors.onPrimary} />
-        </Pressable>
+        <View testID="inbox-compose-anchor" style={{ position: 'absolute', right: 16, bottom: fabBottom }}><M3Fab accessibilityLabel={t('mobile.inbox.compose')}
+          onPress={onCompose ?? (() => showSnackbar({ message: t('mobile.inbox.composeComingSoon') }))} icon={color => <Pencil size={24} color={color} />} /></View>
       )}
       <AccountFolderSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} accounts={accounts} client={client} selection={selection} onSelect={setSelection} />
     </View>

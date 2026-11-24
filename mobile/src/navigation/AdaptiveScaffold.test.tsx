@@ -8,7 +8,7 @@ import { BackHandler, Text } from 'react-native';
 
 import type { UnifoldClient } from '@unifold/shared';
 
-import { setMobileLocale } from '../i18n/mobileI18n';
+import { t, setMobileLocale } from '../i18n/mobileI18n';
 import {
   AdaptiveScaffold,
   formatPendingBadge,
@@ -62,30 +62,27 @@ async function renderScaffold(options: { activeTab?: MainTabId; pendingCount?: n
 describe('AdaptiveScaffold 断点', () => {
   it('390dp 手机竖屏：底部 3 项导航栏，无侧轨', async () => {
     mockWidth(390);
-    const { getByTestId, queryByTestId } = await renderScaffold();
+    const { getByTestId, queryByTestId, getAllByRole, getByRole } = await renderScaffold();
     expect(getByTestId('nav-bar')).toBeTruthy();
     expect(queryByTestId('nav-rail')).toBeNull();
-    expect(queryByTestId('nav-tab-gateway')).toBeNull();
-    for (const id of ['inbox', 'approvals', 'settings']) {
-      expect(getByTestId(`nav-tab-${id}`)).toBeTruthy();
-    }
-    expect(getByTestId('nav-tab-inbox').props.accessibilityState).toEqual({ selected: true });
-    expect(getByTestId('nav-tab-approvals').props.accessibilityState).toEqual({ selected: false });
-    expect(getByTestId('nav-tab-approvals').props.accessibilityRole).toBe('tab');
+    expect(getAllByRole('tab')).toHaveLength(3);
+    expect(getByRole('tab', { name: t('mobile.nav.mail') }).props.accessibilityState).toEqual({ selected: true });
+    expect(getByRole('tab', { name: new RegExp(`^${t('nav.approvals')}`) }).props.accessibilityState).toEqual({ selected: false });
+    expect(getByRole('tab', { name: new RegExp(`^${t('nav.approvals')}`) }).props.accessibilityRole).toBe('tab');
   });
 
   it('800dp 横屏：左侧导航轨，无底栏', async () => {
     mockWidth(800);
-    const { getByTestId, queryByTestId } = await renderScaffold({ activeTab: 'settings' });
+    const { getByRole, getByTestId, queryByTestId } = await renderScaffold({ activeTab: 'settings' });
     expect(getByTestId('nav-rail')).toBeTruthy();
     expect(queryByTestId('nav-bar')).toBeNull();
-    expect(getByTestId('nav-tab-settings').props.accessibilityState).toEqual({ selected: true });
+    expect(getByRole('tab', { name: t('mobile.nav.me') }).props.accessibilityState).toEqual({ selected: true });
   });
 
   it('点目的地就切换', async () => {
     mockWidth(390);
-    const { getByTestId, onSelectTab } = await renderScaffold();
-    await fireEvent.press(getByTestId('nav-tab-settings'));
+    const { getByRole, onSelectTab } = await renderScaffold();
+    await fireEvent.press(getByRole('tab', { name: t('mobile.nav.me') }));
     expect(onSelectTab).toHaveBeenCalledWith('settings');
   });
 });
@@ -98,12 +95,12 @@ describe('待审批角标', () => {
     await zero.unmount();
 
     const three = await renderScaffold({ pendingCount: 3 });
-    expect(three.getByText('3')).toBeTruthy();
-    expect(three.getByTestId('nav-tab-approvals').props.accessibilityLabel).toContain('3 条待审批');
+    expect(three.getByText('3', { includeHiddenElements: true })).toBeTruthy();
+    expect(three.getByRole('tab', { name: new RegExp(`^${t('nav.approvals')}`) }).props.accessibilityLabel).toContain('3 条待审批');
     await three.unmount();
 
     const many = await renderScaffold({ pendingCount: 120 });
-    expect(many.getByText('99+')).toBeTruthy();
+    expect(many.getByText('99+', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('formatPendingBadge 边界', () => {
@@ -183,7 +180,7 @@ describe('系统返回键', () => {
 it('三栏文案随语言切换实时更新', async () => {
   mockWidth(390);
   const view = await renderScaffold();
-  expect(view.getByText('邮件')).toBeTruthy(); expect(view.getByText('我的')).toBeTruthy();
+  expect(view.getByText('邮件', { includeHiddenElements: true })).toBeTruthy(); expect(view.getByText('我的', { includeHiddenElements: true })).toBeTruthy();
   await act(async () => { setMobileLocale('en-US'); });
-  expect(view.getByText('Mail')).toBeTruthy(); expect(view.getByText('Me')).toBeTruthy();
+  expect(view.getByText('Mail', { includeHiddenElements: true })).toBeTruthy(); expect(view.getByText('Me', { includeHiddenElements: true })).toBeTruthy();
 });

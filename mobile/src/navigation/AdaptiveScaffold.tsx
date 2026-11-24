@@ -1,3 +1,5 @@
+import { M3NavBar } from '../components/m3/M3NavBar';
+import { M3Badge } from '../components/m3/M3Badge';
 /**
  * 归一（Unifold）安卓自适应导航外壳（Material 3）。
  *
@@ -179,9 +181,12 @@ function NavigationStrip({ wide, activeTab, onSelectTab, badgeCount }: {
     );
   }
   return (
-    <View testID="nav-bar" accessibilityRole="tablist" style={[styles.bar, { backgroundColor: colors.sidebar, borderTopColor: colors.outline, paddingBottom: insets.bottom, minHeight: 62 + insets.bottom }]}>
-      {items}
-    </View>
+    <View testID="nav-bar"><M3NavBar activeRoute={activeTab} onNavigate={onSelectTab}
+      destinations={MAIN_TAB_ITEMS.map(({ id, labelKey, icon: Icon }) => ({
+        route: id, label: t(labelKey), icon: color => <Icon size={24} color={color} />,
+        accessibilityLabel: id === 'approvals' && badgeCount > 0 ? `${t(labelKey)}, ${t('nav.pendingCount', { count: badgeCount })}` : t(labelKey),
+        badge: id === 'approvals' && badgeCount > 0 ? <View testID="nav-badge-approvals"><M3Badge count={badgeCount} /></View> : null,
+      }))} /></View>
   );
 }
 

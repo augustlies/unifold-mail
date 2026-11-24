@@ -1,3 +1,4 @@
+import { t } from '../i18n/mobileI18n';
 import { Linking } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -43,7 +44,7 @@ afterEach(() => { clearSnackbars(); useAuthStore.setState({ phase: 'checking', c
 
 it('opens the root AddAccount wizard from the Settings accounts section', async () => {
   const view = await openApp();
-  await fireEvent.press(await view.findByTestId('nav-tab-settings'));
+  await fireEvent.press(await view.findByRole('tab', { name: t('mobile.nav.me') }));
   await fireEvent.press(await view.findByTestId('settings-section-accounts'));
   await fireEvent.press(await view.findByTestId('accounts-add-empty'));
   expect(await view.findByTestId('add-account-screen')).toBeTruthy();
@@ -57,7 +58,7 @@ it.each([
   ['settings-section-storage', 'cache-clear'],
 ])('renders one Snackbar inside the same native screen as %s', async (trigger, screen) => {
   const view = await openApp();
-  if (trigger.startsWith('settings-')) await fireEvent.press(view.getByTestId('nav-tab-settings'));
+  if (trigger.startsWith('settings-')) await fireEvent.press(view.getByRole('tab', { name: t('mobile.nav.me') }));
   await fireEvent.press(await view.findByTestId(trigger));
   const content = await view.findByTestId(screen);
   await act(async () => { showSnackbar({ message: 'fake feedback' }); });
@@ -99,7 +100,7 @@ it('已切到我的后，同为 inbox 路径的热深链仍切回目录并打开
   });
   try {
     const view = await openApp();
-    await fireEvent.press(await view.findByTestId('nav-tab-settings'));
+    await fireEvent.press(await view.findByRole('tab', { name: t('mobile.nav.me') }));
     expect(await view.findByTestId('settings-screen')).toBeTruthy();
     expect(sendUrl).toBeDefined();
     await act(async () => { sendUrl?.({ url: 'unifold://inbox?accountId=acc-2&folder=junk' }); });
@@ -107,6 +108,6 @@ it('已切到我的后，同为 inbox 路径的热深链仍切回目录并打开
     await waitFor(() => expect(client.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ accountId: 'acc-2', folderRole: 'junk' })));
     await fireEvent.press(view.getByTestId('inbox-back'));
     expect(await view.findByTestId('to-mailbox')).toBeTruthy();
-    expect(view.getByTestId('nav-tab-inbox').props.accessibilityState.selected).toBe(true);
+    expect(view.getByRole('tab', { name: t('mobile.nav.mail') }).props.accessibilityState.selected).toBe(true);
   } finally { initialUrl.mockRestore(); subscription.mockRestore(); }
 });

@@ -17,7 +17,7 @@ import { App } from '../App';
 import { useAuthStore } from '../auth/authStore';
 import { SESSION_STORAGE_KEY } from '../auth/secureSession';
 import { clearSnackbars } from '../components/SnackbarHost';
-import { setMobileLocale } from '../i18n/mobileI18n';
+import { t, setMobileLocale } from '../i18n/mobileI18n';
 import { PENDING_POLL_MS } from '../navigation/AdaptiveScaffold';
 import { MAIL_CACHE_KEY_PREFIX } from '../offline/queryPersistence';
 // 双栏布局：读信内嵌右栏，不压原生栈（见文件头注释）。
@@ -242,7 +242,7 @@ describe('M9-T17 控制台全链路', () => {
     expect(await view.findByTestId('inbox-screen')).toBeTruthy(); expect(await view.findByTestId('message-row-m1')).toBeTruthy();
     expect(view.queryByTestId('login-submit')).toBeNull();
     // 2 统一收件箱智能分类：验证码走独立快捷入口，不重复出现在分类栏。
-    await fireEvent.press(view.getByTestId('inbox-filter-important'));
+    await fireEvent.press(view.getByRole('button', { name: t('mail.smart.important') }));
     expect(await view.findByTestId('message-row-m2')).toBeTruthy();
     await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
     expect(server.calls.some((call) => call.startsWith('/api/v1/messages?') && call.includes('category=important'))).toBe(true);
@@ -270,10 +270,10 @@ describe('M9-T17 控制台全链路', () => {
       intervals.forEach((tick) => tick());
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(view.getByTestId('nav-badge-approvals')).toHaveTextContent('1');
+    expect(view.getByTestId('nav-badge-approvals', { includeHiddenElements: true })).toHaveTextContent('1');
     expect(await view.findByText('有 1 封 AI 待确认发信')).toBeTruthy();
     // 5 进审批页：未读全文直接点批准被拦下，不产生任何发信请求。
-    await fireEvent.press(view.getByTestId('nav-tab-approvals'));
+    await fireEvent.press(view.getByRole('tab', { name: new RegExp(`^${t('nav.approvals')}`) }));
     expect(await view.findByTestId('approval-card-ap1')).toBeTruthy();
     await fireEvent.press(view.getByTestId('approval-approve'));
     expect(await view.findByTestId('approval-hint')).toHaveTextContent(/我已阅读/);
@@ -287,7 +287,7 @@ describe('M9-T17 控制台全链路', () => {
     await fireEvent.press(view.getByTestId('approval-confirm-ok'));
     await waitFor(() => expect(server.approved).toEqual(['ap1']));
     // 7 创建 AI 令牌：一次性明文只在创建后出现，可一键复制。
-    await fireEvent.press(view.getByTestId('nav-tab-settings'));
+    await fireEvent.press(view.getByRole('tab', { name: t('mobile.nav.me') }));
     await waitFor(() => expect(view.getByTestId('settings-screen')).toBeTruthy());
     await fireEvent.press(await view.findByTestId('settings-section-tokens'));
     await fireEvent.press(await view.findByTestId('tokens-create'));
@@ -318,7 +318,7 @@ describe('M9-T17 控制台全链路', () => {
     expect(useAuthStore.getState().offline).toBe(true);
     expect(await cold.findByTestId('message-row-m1')).toBeTruthy();
     // 9 登出：SecureStore 与 AsyncStorage 都不许留下会话或缓存。
-    await fireEvent.press(cold.getByTestId('inbox-back')); await fireEvent.press(cold.getByTestId('nav-tab-settings'));
+    await fireEvent.press(cold.getByTestId('inbox-back')); await fireEvent.press(cold.getByRole('tab', { name: t('mobile.nav.me') }));
     await fireEvent.press(await cold.findByTestId('logout-local'));
     expect(await cold.findByTestId('login-submit')).toBeTruthy();
     await waitFor(() => expect(secureStore.get(SESSION_STORAGE_KEY)).toBeUndefined());

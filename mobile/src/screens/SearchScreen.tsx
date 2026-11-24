@@ -1,3 +1,4 @@
+import { m3Shape, m3Spacing, m3Typography } from '../theme/m3Tokens';
 /**
  * 归一（Unifold）安卓搜索页（M9-T06）。
  *
@@ -26,7 +27,7 @@ import { showSnackbar } from '../components/SnackbarHost';
 import { AppButton, FilterChip, switchPaint } from '../components/ui/Primitives';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, RADIUS, radius, space } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 import { useOnlineStatus } from '../offline/useNetworkStatus';
 
@@ -63,7 +64,7 @@ export interface SearchScreenProps {
 
 /** 搜索主屏。 */
 export function SearchScreen({ client: injected, initialAccountId = null, initialQuery = '', initialRemote = false, initialScrollToEnd = false, onBack, onOpenThread }: SearchScreenProps) {
-  const { colors } = useTheme();
+  const { colors, m3Colors } = useTheme();
   const insets = useSafeAreaInsets();
   const storeClient = useAuthStore((state) => state.client);
   const client = injected === undefined ? storeClient : injected;
@@ -177,24 +178,18 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         <Pressable testID="search-back" accessibilityRole="button" accessibilityLabel={t('mail.mobile.back')} onPress={onBack} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
-        <View style={[styles.field, { backgroundColor: colors.surfaceVariant }]}>
-          <Search size={18} color={colors.textMuted} />
-          <TextInput
-            testID="search-input"
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('mail.search.placeholder')} placeholderTextColor={colors.textFaint}
-            returnKeyType="search" accessibilityLabel={t('mail.search.inputLabel')}
-            autoCorrect={false} autoCapitalize="none" autoFocus
-            onSubmitEditing={() => Keyboard.dismiss()}
-            style={[typeScale.bodyLarge, styles.input, { color: colors.text }]}
-          />
-          {query ? (
-            <Pressable testID="search-clear" accessibilityRole="button" accessibilityLabel={t('mail.search.clear')} onPress={() => setQuery('')}
-              hitSlop={{ left: 8, right: 8 }} style={styles.clear}>
-              <X size={16} color={colors.textMuted} />
-            </Pressable>
-          ) : null}
+        <View style={[styles.field, { backgroundColor: m3Colors.surfaceContainerHighest }]}>
+          <Search size={24} color={m3Colors.onSurface} />
+          <TextInput testID="search-input" value={query} onChangeText={setQuery}
+            placeholder={t('mail.search.placeholder')} placeholderTextColor={m3Colors.onSurfaceVariant}
+            accessibilityLabel={t('mail.search.inputLabel')} returnKeyType="search"
+            autoFocus autoCorrect={false} autoCapitalize="none" onSubmitEditing={() => Keyboard.dismiss()}
+            cursorColor={m3Colors.primary} selectionColor={m3Colors.primaryContainer} underlineColorAndroid="transparent"
+            style={[m3Typography.bodyLg, styles.input, { color: m3Colors.onSurface }]} />
+          {query ? <Pressable testID="search-clear" accessibilityRole="button" accessibilityLabel={t('mail.search.clear')}
+            onPress={() => setQuery('')} android_ripple={{ color: m3Colors.onSurfaceVariant + '1F' }} style={styles.iconButton}>
+            <X size={24} color={m3Colors.onSurfaceVariant} />
+          </Pressable> : null}
         </View>
       </View>
       <FlatList
@@ -243,10 +238,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   appBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
-  field: { flex: 1, minHeight: MIN_TOUCH_SIZE, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.pill },
-  input: { flex: 1, paddingVertical: space.sm },
-  // 图标只有 16dp，靠 8dp 横向 hitSlop 把触控区补到 48dp。
-  clear: { width: 32, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center' },
+  field: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: m3Spacing.xs2,
+    paddingStart: m3Spacing.sm, paddingEnd: m3Spacing.xs2, borderRadius: m3Shape.cornerFull },
+  input: { flex: 1, minHeight: 56, paddingVertical: m3Spacing.xs2, paddingHorizontal: 0 },
   content: { flexGrow: 1 },
   header: { gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
   scopeBlock: { gap: space.xs, paddingHorizontal: space.lg },

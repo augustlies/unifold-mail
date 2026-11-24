@@ -1,3 +1,4 @@
+import { m3Light } from '../theme/m3Tokens';
 import { Dimensions, StyleSheet } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,7 +7,7 @@ import type { Account, Folder, MessageSummary, UnifoldClient } from '@unifold/sh
 
 import { swipeIntent } from '../components/MessageRow';
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
-import { setMobileLocale } from '../i18n/mobileI18n';
+import { t, setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { InboxScreen } from './InboxScreen';
@@ -97,11 +98,11 @@ describe('InboxScreen 统一收件箱', () => {
     const view = await renderInbox(fake);
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
 
-    await fireEvent.press(view.getByTestId('inbox-filter-important'));
+    await fireEvent.press(view.getByRole('button', { name: t('mail.smart.important') }));
 
     await waitFor(() => expect(fake.listMessages).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'important' })));
     await waitFor(() => expect(view.getByTestId('message-row-category-m1')).toBeTruthy());
-    expect(view.getByTestId('inbox-filter-important').props.accessibilityState).toMatchObject({ selected: true });
+    expect(view.getByRole('button', { name: t('mail.smart.important') }).props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it('邮箱面板是不透明瓷面（popover 实底 + 釉边），不是半透明磨砂', async () => {
@@ -111,10 +112,12 @@ describe('InboxScreen 统一收件箱', () => {
     await fireEvent.press(view.getByTestId('inbox-switch'));
     await waitFor(() => expect(view.getByTestId('account-sheet')).toBeTruthy());
 
-    const paint = StyleSheet.flatten(view.getByTestId('account-sheet').props.style) as { backgroundColor: string; borderColor: string };
-    expect(paint.backgroundColor).toBe(light.popover);
+    let panel = view.getByTestId('account-sheet').parent;
+    while (panel && StyleSheet.flatten(panel.props.style)?.borderTopLeftRadius === undefined) panel = panel.parent;
+    const paint = StyleSheet.flatten(panel?.props.style);
+    expect(paint.backgroundColor).toBe(m3Light.surfaceContainerLow);
     expect(paint.backgroundColor).not.toBe(light.glassBg);
-    expect(paint.borderColor).toBe(light.glassBorder);
+    expect(panel).toHaveStyle({ borderTopLeftRadius: 16, borderTopRightRadius: 16 });
   });
 });
 
@@ -150,11 +153,11 @@ describe('InboxScreen 整理动作', () => {
   it('无障碍「标为已读」动作发 mark_read 并即时去掉未读点', async () => {
     const fake = fakeClient();
     const view = await renderInbox(fake);
-    await fireEvent.press(view.getByTestId('inbox-filter-unread'));
+    await fireEvent.press(view.getByRole('button', { name: t('mobile.home.unread') }));
     const row = await view.findByTestId('message-row-m1');
     await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'toggleRead' } });
     await waitFor(() => expect(view.queryByTestId('message-row-m1')).toBeNull());
-    await fireEvent.press(view.getByTestId('inbox-filter-all'));
+    await fireEvent.press(view.getByRole('button', { name: t('mobile.inbox.categoryAll') }));
     expect((await view.findByTestId('message-row-m1')).props.accessibilityLabel).not.toContain('未读');
   });
   it('归档失败时回滚行并提示失败', async () => {

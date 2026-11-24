@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react
 import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Account, UnifoldClient } from '@unifold/shared';
-import { setMobileLocale } from '../i18n/mobileI18n';
+import { t, setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { MailboxHomeScreen } from './MailboxHomeScreen';
 
@@ -69,16 +69,16 @@ it('智能分类只有重要、账单、推广，均打开聚合收件箱', asyn
   expect(view.getAllByTestId(/^(home-account-row-|home-smart-toggle)/).map((node) => node.props.testID))
     .toEqual(['home-account-row-acc-1', 'home-smart-toggle']);
   expect(view.getByTestId('home-smart-toggle').props.accessibilityState.expanded).toBe(false);
-  expect(view.queryByTestId('home-smart-important')).toBeNull();
+  expect(view.queryByRole('button', { name: t('mail.smart.important') })).toBeNull();
   await fireEvent.press(view.getByTestId('home-smart-toggle'));
   expect(view.getByTestId('home-smart-toggle').props.accessibilityState.expanded).toBe(true);
-  for (const category of ['important', 'billing', 'promo']) {
-    await fireEvent.press(view.getByTestId(`home-smart-${category}`));
+  for (const category of ['important', 'billing', 'promo'] as const) {
+    await fireEvent.press(view.getByRole('button', { name: t(`mail.smart.${category}`) }));
     expect(onOpenMailbox).toHaveBeenLastCalledWith({ accountId: null, folderRole: 'inbox', category });
   }
   expect(view.queryByTestId('home-smart-otp')).toBeNull();
   await fireEvent.press(view.getByTestId('home-smart-toggle'));
-  expect(view.queryByTestId('home-smart-important')).toBeNull();
+  expect(view.queryByRole('button', { name: t('mail.smart.important') })).toBeNull();
 });
 
 it('单账号默认展开，账号、标准文件夹、自定义文件夹与虚拟星标各传正确范围', async () => {
@@ -141,7 +141,7 @@ it('已挂载目录切换中英文立即更新品牌、搜索与区块标题', a
   expect(view.getByText('归一')).toBeTruthy();
   await act(async () => { setMobileLocale('en-US'); });
   expect(view.getByText('Unifold')).toBeTruthy();
-  expect(view.getByText('Search all mail…')).toBeTruthy();
+  expect(view.getByPlaceholderText('Search all mail…', { includeHiddenElements: true })).toBeTruthy();
   expect(view.getByText('Mailboxes & Quick')).toBeTruthy(); expect(view.getByText('My Accounts')).toBeTruthy();
 });
 

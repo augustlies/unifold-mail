@@ -1,3 +1,4 @@
+import { m3Typography } from '../theme/m3Tokens';
 import { memo, useMemo, useRef } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Archive, CheckCircle2, Mail, MailOpen, Paperclip, Star } from 'lucide-react-native';
@@ -50,7 +51,7 @@ export interface MessageRowProps {
 }
 
 function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, selected = false, selectionMode = false, actionsDisabled = false, onToggleStar, onLongPress, onPress, onArchive, onToggleRead }: MessageRowProps) {
-  const { colors, reduceMotion, skin, scheme } = useTheme();
+  const { m3Colors: colors, reduceMotion, skin, scheme } = useTheme();
   const translateX = useRef(new Animated.Value(0)).current;
   const unread = !message.is_read;
   const sender = message.from_name || message.from_address || t('mail.list.unknownSender');
@@ -92,22 +93,20 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
       style={[
         styles.row,
         {
-          backgroundColor: selected ? colors.selected : colors.reading,
-
-
+          backgroundColor: selected ? colors.secondaryContainer : colors.surface,
         },
       ]}
     >
       <View style={styles.backdrop} pointerEvents="none">
-        <View style={[styles.actionLayer, styles.actionLeft, { backgroundColor: colors.selected }]}>
-          {unread ? <Mail size={18} color={colors.text} /> : <MailOpen size={18} color={colors.text} />}
-          <Text numberOfLines={1} style={[typeScale.labelMedium, { color: colors.text }]}>
+        <View style={[styles.actionLayer, styles.actionLeft, { backgroundColor: colors.secondaryContainer }]}>
+          {unread ? <Mail size={18} color={colors.onSecondaryContainer} /> : <MailOpen size={18} color={colors.onSecondaryContainer} />}
+          <Text numberOfLines={1} style={[typeScale.labelMedium, { color: colors.onSecondaryContainer }]}>
             {readActionLabel}
           </Text>
         </View>
-        <View style={[styles.actionLayer, styles.actionRight, { backgroundColor: colors.accentSoft }]}>
-          <Archive size={18} color={colors.accent} />
-          <Text numberOfLines={1} style={[typeScale.labelMedium, { color: colors.accent }]}>
+        <View style={[styles.actionLayer, styles.actionRight, { backgroundColor: colors.primaryContainer }]}>
+          <Archive size={18} color={colors.onPrimaryContainer} />
+          <Text numberOfLines={1} style={[typeScale.labelMedium, { color: colors.onPrimaryContainer }]}>
             {t('mail.toolbar.archive')}
           </Text>
         </View>
@@ -132,45 +131,37 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
           onLongPress={() => onLongPress?.(message)}
           style={({ pressed }) => [
             styles.pressable,
-            { backgroundColor: pressed ? colors.surfaceVariant : selected ? colors.selected : colors.reading },
+            { backgroundColor: pressed ? colors.surfaceContainerHighest : selected ? colors.secondaryContainer : colors.surface },
           ]}
         >
           <View style={styles.avatarSlot}>
-            {selectionMode ? <CheckCircle2 size={32} color={selected ? colors.accent : colors.textFaint} fill={selected ? colors.accentSoft : 'transparent'} /> :
+            {selectionMode ? <CheckCircle2 size={32} color={selected ? colors.primary : colors.onSurfaceVariant} fill={selected ? colors.primaryContainer : 'transparent'} /> :
               <View testID={`message-avatar-${message.id}`} style={[styles.avatar, { backgroundColor: tone.bg }]}>
                 <Text style={{ color: tone.fg, fontSize: 17, fontWeight: '600' }}>{avatarInitial(sender)}</Text>
               </View>}
-            {!selectionMode && unread ? <View testID={`message-unread-${message.id}`} style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.reading }]} /> : null}
+            {!selectionMode && unread ? <View testID={`message-unread-${message.id}`} style={[styles.dot, { backgroundColor: colors.primary, borderColor: colors.surface }]} /> : null}
           </View>
           <View style={styles.body}>
             <View style={styles.line}>
               <Text
                 numberOfLines={1}
-                style={[typeScale.titleSmall, styles.sender, { fontSize: 15, color: unread ? colors.text : colors.textMuted, fontWeight: unread ? '700' : '400' }]}
+                style={[m3Typography.bodyLg, styles.sender, { color: colors.onSurface }]}
               >
                 {sender}
               </Text>
-              <Text style={[typeScale.labelMedium, { fontSize: 12 }, tabularNums, { color: colors.textFaint }]}>{time}</Text>
+              <Text style={[m3Typography.labelMd, tabularNums, { color: colors.onSurfaceVariant }]}>{time}</Text>
             </View>
             <View style={styles.line}>
-              <Text numberOfLines={1} style={[styles.sender, { fontSize: 14, color: unread ? colors.text : colors.textMuted, fontWeight: unread ? '600' : '400' }]}>{subject}</Text>
-              {message.has_attachments ? <Paperclip size={14} color={colors.textFaint} /> : null}
-              <Pressable testID={`message-star-${message.id}`} accessibilityRole="button"
-                accessibilityLabel={t(message.is_starred ? 'mail.toolbar.unstar' : 'mail.toolbar.star')}
-                accessibilityState={{ disabled: actionsDisabled || !onToggleStar, selected: message.is_starred }}
-                disabled={actionsDisabled || !onToggleStar} hitSlop={8}
-                onPress={(event) => { event.stopPropagation(); if (!actionsDisabled) onToggleStar?.(message); }}
-                style={({ pressed }) => ({ opacity: actionsDisabled ? 0.4 : pressed ? 0.6 : 1 })}>
-                <Star size={16} color={message.is_starred ? colors.warning : colors.textFaint} fill={message.is_starred ? colors.warning : 'transparent'} />
-              </Pressable>
+              <Text numberOfLines={1} style={[styles.sender, m3Typography.titleMd, { color: colors.onSurface }]}>{subject}</Text>
+              {message.has_attachments ? <Paperclip size={14} color={colors.onSurfaceVariant} /> : null}
             </View>
-            <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, color: colors.textFaint }}>{snippet}</Text>
+            <Text numberOfLines={2} style={[m3Typography.bodyMd, { color: colors.onSurfaceVariant }]}>{snippet}</Text>
             {accountLabel || categoryLabel ? (
               <View style={styles.meta}>
                 {accountLabel ? (
                   <View style={styles.metaItem}>
-                    <View style={[styles.accountDot, { backgroundColor: accountColor ?? colors.textFaint }]} />
-                    <Text numberOfLines={1} style={[typeScale.labelSmall, { color: colors.textFaint }]}>
+                    <View style={[styles.accountDot, { backgroundColor: accountColor ?? colors.onSurfaceVariant }]} />
+                    <Text numberOfLines={1} style={[typeScale.labelSmall, { color: colors.onSurfaceVariant }]}>
                       {accountLabel}
                     </Text>
                   </View>
@@ -179,9 +170,18 @@ function MessageRowBase({ message, accountLabel, accountColor, categoryLabel, se
               </View>
             ) : null}
           </View>
+          <Pressable testID={`message-star-${message.id}`} accessibilityRole="button"
+            accessibilityLabel={t(message.is_starred ? 'mail.toolbar.unstar' : 'mail.toolbar.star')}
+            accessibilityState={{ selected: message.is_starred, disabled: actionsDisabled || !onToggleStar }}
+            disabled={actionsDisabled || !onToggleStar} style={styles.star}
+            android_ripple={{ color: (message.is_starred ? colors.tertiary : colors.onSurfaceVariant) + '1F', foreground: true }}
+            onPress={(event) => { event.stopPropagation(); if (!actionsDisabled) onToggleStar?.(message); }}>
+            <Star size={24} color={message.is_starred ? colors.tertiary : colors.onSurfaceVariant}
+              fill={message.is_starred ? colors.tertiary : 'transparent'} />
+          </Pressable>
         </Pressable>
       </Animated.View>
-      <View testID={`message-divider-${message.id}`} style={{ marginLeft: 72, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.outline }} />
+      <View testID={`message-divider-${message.id}`} style={{ marginLeft: 72, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.outlineVariant }} />
     </View>
   );
 }
@@ -208,6 +208,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: 3 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   sender: { flex: 1 },
+  star: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm, marginTop: 2 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '60%' },
   accountDot: { width: 6, height: 6, borderRadius: 3 },

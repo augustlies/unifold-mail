@@ -1,3 +1,5 @@
+import { M3BottomSheet } from './m3/M3BottomSheet';
+import { MailboxDirectoryRow } from './MailboxDirectoryRow';
 /**
  * 归一（Unifold）安卓邮箱与文件夹切换面板（Material 3 底部面板）。
  *
@@ -5,10 +7,10 @@
  * 文件夹（收件箱/已发送/草稿/星标/归档/垃圾/废纸篓）。文件夹复用 `@unifold/shared` 的
  * `listFolders`（每邮箱一条，面板打开时才拉，30 秒内走缓存），未读数取文件夹自带的
  * `unread_count`，不额外造接口。系统返回键与点遮罩都能收起（`Modal.onRequestClose`），
- * 每行 ≥48dp；选中项用 `accentSoft` 底色 + 强调色文字，不只靠颜色区分。
+ * 每行 ≥48dp；选中项用 `secondaryContainer` 底色与对应前景角色，不只靠颜色区分。
  */
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQueries } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, Archive, FileText, Folder as FolderIcon, Inbox, Send, ShieldAlert, Star, Trash2, X } from 'lucide-react-native';
 
@@ -19,8 +21,6 @@ import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { tabularNums, typeScale } from '../theme/typography';
 import { ProviderAvatar } from './BrandMark';
-import { AddressText } from './ui/AddressText';
-import { SheetScrim, SheetSurface } from './ui/Surfaces';
 
 /** 智能分类（后端只认这四类，`other` 不开放筛选）。 */
 export type SmartCategory = NonNullable<ListMessagesParams['category']>;
@@ -72,7 +72,7 @@ interface SheetRowProps {
 }
 
 function SheetRow({ icon, avatarEmail, label, sublabel, count, selected, onPress, testID }: SheetRowProps) {
-  const { colors } = useTheme();
+  const { m3Colors: colors } = useTheme();
   return (
     <Pressable
       testID={testID}
@@ -80,31 +80,17 @@ function SheetRow({ icon, avatarEmail, label, sublabel, count, selected, onPress
       accessibilityState={{ selected }}
       accessibilityLabel={count ? `${label}, ${t('mobile.inbox.unreadCount', { count })}` : label}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: selected ? colors.accentSoft : pressed ? colors.surfaceVariant : 'transparent' },
-      ]}
-    >
-      {avatarEmail ? <ProviderAvatar email={avatarEmail} size={28} /> : icon}
-      <View style={styles.rowText}>
-        <Text
-          numberOfLines={1}
-          style={[typeScale.bodyLarge, { color: selected ? colors.accent : colors.text, fontWeight: selected ? '600' : '400' }]}
-        >
-          {label}
-        </Text>
-        {sublabel ? <AddressText address={sublabel} style={[typeScale.labelSmall, { color: colors.textFaint }]} /> : null}
-      </View>
-      {count ? (
-        <Text style={[typeScale.labelMedium, tabularNums, { color: selected ? colors.accent : colors.textMuted }]}>{count}</Text>
-      ) : null}
+      android_ripple={{ color: colors.onSurface + '1F', foreground: true }}>
+      <MailboxDirectoryRow headline={label} address={sublabel} selected={selected}
+        leading={avatarEmail ? <ProviderAvatar email={avatarEmail} size={40} /> : icon}
+        trailing={count ? <Text style={[typeScale.labelMedium, tabularNums, { color: colors.onSurfaceVariant }]}>{count}</Text> : null} />
     </Pressable>
   );
 }
 
 /** 邮箱与文件夹切换面板本体。 */
 export function AccountFolderSheet({ visible, onClose, accounts, client, selection, onSelect }: AccountFolderSheetProps) {
-  const { colors, reduceMotion } = useTheme();
+  const { m3Colors: colors } = useTheme();
   const [expandedAccounts, setExpandedAccounts] = useState<Record<string, boolean>>({});
   const isExpanded = (id: string) => expandedAccounts[id] ?? (accounts.length === 1 || selection.accountId === id);
   const folderQueries = useQueries({
@@ -136,30 +122,26 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
   };
 
   return (
-    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.root}>
-        <SheetScrim testID="account-sheet-scrim" accessibilityLabel={t('mobile.inbox.close')} onPress={onClose} />
-        {/* 面板内容区是不透明瓷面：磨砂感只靠顶部釉边 + float 投影 + 遮罩，底下的信件标题不透字。 */}
-        <SheetSurface testID="account-sheet" maxHeight="80%">
-          <View style={[styles.handle, { backgroundColor: colors.outline }]} />
+    <M3BottomSheet visible={visible} onDismiss={onClose} dismissLabel={t('mobile.inbox.close')}>
+      <View testID="account-sheet">
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>
+            <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.onSurface }]}>
               {rangeTitle}
             </Text>
             <Pressable testID="account-sheet-close" accessibilityRole="button" accessibilityLabel={t('mobile.inbox.close')} onPress={onClose} style={styles.closeButton}>
-              <X size={20} color={colors.textMuted} />
+              <X size={20} color={colors.onSurfaceVariant} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={styles.list}>
+          <View style={styles.list}>
             <SheetRow
               testID="account-sheet-all"
-              icon={<Inbox size={20} color={selection.accountId === null ? colors.accent : colors.textMuted} />}
+              icon={<Inbox size={20} color={selection.accountId === null ? colors.primary : colors.onSurfaceVariant} />}
               label={t('mail.sidebar.viewInbox')}
               count={accounts.length > 0 ? totalUnread : undefined}
               selected={selection.accountId === null}
               onPress={() => pick({ accountId: null, folderRole: 'inbox' })}
             />
-            <Text style={[styles.section, typeScale.labelMedium, { color: colors.textFaint }]}>{t('mail.mobile.mailboxes')}</Text>
+            <Text style={[styles.section, typeScale.labelMedium, { color: colors.onSurfaceVariant }]}>{t('mail.mobile.mailboxes')}</Text>
             {accounts.map((account, index) => {
               const folders = folderQueries[index]?.data ?? [];
               return (
@@ -180,8 +162,8 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                     accessibilityState={{ expanded: isExpanded(account.id) }}
                     accessibilityLabel={t(isExpanded(account.id) ? 'mobile.home.collapseAccount' : 'mobile.home.expandAccount', { name: account.display_name || account.email_address })}
                     onPress={() => setExpandedAccounts((prev) => ({ ...prev, [account.id]: !isExpanded(account.id) }))}
-                    style={({ pressed }) => [styles.closeButton, { backgroundColor: pressed ? colors.surfaceVariant : 'transparent' }]}>
-                    {isExpanded(account.id) ? <ChevronUp size={20} color={colors.textMuted} /> : <ChevronDown size={20} color={colors.textMuted} />}
+                    style={({ pressed }) => [styles.closeButton, { backgroundColor: pressed ? colors.surfaceContainerHighest : 'transparent' }]}>
+                    {isExpanded(account.id) ? <ChevronUp size={20} color={colors.onSurfaceVariant} /> : <ChevronDown size={20} color={colors.onSurfaceVariant} />}
                   </Pressable>
                   </View>
                   {isExpanded(account.id) ? <View style={{ marginLeft: 24 }}>
@@ -193,7 +175,7 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                       <SheetRow
                         key={`${account.id}-${role}`}
                         testID={`account-sheet-folder-${account.id}-${role}`}
-                        icon={<Icon size={20} color={active ? colors.accent : colors.textMuted} />}
+                        icon={<Icon size={20} color={active ? colors.primary : colors.onSurfaceVariant} />}
                         label={folder?.display_name || t(labelKey)}
                         count={folder?.unread_count}
                         selected={active}
@@ -201,15 +183,15 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                       />
                     );
                   })}
-                  {folderQueries[index]?.isPending ? <View style={styles.queryState}><ActivityIndicator color={colors.accent} /><Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.home.foldersLoading')}</Text></View> : null}
-                  {folderQueries[index]?.isError ? <View style={styles.queryState}><Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('mobile.home.foldersError')}</Text><Pressable testID={`account-folder-retry-${account.id}`} accessibilityRole="button" onPress={() => void folderQueries[index]?.refetch()} style={styles.retry}><Text style={[typeScale.labelLarge, { color: colors.accent }]}>{t('mobile.inbox.retry')}</Text></Pressable></View> : null}
+                  {folderQueries[index]?.isPending ? <View style={styles.queryState}><ActivityIndicator color={colors.primary} /><Text style={[typeScale.bodySmall, { color: colors.onSurfaceVariant }]}>{t('mobile.home.foldersLoading')}</Text></View> : null}
+                  {folderQueries[index]?.isError ? <View style={styles.queryState}><Text style={[typeScale.bodySmall, { color: colors.error }]}>{t('mobile.home.foldersError')}</Text><Pressable testID={`account-folder-retry-${account.id}`} accessibilityRole="button" onPress={() => void folderQueries[index]?.refetch()} style={styles.retry}><Text style={[typeScale.labelLarge, { color: colors.primary }]}>{t('mobile.inbox.retry')}</Text></Pressable></View> : null}
                   {folders.filter((folder) => !ROLE_ITEMS.some((item) => item.role === folder.role)).map((folder) => {
                     const active = selection.accountId === account.id && selection.folderId === folder.id && !selection.category;
                     return (
                       <SheetRow
                         key={folder.id}
                         testID={`account-sheet-folder-${folder.id}`}
-                        icon={<FolderIcon size={20} color={active ? colors.accent : colors.textMuted} />}
+                        icon={<FolderIcon size={20} color={active ? colors.primary : colors.onSurfaceVariant} />}
                         label={folder.display_name}
                         count={folder.unread_count}
                         selected={active}
@@ -221,10 +203,9 @@ export function AccountFolderSheet({ visible, onClose, accounts, client, selecti
                 </View>
               );
             })}
-          </ScrollView>
-        </SheetSurface>
+          </View>
       </View>
-    </Modal>
+    </M3BottomSheet>
   );
 }
 

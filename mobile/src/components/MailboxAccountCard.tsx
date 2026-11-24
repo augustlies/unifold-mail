@@ -1,3 +1,4 @@
+import { M3ListItem } from './m3/M3ListItem';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -11,7 +12,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { tabularNums, typeScale } from '../theme/typography';
 import type { InboxSelection } from './AccountFolderSheet';
 import { ProviderAvatar } from './BrandMark';
-import { AddressText } from './ui/AddressText';
+import { MailboxDirectoryRow } from './MailboxDirectoryRow';
 import { AppButton } from './ui/Primitives';
 
 const ROLES = [
@@ -48,7 +49,7 @@ export interface MailboxAccountCardProps {
 /** 邮箱主行和独立折叠按钮；文件夹保持服务端 id，虚拟星标只传角色。 */
 export function MailboxAccountCard({ account, folders, defaultExpanded, loading, error, onRetry, onOpenMailbox, reorder }: MailboxAccountCardProps) {
   useTranslation();
-  const { colors } = useTheme();
+  const { m3Colors: colors } = useTheme();
   const reorderRef = useRef(reorder);
   reorderRef.current = reorder;
   const pan = useMemo(() => Gesture.Pan().withTestId(`home-account-pan-${account.id}`).activateAfterLongPress(450).maxPointers(1).runOnJS(true)
@@ -70,7 +71,7 @@ export function MailboxAccountCard({ account, folders, defaultExpanded, loading,
   ];
   const ToggleIcon = expanded ? ChevronUp : ChevronDown;
   return (
-    <View style={[styles.accountCard, { backgroundColor: colors.surface, borderColor: reorder?.active ? colors.ring : colors.rim }]}>
+    <View style={[styles.accountCard, { backgroundColor: colors.surface, borderColor: reorder?.active ? colors.primary : colors.outlineVariant }]}>
       <View style={styles.accountHeader}>
         {reorder ? <GestureDetector gesture={pan}>
           <View testID={`home-account-reorder-${account.id}`} collapsable={false} accessible accessibilityRole="button"
@@ -86,42 +87,39 @@ export function MailboxAccountCard({ account, folders, defaultExpanded, loading,
                 : nativeEvent.actionName === 'moveDown' ? reorder.after : undefined;
               if (target) reorder.move(target);
             }}
-            style={[styles.iconButton, { backgroundColor: reorder.active ? colors.accentSoft : colors.surface }]}>
-            <GripVertical size={18} color={reorder.active ? colors.accent : colors.textMuted} />
+            style={[styles.iconButton, { backgroundColor: reorder.active ? colors.primaryContainer : colors.surface }]}>
+            <GripVertical size={18} color={reorder.active ? colors.primary : colors.onSurfaceVariant} />
           </View>
         </GestureDetector> : null}
         <Pressable testID={`home-account-${account.id}`} accessibilityRole="button"
           accessibilityLabel={account.display_name || account.email_address}
-          onPress={() => onOpenMailbox?.({ accountId: account.id, folderRole: 'inbox' })} style={({ pressed }) => [styles.accountMain, reorder && styles.accountMainWithGrip, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}>
-          <ProviderAvatar email={account.email_address} size={32} />
-          <View style={styles.accountText}>
-            <Text numberOfLines={1} style={[typeScale.titleMedium, { color: colors.text }]}>{account.display_name || account.email_address}</Text>
-            {account.display_name ? <AddressText address={account.email_address} style={[typeScale.bodySmall, { color: colors.textMuted }]} /> : null}
-          </View>
-          {unread > 0 ? <Text style={[typeScale.labelLarge, tabularNums, { color: colors.accent }]}>{unread}</Text> : null}
+          onPress={() => onOpenMailbox?.({ accountId: account.id, folderRole: 'inbox' })} style={{ flex: 1 }} android_ripple={{ color: colors.onSurface + '1F', foreground: true }}>
+          <MailboxDirectoryRow headline={name} selected={reorder?.active} address={account.display_name ? account.email_address : undefined}
+            leading={<ProviderAvatar email={account.email_address} size={40} />} trailing={unread > 0 && <Text style={{ color: colors.onSurfaceVariant }}>{unread}</Text>} />
         </Pressable>
         <Pressable testID={`home-account-toggle-${account.id}`} accessibilityRole="button"
           accessibilityLabel={t(expanded ? 'mobile.home.collapseAccount' : 'mobile.home.expandAccount', { name: account.display_name || account.email_address })}
-          accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={({ pressed }) => [styles.iconButton, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}>
-          <ToggleIcon size={20} color={colors.textMuted} />
+          accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={({ pressed }) => [styles.iconButton, { backgroundColor: pressed ? colors.surfaceContainerHighest : colors.surface }]}>
+          <ToggleIcon size={20} color={colors.onSurfaceVariant} />
         </Pressable>
       </View>
       {expanded ? <View style={styles.folderTree}>
-        {loading ? <ActivityIndicator testID={`home-folders-loading-${account.id}`} color={colors.accent} /> : null}
+        {loading ? <ActivityIndicator testID={`home-folders-loading-${account.id}`} color={colors.primary} /> : null}
         {error ? <View style={styles.state}>
-          <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.home.foldersError')}</Text>
+          <Text style={[typeScale.bodySmall, { color: colors.onSurfaceVariant }]}>{t('mobile.home.foldersError')}</Text>
           <AppButton testID={`home-folders-retry-${account.id}`} label={t('mail.thread.retry')} onPress={onRetry} variant="outlined" />
         </View> : rows.map(({ role, Icon, label, folder }) => {
           const standard = ROLES.some((item) => item.role === role);
           const name = label ? t(label) : folder?.display_name || folder?.remote_name || '';
           return <Pressable key={folder?.id ?? role} testID={standard ? `home-folder-${account.id}-${role}` : `home-folder-${folder?.id}`}
-            accessibilityRole="button" accessibilityLabel={name} style={({ pressed }) => [styles.folderRow, { borderTopColor: colors.outline, backgroundColor: pressed ? colors.surfaceVariant : colors.surface }]}
+            accessibilityRole="button" accessibilityLabel={name} android_ripple={{ color: colors.onSurface + '1F', foreground: true }}
             onPress={() => onOpenMailbox?.({ accountId: account.id, folderRole: role,
               ...(folder ? { folderId: folder.id, folderName: name } : {}) })}>
-            <Icon size={18} color={colors.textMuted} />
-            <Text numberOfLines={1} style={[typeScale.bodyMedium, styles.folderName, { color: colors.text }]}>{name}</Text>
-            {folder && folder.unread_count > 0 ? <Text style={[typeScale.labelMedium, tabularNums, { color: colors.textMuted }]}>{folder.unread_count}</Text> : null}
-            <ChevronRight size={16} color={colors.textFaint} />
+            <M3ListItem headline={name} leading={<Icon size={20} color={colors.onSurfaceVariant} />}
+              divider dividerInset={72} trailing={<>
+                {folder && folder.unread_count > 0 ? <Text style={[typeScale.labelMedium, tabularNums, { color: colors.onSurfaceVariant }]}>{folder.unread_count}</Text> : null}
+                <ChevronRight size={16} color={colors.onSurfaceVariant} />
+              </>} />
           </Pressable>;
         })}
       </View> : null}
