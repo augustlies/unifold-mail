@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 )
@@ -17,8 +16,6 @@ var (
 	autoSaveProviders    = map[string]bool{"gmail": true, "qq": true, "outlook": true}
 	autoSaveHosts        = []string{"gmail.com", "qq.com", "outlook.com", "office365.com"}
 )
-
-const SentCopyDelay = 2 * time.Second
 
 func ShouldSkipImapAppend(providerCode, smtpHost string) bool {
 	p := strings.ToLower(strings.TrimSpace(providerCode))
@@ -68,15 +65,11 @@ type SentCopyOptions struct {
 	Appender SentAppender
 	Local    LocalSentStore
 	Puller   SentFolderPuller
-	Delay    time.Duration
 }
 
 type SentCopyHandler struct{ opts SentCopyOptions }
 
 func NewSentCopyHandler(opts SentCopyOptions) *SentCopyHandler {
-	if opts.Delay == 0 {
-		opts.Delay = SentCopyDelay
-	}
 	if opts.Local == nil {
 		if repo, ok := opts.Store.(SentCopyRepository); ok {
 			opts.Local = &RepoSentStore{Repo: repo, Appender: opts.Appender}
@@ -111,15 +104,6 @@ func (h *SentCopyHandler) pullSentFolder(ctx context.Context, userID string, acc
 			return nil
 		}
 		return err
-	}
-	if h.opts.Delay > 0 {
-		timer := time.NewTimer(h.opts.Delay)
-		defer timer.Stop()
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
 	}
 	if err := h.opts.Puller.PullSentFolder(ctx, userID, account.ID, folder.ID); err != nil {
 		return fmt.Errorf("smtpengine: pull sent folder of account %s: %w", account.ID, err)

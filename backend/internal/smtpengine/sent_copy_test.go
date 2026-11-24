@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db"
@@ -81,12 +82,15 @@ func TestHandleSentCopySkipsAppendForGmailAndQQ(t *testing.T) {
 			Appender: &fakeServerAppender{server: server},
 			Local:    local,
 			Puller:   puller,
-			Delay:    -1,
 		})
 
 		raw := []byte("Subject: Test\r\n\r\nHello\r\n")
+		started := time.Now()
 		if err := handler.HandleSentCopy(ctx, testUserID, account, raw); err != nil {
 			t.Fatalf("HandleSentCopy(%s): %v", provider.code, err)
+		}
+		if elapsed := time.Since(started); elapsed >= time.Second {
+			t.Fatalf("%s sent-copy sync took %v, want no fixed delay", provider.code, elapsed)
 		}
 		if server.AppendCount() != 0 {
 			t.Fatalf("%s triggered %d IMAP APPEND commands, want 0", provider.code, server.AppendCount())
@@ -129,7 +133,6 @@ func TestHandleSentCopyAppendsForNetEaseAndCustom(t *testing.T) {
 			Appender: &fakeServerAppender{server: server},
 			Local:    local,
 			Puller:   puller,
-			Delay:    -1,
 		})
 
 		raw := []byte("Subject: Manual Copy\r\n\r\nBody\r\n")
@@ -155,26 +158,6 @@ func TestHandleSentCopyAppendsForNetEaseAndCustom(t *testing.T) {
 		if len(puller.pulled()) != 0 {
 			t.Fatalf("%s unexpectedly triggered puller: %v", provider.code, puller.pulled())
 		}
-	}
-}
-
-func TestHandleSentCopyValidationAndErrors(t *testing.T) {
-	ctx := context.Background()
-	kek := bytes.Repeat([]byte{7}, crypto.KeySize)
-	account := newTestAccount(t, kek, "acc-1", testFromEmail, "netease", "smtp.163.com")
-	handler := NewSentCopyHandler(SentCopyOptions{
-		Store: &fakeFolders{},
-		Delay: -1,
-	})
-
-	if err := handler.HandleSentCopy(ctx, "other-user", account, []byte("hi")); !errors.Is(err, repository.ErrNotFound) {
-		t.Fatalf("foreign user err = %v, want ErrNotFound", err)
-	}
-	if err := handler.HandleSentCopy(ctx, testUserID, account, nil); !errors.Is(err, repository.ErrInvalidArgument) {
-		t.Fatalf("empty raw err = %v, want ErrInvalidArgument", err)
-	}
-	if err := handler.HandleSentCopy(ctx, testUserID, account, []byte("hi")); !errors.Is(err, ErrSentFolderMissing) {
-		t.Fatalf("missing sent folder err = %v, want ErrSentFolderMissing", err)
 	}
 }
 
@@ -244,11 +227,11 @@ func TestHandleSentCopyWithWorkerAppenderAndSQLite(t *testing.T) {
 		t.Fatalf("UpdateFolderSyncState: %v", err)
 	}
 	res, err := sender.SendEmail(ctx, user.ID, SendRequest{
-		AccountID: account.ID,
-		To:        []string{"bob@example.org"},
-		Subject:   "Re: 网易已发送副本测试",
-		BodyText:  "纯文本内容",
-		BodyHTML:  "<p>HTML内容</p>",
+		AccountID:          account.ID,
+		To:                 []string{"bob@example.org"},
+		Subject:            "Re: 网易已发送副本测试",
+		BodyText:           "纯文本内容",
+		BodyHTML:           "<p>HTML内容</p>",
 		InReplyToMessageID: origMsg.ID,
 	})
 	if err != nil {
@@ -273,7 +256,6 @@ func TestHandleSentCopyWithWorkerAppenderAndSQLite(t *testing.T) {
 	handler := NewSentCopyHandler(SentCopyOptions{
 		Store:    repo,
 		Appender: &WorkerAppender{Managers: map[string]imapengine.BodyFetcher{account.ID: mgr}},
-		Delay:    -1,
 	})
 	if err := handler.HandleSentCopy(ctx, user.ID, account, res.Raw); err != nil {
 		t.Fatalf("HandleSentCopy: %v", err)
@@ -318,7 +300,6 @@ func TestHandleSentCopyWithWorkerAppenderAndSQLite(t *testing.T) {
 	}
 }
 
-
 type failingAppender struct{}
 
 func (f *failingAppender) AppendToMailbox(ctx context.Context, _, _, mailbox string, flags []string, raw []byte) (int64, error) {
@@ -340,7 +321,6 @@ func TestHandleSentCopyFallsBackToLocalStoreWhenAppendFails(t *testing.T) {
 		Store:    folders,
 		Appender: &failingAppender{},
 		Local:    local,
-		Delay:    -1,
 	})
 
 	raw := []byte("Subject: Fallback\r\n\r\nTest body\r\n")

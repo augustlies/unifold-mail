@@ -19,6 +19,6 @@ func (m *AccountConnManager) runPeriodicResync() {
 		if !m.sleep(interval) || m.stopping() || m.AuthFailed() {
 			return
 		}
-		m.notifyNewMail()
+		m.notifyResync()
 	}
 }

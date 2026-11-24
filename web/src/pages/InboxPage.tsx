@@ -10,7 +10,7 @@ import type { InfiniteData } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MailOpen } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { t } from '../appI18n'
+import { t, useLocale } from '../appI18n'
 import { KiroweenReaderPlaceholder } from '../components/kiroween/KiroweenReaderPlaceholder'
 import { useSkin } from '../lib/skin'
 import { ActionToolbar } from '../components/ActionToolbar'
@@ -65,6 +65,7 @@ function ThreadPanel({ client, threadId, summary }: { client: UnifoldClient; thr
 
 /** 统一收件箱：顶部搜索 + 乐观更新整理操作栏 + 去重会话列表 + 详情插槽。 */
 export function InboxPage({ client }: InboxPageProps) {
+  useLocale()
   const queryClient = useQueryClient()
   const [selection, setSelection] = useMailSelection()
   const [searchQuery, setSearchQuery] = useState('')

@@ -71,7 +71,7 @@
   * **断线重连与发信排队**：网络抽风断开后，系统按「5 秒 -> 15 秒 -> 1 分钟 -> 最多 15 分钟」指数退避重试；同时针对 163/QQ 的发信频率限制内置令牌桶排队，绝不触发封号。
 * **给 AI 的技术规范**：
   * **双连接上限（2-Connection Model）**：每个启用的 `email_account` 最多维护 **2 条**并发 IMAP 连接：
-    1. **IDLE 监听连接（1 条）**：仅 `SELECT INBOX` 并进入 `IMAP IDLE` 状态（每 14 分钟重新下发一次 IDLE 防止 NAT 会话超时）。收到 `EXISTS` / `EXPUNGE` / `FETCH` 事件后通过内部 Go Channel 唤醒工作连接拉取变更。若服务器不支持 `IDLE` 扩展，该连接自动关闭，退化为由工作连接每 5 分钟轮询 `INBOX`。
+    1. **IDLE 监听连接（1 条）**：仅 `SELECT INBOX` 并进入 `IMAP IDLE` 状态（每 14 分钟重新下发一次 IDLE 防止 NAT 会话超时）。收到 `EXISTS` / `EXPUNGE` / `FETCH` 事件后通过内部 Go Channel 唤醒工作连接拉取变更。若服务器不支持 `IDLE` 扩展，该连接自动关闭，退化为由工作连接每 30 秒轮询 `INBOX`。
     2. **Worker 工作连接（1 条，按需建立，空闲 3 分钟自动断开）**：负责 ① 其余同步文件夹每 5–15 分钟定期轮询；② 响应前端/Agent 请求按需拉取完整正文或流式下载附件；③ 消费 `sync_actions` 队列执行远端写操作。
   * **首次同步与头体分离（Header + Snippet First）**：
     * 基于 `SINCE <Date>`（默认 `Now - 30 days`）搜索 UID 列表，按每批 50 封执行 `UID FETCH` 获取 `UID`, `FLAGS`, `INTERNALDATE`, `RFC822.SIZE`, `ENVELOPE`, `BODYSTRUCTURE`, `BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES)]` 以及纯文本 Part 的前 4KB（生成 150 字 `snippet`）。
