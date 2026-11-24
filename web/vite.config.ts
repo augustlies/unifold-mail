@@ -13,21 +13,22 @@ const CSS_CODE = `@tailwind base;
 
 @layer base {
   :root {
-    --background: 40 23.1% 93.1%;
-    --foreground: 36 9.8% 10%;
-    --card: 40 42.9% 96.9%;
-    --muted: 40 23.1% 90.2%;
-    --muted-foreground: 35 7.4% 31.8%;
-    --faint: 36 7.3% 40.2%;
-    --selected: 40 22.4% 87.3%;
-    --border: 40 23.8% 86.9%;
-    --input: 39.1 19.6% 77.1%;
-    --ring: 225 78.6% 54.1%;
-    --primary: 222.9 67.5% 32.5%;
-    --primary-foreground: 45 40% 98%;
-    --accent: 221.8 64.7% 40%;
-    --accent-soft: 218.2 73.3% 93.7%;
-    --radius: 0.625rem;
+    /* 首帧兜底：与 web/src/styles/porcelain.css 的浅色档保持一致（权威值只写在那里）。 */
+    --background: 48 33.3% 97.1%;
+    --foreground: 60 2.6% 7.6%;
+    --card: 42.9 63.6% 97.8%;
+    --muted: 41.1 42.2% 91.2%;
+    --muted-foreground: 60 2.5% 23.3%;
+    --faint: 42 5.5% 35.7%;
+    --selected: 38.2 32.4% 86.7%;
+    --border: 30 21.9% 87.5%;
+    --input: 36.9 24.5% 79.2%;
+    --ring: 15 52.3% 58%;
+    --primary: 14 46.2% 43.7%;
+    --primary-foreground: 40 100% 98.8%;
+    --accent: 14.4 47.3% 43.1%;
+    --accent-soft: 23.5 53.5% 91.6%;
+    --radius: 0.5rem;
   }
   * {
     @apply border-border;
@@ -37,8 +38,8 @@ const CSS_CODE = `@tailwind base;
   html, body, #root { min-height: 100%; }
   body {
     @apply m-0 bg-background text-foreground font-sans;
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: 14.5px;
+    line-height: 1.6;
     font-variant-numeric: tabular-nums;
     caret-color: hsl(var(--accent));
     -webkit-font-smoothing: antialiased;
@@ -64,15 +65,7 @@ const CSS_CODE = `@tailwind base;
     }
   }
 }
-
-@layer utilities {
-  @media (max-width: 1023.98px) {
-    .font-serif { font-family: theme('fontFamily.sans'); }
-  }
-  @media (min-width: 1024px) {
-    :root:not(.dark):not(.theme-cream) .font-serif { font-family: theme('fontFamily.sans'); }
-  }
-}`
+`
 
 /**
  * 构建默认皮肤（KW-01）：只认 `VITE_DEFAULT_SKIN=kiroween`，其他值一律白瓷（空串）。
@@ -88,7 +81,7 @@ function shell(body: string, defaultSkin: '' | 'kiroween'): string {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F2EFE9" />
+    <meta name="theme-color" content="#faf9f5" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/brand/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
