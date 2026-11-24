@@ -40,6 +40,8 @@ import {
 import { mobileI18n } from '../i18n/mobileI18n';
 import { kiroweenHeadingStyle, loadKiroweenFont } from './typography';
 
+import { resolveM3Palette, type M3Colors } from './m3Tokens';
+
 const MODE_STORAGE_KEY = 'unifold.mobile.themeMode';
 
 export const SKIN_STORAGE_KEY = 'unifold.mobile.skin';
@@ -53,6 +55,8 @@ export interface ThemeContextValue {
   scheme: ResolvedScheme;
   /** 当前生效的语义色。 */
   colors: ThemeColors;
+  /** M3 角色；可选以兼容旧测试与预览的固定 Context。 */
+  m3Colors?: M3Colors;
   /** 系统是否要求减少动画。 */
   reduceMotion: boolean;
   /** 切换模式并持久化。 */
@@ -192,7 +196,7 @@ export function ThemeProvider({ children, initialMode, initialSkin }: ThemeProvi
   }, [colors.background]);
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ mode, skin, scheme, colors, reduceMotion, setMode, setSkin, kiroweenFontLoaded }),
+    () => ({ mode, skin, scheme, colors, m3Colors: resolveM3Palette(skin, scheme), reduceMotion, setMode, setSkin, kiroweenFontLoaded }),
     [mode, skin, scheme, colors, reduceMotion, setSkin, kiroweenFontLoaded],
   );
 
@@ -205,8 +209,12 @@ export function ThemeProvider({ children, initialMode, initialSkin }: ThemeProvi
 }
 
 /** 取当前主题；没有 Provider 时退回浅色（组件可单独渲染与测试）。 */
-export function useTheme(): ThemeContextValue {
-  return useContext(ThemeContext);
+export function useTheme(): ThemeContextValue & { m3Colors: M3Colors } {
+  const theme = useContext(ThemeContext);
+  return useMemo(() => ({
+    ...theme,
+    m3Colors: theme.m3Colors ?? resolveM3Palette(theme.skin ?? 'porcelain', theme.scheme),
+  }), [theme]);
 }
 
 /**

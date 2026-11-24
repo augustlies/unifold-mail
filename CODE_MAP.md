@@ -381,3 +381,5 @@ DONE
 - 收件箱本地日历分组与紧凑时间（秒/毫秒兼容，今天/昨天/近七天/更早）→ mobile/src/screens/inboxGrouping.ts : `InboxListItem`、`groupMessagesByDate`、`formatCompactMessageTime`
 - 收件箱 44dp 单排胶囊：全部/未读/重要/账单/推广，唯一互斥选中 → mobile/src/screens/InboxFilterBar.tsx : `InboxQuickFilter`、`InboxFilterBar`
 - 收件箱测试共享内存客户端、消息与渲染夹具 → mobile/src/screens/inboxTestFixtures.tsx : `theme`、`makeMessage`、`fakeClient`、`renderInbox`
+- 安卓 M3 双轨令牌（原值来自 `mobile/docs/DESIGN-M3.md`，旧白瓷令牌不变）→ mobile/src/theme/m3Tokens.ts : `m3Light`、`m3Dark`、`M3Colors`、`m3Typography`、`m3Shape`、`m3Spacing`、`m3Elevation`、`m3StateLayer`、`m3Motion`、`m3SkinPalettes`、`resolveM3Palette`；ThemeProvider 暴露 `m3Colors`，`useTheme` 为旧固定 Context 补齐 M3 角色。
+- 安卓 WCAG 测试共用工具 → mobile/src/theme/contrast.test-support.ts : `contrast`（复用原有相对亮度公式，供旧令牌与 M3 对比度测试使用）。
