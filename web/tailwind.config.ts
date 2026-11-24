@@ -3,6 +3,7 @@ import animate from 'tailwindcss-animate'
 
 // 设计令牌见仓库根 DESIGN.md（权威源 docs/design/porcelain/TOKENS.md）；
 // 颜色与阴影数值只写在 web/src/styles/porcelain.css 的 CSS 变量里，这里只做映射。
+// 视觉语言：Claude-inspired 暖奶油画布 —— 珊瑚 CTA + 衬线 display 标题 + 暗面产品块。
 const token = (name: string) => `hsl(var(--${name}) / <alpha-value>)`
 const raw = (name: string) => `var(--${name})`
 
@@ -24,6 +25,13 @@ const config: Config = {
         'porcelain-raised': token('porcelain-raised'),
         'porcelain-reading': token('porcelain-reading'),
         'porcelain-rim': token('porcelain-rim'),
+        // 暗面产品块：恒暗的表面（不随深浅主题反转），文字用 island-* 三档。
+        island: {
+          DEFAULT: raw('island-bg'),
+          fg: raw('island-fg'),
+          soft: raw('island-soft'),
+          rim: raw('island-rim'),
+        },
         primary: {
           DEFAULT: token('primary'),
           foreground: token('primary-foreground'),
@@ -51,7 +59,7 @@ const config: Config = {
         sidebar: { DEFAULT: token('sidebar'), foreground: token('sidebar-foreground') },
       },
       borderRadius: {
-        // 白瓷圆角：大瓷板 18px、卡片 16px、列表行 14px、控件 10px、徽章 7px。
+        // 圆角四档：大容器 16px、卡片/浮层 12px、控件 8px、徽章小方块 6px、胶囊 9999px。
         slab: raw('radius-slab'),
         card: raw('radius-card'),
         row: raw('radius-row'),
@@ -61,16 +69,35 @@ const config: Config = {
         pill: raw('radius-pill'),
       },
       fontFamily: {
-        sans: ['Geist', '"Noto Sans CJK SC"', '"Noto Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'],
-        serif: [
-          '"Noto Serif SC"',
-          '"Noto Serif CJK SC"',
-          '"Source Han Serif SC"',
-          '"Songti SC"',
-          'STSong',
-          'serif',
+        // 正文：Inter 起手，缺字时按系统 CJK 栈回落（不外链、不自托管字体）。
+        sans: [
+          'Inter',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          '"Noto Sans SC"',
+          '"PingFang SC"',
+          '"Microsoft YaHei"',
+          'sans-serif',
         ],
-        mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
+        // Display：Copernicus 不可得时退回 Tiempos / Georgia，仍是衬线点题（不加粗）。
+        serif: ['Copernicus', '"Tiempos Headline"', 'Georgia', '"Times New Roman"', '"Noto Serif SC"', '"Songti SC"', 'serif'],
+        display: ['Copernicus', '"Tiempos Headline"', 'Georgia', '"Times New Roman"', '"Noto Serif SC"', '"Songti SC"', 'serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
+      },
+      letterSpacing: {
+        'display-xl': '-1.5px',
+        'display-lg': '-1px',
+        'display-md': '-0.5px',
+        'display-sm': '-0.3px',
+      },
+      fontSize: {
+        // 衬线 display 字号：负字距写进行高配置，避免每次手写 tracking。
+        'display-xl': ['3.5rem', { lineHeight: '1.04', letterSpacing: '-1.5px' }],
+        'display-lg': ['2.75rem', { lineHeight: '1.08', letterSpacing: '-1.2px' }],
+        'display-md': ['2rem', { lineHeight: '1.15', letterSpacing: '-0.8px' }],
+        'display-sm': ['1.5rem', { lineHeight: '1.25', letterSpacing: '-0.5px' }],
       },
       boxShadow: {
         pane: raw('pane-shadow'),

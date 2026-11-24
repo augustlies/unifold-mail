@@ -1,15 +1,17 @@
-/* 白瓷（浅色）/ 墨釉（深色）设计令牌 —— 权威源 docs/design/porcelain/TOKENS.md。
+/* 暖画布（浅色）/ 暖夜（深色）设计令牌 —— 权威源 DESIGN.md 与 docs/design/porcelain/TOKENS.md。
+   Claude-inspired 暖奶油语言：奶油画布 + 珊瑚 CTA + 衬线 display 标题 + 暗面产品块。
    数值只写在这里；web/vite.config.ts 仅保留 @tailwind 指令与浏览器表面兜底。
-   旧 localStorage 值 'cream' 归入白瓷：:root.theme-cream 与 :root 同值，不报错。 */
+   变量名沿用 porcelain-* 前缀（历史命名，语义已改为「暖画布」），皮肤覆盖与守卫测试都按名依赖，
+   故只换值不改名。旧 localStorage 值 'cream' 归入浅色：:root.theme-cream 与 :root 同值，不报错。 */
 
 :root {
-  --radius: 0.625rem;
-  --radius-slab: 1.125rem;
-  --radius-card: 1rem;
-  --radius-row: 0.875rem;
-  --radius-sm: 0.4375rem;
+  --radius: 0.5rem;         /* 8px：按钮、输入框、下拉项 */
+  --radius-slab: 1rem;      /* 16px：工作台外框、对话框 */
+  --radius-card: 0.75rem;   /* 12px：卡片、浮层块 */
+  --radius-row: 0.75rem;    /* 12px：列表行 */
+  --radius-sm: 0.375rem;    /* 6px：徽章、小方块、关闭按钮 */
   --radius-pill: 9999px;
-  --glass-blur: 16px;
+  --glass-blur: 14px;
   --duration-press: 110ms;
   --duration-lift: 180ms;
   --duration-exit: 140ms;
@@ -18,130 +20,134 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
-/* 白瓷浅色 */
+/* 暖奶油画布（浅色）：#faf9f5 画布 / #f5f0e8·#efe9de·#eee7db 奶卡面 / #141413 墨字。 */
 :root, :root.theme-cream {
-  --background: 40 23.1% 93.1%;
-  --porcelain-grain-opacity: 0.022;
-  --sidebar: 40 27.3% 94.3%;
-  --card: 40 42.9% 96.9%;
-  --porcelain-raised: 45 66.7% 99.2%;
-  --porcelain-reading: 45 40% 98%;
-  --popover: 45 66.7% 99.2%;
-  --muted: 40 23.1% 90.2%;
-  --selected: 40 22.4% 87.3%;
-  --border: 40 23.8% 86.9%;
-  --porcelain-rim: 40 20.5% 83.1%;
-  --input: 39.1 19.6% 77.1%;
-  --porcelain-highlight: rgba(255, 255, 255, 0.94);
-  --porcelain-bevel: rgba(192, 183, 168, 0.45);
-  --porcelain-shadow-rgb: 88 76 60;
-  --foreground: 36 9.8% 10%;
-  --muted-foreground: 35 7.4% 31.8%;
-  /* 最弱文字层：压在 --selected 上时 L=40.2% 只有 4.23:1，收到 38% 后 4.63:1。 */
-  --faint: 36 7.3% 38%;
-  --primary: 222.9 67.5% 32.5%;
-  --primary-foreground: 45 40% 98%;
-  --primary-hover: 222.6 65.2% 40%;
-  --primary-active: 223.1 67.9% 25.7%;
-  --primary-disabled: 220.9 42.3% 89%;
-  /* 禁用态实底按钮：45.5% 只有 3.98:1，压到 40% 后 4.84:1（仍是灰蓝，不抢主按钮）。 */
-  --primary-disabled-foreground: 222.3 19% 40%;
-  --accent: 221.8 64.7% 40%;
-  --accent-foreground: 45 40% 98%;
-  --accent-soft: 218.2 73.3% 93.7%;
-  --ring: 225 78.6% 54.1%;
-  --destructive: 7.5 62.7% 40%;
-  --destructive-foreground: 45 40% 98%;
-  --destructive-soft: 9.5 63.3% 93.5%;
-  --warning: 34.4 76.5% 30%;
-  --warning-soft: 38.2 68.8% 90.4%;
-  --warning-dot: 35.5 64.6% 52.9%;
-  --success: 142 31.6% 30.4%;
-  --success-soft: 136.4 29.7% 92%;
-  --success-dot: 141.3 25.5% 48.6%;
-  --glass-bg: rgba(250, 248, 243, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.75);
-  --island-bg: rgba(20, 19, 18, 0.92);
-  --island-fg: #FAF8F4;
-  --logo-tile: 45 66.7% 99.2%;
-  --brand-ink: 247.3 35.7% 22.5%;
-  --card-foreground: 36 9.8% 10%;
-  --popover-foreground: 36 9.8% 10%;
-  --sidebar-foreground: 36 9.8% 10%;
-  --secondary: 40 23.1% 90.2%;
-  --secondary-foreground: 36 9.8% 10%;
-  --compose: hsl(36 9.8% 10%);
-  --compose-foreground: hsl(45 40% 98%);
-  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(88, 76, 60, 0.08);
-  --shadow-porcelain: inset 0 1px 0 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 0 rgba(196, 188, 174, 0.38), inset 0 0 0 1px rgba(221, 215, 203, 0.85), 0 2px 6px -1px rgba(88, 76, 60, 0.06), 0 1px 2px 0 rgba(88, 76, 60, 0.04);
-  --shadow-porcelain-raised: inset 0 1.5px 0 0 rgba(255, 255, 255, 0.98), inset 0 -2px 0 0 rgba(192, 183, 168, 0.52), inset 0 0 0 1px rgba(214, 207, 194, 0.92), 0 10px 24px -6px rgba(88, 76, 60, 0.16), 0 3px 7px -2px rgba(88, 76, 60, 0.1);
-  --shadow-porcelain-float: inset 0 1px 0 0 rgba(255, 255, 255, 0.82), 0 18px 42px -10px rgba(88, 76, 60, 0.22), 0 6px 14px -4px rgba(88, 76, 60, 0.12);
-  --shadow-cobalt: inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.36), inset 0 -1.5px 0 0 rgba(12, 28, 74, 0.55), 0 4px 10px -2px rgba(27, 59, 139, 0.32), 0 1px 3px 0 rgba(27, 59, 139, 0.2);
-  --shadow-porcelain-btn: inset 0 1px 0 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 0 rgba(196, 188, 174, 0.35), 0 1px 2px 0 rgba(88, 76, 60, 0.06);
+  --background: 48 33.3% 97.1%;
+  --porcelain-grain-opacity: 0.012;
+  --sidebar: 40 40.5% 92.7%;
+  --card: 42.9 63.6% 97.8%;
+  --porcelain-raised: 41.1 37.3% 90%;
+  --porcelain-reading: 48 55.6% 98.2%;
+  --popover: 45 100% 99.2%;
+  --muted: 41.1 42.2% 91.2%;
+  --selected: 38.2 32.4% 86.7%;
+  --border: 30 21.9% 87.5%;
+  --porcelain-rim: 36.9 27.7% 81.6%;
+  --input: 36.9 24.5% 79.2%;
+  --porcelain-highlight: rgba(255, 253, 249, 0.96);
+  --porcelain-bevel: rgba(216, 205, 188, 0.42);
+  --porcelain-shadow-rgb: 20 20 19;
+  --foreground: 60 2.6% 7.6%;
+  --muted-foreground: 60 2.5% 23.3%;
+  /* 最弱文字层：压在 --selected（86.7%）与 --porcelain-raised（87.8%）这两档深奶面上也要 4.5:1，故停在 35.7%。 */
+  --faint: 42 5.5% 35.7%;
+  --primary: 14 46.2% 43.7%;
+  --primary-foreground: 40 100% 98.8%;
+  --primary-hover: 14.6 46.3% 45.3%;
+  --primary-active: 14.5 51.4% 36.3%;
+  --primary-disabled: 36.7 28.1% 87.5%;
+  --primary-disabled-foreground: 36.9 7.7% 33.1%;
+  --accent: 14.4 47.3% 43.1%;
+  --accent-foreground: 40 100% 98.8%;
+  --accent-soft: 23.5 53.5% 91.6%;
+  /* 品牌珊瑚只做焦点环（3:1 已达标），不做文字底色。 */
+  --ring: 15 52.3% 58%;
+  --destructive: 2.5 52.6% 45.5%;
+  --destructive-foreground: 40 100% 98.8%;
+  --destructive-soft: 10.9 57.9% 92.5%;
+  --warning: 41 80% 29.4%;
+  --warning-soft: 43.8 67.3% 89.2%;
+  --warning-dot: 43.5 80.4% 46.1%;
+  --success: 139 39% 30.2%;
+  --success-soft: 124.6 31.7% 92%;
+  --success-dot: 133.8 39.1% 54.3%;
+  --glass-bg: rgba(255, 254, 251, 0.94);
+  --glass-border: rgba(230, 223, 216, 0.9);
+  /* 暗面产品块：登录页眉带、代码窗、商品橱窗式区块。两个主题都恒暗，不随深浅反转。 */
+  --island-bg: #181715;
+  --island-fg: #faf9f5;
+  --island-soft: #b8b2a6;
+  --island-rim: rgba(250, 249, 245, 0.16);
+  --logo-tile: 42.9 100% 98.6%;
+  --brand-ink: 60 2.6% 7.6%;
+  --card-foreground: 60 2.6% 7.6%;
+  --popover-foreground: 60 2.6% 7.6%;
+  --sidebar-foreground: 60 2.6% 7.6%;
+  --secondary: 41.1 42.2% 91.2%;
+  --secondary-foreground: 60 2.6% 7.6%;
+  --compose: hsl(24 8.5% 9%);
+  --compose-foreground: hsl(40 30% 96.5%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(20, 20, 19, 0.06);
+  /* 色块优先，阴影罕见：主体只留 1px 发丝线，深度靠色阶。 */
+  --shadow-porcelain: inset 0 0 0 1px hsl(var(--border)), 0 1px 2px 0 rgba(20, 20, 19, 0.04);
+  --shadow-porcelain-raised: inset 0 0 0 1px hsl(var(--border)), 0 1px 3px 0 rgba(20, 20, 19, 0.08);
+  --shadow-porcelain-float: 0 18px 40px -18px rgba(20, 20, 19, 0.24), 0 2px 8px 0 rgba(20, 20, 19, 0.06);
+  --shadow-cobalt: 0 1px 3px 0 rgba(20, 20, 19, 0.1);
+  --shadow-porcelain-btn: 0 1px 2px 0 rgba(20, 20, 19, 0.06);
   color-scheme: light;
 }
 
-/* 墨釉深色 */
+/* 暖夜（深色）：#181715 画布 / #1f1e1b·#252320·#312e29 暗面 / 珊瑚 CTA 配深墨字。 */
 :root.dark {
-  --background: 40 8.1% 7.3%;
-  --porcelain-grain-opacity: 0.018;
-  --sidebar: 40 7% 8.4%;
-  --card: 36 9.4% 10.4%;
-  --porcelain-raised: 34.3 10.1% 13.5%;
-  --porcelain-reading: 30 8.3% 9.4%;
-  --popover: 34.3 10.1% 13.5%;
-  --muted: 34.3 11.1% 12.4%;
-  --selected: 33.3 11.4% 15.5%;
-  --border: 33.3 10.8% 16.3%;
-  --porcelain-rim: 35 11.5% 20.4%;
-  --input: 34.3 10.9% 25.1%;
-  --porcelain-highlight: rgba(255, 248, 236, 0.09);
-  --porcelain-bevel: rgba(0, 0, 0, 0.55);
-  --porcelain-shadow-rgb: 4 3 2;
-  --foreground: 40 27.3% 91.8%;
-  --muted-foreground: 36.7 10.5% 65.5%;
-  /* 墨釉最弱文字层：51.6% 在 --selected 上只有 4.02:1，提到 56% 后 4.63:1。 */
-  --faint: 35.3 7.4% 56%;
-  --primary: 222.6 62% 44.5%;
-  --primary-foreground: 40 42.9% 96.9%;
-  --primary-hover: 222.1 59.5% 50.6%;
-  --primary-active: 223 64.5% 36.5%;
-  --primary-disabled: 222.5 25.5% 18.4%;
-  /* 墨釉禁用态实底按钮：51.6% 只有 3.38:1，提到 60.5% 后 4.66:1。 */
-  --primary-disabled-foreground: 221.9 18.1% 60.5%;
-  --accent: 221.8 100% 75.5%;
-  --accent-foreground: 40 8.1% 7.3%;
-  --accent-soft: 221.7 37.5% 18.8%;
-  --ring: 221.4 100% 71.6%;
-  --destructive: 9 78.6% 69.4%;
-  /* 墨釉实底钧红按钮是浅钧红底（#EE8674），文字必须走深墨色，白字只有 2.4:1。 */
-  --destructive-foreground: 40 8.1% 7.3%;
-  --destructive-soft: 10 32.5% 15.1%;
-  --warning: 37 71.1% 65.1%;
-  --warning-soft: 36.9 39.4% 12.9%;
-  --warning-dot: 35.7 63.3% 59.4%;
-  --success: 137.7 36.9% 66.9%;
-  --success-soft: 138.8 22.7% 13.7%;
-  --success-dot: 138.2 29.5% 56.1%;
-  --glass-bg: rgba(29, 27, 24, 0.8);
-  --glass-border: rgba(255, 248, 236, 0.12);
-  --island-bg: rgba(38, 35, 31, 0.94);
-  --island-fg: #F0ECE4;
-  --logo-tile: 38.2 16.9% 87.3%;
-  --brand-ink: 245.5 36.7% 64.7%;
-  --card-foreground: 40 27.3% 91.8%;
-  --popover-foreground: 40 27.3% 91.8%;
-  --sidebar-foreground: 40 27.3% 91.8%;
-  --secondary: 34.3 11.1% 12.4%;
-  --secondary-foreground: 40 27.3% 91.8%;
-  --compose: hsl(40 27.3% 91.8%);
-  --compose-foreground: hsl(40 8.1% 7.3%);
-  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(4, 3, 2, 0.4);
-  --shadow-porcelain: inset 0 1px 0 0 rgba(255, 248, 236, 0.08), inset 0 -1px 0 0 rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(58, 53, 46, 0.9), 0 3px 8px -2px rgba(4, 3, 2, 0.45);
-  --shadow-porcelain-raised: inset 0 1.5px 0 0 rgba(255, 248, 236, 0.13), inset 0 -2px 0 0 rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(74, 68, 59, 0.95), 0 12px 28px -6px rgba(4, 3, 2, 0.68), 0 4px 10px -2px rgba(4, 3, 2, 0.48);
-  --shadow-porcelain-float: inset 0 1px 0 0 rgba(255, 248, 236, 0.12), 0 20px 48px -10px rgba(0, 0, 0, 0.72), 0 6px 16px -4px rgba(0, 0, 0, 0.52);
-  --shadow-cobalt: inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1.5px 0 0 rgba(10, 22, 58, 0.65), 0 5px 14px -2px rgba(16, 36, 92, 0.55);
-  --shadow-porcelain-btn: inset 0 1px 0 0 rgba(255, 248, 236, 0.08), inset 0 -1px 0 0 rgba(0, 0, 0, 0.45), 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --background: 40 6.7% 8.8%;
+  --porcelain-grain-opacity: 0.01;
+  --sidebar: 45 8% 9.8%;
+  --card: 45 6.9% 11.4%;
+  --porcelain-raised: 36 7.2% 13.5%;
+  --porcelain-reading: 40 8.1% 7.3%;
+  --popover: 36 7.2% 13.5%;
+  --muted: 30 7.7% 15.3%;
+  --selected: 37.5 8.9% 17.6%;
+  --border: 37.5 9.5% 16.5%;
+  --porcelain-rim: 40 10.9% 21.6%;
+  --input: 35 9.4% 25.1%;
+  --porcelain-highlight: rgba(250, 249, 245, 0.08);
+  --porcelain-bevel: rgba(6, 5, 4, 0.6);
+  --porcelain-shadow-rgb: 6 5 4;
+  --foreground: 48 33.3% 97.1%;
+  --muted-foreground: 42.4 13.6% 75.5%;
+  --faint: 42 5% 60.8%;
+  --primary: 15 52.3% 58%;
+  /* 珊瑚实底配深墨字：白字在 #cc785c 上只有 3.3:1，深墨 5.8:1。 */
+  --primary-foreground: 40 6.7% 8.8%;
+  --primary-hover: 17 58.2% 64.3%;
+  --primary-active: 17 45.3% 54.1%;
+  --primary-disabled: 30 12.5% 15.7%;
+  --primary-disabled-foreground: 34.7 8.8% 57.5%;
+  --accent: 17.8 66.2% 71%;
+  --accent-foreground: 40 6.7% 8.8%;
+  --accent-soft: 22.1 22.9% 16.3%;
+  --ring: 15 52.3% 58%;
+  --destructive: 6.7 65.2% 65.1%;
+  --destructive-foreground: 40 6.7% 8.8%;
+  --destructive-soft: 10.9 27.5% 15.7%;
+  --warning: 41.4 64.7% 57.8%;
+  --warning-soft: 39.1 31.5% 14.3%;
+  --warning-dot: 43.5 80.4% 46.1%;
+  --success: 135.8 37.9% 62.7%;
+  --success-soft: 135 16.2% 14.5%;
+  --success-dot: 133.8 39.1% 54.3%;
+  --glass-bg: rgba(37, 35, 32, 0.94);
+  --glass-border: rgba(250, 249, 245, 0.1);
+  --island-bg: #141311;
+  --island-fg: #faf9f5;
+  --island-soft: #bdb7ab;
+  --island-rim: rgba(250, 249, 245, 0.12);
+  --logo-tile: 48 33.3% 97.1%;
+  --brand-ink: 48 33.3% 97.1%;
+  --card-foreground: 48 33.3% 97.1%;
+  --popover-foreground: 48 33.3% 97.1%;
+  --sidebar-foreground: 48 33.3% 97.1%;
+  --secondary: 30 7.9% 14.9%;
+  --secondary-foreground: 48 33.3% 97.1%;
+  --compose: hsl(48 33.3% 97.1%);
+  --compose-foreground: hsl(40 6.7% 8.8%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(0, 0, 0, 0.45);
+  --shadow-porcelain: inset 0 0 0 1px hsl(var(--border)), 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  --shadow-porcelain-raised: inset 0 0 0 1px hsl(var(--porcelain-rim)), 0 1px 3px 0 rgba(0, 0, 0, 0.45);
+  --shadow-porcelain-float: 0 20px 48px -16px rgba(0, 0, 0, 0.7), 0 3px 10px 0 rgba(0, 0, 0, 0.5);
+  --shadow-cobalt: 0 1px 3px 0 rgba(0, 0, 0, 0.45);
+  --shadow-porcelain-btn: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
 
@@ -158,22 +164,22 @@ body::before {
   background-size: 96px 96px;
 }
 
-/* 白瓷工具类：高度只声明一次（阴影内含釉面高光与瓷边），不再叠 1px 边框。 */
+/* 暖画布工具类：高度只声明一次（发丝线在阴影令牌里，不再叠 1px 边框）。 */
 .porcelain-slab { background-color: hsl(var(--card)); border-radius: var(--radius-slab); box-shadow: var(--shadow-porcelain); }
 .porcelain-tile { background-color: hsl(var(--card)); border-radius: var(--radius-card); box-shadow: var(--shadow-porcelain); }
 .porcelain-tile-raised { background-color: hsl(var(--porcelain-raised)); border-radius: var(--radius-card); box-shadow: var(--shadow-porcelain-raised); }
 .porcelain-glass {
   background-color: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  border-radius: var(--radius-slab);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-porcelain-float);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(135%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(135%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(130%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(130%);
 }
-.porcelain-btn-cobalt { background-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-radius: var(--radius); box-shadow: var(--shadow-cobalt); }
+.porcelain-btn-coral { background-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-radius: var(--radius); box-shadow: var(--shadow-cobalt); }
 .porcelain-btn-secondary { background-color: hsl(var(--card)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--input)); border-radius: var(--radius); box-shadow: var(--shadow-porcelain-btn); }
 
-/* 桌面外壳桥接：侧栏「写邮件」与收件箱外框的桌面专属细节（Q-P-03 白瓷浮雕按钮）。 */
+/* 桌面外壳桥接：侧栏「写邮件」与收件箱外框的桌面专属细节。 */
 @media (min-width: 1024px) {
   .desktop-inbox-frame { border: 1px solid hsl(var(--border)); border-radius: var(--radius); overflow: hidden; }
   .desktop-list-surface { background-color: hsl(var(--card)); }
