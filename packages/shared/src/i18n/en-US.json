@@ -847,7 +847,7 @@
   },
   "appearance": {
     "title": "Appearance",
-    "intro": "Porcelain light and ink-glaze dark surfaces; follow system to track your OS setting.",
+    "intro": "Warm cream in light mode and warm night in dark mode; follow system to track your OS setting.",
     "system": "System",
     "light": "Light",
     "dark": "Dark",
