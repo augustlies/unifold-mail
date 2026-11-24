@@ -79,7 +79,7 @@ function MobileBackHeader({ title, mono, onBack }: { title: string; mono?: boole
         className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium text-foreground hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} /><span>{t('mail.mobile.back')}</span>
       </button>
-      <h1 className={mono ? 'min-w-0 flex-1 truncate font-mono text-sm font-semibold text-foreground' : 'min-w-0 flex-1 truncate font-serif text-lg font-bold text-foreground'}>{title}</h1>
+      <h1 className={mono ? 'min-w-0 flex-1 truncate font-mono text-sm font-semibold text-foreground' : 'min-w-0 flex-1 truncate font-serif text-[22px] font-normal tracking-display-sm text-foreground'}>{title}</h1>
     </header>
   )
 }
@@ -252,7 +252,7 @@ export function MobileMailNav({
         </div>
       ) : step === 'mailboxes' ? (
         <div key="mailboxes" className={cn(slideClass, 'bg-sidebar')}>
-          <header className="sticky top-0 z-10 flex min-h-11 items-center border-b border-border bg-sidebar px-4"><h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">{t('mail.mobile.mailboxes')}</h1></header>
+          <header className="sticky top-0 z-10 flex min-h-11 items-center border-b border-border bg-sidebar px-4"><h1 className="font-serif text-display-sm font-normal text-foreground">{t('mail.mobile.mailboxes')}</h1></header>
           {accountsError ? <p role="alert" className="px-4 py-2 text-xs text-destructive">{t('mail.inbox.accountsLoadFailed')}</p> : null}
           <section className="p-2">
             <h2 className="px-2 pb-1 text-xs text-muted-foreground">{t('mail.sidebar.aggregateHeading')}</h2>

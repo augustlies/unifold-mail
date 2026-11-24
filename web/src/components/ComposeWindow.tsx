@@ -265,7 +265,7 @@ export function ComposeWindow({
           onDragOver={(e) => e.preventDefault()} onDrop={handleDrop}
           className="flex h-[100dvh] flex-col gap-0 p-0 [&>button:first-child]:hidden">
           <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border/70 bg-muted/60 px-4">
-            <SheetTitle className="min-w-0 flex-1 truncate font-serif text-base">{title}</SheetTitle>
+            <SheetTitle className="min-w-0 flex-1 truncate font-serif text-[17px] font-normal">{title}</SheetTitle>
             {closeButton}
           </div>
           {form}
@@ -295,7 +295,7 @@ export function ComposeWindow({
       )}
     >
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border/70 bg-muted/60 pl-4 pr-2">
-        <h2 className="min-w-0 flex-1 truncate font-serif text-[15px] font-bold">
+        <h2 className="min-w-0 flex-1 truncate font-serif text-[16px] font-normal">
           {minimized ? (
             <button type="button" className="w-full truncate text-left" onClick={() => setMode('normal')}>{title}</button>
           ) : title}

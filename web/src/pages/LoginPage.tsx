@@ -10,7 +10,7 @@ import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { KiroweenLoginScene } from '../components/kiroween/KiroweenDecor'
 import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader } from '../components/ui/card'
+import { Card, CardContent } from '../components/ui/card'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
 
@@ -25,7 +25,7 @@ export interface LoginPageProps {
   reset: () => void
 }
 
-/** 链接式按钮：墨蓝 `--accent` 只用于链接（DESIGN.md）。 */
+/** 链接式按钮：暖赤 `--accent` 只用于链接（珊瑚留给主 CTA，链接用深一档的棕赤）。 */
 const linkClass = 'h-auto p-0 text-accent'
 
 const spinner = <Loader2 className="animate-spin" strokeWidth={1.75} aria-hidden="true" />
@@ -112,22 +112,27 @@ export function LoginPage({
   }
 
   return (
-    <div className="relative flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10 sm:py-14">
+    <div className="relative flex min-h-[100dvh] items-center justify-center bg-background px-5 py-12 sm:py-16">
       <KiroweenLoginScene />
-      <div className="relative z-10 w-full max-w-sm">
-        {/* 登录主卡是独立焦点卡：凸起厚白瓷 + 唯一深钴蓝满宽主按钮（DESIGN.md「登录」）。 */}
-        <Card raised>
-          <CardHeader className="items-center space-y-3 text-center">
-            <BrandLogo size={40} />
-            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+      <div className="relative z-10 w-full max-w-[26rem]">
+        <div className="mb-7 flex flex-col items-center gap-3 text-center">
+          <BrandLogo size={40} />
+          <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-faint">{t('app.brand')}</span>
+        </div>
+        {/* 登录主卡：上沿一块恒暗暗面（衬线标题 + 副标题），下方奶油表单区。
+            Claude 语言里的「暗面产品块 + 奶卡」两段式，珊瑚只留给满宽主按钮。 */}
+        <Card raised className="overflow-hidden rounded-slab shadow-porcelain-float">
+          <div className="bg-island px-7 py-7 text-island-fg">
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-island-soft">{t('app.tagline')}</p>
+            <h1 className="mt-2.5 font-serif text-[28px] font-normal leading-[1.15] tracking-display-sm">
               {phase === 'totp' ? t('login.totpTitle') : t('login.title')}
             </h1>
-            <CardDescription>
+            <p className="mt-2 text-[13px] leading-relaxed text-island-soft">
               {phase === 'totp' ? t('login.totpHint') : t('login.subtitle')}
-            </CardDescription>
-          </CardHeader>
+            </p>
+          </div>
 
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-5 p-7">
             <form className="space-y-5" onSubmit={onSubmit} noValidate>
               {phase === 'totp' ? (
                 <>
@@ -217,8 +222,6 @@ export function LoginPage({
             </div>
           </CardContent>
         </Card>
-
-        <p className="mt-6 text-center text-xs text-faint">{t('app.tagline')}</p>
       </div>
     </div>
   )

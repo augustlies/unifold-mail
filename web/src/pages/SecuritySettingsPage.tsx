@@ -129,7 +129,7 @@ export function SecuritySettingsPage({ client, username, onSignOut, notification
 
   return (
     <section className="mx-auto max-w-2xl space-y-6">
-      <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+      <h1 className="font-serif text-display-sm font-normal text-foreground">
         {t('settingsList.title')}
       </h1>
 

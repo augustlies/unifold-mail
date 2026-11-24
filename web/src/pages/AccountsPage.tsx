@@ -167,7 +167,7 @@ export function AccountsPage({ client, username, onSignOut }: AccountsPageProps)
     <section className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1.5">
-          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+          <h1 className="font-serif text-display-sm font-normal text-foreground">
             {t('accounts.page.title')}
           </h1>
           <p className="text-sm text-muted-foreground">{t('accounts.page.subtitle')}</p>
