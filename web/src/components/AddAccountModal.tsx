@@ -144,7 +144,7 @@ export function AddAccountModal({ client, open, onClose, onCreated }: AddAccount
         className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-slab border border-[color:var(--glass-border)] bg-card text-card-foreground shadow-porcelain-float">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border/70 bg-card px-6 py-4">
           <div>
-            <h2 id="add-account-title" className="text-base font-semibold leading-tight text-foreground">
+            <h2 id="add-account-title" className="font-serif text-[20px] font-normal leading-tight tracking-display-sm text-foreground">
               {t('accounts.wizard.title')}
             </h2>
             <ol className="mt-3 flex flex-wrap items-center gap-1 text-xs" aria-label={t('accounts.wizard.stepsLabel')}>

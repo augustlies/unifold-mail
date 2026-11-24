@@ -56,10 +56,10 @@ const ROLE_ICONS: Record<string, LucideIcon> = {
   archive: Archive, junk: ShieldAlert, trash: Trash2, codes: KeyRound,
 }
 
-/** 侧栏导航行 32px；选中为 10px 圆角内凹暖釉槽，悬停 `--muted` 底。 */
+/** 侧栏导航行 40px；选中为奶卡色块（`--selected` + 顶部内阴影），悬停 `--muted` 底。 */
 function rowClass(active: boolean): string {
   return cn(
-    'relative flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    'relative flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-[13.5px] transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
     active ? ACTIVE_SLOT : 'text-foreground/80 hover:bg-muted hover:text-foreground',
   )
 }
@@ -73,13 +73,13 @@ function RoleIcon({ role, active }: { role: string; active: boolean }) {
   return <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground')} strokeWidth={1.75} />
 }
 
-/** 分组小标题：暖石色细字重；上方留白（组间 16px）大于下方 4px，折叠箭头为暖釉圆按钮。 */
+/** 分组小标题：极弱字色 + 全大写小字距（Claude 的 caption-caps 节奏）；折叠箭头为素圆按钮。 */
 function SectionHeading({ title, listId, collapsed, onToggle }: {
   title: string; listId: string; collapsed: boolean; onToggle: () => void
 }) {
   const label = t(collapsed ? 'mail.sidebar.expandSection' : 'mail.sidebar.collapseSection', { name: title })
   return (
-    <h2 className="flex h-6 items-center justify-between pb-1 pl-2 pr-1 text-[11px] font-medium tracking-wide text-faint">
+    <h2 className="flex h-7 items-center justify-between pb-1 pl-3 pr-1 text-[11px] font-medium uppercase tracking-[0.14em] text-faint">
       <button type="button" onClick={onToggle}
         className="min-w-0 flex-1 truncate text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {title}
@@ -105,7 +105,7 @@ export function Sidebar({ client, accounts, selection, onSelect, hideCompose = f
     <div className={inlineScroll ? 'space-y-4' : 'space-y-4 pr-2'}>
       {!hideCompose ? (
         <Button type="button" variant="outline" onClick={() => useCompose.getState().openCompose('new')}
-          className="desktop-compose-btn h-9 w-full justify-center gap-2 text-[13px] font-medium hover:bg-porcelain-raised">
+          className="desktop-compose-btn h-10 w-full justify-center gap-2 text-[13.5px] font-medium hover:bg-porcelain-raised">
           <SquarePen aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>{t('compose.title.new')}</span>
         </Button>

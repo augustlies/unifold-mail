@@ -54,11 +54,13 @@ function ThreadPanel({ client, threadId, summary }: { client: UnifoldClient; thr
   if (threadId) return <ThreadReader client={client} threadId={threadId} summary={summary} />
   if (haunted) return <KiroweenReaderPlaceholder />
   return (
-    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-full flex-col items-center justify-center gap-3 px-10 py-16 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
+    <aside aria-label={t('mail.reader.regionLabel')} className="flex min-h-full flex-col items-center justify-center gap-4 px-10 py-16 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
         <MailOpen aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
       </span>
-      <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{t('mail.inbox.selectPrompt')}</p>
+      <p className="max-w-sm font-serif text-[17px] font-normal leading-relaxed tracking-display-sm text-muted-foreground">
+        {t('mail.inbox.selectPrompt')}
+      </p>
     </aside>
   )
 }
@@ -276,10 +278,10 @@ export function InboxPage({ client }: InboxPageProps) {
 
       {/* 左栏：平整白瓷列表栏（--card 实底 + 暖灰细右缘，零玻璃零纹理）。 */}
       <div className="flex min-h-0 min-w-0 flex-col bg-card lg:border-r lg:border-border/70">
-        <div className="flex shrink-0 items-baseline justify-between gap-2 px-4 pb-2 pt-3.5 lg:h-[54px] lg:items-center lg:border-b lg:border-border/70 lg:px-5 lg:py-0">
+        <div className="flex shrink-0 items-baseline justify-between gap-2 px-4 pb-2 pt-3.5 lg:h-16 lg:items-center lg:border-b lg:border-border/70 lg:px-5 lg:py-0">
           {selectedAccount ? (
             <>
-              <h1 className="truncate font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+              <h1 className="truncate font-serif text-display-sm font-normal text-foreground">
                 {activeFolderName}
               </h1>
               <span className="truncate font-mono text-xs text-faint">
@@ -287,7 +289,7 @@ export function InboxPage({ client }: InboxPageProps) {
               </span>
             </>
           ) : (
-            <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+            <h1 className="font-serif text-display-sm font-normal text-foreground">
               {selection.accountId === 'all' && selection.category ? t(`mail.smart.${selection.category}`) : t('nav.inbox')}
             </h1>
           )}

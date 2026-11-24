@@ -138,12 +138,12 @@ function useSystemColorScheme() {
 }
 
 /**
- * 主导航行：lucide 18px + 文字、行高 36px；当前项为内凹暖釉圆槽（`--selected` 底 + 顶部内阴影），
- * 不再用旧版左侧细竖条（M8-P05）。
+ * 主导航行：lucide 18px + 文字、行高 40px；当前项为奶卡色块（`--selected` 底 + 顶部内阴影），
+ * 不再用左侧细竖条 —— Claude 语言里选中只靠色块与字重，不加彩色边框。
  */
 function navRowClass(active: boolean): string {
   return cn(
-    'relative flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    'relative flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-[13.5px] transition-[background-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
     active
       ? 'bg-selected font-semibold text-foreground shadow-[inset_0_1px_2px_0_rgba(var(--porcelain-shadow-rgb)/0.14)]'
       : 'text-foreground/80 hover:bg-muted hover:text-foreground',
@@ -196,8 +196,8 @@ export function AppShell() {
     <div data-shell="app" className="min-h-screen bg-background font-sans text-foreground lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:p-3">
       <KiroweenBackdrop />
       <div className="flex min-h-0 flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[288px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-slab lg:bg-card lg:shadow-porcelain xl:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
-        <aside className="hidden min-h-0 flex-col bg-sidebar py-3.5 pl-3 pr-2 lg:flex lg:border-r lg:border-border/70 lg:py-4 lg:pl-4 lg:pr-3">
-          <div className="mb-2.5 flex h-9 shrink-0 items-center px-1.5">
+        <aside className="hidden min-h-0 flex-col bg-sidebar py-3.5 pl-3 pr-2 lg:flex lg:border-r lg:border-border/70 lg:py-5 lg:pl-5 lg:pr-4">
+          <div className="mb-3 flex h-11 shrink-0 items-center px-1.5">
             <span className="hidden items-center gap-2.5 lg:inline-flex dark:hidden [.theme-cream_&]:hidden">
               <BrandLogo size={28} withWordmark />
             </span>
@@ -205,7 +205,7 @@ export function AppShell() {
             <KiroweenSidebarDecor />
           </div>
           <Button type="button" variant="outline" onClick={() => useCompose.getState().openCompose('new')}
-            className="desktop-compose-btn mb-4 ml-1 h-9 self-start px-[18px] text-[13px] hover:bg-porcelain-raised">
+            className="desktop-compose-btn mb-5 ml-1 h-10 self-start px-5 text-[13.5px] hover:bg-porcelain-raised">
             <SquarePen aria-hidden="true" className="h-4 w-4 shrink-0" strokeWidth={1.65} />
             <span>{t('compose.title.new')}</span>
           </Button>
@@ -236,7 +236,7 @@ export function AppShell() {
 
         <div className="flex min-h-0 min-w-0 flex-col">
           <MasterKeyWarningBanner />
-          <header className="flex h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:h-11 lg:justify-end lg:border-b-0 lg:bg-transparent lg:px-5">
+          <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:h-14 lg:justify-end lg:border-b-0 lg:bg-transparent lg:px-6">
             <div className="lg:hidden"><BrandLogo size={24} withWordmark /></div>
             <KiroweenHeaderDecor />
             <div className="flex items-center gap-2">
@@ -252,13 +252,13 @@ export function AppShell() {
             <OAuth2ReturnNotice />
             {view === 'inbox' ? <InboxPage client={api} /> : null}
             {view === 'approvals' ? (
-              <div className="mx-auto max-w-5xl px-6 py-8"><ApprovalsPage client={api} /></div>
+              <div className="mx-auto max-w-5xl px-8 py-10"><ApprovalsPage client={api} /></div>
             ) : null}
             {view === 'accounts' ? (
-              <div className="mx-auto max-w-5xl px-6 py-8"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
+              <div className="mx-auto max-w-5xl px-8 py-10"><AccountsPage client={api} username={username} onSignOut={signOut} /></div>
             ) : null}
             {view === 'security' ? (
-              <div className="mx-auto max-w-5xl px-6 py-8">
+              <div className="mx-auto max-w-5xl px-8 py-10">
                 <SecuritySettingsPage
                   client={api}
                   username={username}

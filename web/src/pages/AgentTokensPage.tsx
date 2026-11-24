@@ -199,7 +199,7 @@ export function AgentTokensPage({ client, embedded = false }: AgentTokensPagePro
       <header className={embedded ? 'flex justify-end' : 'flex flex-wrap items-start justify-between gap-3'}>
         {embedded ? null : (
           <div className="space-y-1.5">
-            <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+            <h1 className="font-serif text-display-sm font-normal text-foreground">
               {t('tokens.page.title')}
             </h1>
             <p className="text-sm text-muted-foreground">{t('tokens.page.subtitle')}</p>

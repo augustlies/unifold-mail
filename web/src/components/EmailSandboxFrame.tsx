@@ -89,7 +89,8 @@ export function sanitizeEmailHtml(
   }
 
   const body = doc.body.innerHTML
-  const defaultStyle = '<style>html,body{margin:0}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6;color:#171717;overflow-wrap:break-word}td,th{overflow-wrap:normal}img{max-width:100%;height:auto}pre{white-space:pre-wrap}</style>'
+  // 正文底色用暖奶白（不是纯白），正文颜色是暖墨；链接用深赤 --accent 同色，和外壳一致。
+  const defaultStyle = '<style>html,body{margin:0;background:#fffdf9}body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-size:14.5px;line-height:1.65;color:#141413;overflow-wrap:break-word}a{color:#a2533a}td,th{overflow-wrap:normal}img{max-width:100%;height:auto}pre{white-space:pre-wrap}</style>'
   const html = `<!doctype html><html><head><meta charset="utf-8">${defaultStyle}<meta name="referrer" content="no-referrer"><base target="_blank"></head><body>${body}</body></html>`
   return { html }
 }

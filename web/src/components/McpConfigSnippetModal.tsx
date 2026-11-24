@@ -62,9 +62,13 @@ export function buildMcpInstructions(origin?: string): string {
   ].join('\n')
 }
 
-/** 等宽代码块：内凹暖釉实底，完整展开不限高，由弹窗整体滚动。 */
+/** 单行路径/令牌：奶卡内凹小槽（等宽、可断行）。 */
 const codeBlock =
   'break-all rounded-md border border-porcelain-rim/70 bg-muted/60 px-3 py-2 font-mono text-foreground [box-shadow:inset_0_1px_2px_0_rgb(var(--porcelain-shadow-rgb)/0.06)]'
+
+/** 多行配置窗：恒暗暗面代码窗（Claude 的 code-window-card），不随深浅主题反转。 */
+const codeWindow =
+  'break-all whitespace-pre-wrap rounded-card bg-island px-4 py-3.5 font-mono text-[12.5px] leading-relaxed text-island-fg ring-1 ring-inset ring-island-rim'
 
 export interface McpConfigSnippetModalProps {
   /** 创建接口返回的一次性明文令牌；null 表示弹窗关闭。 */
@@ -102,7 +106,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
       >
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border/70 bg-card px-5 py-4">
           <div>
-            <h2 id="mcp-snippet-title" className="text-base font-semibold leading-tight text-foreground">
+            <h2 id="mcp-snippet-title" className="font-serif text-[20px] font-normal leading-tight tracking-display-sm text-foreground">
               {t('tokens.mcp.title')}
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">{t('tokens.mcp.subtitle')}</p>
@@ -146,7 +150,7 @@ export function McpConfigSnippetModal({ created, onClose }: McpConfigSnippetModa
             <h3 className="text-sm font-medium text-foreground">{t('tokens.mcp.instructionsLabel')}</h3>
             <pre
               data-testid="mcp-setup-instructions"
-              className={`${codeBlock} whitespace-pre-wrap text-xs leading-relaxed`}
+              className={`${codeWindow} whitespace-pre-wrap text-xs leading-relaxed`}
             >
               {instructions}
             </pre>

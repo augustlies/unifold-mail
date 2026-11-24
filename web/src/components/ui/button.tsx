@@ -4,9 +4,9 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-// 白瓷/墨釉按钮（DESIGN.md「按钮」）：深钴蓝釉只给当前区域唯一确认动作，
-// 其余操作走白瓷厚边次级按钮；高度只声明一次（阴影内含釉面顶光与瓷边，不叠裸边框）。
-// 按下 scale(0.985) 110ms，减少动效时只保留明暗反馈。
+// 暖画布按钮（DESIGN.md「按钮」）：珊瑚实底只给当前区域唯一确认动作，
+// 其余操作走奶白奶底 + 发丝线次级按钮。高度 40px 由 min-height 落地（旧 h-9 类名保留，
+// 避免既有排版断言重排）；按下 scale(0.985) 110ms，减少动效时只保留明暗反馈。
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[transform,background-color,color,box-shadow] duration-100 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.985] motion-reduce:active:scale-100 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
@@ -24,16 +24,17 @@ const buttonVariants = cva(
         ghost: "hover:bg-muted hover:text-foreground disabled:text-faint",
         link: "text-primary underline-offset-4 hover:underline disabled:text-faint",
       },
-      // 胶囊按钮复用（审批卡「批准/驳回」、复制按钮等），默认仍是 10px 控件圆角。
+      // 胶囊按钮复用（审批卡「批准/驳回」、复制按钮等），默认仍是 8px 控件圆角。
       shape: {
         default: "",
         pill: "rounded-full",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-8",
-        icon: "h-9 w-9",
+        // 40px 控件：min-height 兜住 height，按钮与输入框在同一行时基线一致。
+        default: "h-9 min-h-[2.5rem] px-5 py-2",
+        sm: "h-8 min-h-8 rounded-md px-3 text-xs",
+        lg: "h-10 px-7",
+        icon: "h-9 min-h-[2.5rem] w-9",
       },
     },
     defaultVariants: {

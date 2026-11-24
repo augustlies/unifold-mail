@@ -133,7 +133,7 @@ export function ThreadReader({ client, threadId, summary }: ThreadReaderProps) {
           'flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-150 ease-out motion-reduce:animate-none',
           showTranslated ? 'mx-auto w-full max-w-[1320px]' : 'mx-auto w-full max-w-[70ch] text-[14px]',
         )}>
-          <h2 className="mb-3 min-h-[1.35em] w-full break-words font-serif text-[19px] font-bold leading-[1.35] tracking-[.01em] text-foreground [overflow-wrap:anywhere] lg:mb-4 lg:text-[21px]">
+          <h2 className="mb-3 min-h-[1.35em] w-full break-words font-serif text-[21px] font-normal leading-[1.3] tracking-display-sm text-foreground [overflow-wrap:anywhere] lg:mb-4 lg:text-[26px]">
             {displaySubject}
           </h2>
 

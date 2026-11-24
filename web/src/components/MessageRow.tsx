@@ -201,7 +201,7 @@ export function MessageRow({
         onTouchEnd={clearTouchTimer} onTouchCancel={clearTouchTimer}
         onKeyDown={handleKeyDown} aria-pressed={active} data-testid="message-row"
         className={cn(
-          'relative grid min-h-[68px] w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 rounded-row px-4 py-2.5 text-left font-sans',
+          'relative grid min-h-[72px] w-full grid-cols-[16px_minmax(0,1fr)] gap-x-2 rounded-row px-4 py-2.5 text-left font-sans',
           'transition-[transform,background-color,box-shadow] [transition-duration:var(--duration-lift)] [transition-timing-function:var(--ease-lift)] motion-reduce:translate-y-0 motion-reduce:transition-none',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:block lg:pl-8',
           active
@@ -221,7 +221,7 @@ export function MessageRow({
         <span className="min-w-0 lg:block">
           <span className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className={cn('truncate text-[13px] leading-5 lg:text-[13.5px]',
+              <span className={cn('truncate text-[13.5px] leading-5 lg:text-[14px]',
                 unread ? 'font-bold text-foreground' : active ? 'font-semibold text-foreground' : 'font-medium text-muted-foreground lg:text-foreground')}>
                 {senderName(message)}
               </span>
@@ -245,11 +245,11 @@ export function MessageRow({
               {relativeTime(message.received_at || message.sent_at)}
             </span>
           </span>
-          <span className={cn('mt-px block truncate text-sm leading-5 lg:mt-[5px] lg:text-[13px] lg:leading-[1.4]', unread ? 'font-bold text-foreground' : active ? 'font-semibold text-foreground' : 'text-foreground/90 lg:text-muted-foreground')}>
+          <span className={cn('mt-px block truncate text-[13.5px] leading-5 lg:mt-[5px] lg:text-[14px] lg:leading-[1.45]', unread ? 'font-bold text-foreground' : active ? 'font-semibold text-foreground' : 'text-foreground/90 lg:text-muted-foreground')}>
             {message.subject || t('mail.list.noSubject')}
           </span>
           <span className="mt-px flex items-center justify-between gap-2 lg:mt-[5px]">
-            <span className={cn('min-w-0 flex-1 truncate text-[13px] leading-5 text-muted-foreground lg:text-[12px] lg:leading-[1.4]', unread && 'lg:text-foreground/80')}>{message.snippet}</span>
+            <span className={cn('min-w-0 flex-1 truncate text-[13px] leading-5 text-muted-foreground lg:text-[13px] lg:leading-[1.45]', unread && 'lg:text-foreground/80')}>{message.snippet}</span>
             <span className="flex min-w-0 items-center gap-1.5">
               {category ? (
                 <span data-testid="category-badge"
