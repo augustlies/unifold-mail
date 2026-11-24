@@ -8,11 +8,11 @@ import (
 	"sync"
 
 	"github.com/unifold-project/unifold/backend/internal/api/handlers"
+	"github.com/unifold-project/unifold/backend/internal/config"
 	"github.com/unifold-project/unifold/backend/internal/crypto"
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
 	"github.com/unifold-project/unifold/backend/internal/events"
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
-	"github.com/unifold-project/unifold/backend/internal/config"
 	"github.com/unifold-project/unifold/backend/internal/mailoauth"
 	"github.com/unifold-project/unifold/backend/internal/search"
 	"github.com/unifold-project/unifold/backend/internal/smtpengine"
@@ -31,6 +31,7 @@ type runtimeMailServices struct {
 	managers        map[string]*imapengine.AccountConnManager
 	syncLocks       map[string]*sync.Mutex
 	backfillCancels map[string]context.CancelFunc
+	backgroundSyncs map[string]*backgroundSyncState
 	events          *events.Hub       // nil: IDLE-triggered syncs publish nothing
 	oauth           *mailoauth.Source // nil: OAuth2 mailboxes cannot connect
 	backfiller      *imapengine.BodyBackfiller
@@ -52,6 +53,7 @@ func newRuntimeMailServices(repo *repository.Repository, kek []byte) *runtimeMai
 		managers:        make(map[string]*imapengine.AccountConnManager),
 		syncLocks:       make(map[string]*sync.Mutex),
 		backfillCancels: make(map[string]context.CancelFunc),
+		backgroundSyncs: make(map[string]*backgroundSyncState),
 	}
 	r.backfiller = &imapengine.BodyBackfiller{
 		Repo: repo,
@@ -82,10 +84,6 @@ func (r *runtimeMailServices) AppendToMailbox(ctx context.Context, userID, accou
 		return 0, err
 	}
 	return (&smtpengine.WorkerAppender{Managers: map[string]imapengine.BodyFetcher{accountID: mgrs[accountID]}}).AppendToMailbox(ctx, userID, accountID, mailbox, flags, raw)
-}
-
-func (r *runtimeMailServices) PullSentFolder(ctx context.Context, userID, accountID, _ string) error {
-	return r.SyncAccount(ctx, userID, accountID)
 }
 
 func (r *runtimeMailServices) syncLock(accountID string) *sync.Mutex {
@@ -158,21 +156,16 @@ func (r *runtimeMailServices) managerForWithCreated(ctx context.Context, userID,
 	}, imapengine.ConnManagerOptions{
 		StatusStore: r.repo,
 		OnNewMail: func(aid string) {
-			go r.syncInBackground(uid, aid)
+			r.enqueueBackgroundSync(uid, aid, false)
+		},
+		OnResync: func(aid string) {
+			r.enqueueBackgroundSync(uid, aid, true)
 		},
 	})
 	mgr.Start()
 	r.managers[acc.ID] = mgr
 	r.mu.Unlock()
 	return mgr, acc, true, nil
-}
-
-func (r *runtimeMailServices) syncInBackground(userID, accountID string) {
-	bgCtx, cancel := context.WithTimeout(context.Background(), handlers.ManualSyncTimeout)
-	defer cancel()
-	if r.SyncAccount(bgCtx, userID, accountID) == nil {
-		r.publishNewMail(userID, accountID)
-	}
 }
 
 // publishNewMail tells the user's clients that an IDLE-triggered sync stored
