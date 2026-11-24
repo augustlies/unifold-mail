@@ -1,5 +1,6 @@
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { m3Light, m3Dark } from '../../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../../theme/ThemeProvider';
 import { light } from '../../theme/tokens';
 import { SettingsScreen } from '../SettingsScreen';
@@ -13,7 +14,7 @@ jest.mock('lucide-react-native', () => {
 });
 
 function theme(): ThemeContextValue {
-  return { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: jest.fn() };
+  return { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: jest.fn() };
 }
 
 test('一级设置目录列出九个分组并把每项导航到对应二级页', async () => {

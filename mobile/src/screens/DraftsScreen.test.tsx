@@ -1,4 +1,3 @@
-import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,6 +6,7 @@ import type { UnifoldClient } from '@unifold/shared';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
+import { m3Light } from '../theme/m3Tokens';
 import { DraftsScreen } from './DraftsScreen';
 
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -14,7 +14,7 @@ jest.mock('lucide-react-native', () => ({ ArrowLeft: () => null, Trash2: () => n
 setMobileLocale('zh-CN');
 afterEach(() => { jest.restoreAllMocks(); onlineManager.setOnline(true); });
 
-const theme = { mode: 'light' as const, scheme: 'light' as const, colors: light, reduceMotion: false, setMode: jest.fn() };
+const theme = { mode: 'light' as const, scheme: 'light' as const, colors: light, m3Colors: m3Light, reduceMotion: false, setMode: jest.fn() };
 const drafts = [
   { id: 'd1', user_id: 'u', account_id: 'a1', in_reply_to_message_id: '', to: [], cc: [], bcc: [], subject: '预算', body_text: '下周', body_html: '', created_at: 1, updated_at: 1 },
   { id: 'd2', user_id: 'u', account_id: 'a2', in_reply_to_message_id: '', to: [], cc: [], bcc: [], subject: '发票', body_text: '附件', body_html: '', created_at: 1, updated_at: 1 },
@@ -50,13 +50,11 @@ it('shows app drafts separately, filters by account and resumes the selected dra
 
 it('requires explicit destructive confirmation before deleting a draft', async () => {
   const api = client();
-  const alert = jest.spyOn(Alert, 'alert');
   const { view } = await screen(api);
   await waitFor(() => expect(view.getByTestId('draft-delete-d1')).toBeTruthy());
   await fireEvent.press(view.getByTestId('draft-delete-d1'));
   expect(api.deleteDraft).not.toHaveBeenCalled();
-  const buttons = alert.mock.calls[0]?.[2] as Array<{ text: string; onPress?: () => void }>;
-  await act(async () => { buttons.find((button) => button.text === '删除')?.onPress?.(); });
+  await fireEvent.press(view.getByText('删除', { exact: true }));
   await waitFor(() => expect(api.deleteDraft).toHaveBeenCalledWith('d1'));
 });
 
@@ -64,21 +62,20 @@ it('keeps failed deletion retryable, prevents duplicate requests and removes suc
   const api = client();
   let rejectDelete!: (error: Error) => void;
   jest.mocked(api.deleteDraft).mockImplementationOnce(() => new Promise((_, reject) => { rejectDelete = reject; }));
-  const alert = jest.spyOn(Alert, 'alert');
   const { view } = await screen(api);
   await waitFor(() => expect(view.getByTestId('draft-delete-d1')).toBeTruthy());
   await fireEvent.press(view.getByTestId('draft-delete-d1'));
-  const confirm = alert.mock.calls[0]?.[2]?.find((button) => button.style === 'destructive')?.onPress;
-  expect(confirm).toBeDefined();
-  await act(async () => { confirm?.(); confirm?.(); });
+  await fireEvent.press(view.getByTestId('draft-delete-d1'));
+  const confirm = view.getByText('删除', { exact: true });
+  await act(async () => { fireEvent.press(confirm); fireEvent.press(confirm); });
   expect(api.deleteDraft).toHaveBeenCalledTimes(1);
   await act(async () => { rejectDelete(new Error('fake delete failure')); });
   await waitFor(() => expect(view.getByText('删除草稿失败，请重试')).toBeTruthy());
   expect(view.getByTestId('draft-open-d1')).toBeTruthy();
   expect(api.listDrafts).toHaveBeenCalledTimes(1);
   await fireEvent.press(view.getByTestId('draft-delete-d1'));
-  expect(alert).toHaveBeenCalledTimes(2);
-  await act(async () => { alert.mock.calls[1]?.[2]?.find((button) => button.style === 'destructive')?.onPress?.(); });
+  await fireEvent.press(view.getByTestId('draft-delete-d1'));
+  await fireEvent.press(view.getByText('删除', { exact: true }));
   await waitFor(() => expect(api.listDrafts).toHaveBeenCalledTimes(2));
   expect(api.deleteDraft).toHaveBeenCalledTimes(2);
   // The fake list returns stale data: the confirmed deletion must remain removed.
@@ -89,15 +86,13 @@ it('keeps failed deletion retryable, prevents duplicate requests and removes suc
 
 it('disables offline deletion and guards confirmation opened before disconnect', async () => {
   const api = client();
-  const alert = jest.spyOn(Alert, 'alert');
   const { view } = await screen(api);
   await waitFor(() => expect(view.getByTestId('draft-delete-d1')).toBeTruthy());
   await fireEvent.press(view.getByTestId('draft-delete-d1'));
   await act(async () => { onlineManager.setOnline(false); });
   expect(view.getByText('归档、发送等操作需要联网，恢复网络后再试。')).toBeTruthy();
   await fireEvent.press(view.getByTestId('draft-delete-d1'));
-  expect(alert).toHaveBeenCalledTimes(1);
-  await act(async () => { alert.mock.calls[0]?.[2]?.find((button) => button.style === 'destructive')?.onPress?.(); });
+  await fireEvent.press(view.getByText('删除', { exact: true }));
   expect(api.deleteDraft).not.toHaveBeenCalled();
   expect(view.getByTestId('draft-open-d1')).toBeTruthy();
 });

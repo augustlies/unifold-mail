@@ -1,5 +1,7 @@
+import { M3BottomSheet } from './m3/M3BottomSheet';
+import { M3Switch } from './m3/M3Switch';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Forward, Mail, Reply, ReplyAll, Star, Tag } from 'lucide-react-native';
 import type { RecategorizeTarget } from '@unifold/shared';
 
@@ -7,7 +9,6 @@ import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
-import { switchPaint } from './ui/Primitives';
 import { SheetScrim, SheetSurface } from './ui/Surfaces';
 
 type SheetProps = { open: boolean; onClose: () => void; disabled: boolean };
@@ -18,6 +19,9 @@ function ActionSheet({ open, onClose, testID, title, children }: Omit<SheetProps
   testID: string; title: string; children: ReactNode;
 }) {
   const { colors, reduceMotion } = useTheme();
+  if (testID !== 'recategorize-sheet') return <M3BottomSheet visible={open} onDismiss={onClose} dismissLabel={t('mobile.inbox.close')}>
+    <View testID={testID}><Text accessibilityRole="header" style={[typeScale.titleMedium, styles.title, { color: colors.text }]}>{title}</Text>{children}</View>
+  </M3BottomSheet>;
   return (
     <Modal visible={open} transparent animationType={reduceMotion ? 'none' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
@@ -71,15 +75,13 @@ export function RecategorizeSheet({ disabled, remember, address, onRemember, onP
   remember: boolean; address: string; onRemember: (value: boolean) => void; onPick: (target: RecategorizeTarget) => void;
 }) {
   const { colors } = useTheme();
-  const paint = switchPaint(colors);
   const label = t('mail.recategorize.remember', { address });
   return (
     <ActionSheet {...sheet} testID="recategorize-sheet" title={t('mail.recategorize.menuLabel')}>
       {TARGETS.map((target) => <ActionRow key={target} testID={`recategorize-${target}`} label={t(`mail.recategorize.${target}`)} disabled={disabled} onPress={() => onPick(target)} />)}
       <View style={styles.row}>
         <Text style={[typeScale.bodySmall, styles.label, { color: colors.textMuted }]}>{label}</Text>
-        <Switch testID="recategorize-remember" disabled={disabled} value={remember} onValueChange={onRemember} accessibilityLabel={label}
-          trackColor={{ false: paint.trackOff, true: paint.trackOn }} thumbColor={remember ? paint.thumbOn : paint.thumbOff} />
+        <M3Switch testID="recategorize-remember" disabled={disabled} value={remember} onValueChange={onRemember} accessibilityLabel={label} />
       </View>
     </ActionSheet>
   );

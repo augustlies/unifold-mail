@@ -13,6 +13,7 @@ import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared';
 
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { t, setMobileLocale } from '../i18n/mobileI18n';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light, space } from '../theme/tokens';
 import { InboxScreen } from './InboxScreen';
@@ -31,7 +32,7 @@ jest.mock('react-native-webview', () => {
 
 setMobileLocale('zh-CN');
 
-const THEME: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const THEME: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 
 const ACCOUNT: Account = {
   id: 'a1', user_id: 'u1', email_address: 'ada@example.test', display_name: '工作邮箱', color: '#2E2963',

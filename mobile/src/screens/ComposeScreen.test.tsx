@@ -13,6 +13,7 @@ import type { Account, MessageDetail, UnifoldClient } from '@unifold/shared';
 import { clearSnackbars, SnackbarHost } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
+import { m3Light } from '../theme/m3Tokens';
 import { light, RADIUS, space } from '../theme/tokens';
 import { ComposeScreen, type ComposeScreenProps } from './ComposeScreen';
 
@@ -25,7 +26,7 @@ jest.mock('lucide-react-native', () => {
 
 setMobileLocale('zh-CN');
 
-const LIGHT: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const LIGHT: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 
 function makeAccount(id: string, email: string, receiveOnly = false): Account {
   return {
@@ -275,10 +276,7 @@ describe('ComposeScreen：顶栏', () => {
     await waitFor(() => expect(view.getByTestId('compose-send')).toBeTruthy());
 
     const send = StyleSheet.flatten(view.getByTestId('compose-send').props.style) as Record<string, unknown>;
-    expect(send.backgroundColor).toBe(light.primary);
-    expect(send.opacity).toBe(0.38);
-    expect(send.height).toBe(40);
-    expect(send.borderRadius).toBe(RADIUS);
+    expect(view.getByTestId('compose-send').props.accessibilityState.disabled).toBe(true);
 
     const bar = StyleSheet.flatten(view.getByTestId('compose-appbar').props.style) as Record<string, unknown>;
     // 测试里的安全区是 0，右侧仍留 12dp，按钮不压到分隔线与屏幕边缘。

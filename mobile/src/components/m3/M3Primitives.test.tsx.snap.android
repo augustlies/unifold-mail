@@ -490,6 +490,8 @@ exports[`kiroween/dark renders every variant with semantic roles (visual snapsho
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -568,6 +570,8 @@ exports[`kiroween/dark renders every variant with semantic roles (visual snapsho
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -646,6 +650,8 @@ exports[`kiroween/dark renders every variant with semantic roles (visual snapsho
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -1654,6 +1660,8 @@ exports[`kiroween/light renders every variant with semantic roles (visual snapsh
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -1732,6 +1740,8 @@ exports[`kiroween/light renders every variant with semantic roles (visual snapsh
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -1810,6 +1820,8 @@ exports[`kiroween/light renders every variant with semantic roles (visual snapsh
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -2818,6 +2830,8 @@ exports[`porcelain/dark renders every variant with semantic roles (visual snapsh
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -2896,6 +2910,8 @@ exports[`porcelain/dark renders every variant with semantic roles (visual snapsh
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -2974,6 +2990,8 @@ exports[`porcelain/dark renders every variant with semantic roles (visual snapsh
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -3982,6 +4000,8 @@ exports[`porcelain/light renders every variant with semantic roles (visual snaps
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -4060,6 +4080,8 @@ exports[`porcelain/light renders every variant with semantic roles (visual snaps
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }
@@ -4138,6 +4160,8 @@ exports[`porcelain/light renders every variant with semantic roles (visual snaps
         "borderRadius": 9999,
         "height": 48,
         "justifyContent": "center",
+        "minHeight": 48,
+        "minWidth": 48,
         "overflow": "hidden",
         "width": 48,
       }

@@ -8,7 +8,8 @@
  */
 import { X } from 'lucide-react-native';
 import { type ReactNode, useLayoutEffect, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { M3TextField } from './m3/M3TextField';
 
 import type { ContactSuggestion, UnifoldClient } from '@unifold/shared';
 
@@ -118,12 +119,10 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
     setSuggestions([]);
   };
 
-  const borderColor = error ? colors.destructive : focused ? colors.accent : colors.inputBorder;
   return (
     <View style={styles.field}>
-      <View style={compact && [styles.compactRow, { borderBottomColor: focused ? colors.accent : colors.outline }]}>
-        <Text style={[typeScale.labelMedium, !compact && styles.label, { color: colors.textMuted }]}>{label}</Text>
-        <View style={[styles.frame, compact ? styles.compactFrame : { borderColor, borderWidth: focused || error ? 2 : 1, backgroundColor: colors.surface }]}>
+      <View style={compact && styles.compactRow}>
+        <View style={{ flexGrow: 1, flexShrink: 1, gap: space.sm }}>
           {value.map((address) => (
             <Pressable key={address} testID={`${testID ?? 'recipient'}-chip-${address}`} accessibilityRole="button"
               accessibilityLabel={t('mobile.compose.removeRecipient', { address })} onPress={() => { setError(null); onChange(value.filter((entry) => entry !== address)); }}
@@ -132,14 +131,14 @@ export function RecipientField({ label, value, onChange, client = null, autoFocu
               <X size={14} color={colors.accent} />
             </Pressable>
           ))}
-          <TextInput editable={!disabled} testID={testID} accessibilityLabel={label} accessibilityHint={error ?? undefined}
+          <M3TextField label={label} editable={!disabled} testID={testID} accessibilityLabel={label} accessibilityHint={error ?? undefined}
             value={text} onChangeText={change} onSubmitEditing={submit}
             onBlur={() => { setFocused(false); if (isValidRecipient(text)) submit(); }} onFocus={() => setFocused(true)}
             autoFocus={autoFocus} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
             returnKeyType="done" submitBehavior="submit"
             placeholder={value.length === 0 ? placeholder ?? t('compose.toPlaceholder') : undefined}
             placeholderTextColor={colors.textFaint}
-            style={[typeScale.bodyLarge, styles.input, compact && styles.compactInput, { color: colors.text }]} />
+          />
         </View>
         {accessory}
       </View>

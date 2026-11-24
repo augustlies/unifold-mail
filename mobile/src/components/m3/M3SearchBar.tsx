@@ -11,11 +11,12 @@ export interface M3SearchBarProps {
   onSubmitEditing?: TextInputProps['onSubmitEditing'];
   placeholder: string;
   accessibilityLabel?: string;
+  testID?: string;
   clearLabel?: string;
   filter?: { accessibilityLabel: string; onPress: () => void };
 }
 
-export function M3SearchBar({ value, onTextChange, onFocus, onSubmitEditing,
+export function M3SearchBar({ value, onTextChange, onFocus, onSubmitEditing, testID,
   placeholder, accessibilityLabel = placeholder, clearLabel, filter }: M3SearchBarProps) {
   const { m3Colors: colors } = useTheme();
   return <View style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: m3Spacing.xs2,
@@ -24,7 +25,7 @@ export function M3SearchBar({ value, onTextChange, onFocus, onSubmitEditing,
     <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none">
       <Search size={24} color={colors.onSurface} />
     </View>
-    <TextInput accessibilityLabel={accessibilityLabel} value={value} onChangeText={onTextChange}
+    <TextInput testID={testID} accessibilityLabel={accessibilityLabel} value={value} onChangeText={onTextChange}
       onFocus={onFocus} onSubmitEditing={onSubmitEditing} returnKeyType="search"
       placeholder={placeholder} placeholderTextColor={colors.onSurfaceVariant}
       cursorColor={colors.primary} selectionColor={colors.primaryContainer} underlineColorAndroid="transparent"

@@ -13,6 +13,7 @@ import type { MessageDetail, UnifoldClient } from '@unifold/shared';
 
 import { clearSnackbars, SnackbarHost } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { ThreadDetailScreen } from './ThreadDetailScreen';
@@ -42,7 +43,7 @@ const Clipboard = jest.requireMock<{ setStringAsync: jest.Mock }>('expo-clipboar
 
 setMobileLocale('zh-CN');
 
-const THEME: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const THEME: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 
 function makeDetail(bodyPlain: string, subject: string): MessageDetail {
   return {

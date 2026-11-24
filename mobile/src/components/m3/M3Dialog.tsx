@@ -4,9 +4,10 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { m3Shape, m3Typography } from '../../theme/m3Tokens';
 import { M3Button, type M3ButtonProps } from './M3Button';
 
-export function M3Dialog({ visible, onDismiss, title, body, actions }: {
+export function M3Dialog({ visible, onDismiss, title, body, actions, testID }: {
+  testID?: string;
   visible: boolean; onDismiss: () => void; title: string; body: string;
-  actions: readonly (Pick<M3ButtonProps, 'label' | 'disabled' | 'onPress'> & { variant?: 'text' | 'filled' })[];
+  actions: readonly (Pick<M3ButtonProps, 'label' | 'disabled' | 'onPress' | 'testID' | 'leadingIcon'> & { variant?: 'text' | 'filled' })[];
 }) {
   const { m3Colors: colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -17,7 +18,7 @@ export function M3Dialog({ visible, onDismiss, title, body, actions }: {
       paddingBottom: insets.bottom + 24, paddingLeft: insets.left + 24, paddingRight: insets.right + 24 }}>
       <Pressable accessible={false} importantForAccessibility="no" onPress={onDismiss}
         style={[StyleSheet.absoluteFill, { backgroundColor: scrim, opacity: 0.32 }]} />
-      <ScrollView accessibilityViewIsModal style={{ flexGrow: 0, width: '100%', maxWidth: 560,
+      <ScrollView testID={testID} accessibilityViewIsModal style={{ flexGrow: 0, width: '100%', maxWidth: 560,
         borderRadius: m3Shape.cornerXl, backgroundColor: colors.surfaceContainerHigh }}
         contentContainerStyle={{ padding: 24, gap: 16 }}>
         <Text accessibilityRole="header" style={[m3Typography.headlineSm, { color: colors.onSurface }]}>{title}</Text>

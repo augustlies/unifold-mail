@@ -1,3 +1,4 @@
+import { M3Card } from '../components/m3/M3Card';
 import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -84,18 +85,19 @@ export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCatego
   const tone = resolveAvatarTone(sender || message.from_address, skin, scheme);
   const time = formatCompactMessageTime(message.received_at || message.sent_at);
   if (collapsed) return (
+    <M3Card padding={0}>
     <Pressable testID={`thread-entry-collapsed-${message.id}`} accessibilityRole="button" accessibilityLabel={t('mobile.thread.expandEntry')}
-      onPress={onToggleCollapse} style={[styles.collapsed, { backgroundColor: colors.surface, borderColor: colors.rim }]}>
+      onPress={onToggleCollapse} style={[styles.collapsed, { borderWidth: 0 }]}>
       <View style={[styles.avatar, { width: 32, height: 32, borderRadius: 16, backgroundColor: tone.bg }]}><Text style={{ color: tone.fg, fontWeight: '600' }}>{avatarInitial(sender)}</Text></View>
       <View style={styles.entryText}>
         <Text numberOfLines={1} style={[styles.sender, { color: colors.text }]}>{sender}</Text>
         <Text numberOfLines={1} style={[typeScale.bodySmall, { color: colors.textMuted }]}>{message.snippet}</Text>
       </View>
-      <Text style={[typeScale.labelSmall, tabularNums, { color: colors.textMuted }]}>{time}</Text>
-    </Pressable>
+      <Text style={[typeScale.labelLarge, tabularNums, { color: colors.textMuted }]}>{time}</Text>
+    </Pressable></M3Card>
   );
   return (
-    <View testID={`thread-entry-${message.id}`} style={[styles.entry, { backgroundColor: colors.reading, borderColor: colors.outline }]}>
+    <View testID={`thread-entry-${message.id}`} style={[styles.entry, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
       <View style={styles.entryHead}>
         <Pressable disabled={!onToggleCollapse} onPress={onToggleCollapse} accessibilityRole="button"
           accessibilityLabel={t('mobile.thread.collapseMessage', { name: sender })} style={styles.senderButton}>
@@ -104,7 +106,7 @@ export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCatego
           </View>
           <Text numberOfLines={1} style={[styles.sender, styles.entryText, { color: colors.text }]}>{sender}</Text>
         </Pressable>
-        <Text style={[typeScale.labelSmall, tabularNums, { color: colors.textMuted }]}>{time}</Text>
+        <Text style={[typeScale.labelLarge, tabularNums, { color: colors.textMuted }]}>{time}</Text>
         <Pressable testID={`thread-star-${message.id}`} accessibilityRole="button" accessibilityLabel={starred ? t('mail.toolbar.unstar') : t('mail.toolbar.star')}
           accessibilityState={{ selected: starred, disabled: !online }} disabled={!online} onPress={() => onToggleStar(message)} style={[styles.action, { opacity: online ? 1 : 0.38 }]}>
           <Star size={20} color={starred ? colors.warning : colors.text} fill={starred ? colors.warning : 'transparent'} />

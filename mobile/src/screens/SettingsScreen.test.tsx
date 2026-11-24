@@ -5,6 +5,7 @@ import { useAuthStore } from '../auth/authStore';
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { purgeLocalMailCache, resetLocalMailCache } from '../offline/queryPersistence';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { SettingsScreen, type SettingsSectionId } from './SettingsScreen';
@@ -113,7 +114,7 @@ function fakeClient(): FakeClient {
 }
 
 function makeTheme(setMode: (mode: 'system' | 'light' | 'cream' | 'dark') => void): ThemeContextValue {
-  return { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode };
+  return { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode };
 }
 
 async function renderSettings(fake: FakeClient, setMode = jest.fn(), section: SettingsSectionId = 'security') {

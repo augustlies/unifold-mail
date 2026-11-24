@@ -1,3 +1,4 @@
+import { M3Card } from '../components/m3/M3Card';
 import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,7 @@ import type { UnifoldClient } from '@unifold/shared';
 import { useAuthStore } from '../auth/authStore';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
-import { MIN_TOUCH_SIZE, radius, space, type ThemeMode } from '../theme/tokens';
+import { MIN_TOUCH_SIZE, space, type ThemeMode } from '../theme/tokens';
 import { typeScale } from '../theme/typography';
 
 export type SettingsSectionId = 'accounts' | 'security' | 'appearance' | 'notifications' | 'ai' | 'tokens' | 'audit' | 'storage' | 'about';
@@ -61,8 +62,8 @@ export function SettingsScreen({ client: injected, onOpenSection }: SettingsScre
     <View testID="settings-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={[styles.list, { paddingTop: space.md, paddingBottom: insets.bottom + space.md }]}>
         {groups.map((group) => <View key={group.id} testID={`settings-group-${group.id}`} style={styles.group}>
-          <Text accessibilityRole="header" style={[typeScale.labelMedium, { color: colors.textFaint }]}>{t(group.title)}</Text>
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.rim }]}>
+          <Text accessibilityRole="header" style={[typeScale.labelLarge, { color: colors.textMuted }]}>{t(group.title)}</Text>
+          <M3Card variant="elevated" padding={0}>
           {group.sections.map((id, index) => {
             const item = rows.find((row) => row.id === id)!;
             const Icon = item.icon;
@@ -79,13 +80,13 @@ export function SettingsScreen({ client: injected, onOpenSection }: SettingsScre
               </Pressable>
             );
           })}
-          </View>
+          </M3Card>
         </View>)}
-        <Pressable testID="logout-local" accessibilityRole="button" accessibilityLabel={t('mobile.settings.directory.logout')}
+        <M3Card variant="elevated" padding={0}><Pressable testID="logout-local" accessibilityRole="button" accessibilityLabel={t('mobile.settings.directory.logout')}
           onPress={() => { void useAuthStore.getState().logout(); }}
-          style={[styles.logoutButton, styles.card, { backgroundColor: colors.surface, borderColor: colors.rim }]}>
+          style={[styles.logoutButton, styles.card, { backgroundColor: 'transparent' }]}>
           <Text style={[typeScale.labelLarge, { color: colors.destructive }]}>{t('mobile.settings.directory.logout')}</Text>
-        </Pressable>
+        </Pressable></M3Card>
       </ScrollView>
     </View>
   );
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: space.md },
   row: { minHeight: Math.max(56, MIN_TOUCH_SIZE), flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm },
   group: { gap: space.sm, marginBottom: space.lg },
-  card: { borderRadius: radius.card, borderWidth: 1, overflow: 'hidden' },
+  card: { overflow: 'hidden' },
   copy: { flex: 1, gap: space.xs },
   logoutButton: { minHeight: MIN_TOUCH_SIZE, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.md, marginTop: space.md },
 });

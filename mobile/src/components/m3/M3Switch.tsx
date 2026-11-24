@@ -3,15 +3,15 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { m3Shape, m3Spacing } from '../../theme/m3Tokens';
 
 export type M3SwitchProps = Pick<SwitchProps,
-  'value' | 'onValueChange' | 'disabled' | 'accessibilityLabel' | 'testID'>;
+  'value' | 'onValueChange' | 'disabled' | 'accessibilityLabel' | 'accessibilityState' | 'testID'>;
 
 /** 受控 M3 开关，保持 RN Switch 的 value/onValueChange/disabled 语义。 */
 export function M3Switch({ value = false, onValueChange, disabled = false,
-  accessibilityLabel, testID }: M3SwitchProps) {
+  accessibilityLabel, accessibilityState, testID }: M3SwitchProps) {
   const { m3Colors: c } = useTheme();
   const thumb = disabled ? c.onSurface + '61' : value ? c.onPrimary : c.outline;
   return <Pressable testID={testID} accessibilityRole="switch" accessibilityLabel={accessibilityLabel}
-    accessibilityState={{ checked: value, disabled }} disabled={disabled}
+    accessibilityState={{ ...accessibilityState, checked: value, disabled }} disabled={disabled}
     onPress={() => onValueChange?.(!value)}
     android_ripple={{ color: (value ? c.onPrimary : c.onSurface) + '1F', borderless: false, foreground: true }}
     style={{ minWidth: 52, minHeight: m3Spacing.xl, justifyContent: 'center',

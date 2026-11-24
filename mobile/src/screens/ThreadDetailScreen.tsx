@@ -1,3 +1,7 @@
+import { M3TopAppBar } from '../components/m3/M3TopAppBar';
+import { m3Typography } from '../theme/m3Tokens';
+import { M3Button } from '../components/m3/M3Button';
+import { M3IconButton } from '../components/m3/M3IconButton';
 import { applyMailAction } from '../hooks/mailActions';
 /** 安卓读信页：逐封显示正文与操作，归档和废纸篓处理整段会话。 */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -11,7 +15,6 @@ import { UnifoldApiError, type Folder, type MessageDetail, type RecategorizeTarg
 import { useAuthStore } from '../auth/authStore';
 import { KiroweenLoadingArt } from '../components/KiroweenArt';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton } from '../components/ui/Primitives';
 import { RecategorizeSheet, ThreadMoreSheet, ThreadReplySheet } from '../components/ThreadActionSheets';
 import { t } from '../i18n/mobileI18n';
 export type ThreadCategory = 'important' | 'promo' | 'billing' | 'otp';
@@ -30,7 +33,7 @@ const DISABLED_OPACITY = 0.38;
 function QuickAction({ testID, label, onPress, disabled = false, color, children }: {
   testID: string; label: string; onPress: () => void; disabled?: boolean; color?: string; children: ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, m3Colors } = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
       onPress={onPress} style={({ pressed }) => [styles.quickAction, { opacity: disabled ? DISABLED_OPACITY : pressed ? 0.7 : 1 }]}>
@@ -56,7 +59,7 @@ export interface ThreadDetailScreenProps {
 
 /** 对话串阅读页。 */
 export function ThreadDetailScreen({ threadId, client: injected, category, embedded = false, onBack, initialSheetOpen = false, onCompose }: ThreadDetailScreenProps) {
-  const { colors } = useTheme();
+  const { colors, m3Colors } = useTheme();
   const insets = useSafeAreaInsets();
   // 离线时写操作一律不可点：只靠顶部提示条不够，按钮必须自己说明状态。
   const online = useOnlineStatus();
@@ -216,34 +219,24 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
 
   return (
     <View testID="thread-detail" style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.appBar, { backgroundColor: colors.surface, borderBottomColor: colors.outline, paddingTop: embedded ? space.sm : insets.top, paddingLeft: insets.left + space.xs, paddingRight: insets.right + space.xs }]}>
-        {embedded ? null : (
-          <Pressable testID="thread-back" accessibilityRole="button" accessibilityLabel={t('mobile.thread.back')} onPress={onBack} style={styles.iconButton}><ArrowLeft size={22} color={colors.text} /></Pressable>
-        )}
-        <Text accessibilityRole="header" style={[typeScale.titleMedium, styles.subject, { color: colors.text }]}>{t('mobile.thread.title')}</Text>
-        <Pressable testID="thread-mark-unread" accessibilityRole="button" accessibilityLabel={t('mail.toolbar.markUnread')}
-          accessibilityState={{ disabled: actionsDisabled || !messages.length }} disabled={actionsDisabled || !messages.length}
-          onPress={() => void markUnread()} style={[styles.iconButton, { opacity: actionsDisabled ? 0.38 : 1 }]}><Mail size={20} color={colors.text} /></Pressable>
-      </View>
+      <M3TopAppBar title={t('mobile.thread.title')}
+        leadingAction={embedded ? undefined : { testID: 'thread-back', accessibilityLabel: t('mobile.thread.back'), onPress: onBack, icon: color => <ArrowLeft size={24} color={color} /> }}
+        trailingActions={[{ id: 'unread', testID: 'thread-mark-unread', accessibilityLabel: t('mail.toolbar.markUnread'), disabled: actionsDisabled || !messages.length,
+          icon: color => <Mail size={24} color={color} />, onPress: () => void markUnread() }]} />
 
       {query.isPending ? <View style={styles.state}><KiroweenLoadingArt art="pumpkin" /></View> : query.isError ? (
         <View style={styles.state}>
           <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{t('mail.thread.loadFailed')}</Text>
-          <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void query.refetch()} />
+          <M3Button label={t('mail.thread.retry')} variant="outlined" onPress={() => void query.refetch()} />
         </View>
       ) : (
         <ScrollView testID="thread-scroll" contentContainerStyle={[styles.scroll, { paddingBottom: space.xl + insets.bottom }]}>
-          <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>{subject}</Text>
+          <Text accessibilityRole="header" style={[m3Typography.headlineSm, { color: colors.text }]}>{subject}</Text>
           <View style={styles.translationRow}>
-            <Pressable testID="thread-translate" accessibilityRole="button"
-              accessibilityLabel={translationPending ? t('mail.translate.loading') : cachedTranslation && translationOpenForCurrent ? t('mail.translate.showOriginal') : t('mail.translate.action')}
-              accessibilityState={{ disabled: !client || !latestId || translationPending }}
+            <M3Button testID="thread-translate" variant="text" onPress={toggleTranslation}
               disabled={!client || !latestId || translationPending}
-              onPress={toggleTranslation}
-              style={({ pressed }) => [styles.translateButton, { borderColor: colors.outline, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
-              {translationPending ? <ActivityIndicator size="small" color={colors.accent} /> : <Languages size={18} color={colors.accent} />}
-              <Text style={[typeScale.labelLarge, { color: colors.accent }]}>{translationPending ? t('mail.translate.loading') : cachedTranslation && translationOpenForCurrent ? t('mail.translate.showOriginal') : t('mail.translate.action')}</Text>
-            </Pressable>
+              leadingIcon={color => translationPending ? <ActivityIndicator size="small" color={color} /> : <Languages size={18} color={color} />}
+              label={translationPending ? t('mail.translate.loading') : cachedTranslation && translationOpenForCurrent ? t('mail.translate.showOriginal') : t('mail.translate.action')} />
           </View>
           {translationErrorForCurrent ? <View testID="thread-translate-error" accessibilityLiveRegion="polite" style={[styles.translateError, { borderColor: colors.destructive }]}>
             <Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{translationErrorForCurrent instanceof UnifoldApiError && translationErrorForCurrent.status === 409
@@ -260,7 +253,7 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
             {currentCategory ? <Pressable testID="thread-category" accessibilityRole="button" disabled={actionsDisabled} accessibilityState={{ disabled: actionsDisabled }}
               onPress={() => latest && openCategorize(latest.message)}><Text style={[styles.pill, { backgroundColor: colors.selected, color: colors.accent }]}>{t(`mail.recategorize.${currentCategory}`)}</Text></Pressable> : null}
           </View>
-          {messages.map((detail, index) => {
+          {messages.map((detail: MessageDetail, index: number) => {
             const id = detail.message.id;
             const isExpanded = manualExpanded[id] ?? (index === messages.length - 1 || !detail.message.is_read || unreadVisit.current.has(id));
             return <ThreadEntry collapsed={!isExpanded}
@@ -278,16 +271,16 @@ export function ThreadDetailScreen({ threadId, client: injected, category, embed
             {t(foldersLoading ? 'mobile.inbox.loadingFolders' : 'mobile.inbox.foldersError')}
           </Text>
           {foldersLoading ? <ActivityIndicator color={colors.accent} /> : (
-            <AppButton testID="thread-folders-retry" label={t('mobile.inbox.retry')} variant="outlined"
+            <M3Button testID="thread-folders-retry" label={t('mobile.inbox.retry')} variant="outlined"
               onPress={() => folderQueries.forEach((entry) => void entry.refetch())} />
           )}
         </View>
       ) : null}
-      <View style={[styles.quickBar, { backgroundColor: colors.surface, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs, paddingLeft: insets.left, paddingRight: insets.right }]}>
-        <QuickAction testID="thread-reply" label={t('mobile.thread.replyAction')} disabled={actionsDisabled || !latestId} onPress={() => setActionSheet('reply')}><Reply size={20} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-archive" label={t('mail.toolbar.archive')} disabled={actionsDisabled || query.isFetching || !folderRolesReady || !archiveRows.length} onPress={() => void organize('archive', archiveRows)}><Archive size={20} color={colors.text} /></QuickAction>
-        <QuickAction testID="thread-trash" label={t('mail.toolbar.trash')} color={colors.destructive} disabled={actionsDisabled || query.isFetching || !folderRolesReady || !trashRows.length} onPress={() => void organize('trash', trashRows)}><Trash2 size={20} color={colors.destructive} /></QuickAction>
-        <QuickAction testID="thread-more" label={t('mobile.thread.more')} disabled={actionsDisabled || !latestId} onPress={() => setActionSheet('more')}><MoreHorizontal size={20} color={colors.text} /></QuickAction>
+      <View style={[styles.quickBar, { backgroundColor: m3Colors.surfaceContainer, borderTopColor: colors.outline, paddingBottom: insets.bottom + space.xs, paddingLeft: insets.left, paddingRight: insets.right }]}>
+          <M3Button variant="tonal" testID="thread-reply" label={t('mobile.thread.replyAction')} disabled={actionsDisabled || !latestId} onPress={() => setActionSheet('reply')} leadingIcon={color => <Reply size={20} color={color} />} />
+        <M3IconButton testID="thread-archive" accessibilityLabel={t('mail.toolbar.archive')} label={t('mail.toolbar.archive')} disabled={actionsDisabled || query.isFetching || !folderRolesReady || !archiveRows.length} onPress={() => void organize('archive', archiveRows)} icon={color => <Archive size={24} color={color} />} />
+        <M3IconButton testID="thread-trash" accessibilityLabel={t('mail.toolbar.trash')} label={t('mail.toolbar.trash')} disabled={actionsDisabled || query.isFetching || !folderRolesReady || !trashRows.length} onPress={() => void organize('trash', trashRows)} icon={color => <Trash2 size={24} color={color} />} />
+        <M3IconButton testID="thread-more" accessibilityLabel={t('mobile.thread.more')} label={t('mobile.thread.more')} disabled={actionsDisabled || !latestId} onPress={() => setActionSheet('more')} icon={color => <MoreHorizontal size={24} color={color} />} />
       </View>
 
       <ThreadReplySheet open={actionSheet === 'reply'} disabled={actionsDisabled || !latestId} onClose={() => setActionSheet(null)}

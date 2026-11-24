@@ -1,4 +1,4 @@
-import { m3Shape, m3Spacing, m3Typography } from '../theme/m3Tokens';
+import { M3Button } from '../components/m3/M3Button';
 /**
  * 归一（Unifold）安卓搜索页（M9-T06）。
  *
@@ -12,9 +12,9 @@ import { m3Shape, m3Spacing, m3Typography } from '../theme/m3Tokens';
  * 失败回滚 + Snackbar）。顶栏返回按钮与系统返回手势都退回上一页（原生堆栈 `goBack`）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery, useQueryClient, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Info, Search, SearchX, X } from 'lucide-react-native';
+import { ArrowLeft, Info, SearchX } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared';
@@ -24,7 +24,9 @@ import { useAuthStore } from '../auth/authStore';
 import { MessageRow } from '../components/MessageRow';
 import { OtpQuickStrip } from '../components/OtpQuickStrip';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton, FilterChip, switchPaint } from '../components/ui/Primitives';
+import { M3SearchBar } from '../components/m3/M3SearchBar';
+import { M3FilterChip } from '../components/m3/M3FilterChip';
+import { M3Switch } from '../components/m3/M3Switch';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, RADIUS, space } from '../theme/tokens';
@@ -125,7 +127,6 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
     },
     [onOpenThread],
   );
-  const paint = switchPaint(colors);
   const listRef = useRef<FlatList<MessageSummary>>(null);
   const scrolledToEnd = useRef(false);
   const handleContentSizeChange = useCallback(() => {
@@ -144,10 +145,10 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('mobile.search.scopeLabel')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scopeRow}>
           {initialAccountId ? (
-            <FilterChip testID="search-scope-account" selected={accountId !== null} onPress={() => setAccountId(initialAccountId)}
-              label={entryAccount?.display_name || entryAccount?.email_address || t('mobile.search.scopeCurrent')} />
+            <M3FilterChip testID="search-scope-account" label={entryAccount?.display_name || entryAccount?.email_address || t('mobile.search.scopeCurrent')} selected={accountId !== null} onPress={() => setAccountId(initialAccountId)}
+            />
           ) : null}
-          <FilterChip testID="search-scope-all" label={t('mobile.search.scopeAll')} selected={accountId === null} onPress={() => setAccountId(null)} />
+          <M3FilterChip testID="search-scope-all" label={t('mobile.search.scopeAll')} selected={accountId === null} onPress={() => setAccountId(null)} />
         </ScrollView>
       </View>
       <Pressable testID="search-remote-row" accessibilityRole="switch" accessibilityState={{ checked: remote }}
@@ -158,7 +159,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
           <Text style={[typeScale.bodyLarge, { color: colors.text }]}>{t('mobile.search.remote')}</Text>
           <Text style={[typeScale.bodySmall, { color: colors.textFaint }]}>{t('mobile.search.remoteHint')}</Text>
         </View>
-        <Switch testID="search-remote-switch" pointerEvents="none" accessible={false} value={remote} trackColor={{ false: paint.trackOff, true: paint.trackOn }} thumbColor={remote ? paint.thumbOn : paint.thumbOff} />
+        <M3Switch testID="search-remote-switch" value={remote} onValueChange={setRemote} accessibilityLabel={t('mobile.search.remote')} />
       </Pressable>
       {shortQuery ? (
         <View testID="search-short-hint" style={[styles.hint, { backgroundColor: colors.surfaceVariant }]}>
@@ -178,19 +179,9 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
         <Pressable testID="search-back" accessibilityRole="button" accessibilityLabel={t('mail.mobile.back')} onPress={onBack} style={({ pressed }) => [styles.iconButton, { opacity: pressed ? 0.7 : 1 }]}>
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
-        <View style={[styles.field, { backgroundColor: m3Colors.surfaceContainerHighest }]}>
-          <Search size={24} color={m3Colors.onSurface} />
-          <TextInput testID="search-input" value={query} onChangeText={setQuery}
-            placeholder={t('mail.search.placeholder')} placeholderTextColor={m3Colors.onSurfaceVariant}
-            accessibilityLabel={t('mail.search.inputLabel')} returnKeyType="search"
-            autoFocus autoCorrect={false} autoCapitalize="none" onSubmitEditing={() => Keyboard.dismiss()}
-            cursorColor={m3Colors.primary} selectionColor={m3Colors.primaryContainer} underlineColorAndroid="transparent"
-            style={[m3Typography.bodyLg, styles.input, { color: m3Colors.onSurface }]} />
-          {query ? <Pressable testID="search-clear" accessibilityRole="button" accessibilityLabel={t('mail.search.clear')}
-            onPress={() => setQuery('')} android_ripple={{ color: m3Colors.onSurfaceVariant + '1F' }} style={styles.iconButton}>
-            <X size={24} color={m3Colors.onSurfaceVariant} />
-          </Pressable> : null}
-        </View>
+        <M3SearchBar testID="search-input" value={query} onTextChange={setQuery} placeholder={t('mail.search.placeholder')}
+          accessibilityLabel={t('mail.search.inputLabel')} clearLabel={t('mail.search.clear')}
+          onSubmitEditing={() => Keyboard.dismiss()} onFocus={() => undefined} />
       </View>
       <FlatList
         ref={listRef}
@@ -209,7 +200,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
           <View style={styles.state}>
             {resultsQuery.isPending && debounced.length > 0 ? <ActivityIndicator color={colors.accent} /> : <SearchX size={28} strokeWidth={1.5} color={colors.textFaint} />}
             <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{debounced.length === 0 ? t('mobile.search.startHint') : t(emptyKey)}</Text>
-            {resultsQuery.isError ? <AppButton label={t('mail.thread.retry')} variant="outlined" onPress={() => void resultsQuery.refetch()} /> : null}
+            {resultsQuery.isError ? <M3Button label={t('mail.thread.retry')} variant="outlined" onPress={() => void resultsQuery.refetch()} /> : null}
           </View>
         }
         ListFooterComponent={resultsQuery.isFetchingNextPage ? (
@@ -219,7 +210,7 @@ export function SearchScreen({ client: injected, initialAccountId = null, initia
           </View>
         ) : resultsQuery.isFetchNextPageError ? (
           <View style={styles.footer}><Text style={[typeScale.bodySmall, { color: colors.destructive }]}>{t('mail.list.loadFailed')}</Text>
-            <AppButton label={t('mobile.inbox.retry')} variant="outlined" onPress={() => void resultsQuery.fetchNextPage()} /></View>
+            <M3Button label={t('mobile.inbox.retry')} variant="outlined" onPress={() => void resultsQuery.fetchNextPage()} /></View>
         ) : undefined}
         onContentSizeChange={handleContentSizeChange}
         onEndReachedThreshold={0.4}
@@ -238,9 +229,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   appBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   iconButton: { width: MIN_TOUCH_SIZE, height: MIN_TOUCH_SIZE, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TOUCH_SIZE / 2 },
-  field: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: m3Spacing.xs2,
-    paddingStart: m3Spacing.sm, paddingEnd: m3Spacing.xs2, borderRadius: m3Shape.cornerFull },
-  input: { flex: 1, minHeight: 56, paddingVertical: m3Spacing.xs2, paddingHorizontal: 0 },
   content: { flexGrow: 1 },
   header: { gap: space.md, paddingTop: space.md, paddingBottom: space.sm },
   scopeBlock: { gap: space.xs, paddingHorizontal: space.lg },

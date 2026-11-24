@@ -8,6 +8,7 @@ import type { AgentToken, CreateAgentTokenResult, UnifoldClient } from '@unifold
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { formatDateTime } from '../i18n/formatDateTime';
 import { setMobileLocale } from '../i18n/mobileI18n';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { AgentTokensView } from './AgentTokensView';
@@ -28,7 +29,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 
 setMobileLocale('zh-CN');
 
-const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function makeToken(overrides: Partial<AgentToken> = {}): AgentToken {

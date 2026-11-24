@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { M3TextField } from '../components/m3/M3TextField';
 import type { Account } from '@unifold/shared';
 
 import { ProviderAvatar } from '../components/BrandMark';
@@ -58,8 +59,7 @@ export function ComposeHeader({ selected, onSenderPress, client, recipients, onP
         <RecipientField {...fieldProps} {...recipients.bcc} testID="compose-bcc" label={t('compose.bcc')} />
       </> : null}
       <View style={[styles.line, { borderBottomColor: colors.outline }]}>
-        <Text style={[typeScale.labelMedium, { color: colors.textMuted }]}>{t('compose.subject')}</Text>
-        <TextInput testID="compose-subject" accessibilityLabel={t('compose.subject')} editable={!disabled}
+        <M3TextField label={t('compose.subject')} testID="compose-subject" accessibilityLabel={t('compose.subject')} editable={!disabled}
           value={subject} onChangeText={onSubjectChange}
           style={[typeScale.bodyLarge, styles.input, styles.subject, { color: colors.text }]} />
       </View>

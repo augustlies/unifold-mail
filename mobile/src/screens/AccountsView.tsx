@@ -1,3 +1,5 @@
+import { M3Card } from '../components/m3/M3Card';
+import { M3Button } from '../components/m3/M3Button';
 /**
  * 归一（Unifold）安卓控制台 · 邮箱账号列表（M9-T11）。
  *
@@ -28,7 +30,7 @@ import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { RADIUS, space } from '../theme/tokens';
 import { fontFamily, tabularNums, typeScale } from '../theme/typography';
-import { AppBadge, AppButton, AppCard, type AppBadgeVariant } from '../components/ui/Primitives';
+import { AppBadge, type AppBadgeVariant } from '../components/ui/Primitives';
 import { AddressText } from '../components/ui/AddressText';
 
 const ACCOUNTS_KEY = ['accounts'] as const;
@@ -84,7 +86,7 @@ function AccountCard({ account, busy, onEdit, onReauth }: {
     showSnackbar({ message: copied ? t('mobile.accounts.addressCopied') : t('mobile.accounts.addressCopyFailed') });
   };
   return (
-    <AppCard testID={`account-card-${account.id}`} style={flagged ? styles.flagged : undefined}>
+    <View testID={`account-card-${account.id}`} style={flagged ? styles.flagged : undefined}><M3Card variant="elevated">
       <View style={styles.head}>
         <ProviderAvatar email={account.email_address} size={32} />
         <View style={styles.headText}>
@@ -93,7 +95,7 @@ function AccountCard({ account, busy, onEdit, onReauth }: {
             {account.display_name || t(PROVIDERS[account.provider_code] ?? 'accounts.provider.custom')}
           </Text>
         </View>
-        <AppBadge testID={`account-status-${account.id}`} variant={STATUS_VARIANT[account.status]} label={t(STATUS_LABEL[account.status])} />
+        <AppBadge testID={`account-status-${account.id}`} variant={STATUS_VARIANT[account.status]} label={t(STATUS_LABEL[account.status] ?? 'accounts.status.active')} />
       </View>
       <View style={styles.meta}>
         <MetaRow label={t('mobile.accounts.serverLabel')} value={`${account.imap_host}:${account.imap_port}`} />
@@ -108,14 +110,14 @@ function AccountCard({ account, busy, onEdit, onReauth }: {
         </View>
       ) : null}
       <View style={styles.actions}>
-        <AppButton testID={`account-copy-address-${account.id}`} label={t('mobile.accounts.copyAddress')} variant="text"
-          icon={<Copy size={16} color={colors.accent} />} onPress={() => void copyAddress()} />
-        <AppButton testID={`account-edit-${account.id}`} label={t('accounts.card.edit')} variant="text" icon={<Pencil size={16} color={colors.accent} />} onPress={onEdit} />
+        <M3Button testID={`account-copy-address-${account.id}`} label={t('mobile.accounts.copyAddress')} variant="text"
+          leadingIcon={color => <Copy size={16} color={color} />} onPress={() => void copyAddress()} />
+        <M3Button testID={`account-edit-${account.id}`} label={t('accounts.card.edit')} variant="text" leadingIcon={color => <Pencil size={16} color={color} />} onPress={onEdit} />
         {flagged ? (
-          <AppButton testID={`account-reauth-${account.id}`} label={t('mobile.accounts.reauth')} variant="tonal" loading={busy} onPress={onReauth} />
+          <M3Button testID={`account-reauth-${account.id}`} label={t('mobile.accounts.reauth')} variant="tonal" busy={busy} disabled={busy} onPress={onReauth} />
         ) : null}
       </View>
-    </AppCard>
+    </M3Card></View>
   );
 }
 
@@ -180,7 +182,7 @@ export function AccountsView({ client: injected, onAddAccount, initialEditAccoun
               <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('accounts.page.subtitle')}</Text>
               <Text style={[typeScale.labelMedium, tabularNums, { color: colors.textFaint }]}>{t('accounts.page.boundCount', { count: rows.length })}</Text>
             </View>
-            <AppButton testID="accounts-add" label={t('accounts.page.add')} icon={<Plus size={18} color={colors.onPrimary} />} onPress={onAddAccount} />
+            <M3Button testID="accounts-add" label={t('accounts.page.add')} leadingIcon={color => <Plus size={18} color={color} />} onPress={onAddAccount} />
           </View>
         )}
         renderItem={({ item }) => (
@@ -190,14 +192,14 @@ export function AccountsView({ client: injected, onAddAccount, initialEditAccoun
         ListEmptyComponent={accountsQuery.isPending ? <AccountSkeleton /> : accountsQuery.isError ? (
           <View style={styles.state}>
             <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{describeAccountError(accountsQuery.error)}</Text>
-            <AppButton testID="accounts-retry" label={t('mobile.accounts.retry')} variant="outlined" onPress={() => void accountsQuery.refetch()} />
+            <M3Button testID="accounts-retry" label={t('mobile.accounts.retry')} variant="outlined" onPress={() => void accountsQuery.refetch()} />
           </View>
         ) : (
           <View style={styles.state}>
             <MailPlus size={28} strokeWidth={1.5} color={colors.textFaint} />
             <Text style={[typeScale.bodyMedium, styles.stateText, { color: colors.textMuted }]}>{t('accounts.page.emptyTitle')}</Text>
             <Text style={[typeScale.bodySmall, styles.stateText, { color: colors.textFaint }]}>{t('accounts.page.emptyHint')}</Text>
-            <AppButton testID="accounts-add-empty" label={t('mobile.accounts.addFirst')} onPress={onAddAccount} />
+            <M3Button testID="accounts-add-empty" label={t('mobile.accounts.addFirst')} onPress={onAddAccount} />
           </View>
         )} />
       <AccountEditSheet account={editTarget} client={client} credentialOpen={credentialOpen}

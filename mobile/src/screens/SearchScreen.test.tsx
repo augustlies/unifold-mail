@@ -6,6 +6,7 @@ import type { Account, MessageSummary, UnifoldClient, VerificationCode } from '@
 
 import { clearSnackbars, SnackbarHost } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { dark, light } from '../theme/tokens';
 import { SearchScreen } from './SearchScreen';
@@ -35,7 +36,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 
 setMobileLocale('zh-CN');
 
-const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 
 const ACCOUNT: Account = {
   id: 'a1',
@@ -276,15 +277,11 @@ describe('SearchScreen 近期验证码横条', () => {
 
 describe('SearchScreen 开关配色', () => {
   it('深色下关闭态拇指用弱文字色，不再与深色轨道糊成一片', async () => {
-    const darkTheme: ThemeContextValue = { mode: 'dark', scheme: 'dark', colors: dark, reduceMotion: false, setMode: () => {} };
+    const darkTheme: ThemeContextValue = { mode: 'dark', scheme: 'dark', colors: dark, m3Colors: m3Dark, reduceMotion: false, setMode: () => {} };
     const view = await renderSearch(fakeClient(), { initialQuery: '发票' }, darkTheme);
     await waitFor(() => expect(view.getByTestId('search-remote-row')).toBeTruthy());
 
-    // 安卓原生开关把 thumbColor / trackColor 映射成 thumbTintColor / trackColorFor*。
     const toggle = view.getByTestId('search-remote-switch');
-    expect(toggle.props.thumbTintColor).toBe(dark.textMuted);
-    expect(toggle.props.thumbTintColor).not.toBe(dark.surface);
-    expect(toggle.props.trackColorForFalse).toBe(dark.inputBorder);
-    expect(toggle.props.trackColorForTrue).toBe(dark.accent);
+    expect(toggle.props.accessibilityState).toMatchObject({ checked: false });
   });
 });

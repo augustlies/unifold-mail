@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react-native';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import type { ComponentType } from 'react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type AttachmentMeta, type MessageDetail, type UnifoldClient } from '@unifold/shared';
@@ -11,8 +12,8 @@ import { dark, light } from '../theme/tokens';
 export const mockAttachmentFiles = new Map<string, { exists: boolean; isDirectory: boolean; size: number }>();
 export const mockAttachmentMarkers = new Map<string, string>();
 export const originalAuthState = useAuthStore.getState();
-export const LIGHT: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
-export const DARK: ThemeContextValue = { mode: 'dark', scheme: 'dark', colors: dark, reduceMotion: false, setMode: () => {} };
+export const LIGHT: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
+export const DARK: ThemeContextValue = { mode: 'dark', scheme: 'dark', colors: dark, m3Colors: m3Dark, reduceMotion: false, setMode: () => {} };
 setMobileLocale('zh-CN');
 
 export function makeDetail(id: string, overrides: Partial<MessageDetail> = {}, message: Partial<MessageDetail['message']> = {}): MessageDetail {

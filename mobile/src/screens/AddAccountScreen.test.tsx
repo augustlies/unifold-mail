@@ -8,6 +8,7 @@ import type { Account, DiscoveryConfig, ProbeResult, UnifoldClient } from '@unif
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import { AddAccountScreen } from './AddAccountScreen';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 
@@ -19,7 +20,7 @@ jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 
 setMobileLocale('zh-CN');
 
-const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 const EMAIL = 'ada@163.com';
 
 function makeDiscovery(overrides: Partial<DiscoveryConfig> = {}): DiscoveryConfig {

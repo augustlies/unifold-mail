@@ -1,3 +1,6 @@
+import { M3Button } from '../../components/m3/M3Button';
+import { M3FilterChip } from '../../components/m3/M3FilterChip';
+import { M3Card } from '../../components/m3/M3Card';
 /**
  * 归一（Unifold）安卓「设置」页（M9-T15）。
  *
@@ -20,7 +23,6 @@ import { useAuthStore } from '../../auth/authStore';
 import { AccountSecuritySection, MasterKeyWarning } from '../../components/AccountSecuritySection';
 import { AiAndRulesSection } from '../../components/AiAndRulesSection';
 import { showSnackbar } from '../../components/SnackbarHost';
-import { AppButton, AppCard, FilterChip } from '../../components/ui/Primitives';
 import { chooseLocalePreference, useLocalePreference } from '../../i18n/localePreferences';
 import { t, type MobileTranslationKey } from '../../i18n/mobileI18n';
 import {
@@ -134,12 +136,12 @@ export function SettingsDetailsScreen({ client: injected, serverUrl: serverUrlPr
         {section === 'security' ? <MasterKeyWarning client={client} /> : null}
 
         {section === 'appearance' ? <>
-        <AppCard>
+        <M3Card variant="elevated">
           <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('mobile.appearance.title')}</Text>
           <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.appearance.intro')}</Text>
           <View style={styles.chips}>
             {THEME_MODES.map((value) => (
-              <FilterChip key={value} testID={`theme-${value}`} label={t(THEME_LABELS[value])}
+              <M3FilterChip key={value} testID={`theme-${value}`} label={t(THEME_LABELS[value])}
                 selected={mode === value} onPress={() => setMode(value)} />
             ))}
           </View>
@@ -148,24 +150,24 @@ export function SettingsDetailsScreen({ client: injected, serverUrl: serverUrlPr
           </Text>
           <View style={styles.chips}>
             {THEME_SKINS.map((value) => (
-              <FilterChip key={value} testID={`skin-${value}`} label={t(SKIN_LABELS[value])}
+              <M3FilterChip key={value} testID={`skin-${value}`} label={t(SKIN_LABELS[value])}
                 selected={skin === value} onPress={() => setSkin?.(value)} />
             ))}
           </View>
-        </AppCard>
+        </M3Card>
 
-        <AppCard>
+        <M3Card variant="elevated">
           <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('language.label')}</Text>
           <View style={styles.chips}>
             {LOCALES.map(({ value, labelKey }) => (
-              <FilterChip key={value} testID={`locale-${value}`} label={t(labelKey)}
+              <M3FilterChip key={value} testID={`locale-${value}`} label={t(labelKey)}
                 selected={localePref === value} onPress={() => chooseLocale(value)} />
             ))}
           </View>
-        </AppCard>
+        </M3Card>
         </> : null}
 
-        {section === 'notifications' ? <AppCard>
+        {section === 'notifications' ? <M3Card variant="elevated">
           <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('mobile.settings.notifications.title')}</Text>
           <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.settings.notifications.body')}</Text>
           <Text testID="notification-permission" style={[typeScale.bodyMedium, { color: permission === 'granted' ? colors.success : colors.textMuted }]}>
@@ -173,34 +175,34 @@ export function SettingsDetailsScreen({ client: injected, serverUrl: serverUrlPr
           </Text>
           <View style={styles.actions}>
             {permission === 'granted' ? null : (
-              <AppButton testID="notifications-enable" variant="outlined" loading={notifBusy}
+              <M3Button testID="notifications-enable" variant="outlined" busy={notifBusy}
                 label={notifBusy ? t('mobile.settings.notifications.opening') : t('mobile.settings.notifications.enable')}
                 onPress={() => void enableNotifications()} />
             )}
-            <AppButton testID="notifications-open-settings" variant="text" label={t('mobile.settings.notifications.openSettings')}
+            <M3Button testID="notifications-open-settings" variant="text" label={t('mobile.settings.notifications.openSettings')}
               onPress={() => { Linking.openSettings().catch(() => showSnackbar({ message: t('mobile.settings.notifications.openFailed') })); }} />
           </View>
           <Text style={[typeScale.bodySmall, { color: colors.textFaint }]}>{t('mobile.settings.notifications.openSettingsHint')}</Text>
-        </AppCard> : null}
+        </M3Card> : null}
 
         {section === 'storage' ? <>
-        <AppCard>
+        <M3Card variant="elevated">
           <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.settings.cache.body')}</Text>
-          <AppButton testID="cache-clear" variant="outlined" loading={cacheBusy}
+          <M3Button testID="cache-clear" variant="outlined" busy={cacheBusy}
             label={cacheBusy ? t('mobile.settings.cache.clearing') : t('mobile.settings.cache.clear')}
             onPress={() => void clearCache()} />
-        </AppCard>
+        </M3Card>
 
-        <AppCard>
+        <M3Card variant="elevated">
           <Text accessibilityRole="header" style={[typeScale.titleSmall, { color: colors.text }]}>{t('mobile.settings.backup.title')}</Text>
           <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('mobile.settings.backup.body')}</Text>
-        </AppCard>
+        </M3Card>
         </> : null}
 
         {section === 'security' ? <AccountSecuritySection client={client} serverUrl={serverUrl} username={username}
           onUsernameChanged={setUsername} initialTotpOpen={initialTotpOpen}
           initialTotpRecoveryCodes={initialTotpRecoveryCodes} initialRevokeAllOpen={initialRevokeAllOpen} /> : null}
-        {section === 'about' ? <AppCard><Text style={[typeScale.bodyMedium, { color: colors.text }]}>{t('mobile.settings.directory.version', { version: '0.1.0' })}</Text></AppCard> : null}
+        {section === 'about' ? <M3Card variant="elevated"><Text style={[typeScale.bodyMedium, { color: colors.text }]}>{t('mobile.settings.directory.version', { version: '0.1.0' })}</Text></M3Card> : null}
         {section === 'ai' ? <AiAndRulesSection client={client} /> : null}
       </ScrollView>
     </View>

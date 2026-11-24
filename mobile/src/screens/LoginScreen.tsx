@@ -1,3 +1,5 @@
+import { M3Card } from '../components/m3/M3Card';
+import { M3Button } from '../components/m3/M3Button';
 /**
  * 归一（Unifold）安卓登录页：服务器地址 + 账号密码 →（服务端要求时）两步验证。
  *
@@ -16,7 +18,7 @@ import { useAuthStore, type AuthErrorKey, type AuthStore } from '../auth/authSto
 import { isSupportedServerUrl } from '../auth/secureSession';
 import { BrandMark } from '../components/BrandMark';
 import { KiroweenDecor } from '../components/KiroweenDecor';
-import { AppButton, AppCard, AppInput } from '../components/ui/Primitives';
+import { M3TextField } from '../components/m3/M3TextField';
 import { t } from '../i18n/mobileI18n';
 import { useHeadingStyle, useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, RADIUS, space, type ThemeColors } from '../theme/tokens';
@@ -112,7 +114,7 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
           <Text numberOfLines={compact ? 2 : undefined} style={[typeScale.bodyMedium, styles.center, { color: colors.textMuted }]}>{t('app.tagline')}</Text>
         </View>
 
-        <AppCard raised style={[styles.card, compact && styles.cardCompact]}>
+        <M3Card variant="elevated"><View style={[styles.card, compact && styles.cardCompact]}>
           {phase === 'totp_required' ? (
             <>
               <Text accessibilityRole="header" style={[typeScale.titleLarge, { color: colors.text }]}>
@@ -133,17 +135,17 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
                 hint={recovery ? t('login.recoveryHint') : undefined}
                 colors={colors}
               />
-              <AppButton
-                label={busy ? t('login.verifying') : t('login.verify')} fullWidth loading={busy}
+              <M3Button
+                label={busy ? t('login.verifying') : t('login.verify')} busy={busy}
                 onPress={() => codeReady && !busy && void verifyTotp(code, recovery)}
                 disabled={!codeReady || busy} testID="totp-submit"
               />
               <AuthError error={error} colors={colors} />
-              <AppButton
+              <M3Button
                 label={recovery ? t('login.useTotp') : t('login.useRecovery')} variant="text"
                 onPress={() => { setRecovery(!recovery); setCode(''); }} testID="totp-toggle-recovery"
               />
-              <AppButton
+              <M3Button
                 label={t('mobile.login.backToAccount')} variant="text"
                 onPress={() => { backToAccount(); setPassword(''); }} testID="totp-back"
               />
@@ -154,19 +156,19 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
                 {t('login.title')}
               </Text>
               <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t('login.subtitle')}</Text>
-              <AppInput
+              <M3TextField
                 label={t('mobile.login.serverUrl')} hint={t('mobile.login.serverUrlHint')} error={urlError}
                 value={serverUrl} onChangeText={(value) => { setServerUrl(value); setUrlError(null); }}
-                placeholder="https://mail.example.com" keyboardType="url" autoCapitalize="none" autoCorrect={false}
+                accessibilityHint={urlError ?? t('mobile.login.serverUrlHint')} placeholder="https://mail.example.com" keyboardType="url" autoCapitalize="none" autoCorrect={false}
                 autoComplete="url" returnKeyType="next" testID="login-server-url"
               />
-              <AppInput
+              <M3TextField
                 label={t('login.username')} value={username} onChangeText={setUsername}
                 autoCapitalize="none" autoCorrect={false} autoComplete="username" returnKeyType="next"
                 testID="login-username"
               />
               <View style={styles.passwordBlock}>
-                <AppInput
+                <M3TextField
                   label={t('login.password')} value={password} onChangeText={setPassword}
                   secureTextEntry={!showPassword} autoCapitalize="none" autoCorrect={false}
                   autoComplete="current-password" returnKeyType="go" onSubmitEditing={submitCredentials}
@@ -174,14 +176,14 @@ export function LoginScreen({ store = useAuthStore, onAuthenticated }: LoginScre
                 />
                 <PasswordToggle visible={showPassword} onPress={() => setShowPassword(!showPassword)} colors={colors} />
               </View>
-              <AppButton
-                label={busy ? t('login.submitting') : t('login.submit')} fullWidth loading={busy}
+              <M3Button
+                label={busy ? t('login.submitting') : t('login.submit')} busy={busy}
                 onPress={submitCredentials} disabled={!canSubmit} testID="login-submit"
               />
               <AuthError error={error} colors={colors} />
             </>
           )}
-        </AppCard>
+        </View></M3Card>
       </ScrollView>
     </KeyboardAvoidingView>
   );

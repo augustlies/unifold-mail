@@ -1,3 +1,4 @@
+import { M3Button } from '../components/m3/M3Button';
 /**
  * 归一（Unifold）安卓 AI 待确认发信审批中心（M9-T09）。
  *
@@ -22,7 +23,7 @@ import {
 import { useAuthStore } from '../auth/authStore';
 import { ApprovalItemCard, type ApprovalDecision } from '../components/ApprovalItemCard';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton, FilterChip } from '../components/ui/Primitives';
+import { M3FilterChip } from '../components/m3/M3FilterChip';
 import { t, type MobileTranslationKey } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
@@ -158,7 +159,7 @@ export function ApprovalsScreen({ client: injected, approvalId, initialStatus, i
       <View style={[styles.chipBar, { borderBottomColor: colors.outline }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow} accessibilityRole="tablist">
           {FILTERS.map(({ status: value, labelKey }) => (
-            <FilterChip compact key={labelKey} testID={`approvals-filter-${value ?? 'all'}`} label={t(labelKey)}
+            <M3FilterChip key={labelKey} testID={`approvals-filter-${value ?? 'all'}`} label={t(labelKey)}
               selected={status === (value ?? null)} onPress={() => setStatus(value ?? null)} />
           ))}
         </ScrollView>
@@ -172,7 +173,7 @@ export function ApprovalsScreen({ client: injected, approvalId, initialStatus, i
           <ApprovalItemCard
             client={client}
             item={item}
-            busy={busy?.id === item.id ? busy.decision : null}
+            busy={busy?.id === item.id ? busy?.decision : null}
             locked={busy !== null}
             mismatched={mismatchedIds.has(item.id)}
             highlighted={highlightId === item.id}
@@ -199,7 +200,7 @@ export function ApprovalsScreen({ client: injected, approvalId, initialStatus, i
             {status === 'pending' && !query.isError ? (
               <Text style={[typeScale.bodySmall, styles.stateText, { color: colors.textFaint }]}>{t('approvals.page.emptyPendingHint')}</Text>
             ) : null}
-            {query.isError ? <AppButton label={t('approvals.page.retry')} variant="outlined" onPress={() => void query.refetch()} /> : null}
+            {query.isError ? <M3Button label={t('approvals.page.retry')} variant="outlined" onPress={() => void query.refetch()} /> : null}
           </View>
         }
         ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={colors.accent} style={styles.footer} /> : undefined}

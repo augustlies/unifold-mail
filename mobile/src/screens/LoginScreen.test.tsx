@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { createAuthStore, type AuthStore } from '../auth/authStore';
 import { setMobileLocale } from '../i18n/mobileI18n';
 import type { StoredSession } from '../auth/secureSession';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { LoginScreen } from './LoginScreen';
@@ -20,7 +21,7 @@ setMobileLocale('zh-CN');
 
 const BASE = 'https://mail.example.test';
 const SESSION = { username: 'ada', role: 'owner', expires_at: '2030-01-01T00:00:00Z' };
-const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 
 function ok(data: unknown): Response {
   return new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -74,9 +75,9 @@ describe('LoginScreen 账号密码步骤', () => {
 
     expect(view.getByText('归一')).toBeTruthy();
     expect(view.getByText('使用管理员账号进入「归一」')).toBeTruthy();
-    expect(view.getByText('服务器地址')).toBeTruthy();
-    expect(view.getByText('用户名')).toBeTruthy();
-    expect(view.getByText('密码')).toBeTruthy();
+    expect(view.getByTestId('login-server-url').props.placeholder).toBe('服务器地址');
+    expect(view.getByTestId('login-username').props.placeholder).toBe('用户名');
+    expect(view.getByTestId('login-password').props.placeholder).toBe('密码');
     expect(view.getByTestId('login-submit').props.accessibilityState).toMatchObject({ disabled: true });
   });
 
@@ -91,7 +92,7 @@ describe('LoginScreen 账号密码步骤', () => {
     await fillCredentials(view, { serverUrl: 'mail.example.test' });
     await fireEvent.press(view.getByTestId('login-submit'));
 
-    expect(view.getByText('请填写以 http:// 或 https:// 开头的服务器地址。')).toBeTruthy();
+    expect(view.getByTestId('login-server-url').props.accessibilityHint).toBe('请填写以 http:// 或 https:// 开头的服务器地址。');
     expect(paths).toEqual([]);
   });
 

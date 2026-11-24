@@ -7,6 +7,7 @@ import type { Account, UnifoldClient } from '@unifold/shared';
 import { SnackbarHost, clearSnackbars } from '../components/SnackbarHost';
 import { formatDateTime } from '../i18n/formatDateTime';
 import { setMobileLocale } from '../i18n/mobileI18n';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { AccountsView } from './AccountsView';
@@ -34,7 +35,7 @@ jest.mock('lucide-react-native', () => ({
 
 setMobileLocale('zh-CN');
 
-const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function makeAccount(overrides: Partial<Account> = {}): Account {

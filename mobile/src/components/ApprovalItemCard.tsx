@@ -1,3 +1,5 @@
+import { M3Badge } from './m3/M3Badge';
+import { M3Button } from './m3/M3Button';
 /**
  * 归一（Unifold）安卓审批卡片（M9-T09）：状态徽章、发件邮箱、完整收件人、主题、令牌与提交时间。
  * 批准两道闸：先展开全文勾选「我已阅读」（未读就点只展开、滚到勾选框并提示，不发请求），
@@ -7,7 +9,7 @@
  * 详情顶部那条警告条出现一次，收起时用一句短说明代替；收件人地址逐条成块、不从中断行。
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { ApprovalListItem, ApprovalStatus, UnifoldClient } from '@unifold/shared';
 
@@ -20,8 +22,9 @@ import { ProviderAvatar } from './BrandMark';
 import { formatMessageTime } from './MessageRow';
 import { showSnackbar } from './SnackbarHost';
 import { AddressText } from './ui/AddressText';
-import { AppBadge, AppButton, AppCard, type AppBadgeVariant } from './ui/Primitives';
-import { DialogSurface, SheetScrim } from './ui/Surfaces';
+import { type AppBadgeVariant } from './ui/Primitives';
+import { M3Card } from './m3/M3Card';
+import { M3Dialog } from './m3/M3Dialog';
 
 /** 审批决定：批准并发送 / 驳回。 */
 export type ApprovalDecision = 'approve' | 'reject';
@@ -103,22 +106,8 @@ function ConfirmDialog({ kind, item, onCancel, onConfirm }: {
     })
     : t('approvals.card.rejectConfirmBody');
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
-      <View style={styles.dialogRoot}>
-        <SheetScrim accessibilityLabel={t('approvals.card.cancel')} onPress={onCancel} />
-        <DialogSurface testID="approval-confirm-dialog" style={styles.dialog}>
-          <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>
-            {approve ? t('approvals.card.approveConfirmTitle') : t('approvals.card.rejectConfirmTitle')}
-          </Text>
-          <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{body}</Text>
-          <View style={styles.dialogActions}>
-            <AppButton testID="approval-confirm-cancel" label={t('approvals.card.cancel')} variant="text" onPress={onCancel} />
-            <AppButton testID="approval-confirm-ok" variant={approve ? 'filled' : 'destructive'} onPress={onConfirm}
-              label={approve ? t('approvals.card.approveConfirm') : t('approvals.card.rejectConfirm')} />
-          </View>
-        </DialogSurface>
-      </View>
-    </Modal>
+    <M3Dialog testID="approval-confirm-dialog" visible onDismiss={onCancel} title={approve ? t('approvals.card.approveConfirmTitle') : t('approvals.card.rejectConfirmTitle')} body={body}
+      actions={[{ testID: 'approval-confirm-cancel', label: t('approvals.card.cancel'), onPress: onCancel }, { testID: 'approval-confirm-ok', label: approve ? t('approvals.card.approveConfirm') : t('approvals.card.rejectConfirm'), variant: 'filled', onPress: onConfirm }]} />
   );
 }
 
@@ -156,11 +145,9 @@ export function ApprovalItemCard({
       : needRead && !ready ? t('approvals.card.readFirst') : null;
 
   return (
-    <AppCard testID={`approval-card-${item.id}`} raised={item.status === 'pending'}
-      style={highlighted ? { borderColor: colors.accent, borderWidth: 2 } : undefined}>
+    <View testID={`approval-card-${item.id}`} style={highlighted ? { borderColor: colors.accent, borderWidth: 2 } : undefined}><M3Card variant="elevated">
       <View style={styles.row}>
-        <View style={[styles.dot, { backgroundColor: colors[DOT_ROLE[item.status]] }]} />
-        <AppBadge testID="approval-status" label={t(STATUS_LABEL[item.status])} variant={STATUS_VARIANT[item.status]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><M3Badge accessibilityLabel={t(STATUS_LABEL[item.status])} /><View testID="approval-status" accessibilityLabel={t(STATUS_LABEL[item.status])} style={{ borderRadius: 999, backgroundColor: item.status === 'pending' ? colors.warningSoft : item.status === 'failed' ? colors.destructiveSoft : colors.selected, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={[typeScale.labelSmall, { color: colors.text }]}>{t(STATUS_LABEL[item.status])}</Text></View></View>
         <Text style={[typeScale.labelSmall, styles.time, { color: colors.textFaint }]}>{formatMessageTime(item.created_at)}</Text>
       </View>
       <Text style={[typeScale.titleMedium, { color: colors.text }]}>{item.subject || t('approvals.card.noSubject')}</Text>
@@ -195,14 +182,14 @@ export function ApprovalItemCard({
       {pending ? (
         <>
           <View style={styles.actions}>
-            <AppButton testID="approval-expand" variant="text"
+            <M3Button testID="approval-expand" variant="text"
               label={expanded ? t('approvals.card.collapse') : t('approvals.card.expand')}
               onPress={() => setExpanded((value) => !value)} />
             <View style={styles.spacer} />
-            <AppButton testID="approval-reject" variant="outlined" pill loading={busy === 'reject'} disabled={locked}
+            <M3Button testID="approval-reject" variant="outlined" busy={busy === 'reject'} disabled={locked}
               label={busy === 'reject' ? t('approvals.card.rejecting') : t('approvals.card.reject')}
               onPress={() => setConfirm('reject')} />
-            <AppButton testID="approval-approve" pill loading={busy === 'approve'} disabled={locked || blocked}
+            <M3Button testID="approval-approve" busy={busy === 'approve'} disabled={locked || blocked}
               label={busy === 'approve' ? t('approvals.card.approving') : t('approvals.card.approve')}
               onPress={approve} />
           </View>
@@ -232,7 +219,7 @@ export function ApprovalItemCard({
         <ConfirmDialog kind={confirm} item={item} onCancel={() => setConfirm(null)}
           onConfirm={() => { setConfirm(null); onDecide(item, confirm); }} />
       ) : null}
-    </AppCard>
+    </M3Card></View>
   );
 }
 

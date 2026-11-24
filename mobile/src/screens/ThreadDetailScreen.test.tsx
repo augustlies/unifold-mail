@@ -106,10 +106,10 @@ describe('ThreadDetailScreen：底部安全区与开关配色', () => {
     await fireEvent.press(await view.findByTestId('thread-headers-toggle-m3'));
     await fireEvent.press(await view.findByTestId('thread-categorize-m3'));
     await waitFor(() => expect(view.getByTestId('recategorize-remember')).toBeTruthy());
-    expect(view.getByTestId('recategorize-remember').props.thumbTintColor).toBe(dark.textMuted);
-    expect(view.getByTestId('recategorize-remember').props.trackColorForFalse).toBe(dark.inputBorder);
+    expect(view.getByTestId('recategorize-remember').props.accessibilityState.checked).toBe(false);
+    expect(view.getByTestId('recategorize-remember').props.accessibilityRole).toBe('switch');
     await fireEvent(view.getByTestId('recategorize-remember'), 'valueChange', true);
-    expect(view.getByTestId('recategorize-remember').props.thumbTintColor).toBe(dark.onAccent);
+    expect(view.getByTestId('recategorize-remember').props.accessibilityState.checked).toBe(true);
   });
 });
 

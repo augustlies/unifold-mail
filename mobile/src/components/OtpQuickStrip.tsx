@@ -24,7 +24,8 @@ import type { UnifoldClient, VerificationCode } from '@unifold/shared';
 import { t } from '../i18n/mobileI18n';
 import { extractOtpCode, isPlausibleOtpCode } from '../security/otpCode';
 import { useTheme } from '../theme/ThemeProvider';
-import { RADIUS, space } from '../theme/tokens';
+import { space } from '../theme/tokens';
+import { m3Shape } from '../theme/m3Tokens';
 import { fontFamily, tabularNums, typeScale } from '../theme/typography';
 import { showSnackbar } from './SnackbarHost';
 
@@ -42,7 +43,7 @@ export interface OtpQuickStripProps {
 
 /** 近期验证码横条：标题行 + 横向卡片，点卡复制。 */
 export function OtpQuickStrip({ client }: OtpQuickStripProps) {
-  const { colors } = useTheme();
+  const { colors, m3Colors } = useTheme();
   const query = useQuery({
     queryKey: ['verification-codes', OTP_WINDOW_MINUTES, OTP_LIMIT],
     queryFn: () => {
@@ -95,13 +96,13 @@ export function OtpQuickStrip({ client }: OtpQuickStripProps) {
                 accessibilityHint={t('mail.codes.from', { name: sender })}
                 style={({ pressed }) => [
                   styles.card,
-                  { backgroundColor: colors.surface, borderColor: colors.outline, opacity: pressed ? 0.7 : 1 },
+                  { backgroundColor: m3Colors.primaryContainer, opacity: pressed ? 0.85 : 1 },
                 ]}
               >
-                <Text numberOfLines={1} style={[styles.code, { color: colors.accent }]}>
+                <Text numberOfLines={1} style={[styles.code, { color: m3Colors.onPrimaryContainer }]}>
                   {item.code}
                 </Text>
-                <Text numberOfLines={1} style={[typeScale.bodySmall, { color: colors.textMuted }]}>
+                <Text numberOfLines={1} style={[typeScale.bodySmall, { color: m3Colors.onPrimaryContainer }]}>
                   {sender}
                 </Text>
               </Pressable>
@@ -127,8 +128,7 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
-    borderRadius: RADIUS,
-    borderWidth: 1,
+    borderRadius: m3Shape.cornerFull,
   },
   code: { fontFamily: fontFamily.mono, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: 1.5, ...tabularNums },
 });

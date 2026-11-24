@@ -1,3 +1,4 @@
+import { M3Card } from '../components/m3/M3Card';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight, FileText, KeyRound, Mail } from 'lucide-react-native';
@@ -43,14 +44,14 @@ export function GatewayScreen({ client, serverUrl, initialTab, onAddAccount, ini
       <Stack.Screen name="Directory" options={{ title: t('mobile.nav.gateway') }}>
         {({ navigation }) => <View testID="gateway-screen" style={[styles.screen, { backgroundColor: colors.background }]}>
           {SECTIONS.map(({ id, title, summary, icon: Icon }) => (
-            <Pressable key={id} testID={`gateway-section-${id}`} accessibilityRole="button"
+            <M3Card key={id} variant="elevated" padding={0}><Pressable testID={`gateway-section-${id}`} accessibilityRole="button"
               accessibilityLabel={`${t(title)}. ${t(summary)}`} onPress={() => navigation.navigate('Section', { id })}
-              style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : colors.surface, borderBottomColor: colors.outline }]}>
+              style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceVariant : 'transparent', borderBottomColor: colors.outline }]}>
               <Icon size={22} color={colors.textMuted} strokeWidth={1.75} />
               <View style={styles.copy}><Text style={[typeScale.titleSmall, { color: colors.text }]}>{t(title)}</Text>
                 <Text style={[typeScale.bodySmall, { color: colors.textMuted }]}>{t(summary)}</Text></View>
               <ChevronRight size={20} color={colors.textFaint} />
-            </Pressable>
+            </Pressable></M3Card>
           ))}
         </View>}
       </Stack.Screen>
@@ -65,7 +66,7 @@ export function GatewayScreen({ client, serverUrl, initialTab, onAddAccount, ini
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: space.md, paddingTop: space.md },
+  screen: { flex: 1, gap: space.sm, paddingHorizontal: space.md, paddingTop: space.md },
   row: { minHeight: Math.max(56, MIN_TOUCH_SIZE), flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   copy: { flex: 1, gap: space.xs },
 });

@@ -80,7 +80,7 @@ export function clearSnackbars(): void {
 
 /** 全局队列的当前反馈；计时由队列负责，跳转页面不会重置。 */
 export function SnackbarHost({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
-  const { colors } = useTheme();
+  const { m3Colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const item = useSyncExternalStore(subscribe, readCurrent, readCurrent);
@@ -101,12 +101,12 @@ export function SnackbarHost({ aboveTabBar = true }: { aboveTabBar?: boolean }) 
         testID="snackbar"
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        style={[styles.bar, { bottom, backgroundColor: colors.primary, opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}
+        style={[styles.bar, { bottom, backgroundColor: m3Colors.inverseSurface, opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}
       >
-        <Text style={[typeScale.bodyMedium, styles.message, { color: colors.onPrimary }]}>{item.message}</Text>
+        <Text style={[typeScale.bodyMedium, styles.message, { color: m3Colors.inverseOnSurface }]}>{item.message}</Text>
         {item.actionLabel ? (
           <Pressable testID="snackbar-action" accessibilityRole="button" accessibilityLabel={item.actionLabel} onPress={() => { if (readCurrent()?.id !== item.id) return; dismissSnackbar(); item.onAction?.(); }} style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}>
-            <Text style={[typeScale.labelLarge, { color: colors.accentSoft }]}>{item.actionLabel}</Text>
+            <Text style={[typeScale.labelLarge, { color: m3Colors.inversePrimary }]}>{item.actionLabel}</Text>
           </Pressable>
         ) : null}
       </Animated.View>

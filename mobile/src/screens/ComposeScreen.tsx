@@ -1,8 +1,9 @@
+import { M3Button } from '../components/m3/M3Button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePreventRemove, useNavigation } from '@react-navigation/native';
 import { FileText, Send, X } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UnifoldApiError, type Account, type DraftRequest, type SendMessageRequest, type UnifoldClient } from '@unifold/shared';
@@ -10,8 +11,7 @@ import { UnifoldApiError, type Account, type DraftRequest, type SendMessageReque
 import { useAuthStore } from '../auth/authStore';
 import { SenderIdentityPicker, sendableAccounts } from '../components/SenderIdentityPicker';
 import { showSnackbar } from '../components/SnackbarHost';
-import { AppButton } from '../components/ui/Primitives';
-import { DialogSurface, SheetScrim } from '../components/ui/Surfaces';
+import { M3Dialog } from '../components/m3/M3Dialog';
 import { t } from '../i18n/mobileI18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { MIN_TOUCH_SIZE, radius, space } from '../theme/tokens';
@@ -260,12 +260,12 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
     return (
       <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: insets.top }]}>
         {original.isPending ? <ActivityIndicator color={colors.accent} /> : <Text style={[typeScale.bodyMedium, styles.centeredText, { color: colors.textMuted }]}>{t('mobile.compose.loadFailed')}</Text>}
-        {original.isPending ? <Text style={[typeScale.bodyMedium, styles.centeredText, { color: colors.textMuted }]}>{t('mobile.compose.loadingOriginal')}</Text> : <AppButton label={t('mail.thread.retry')} variant="tonal" onPress={() => void original.refetch()} />}
+        {original.isPending ? <Text style={[typeScale.bodyMedium, styles.centeredText, { color: colors.textMuted }]}>{t('mobile.compose.loadingOriginal')}</Text> : <M3Button label={t('mail.thread.retry')} variant="tonal" onPress={() => void original.refetch()} />}
       </View>
     );
   }
 
-  if (accountsQuery.isError) return <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: insets.top }]}><Text style={[typeScale.bodyMedium, styles.centeredText, { color: colors.textMuted }]}>{t('mobile.compose.accountsFailed')}</Text><AppButton label={t('mail.thread.retry')} variant="tonal" onPress={() => void accountsQuery.refetch()} /></View>;
+  if (accountsQuery.isError) return <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: insets.top }]}><Text style={[typeScale.bodyMedium, styles.centeredText, { color: colors.textMuted }]}>{t('mobile.compose.accountsFailed')}</Text><M3Button label={t('mail.thread.retry')} variant="tonal" onPress={() => void accountsQuery.refetch()} /></View>;
   if (accountsQuery.isPending || seed === null) return <View style={[styles.centered, { backgroundColor: colors.background, paddingTop: insets.top }]}><ActivityIndicator color={colors.accent} /><Text style={[typeScale.bodyMedium, styles.centeredText, { color: colors.textMuted }]}>{t('mobile.compose.initializing')}</Text></View>;
 
   const selected = sendable.find((account) => account.id === accountId) ?? null;
@@ -282,10 +282,9 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
             style={[typeScale.labelSmall, { color: saveFailed && !recipientPending ? colors.accent : colors.textFaint }]}>{status}</Text>
         </View>
         <Pressable testID="compose-save" accessibilityRole="button" accessibilityLabel={t('mobile.compose.saveDraft')} onPress={() => void saveDraftNow()} style={styles.iconButton}><FileText size={20} color={colors.text} /></Pressable>
-        <Pressable testID="compose-send" accessibilityRole="button" accessibilityLabel={t('compose.send')} accessibilityState={{ disabled: !canSend, busy: sending }} disabled={!canSend} onPress={() => void send()} hitSlop={{ top: space.xs, bottom: space.xs }} style={({ pressed }) => [styles.sendButton, { backgroundColor: colors.primary, opacity: !canSend ? DISABLED_OPACITY : pressed ? 0.85 : 1 }]}>
-          {sending ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Send size={16} color={colors.onPrimary} />}
-          <Text style={[typeScale.labelLarge, { color: colors.onPrimary }]}>{t('compose.send')}</Text>
-        </Pressable>
+        <M3Button testID="compose-send" label={sending ? t('compose.sending') : t('compose.send')} disabled={!canSend} busy={sending}
+          leadingIcon={color => sending ? <ActivityIndicator size="small" color={color} /> : <Send size={16} color={color} />}
+          onPress={() => void send()} />
       </View>
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -308,20 +307,8 @@ export function ComposeScreen({ mode, messageId, draftId: restoredDraftId, clien
 
       <SenderIdentityPicker visible={senderOpen} accounts={accounts} selectedId={accountId} onSelect={(account) => { setAccountId(account.id); setSenderOpen(false); }} onClose={() => setSenderOpen(false)} />
 
-      <Modal visible={exitOpen} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setExitOpen(false)}>
-        <View style={styles.dialogRoot}>
-          <SheetScrim accessibilityLabel={t('mobile.compose.keepEditing')} onPress={() => setExitOpen(false)} />
-          <DialogSurface testID="compose-exit-dialog" style={styles.dialog}>
-            <Text accessibilityRole="header" style={[typeScale.titleMedium, { color: colors.text }]}>{t('mobile.compose.exitTitle')}</Text>
-            <Text style={[typeScale.bodyMedium, { color: colors.textMuted }]}>{t('mobile.compose.exitBody')}</Text>
-            <View style={styles.dialogActions}>
-              <AppButton label={t('mobile.compose.keepEditing')} variant="text" onPress={() => setExitOpen(false)} />
-              <AppButton label={t('mobile.compose.discard')} variant="text" disabled={exitBusy} onPress={() => void discard()} />
-              <AppButton label={t('mobile.compose.saveDraft')} disabled={exitBusy} onPress={() => void saveAndClose()} />
-            </View>
-          </DialogSurface>
-        </View>
-      </Modal>
+      <M3Dialog testID="compose-exit-dialog" visible={exitOpen} onDismiss={() => setExitOpen(false)} title={t('mobile.compose.exitTitle')} body={t('mobile.compose.exitBody')}
+        actions={[{ label: t('mobile.compose.keepEditing'), onPress: () => setExitOpen(false) }, { label: t('mobile.compose.discard'), disabled: exitBusy, onPress: () => void discard() }, { label: t('mobile.compose.saveDraft'), disabled: exitBusy, variant: 'filled', onPress: () => void saveAndClose() }]} />
     </View>
   );
 }
@@ -338,7 +325,4 @@ const styles = StyleSheet.create({
   form: { flexGrow: 1, gap: space.md, paddingHorizontal: space.lg },
   field: { gap: space.xs },
   bodyInput: { minHeight: 280, paddingVertical: space.sm },
-  dialogRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.lg },
-  dialog: { width: '100%', maxWidth: 420, gap: space.sm, padding: space.lg },
-  dialogActions: { alignItems: 'flex-end', gap: space.xs, marginTop: space.xs },
 });

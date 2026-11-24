@@ -5,6 +5,7 @@ import { UnifoldApiError, type AuditLogEntry, type UnifoldClient } from '@unifol
 
 import { formatDateTime } from '../i18n/formatDateTime';
 import { setMobileLocale } from '../i18n/mobileI18n';
+import { m3Light, m3Dark } from '../theme/m3Tokens';
 import { ThemeContext, type ThemeContextValue } from '../theme/ThemeProvider';
 import { light } from '../theme/tokens';
 import { AuditLogsView } from './AuditLogsView';
@@ -20,7 +21,7 @@ jest.mock('lucide-react-native', () => ({
 
 setMobileLocale('zh-CN');
 
-const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, reduceMotion: false, setMode: () => {} };
+const theme: ThemeContextValue = { mode: 'light', scheme: 'light', colors: light, m3Colors: m3Light, reduceMotion: false, setMode: () => {} };
 const MINUTE_MS = 60 * 1000;
 
 /** 时间戳的期望文案：直接复用共享格式化器（这里钉的是「渲染的是 created_at」，不是本地化细节）。 */
