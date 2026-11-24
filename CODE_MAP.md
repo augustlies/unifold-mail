@@ -388,3 +388,4 @@ DONE
 - 安卓 M3 导航与输入（M34，不接页面），位于 `mobile/src/components/m3/`：`M3TopAppBar` / `M3TopAppBarProps`（双行与滚动层级）、`M3SearchBar` / `M3SearchBarProps`（受控搜索与尾随动作）、`M3NavBar` / `M3NavBarProps` / `M3NavDestination`（受控页签与角标）、`M3BottomSheet` / `M3BottomSheetProps`（滚动底部面板）、`M3TextField` / `M3TextFieldProps`（浮动标签与原生输入接口），各在同名 `.tsx` 文件。
 - 安卓 M35 目录、列表与导航接线：`MailboxHomeScreen` / `MailboxAccountCard` 接入 M3 搜索、目录行与筛选纸片，`InboxScreen` / `MessageRow` 接入 M3 列表样式与写信 FAB，`AdaptiveScaffold` 紧凑屏使用 `M3NavBar`，`AccountFolderSheet` 使用 `M3BottomSheet`。
 - 安卓 M35 邮箱目录行：`mobile/src/components/MailboxDirectoryRow.tsx` 的 `MailboxDirectoryRow` 复用 `M3ListItem`，为中间省略邮箱地址及选中胶囊保留专用排版。
+- 安卓原生 AppTheme 父主题（保留启动屏与窗口属性）→ `mobile/plugins/withMaterialTheme.ts`：默认导出 `withMaterialTheme`。

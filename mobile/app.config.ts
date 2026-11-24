@@ -71,6 +71,7 @@ const config: ExpoConfig = {
     ],
     // release 签名（只读机器环境变量 / ~/.gradle/gradle.properties）与 R8 瘦身，见 mobile/BUILD.md。
     './plugins/withReleaseSigning',
+    './plugins/withMaterialTheme.ts',
   ],
 };
 
