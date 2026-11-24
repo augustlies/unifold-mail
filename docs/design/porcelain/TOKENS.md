@@ -1,9 +1,15 @@
-# 白瓷 / 墨釉设计令牌（权威源）
+# 白瓷 / 墨釉设计令牌（历史存档，M8-P 时期）
 
-> **自 M8-P 起，网页端现行视觉以本文件与仓库根 `DESIGN.md` 为准。**
-> `docs/design/web/`（v2 纯白/米色方案）降为**只读历史存档**，不再修改；数值冲突时以本文件为准。
-> 落地位置：CSS 变量与工具类在 `web/src/styles/porcelain.css`，Tailwind 映射在 `web/tailwind.config.ts`，
-> 浏览器表面兜底在 `web/vite.config.ts`。施工卡见 `docs/milestones/REDESIGN-porcelain.md`，决定见 `docs/DECISIONS.md` D-25。
+> ⚠️ **自 D-27 起本文件降为只读历史存档，不再是施工依据。**
+> 现行视觉语言是 **Claude-inspired 暖奶油（Warm Canvas）**：权威源为仓库根 `DESIGN.md` 与
+> `web/src/styles/porcelain.css`（数值只写在那两处）。本文后续各表的**数值全部作废**：
+> 画布 `#F2EFE9` → `#faf9f5`、主色深钴蓝 → 珊瑚家族、圆角 18px → 16px、
+> 多层釉面 `inset` 阴影 → 单档 `0 1px 3px rgba(20,20,19,0.08)`、`--accent` 青花蓝 → 暖赤。
+> 令牌变量名（`porcelain-*` 前缀）与表内条目名仍然有效，皮肤覆盖与守卫测试按名依赖，**不要改名**。
+>
+> 以下内容是 M8-P（白瓷 / 墨釉）时代的原始记录，仅作历史与对照保留：
+> `docs/design/web/`（v2 纯白/米色方案）更早，同样只读；决定见 `docs/DECISIONS.md` D-25，
+> 本轮切换见 D-27，施工卡见 `docs/milestones/REDESIGN-porcelain.md`。
 
 ## 1. 视觉语言
 
