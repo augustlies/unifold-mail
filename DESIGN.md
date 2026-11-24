@@ -1,150 +1,176 @@
 # DESIGN.md —— 「归一」(Unifold) 网页设计令牌与前端视觉规矩
 
-> **自 M8-P 起，网页端现行视觉权威源为 `docs/design/porcelain/TOKENS.md` 与本文件；`docs/design/web/`（v2 纯白/米色方案）降为只读历史存档，不再修改。** 数值不一致时以 `docs/design/porcelain/TOKENS.md` 为准。
-> 视觉语言：**白瓷（浅色）/ 墨釉（深色）**，暖象牙哑光画布 + 带釉厚边白瓷砖 + 暖灰褐柔化投影；深钴蓝只给唯一确认动作。决定见 `docs/DECISIONS.md` D-25。
+> **现行视觉语言：Claude-inspired 暖奶油（Warm Canvas）**——暖奶油画布 `#faf9f5` + 珊瑚 CTA `#cc785c` 家族 + 衬线 display 标题 + 恒暗产品块。
+> 数值的权威源是本文件与 `web/src/styles/porcelain.css`（CSS 变量只写在那里）；`docs/design/porcelain/TOKENS.md` 自本轮起降为**白瓷（M8-P）历史存档**，其数值不再作为施工依据。决定见 `docs/DECISIONS.md` D-27。
+> 视觉层曾用名为「白瓷（浅色）/ 墨釉（深色）」；令牌变量名仍保留 `porcelain-*` 前缀（皮肤覆盖与守卫测试按名依赖），**只换值不改名**。
 
 - **组件库定为 shadcn/ui，不再更换组件库。** 基础原语在 `web/src/components/ui/`（`pnpm dlx shadcn@2.3.0 add <名>` 生成，配置 `web/components.json`，Tailwind v3）。
 - **每张前端卡只用 `web/src/components/ui/` 的 shadcn 组件，不自写同类基础组件**（按钮、输入框、卡片、徽章、标签页、开关、提示等）。
-- `web/src/components/cult/` 只放从 Cult UI（MIT）手工改写为 Tailwind v3 的**受控增强组件**，且必须建立在 `ui/` 原语与 `motion`（MIT）之上，保留上游 MIT 版权注释头；不得另写按钮、输入框等基础原语。
-- **手机 Expo 端使用同一套 hex 数值**（下表括号内 hex）。
+- `web/src/components/cult/` 只放从 Cult UI（MIT）手工改写为 Tailwind v3 的**受控增强组件**，且必须建立在 `ui/` 原语与 `motion`（MIT）之上，保留上游 MIT 版权头；不得另写按钮、输入框等基础原语。
+- **不打包也不下载任何字体**：display 与正文都用系统字体栈（见「字体」）。唯一例外是 Kiroween 皮肤的 Creepster（D-26）。
+- 落地三处必须同步：`web/src/styles/porcelain.css`（权威值）→ `web/tailwind.config.ts`（映射）→ `web/vite.config.ts` 的 `CSS_CODE`（首帧兜底）。
+- 令牌写法：CSS 里写 `H S% L%` 三元组，消费端 `hsl(var(--x) / <alpha-value>)`。
 - `web/components.json` 的 `tailwind.css` 指向 `vite.config.ts`（入口 CSS 是其中的虚拟模块 `CSS_CODE`）。若以后新加组件自带 `cssVars`/Tailwind 配置，CLI 会改写这两个文件：生成后用 `git diff` 检查，还原 CLI 的改动并按本文件手工补令牌。
-- 落地位置：CSS 变量与工具类在 `web/src/styles/porcelain.css`，Tailwind 映射在 `web/tailwind.config.ts`，浏览器表面兜底在 `web/vite.config.ts`，`cn()` 在 `web/src/lib/utils.ts`。
-- **悬停/聚焦浅底约定**：`accent` 是青花蓝强调色，不作悬停底。shadcn 生成的组件里用作悬停/聚焦浅底的 `bg-accent` 一律换成 `bg-muted`、`text-accent-foreground` 换成 `text-foreground`（含 `hover:`/`focus:`/`data-[state=open]:`/`aria-selected:`/`data-[selected=true]:` 前缀）；以后新生成的组件照此改。
+- **悬停/聚焦浅底约定**：`--accent` 是暖赤强调色，不作悬停底。shadcn 生成的组件里用作悬停/聚焦浅底的 `bg-accent` 一律换成 `bg-muted`、`text-accent-foreground` 换成 `text-foreground`（含 `hover:`/`focus:`/`data-[state=open]:`/`aria-selected:`/`data-[selected=true]:` 前缀）；以后新生成的组件照此改。
 
-## 颜色
+## 1. 五条视觉主张
 
-`H S% L%` 供 `hsl(var(--x) / <alpha-value>)` 使用，括号内为精确 hex。完整表与对比度实算见 `docs/design/porcelain/TOKENS.md`。
+1. **奶油画布，绝不纯白**：整站底色是暖奶油 `#faf9f5`；卡片比画布**更亮一点**（`#fdfbf6`）但不是 `#ffffff`。冷灰、冷白一律不用。
+2. **珊瑚稀缺**：`#cc785c` 家族只出现在**主 CTA、焦点环、激活标签页、NEW/BETA 徽章**。一个视口里珊瑚色块不超过 3 处；其余层次靠奶色阶梯与发丝线。
+3. **衬线只做 display**：大标题用 Copernicus/Tiempos/Georgia 系统衬线、**字重 400、负字距**，**永不加粗**；正文、按钮、表格、列表主题一律 Inter 无衬线。
+4. **暗面产品块**：登录页眉带、代码窗这类「产品展示」区块用恒暗墨色 `#181715`（`--island-*`），两个主题都不反转；这是唯一的深色大色块。
+5. **色块优先、阴影罕见**：层级先靠 surface 色阶（cream → cream-card → island → coral-callout），阴影只留一档 `0 1px 3px rgba(20,20,19,0.08)`。
 
-| 令牌 | 用在哪 | 浅色（白瓷）HSL / hex | 深色（墨釉）HSL / hex |
+## 2. 颜色
+
+`H S% L%` 供 `hsl(var(--x) / <alpha-value>)` 使用，括号内为精确 hex。
+
+| 令牌 | 用在哪 | 浅色（暖奶油 Warm Cream） | 深色（暖夜 Warm Night） |
 |---|---|---|---|
-| `--background` | 页面暖象牙哑光画布底 | `40 23.1% 93.1%` / #F2EFE9 | `40 8.1% 7.3%` / #141311 |
-| `--foreground` | 主正文深墨色 | `36 9.8% 10%` / #1C1A17 | `40 27.3% 91.8%` / #F0ECE4 |
-| `--sidebar` | 左侧导航瓷盘底 | `40 27.3% 94.3%` / #F5F2EC | `40 7% 8.4%` / #171614 |
-| `--card` | 静止白瓷板 / 列表栏底面 | `40 42.9% 96.9%` / #FAF8F4 | `36 9.4% 10.4%` / #1D1B18 |
-| `--porcelain-raised` | 凸起瓷砖面（选中行、待批准卡、登录卡） | `45 66.7% 99.2%` / #FEFDFA | `34.3 10.1% 13.5%` / #26231F |
-| `--porcelain-reading` | 阅读正文纯实底（零纹理零玻璃） | `45 40% 98%` / #FCFBF8 | `30 8.3% 9.4%` / #1A1816 |
-| `--popover` | 非玻璃回退浮层实底 | `45 66.7% 99.2%` / #FEFDFA | `34.3 10.1% 13.5%` / #26231F |
-| `--muted` | 悬停釉槽底 / 内凹次级块底 | `40 23.1% 90.2%` / #ECE8E0 | `34.3 11.1% 12.4%` / #23201C |
-| `--selected` | 侧栏导航/分段槽内凹选中底 | `40 22.4% 87.3%` / #E6E1D7 | `33.3 11.4% 15.5%` / #2C2823 |
-| `--border` | 列表暖灰细分隔线 | `40 23.8% 86.9%` / #E5E0D6 | `33.3 10.8% 16.3%` / #2E2A25 |
-| `--porcelain-rim` | 瓷砖可见厚边线色 | `40 20.5% 83.1%` / #DDD7CB | `35 11.5% 20.4%` / #3A352E |
-| `--input` | 输入框槽边 / 白瓷次级按钮描边 | `39.1 19.6% 77.1%` / #CFC8BA | `34.3 10.9% 25.1%` / #474139 |
-| `--muted-foreground` | 次要正文 / 摘要 / 表单说明 | `35 7.4% 31.8%` / #57524B | `36.7 10.5% 65.5%` / #B0A99E |
-| `--faint` | 时间戳 / 占位符 / 辅助计数 | `36 7.3% 40.2%` / #6E685F | `35.3 7.4% 51.6%` / #8C857B |
-| `--primary` | 青花深钴蓝：唯一确认动作 | `222.9 67.5% 32.5%` / #1B3B8B | `222.6 62% 44.5%` / #2B54B8 |
-| `--primary-foreground` | 钴蓝主按钮文字 | `45 40% 98%` / #FCFBF8 | `40 42.9% 96.9%` / #FAF8F4 |
-| `--primary-hover` / `--primary-active` | 钴蓝主按钮悬停 / 按压 | `222.6 65.2% 40%` / `223.1 67.9% 25.7%` | `222.1 59.5% 50.6%` / `223 64.5% 36.5%` |
-| `--accent` | 青花蓝：未读点、链接、勾选、光标 | `221.8 64.7% 40%` / #244CA8 | `221.8 100% 75.5%` / #82A8FF |
-| `--accent-foreground` | 青花蓝底上的反白字 | `45 40% 98%` / #FCFBF8 | `40 8.1% 7.3%` / #141311 |
-| `--accent-soft` | `::selection` 浅青花晕染底 | `218.2 73.3% 93.7%` / #E4ECFA | `221.7 37.5% 18.8%` / #1E2942 |
-| `--ring` | 键盘 `:focus-visible` 焦点环 | `225 78.6% 54.1%` / #2E5CE6 | `221.4 100% 71.6%` / #6E9BFF |
-| `--destructive` / `-soft` | 钧红：危险/失败/拦截 | `7.5 62.7% 40%` / `9.5 63.3% 93.5%` | `9 78.6% 69.4%` / `10 32.5% 15.1%` |
-| `--warning` / `-soft` / `-dot` | 琥珀茶黄：待审批/提醒/星标 | `34.4 76.5% 30%` / `38.2 68.8% 90.4%` / `35.5 64.6% 52.9%` | `37 71.1% 65.1%` / `36.9 39.4% 12.9%` / `35.7 63.3% 59.4%` |
-| `--success` / `-soft` / `-dot` | 龙泉豆青：连接正常/已发出 | `142 31.6% 30.4%` / `136.4 29.7% 92%` / `141.3 25.5% 48.6%` | `137.7 36.9% 66.9%` / `138.8 22.7% 13.7%` / `138.2 29.5% 56.1%` |
-| `--glass-bg` / `--glass-border` | 磨砂浮层底 / 高光外缘 | `rgba(250,248,243,.78)` / `rgba(255,255,255,.75)` | `rgba(29,27,24,.80)` / `rgba(255,248,236,.12)` |
-| `--logo-tile` | 邮箱服务商图标圆瓷底 | `45 66.7% 99.2%` / #FEFDFA | `38.2 16.9% 87.3%` / #E4E0D9 |
+| `--background` | 页面画布底 | `48 33.3% 97.1%` / #faf9f5 | `40 6.7% 8.8%` / #181715 |
+| `--sidebar` | 左侧导航盘 | `40 40.5% 92.7%` / #f4efe5 | `45 8% 9.8%` / #1b1a17 |
+| `--card` | 卡片 / 列表栏 / 输入框面 | `42.9 63.6% 97.8%` / #fdfbf6 | `45 6.9% 11.4%` / #1f1e1b |
+| `--porcelain-raised` | 凸起片（选中行、激活片、登录卡） | `41.1 37.3% 90%` / #efe9dc | `36 7.2% 13.5%` / #252320 |
+| `--porcelain-reading` | 邮件正文实底（零纹理零玻璃） | `48 55.6% 98.2%` / #fdfcf8 | `40 8.1% 7.3%` / #141311 |
+| `--popover` | 浮层实底 | `45 100% 99.2%` / #fffefb | `36 7.2% 13.5%` / #252320 |
+| `--muted` | 悬停底 / 内凹槽底 | `41.1 42.2% 91.2%` / #f2ecdf | `30 7.7% 15.3%` / #2a2724 |
+| `--selected` | 侧栏与分段槽选中底 | `38.2 32.4% 86.7%` / #e8e0d2 | `37.5 8.9% 17.6%` / #312e29 |
+| `--border` | 发丝分隔线 | `30 21.9% 87.5%` / #e6dfd8 | `37.5 9.5% 16.5%` / #2e2b26 |
+| `--porcelain-rim` | 可见边线（浮层、瓷砖） | `36.9 27.7% 81.6%` / #ddd3c3 | `40 10.9% 21.6%` / #3d3931 |
+| `--input` | 输入框边 / 次级按钮描边 | `36.9 24.5% 79.2%` / #d7cdbd | `35 9.4% 25.1%` / #46413a |
+| `--foreground` | 主正文暖墨 | `60 2.6% 7.6%` / #141413 | `48 33.3% 97.1%` / #faf9f5 |
+| `--muted-foreground` | 次要正文 / 摘要 / 表单说明 | `60 2.5% 23.3%` / #3d3d3a | `42.4 13.6% 75.5%` / #c9c4b8 |
+| `--faint` | 时间戳 / 占位符 / 辅助计数 | `42 5.5% 35.7%` / #605d56 | `42 5% 60.8%` / #a09d96 |
+| `--primary` | 珊瑚主按钮（深赤档） | `14 46.2% 43.7%` / #a3543c | `15 52.3% 58%` / #cc785c |
+| `--primary-foreground` | 主按钮文字（浅色反白、深色反墨） | `40 100% 98.8%` / #fffdf9 | `40 6.7% 8.8%` / #181715 |
+| `--primary-hover` / `--primary-active` | 主按钮悬停 / 按压 | `14.6 46.3% 45.3%` / #a9583e；`14.5 51.4% 36.3%` / #8c442d | `17 58.2% 64.3%` / #d98d6f；`17 45.3% 54.1%` / #bf7355 |
+| `--primary-disabled` / `-foreground` | 主按钮禁用 | `36.7 28.1% 87.5%`；`36.9 7.7% 33.1%` | `30 12.5% 15.7%`；`34.7 8.8% 57.5%` |
+| `--accent` | 暖赤：未读点、正文链接、勾选、光标 | `14.4 47.3% 43.1%` / #a2533a | `17.8 66.2% 71%` / #e6a184 |
+| `--accent-soft` | `::selection` 暖赤晕染 | `23.5 53.5% 91.6%` / #f5e7de | `22.1 22.9% 16.3%` / #332720 |
+| `--ring` | 键盘焦点环（品牌珊瑚本色） | `15 52.3% 58%` / #cc785c | `15 52.3% 58%` / #cc785c |
+| `--destructive` / `-soft` | 危险/失败/拦截 | `2.5 52.6% 45.5%` / #b13c37；`10.9 57.9% 92.5%` / #f7e5e1 | `6.7 65.2% 65.1%` / #e0796c；`10.9 27.5% 15.7%` / #33211d |
+| `--warning` / `-soft` / `-dot` | 待审批 / 提醒 / 星标 | `41 80% 29.4%` / #87610f；`43.8 67.3% 89.2%`；`43.5 80.4% 46.1%` | `41.4 64.7% 57.8%` / #d9ae4e；`39.1 31.5% 14.3%`；`43.5 80.4% 46.1%` |
+| `--success` / `-soft` / `-dot` | 连接正常 / 已发出 | `139 39% 30.2%` / #2f6b42；`124.6 31.7% 92%`；`133.8 39.1% 54.3%` | `135.8 37.9% 62.7%` / #7cc48f；`135 16.2% 14.5%`；`133.8 39.1% 54.3%` |
+| `--island-bg` / `-fg` / `-soft` / `-rim` | 恒暗产品块（登录页眉带、代码窗） | `#181715` / `#faf9f5` / `#b8b2a6` / `rgba(250,249,245,0.16)` | `#141311` / `#faf9f5` / `#bdb7ab` / `rgba(250,249,245,0.12)` |
+| `--glass-bg` / `--glass-border` | 浮层磨砂底 / 外缘 | `rgba(255,254,251,.94)` / `rgba(230,223,216,.9)` | `rgba(37,35,32,.94)` / `rgba(250,249,245,.1)` |
+| `--logo-tile` | 服务商图标圆底 | `42.9 100% 98.6%` / #fffdf8 | `48 33.3% 97.1%` / #faf9f5 |
 
-- `card-foreground`、`popover-foreground`、`secondary-foreground`、`sidebar-foreground` = `--foreground`；`--secondary` = `--muted`。不设 info 色。
-- 对比度见 `docs/design/porcelain/TOKENS.md`：正文、次要文字、`--faint` 占位符、钴蓝按钮文字与青花蓝链接在两套底色上全部实算 ≥ 4.5:1。
-- **深钴蓝 `--primary` 只用于当前区域唯一核心确认动作**：批准、发送、登录、唯一保存/创建。其余操作一律白瓷次级按钮（`outline`/`secondary`）。
-- **青花蓝 `--accent` 只用于未读点、正文链接、勾选态、输入光标、焦点环**，不作大面积铺底、不作悬停底。
+- `card-foreground`、`popover-foreground`、`secondary-foreground`、`sidebar-foreground` = `--foreground`；`--secondary` = `--muted`；不设 info 色。
+- **为什么 `--primary` 不是品牌珊瑚 `#cc785c` 而是深一档的 `#a3543c`**：白字在 `#cc785c` 上只有 3.3:1，达不到正文 AA；把珊瑚家族拆成「深赤 `#a3543c` 承担按钮实底 + 品牌珊瑚 `#cc785c` 只做焦点环与高光」，两处都达标（见 §3）。品牌珊瑚值仍完整保留在 `--ring`（焦点环）里。
+- **珊瑚 `--primary` 只用于当前区域唯一核心确认动作**：批准、发送、登录、唯一保存/创建。
+- **暖赤 `--accent` 只用于未读点、正文链接、勾选态、输入光标**，不作大面积铺底、不作悬停底。
 - 语义色只表达危险/提醒/正常；圆点只作辅助，旁边一定有文字。
+- 品牌服务商图标保留官方品牌色（`ProviderIcon`），不受本表约束。
 
-## 字体
+## 3. 对比度
+
+权威实算在守卫测试 `web/src/styles/porcelainTokens.test.ts` / `segmentContrast.test.ts` / `kiroweenContrast.test.ts`：正文、次要文字、`--faint` 占位符、主按钮文字与暖赤链接在两套底色上全部 ≥ 4.5:1；焦点环、图形与圆点 ≥ 3:1。改任何一个值都要先过这三支测试。
+
+## 4. 字体
 
 只在字体栈里写名字，仓库不打包任何字体文件、不引入网络字体。
 
-- 正文、列表、按钮、表格（`font-sans`）：`Geist, "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif`
-- 标题（`font-serif`）：`"Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", STSong, serif`，`letter-spacing: .01em`；只用于页面大标题、邮件标题、侧栏字标「归一」。邮件列表主题、正文、表格、设置项不用衬线。
-- 等宽（`font-mono`）：`ui-monospace, "SF Mono", Menlo, Consolas, monospace`，只用于邮箱地址、令牌、代码、验证码。
+- **Display 标题（`font-serif`）**：`Copernicus, Tiempos Headline, Georgia, Times New Roman, serif`，**字重 400（禁止 bold/semibold）**，`letter-spacing: -0.01em`（令牌 `tracking-display-sm` 等）。只用于页面大标题、邮件主题、登录主标题、弹窗标题、侧栏字标「归一」。列表行主题、正文、表格、设置项不用衬线。
+- **正文（`font-sans`）**：`Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`。
+- **等宽（`font-mono`）**：`JetBrains Mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace`；只用于邮箱地址、令牌、代码、验证码。
+- **字号**：正文 14.5px（`body` 基准）/ 行高 1.6；`fontSize.display-sm` 为页面标题档；列表发件人 14px、主题 14px、摘要 13px；`text-[11px]` 只给大写小标签（`uppercase tracking-[0.14em]` 的分组标题与 eyebrow）。
 - 数字（计数、时间、金额、表格数字）一律 `tabular-nums`（全局 `font-variant-numeric: tabular-nums`）。
-- 字号：正文 14px；行高正文 1.5、标题 1.3。
 
-## 圆角、布局与间距
+## 5. 圆角、布局与间距
 
-- 圆角：大瓷板 `--radius-slab` 18px（`rounded-slab`）；卡片 `--radius-card` 16px（`rounded-card`）；列表行 `--radius-row` 14px（`rounded-row`）；控件 `--radius` 10px（`rounded-md`/`rounded-lg`）；徽章 `--radius-sm` 7px（`rounded-sm`）；胶囊与头像 `--radius-pill`（`rounded-full`）。
+- 圆角只有四档：`--radius` 8px（`rounded-md`：按钮、输入框、下拉项）、`--radius-card`/`--radius-row` 12px（`rounded-card`/`rounded-row`：卡片、列表行）、`--radius-slab` 16px（`rounded-slab`：工作台外框、对话框、登录卡）、`--radius-pill` 9999px（胶囊、头像）。徽章 `--radius-sm` 6px。
 - 三栏：侧栏 288px · 列表 400px · 阅读区自适应；宽页面（账户、设置等）是侧栏 + 主区。
-- 侧栏导航行 32px、侧栏邮箱行 44px、邮件列表行 ≥ 68px、表格行上下内边距 12px。
+- 间距 4px 基网格：段间距 32/48/96px 三档；卡片内衬 20–28px；页面主区 `px-8 py-10`。
+- 侧栏导航行 40px、侧栏邮箱行 44px、邮件列表行 ≥ 72px、顶栏 56px。
 - 阅读区正文最大宽 640px、内边距 28px 40px。
-- 间距用 4px 网格（Tailwind 默认刻度）。
+- **相邻 band 不得同 surface**：cream（画布）→ cream-card（卡片）→ dark island（暗面块）→ cream → coral-callout（唯一珊瑚块）→ dark footer。footer 恒暗 `#181715`、四列、64px 竖向内衬，永不反转。
 
-## 选中、层级与阴影
+## 6. 选中、层级与阴影
 
-- 选中态：`--selected` 底（`bg-selected`）内凹暖釉槽；悬停 `--muted` 底（`bg-muted`）。选中的信件行抬升为**凸起白瓷砖**：`bg-[hsl(var(--porcelain-raised))]` + `rounded-row` + `shadow-porcelain-raised` + `-1.5px` 轻浮起。
-- **高度只声明一次：要么阴影，要么 1px 边框，不叠鬼影双边框。** 白瓷卡与按钮使用令牌阴影 `shadow-porcelain` / `shadow-porcelain-raised` / `shadow-porcelain-float` / `shadow-porcelain-btn` / `shadow-cobalt`；阴影必须带偏移与暖灰褐柔化模糊，严禁冷黑无偏移光晕与硬偏移块阴影。
+- 选中态：`--selected` 底（`bg-selected`）内凹暖槽；悬停 `--muted` 底（`bg-muted`）。选中的信件行抬升为**凸起片**：`bg-[hsl(var(--porcelain-raised))]` + `rounded-row` + `shadow-porcelain-raised` + `-1.5px` 轻浮起。
+- **高度只声明一次**：要么阴影、要么 1px 边框，不叠鬼影双边框。阴影令牌只有一档强度：`--shadow-porcelain` / `-raised` / `-float` / `-btn` / `-cobalt` 都以 `inset 0 0 0 1px hsl(var(--border))` 加一层 `0 1px 3px rgba(20,20,19,0.08)` 收尾；严禁冷黑无偏移光晕与硬偏移块阴影。
 - 普通未选中邮件行零阴影、零模糊；仅当前唯一选中的 1 条信件行挂凸起阴影。
-- 浮层（弹窗、下拉、右键菜单）用 `.porcelain-glass`（`--glass-bg` + `blur(16px)` + `--glass-border` + `shadow-porcelain-float`）；邮件列表行、阅读正文、抽屉内部严禁 `backdrop-filter`。
+- 浮层（弹窗、下拉、右键菜单）用 `.porcelain-glass`（`--glass-bg` + `blur(14px)` + `--glass-border` + `shadow-porcelain-float`）；邮件列表行、阅读正文、抽屉内部严禁 `backdrop-filter`。
 - 页面上唯一的非令牌阴影是阅读区左侧一道 `--pane-shadow`（Tailwind `shadow-pane`）。
+- 层级顺序（由低到高）：画布 → 卡片 → 凸起片 → 恒暗产品块 → 浮层。
 
-## 动效
+## 7. 动效
 
-- 唯一主角时刻：「批准发出 · 青花釉光落款」——点下深钴蓝「批准」时按钮短促沉釉回弹并掠过一道斜向青花柔光带（单次 420ms，可中断）。
+- 唯一主角时刻：「批准发出 · 珊瑚落款」——点下珊瑚「批准」时按钮短促沉釉回弹并掠过一道斜向高光带（单次 420ms，可中断）。
 - 状态反馈：按钮按下 `scale(0.985)`（110ms）、选中信件轻浮起（180ms，`-1.5px`）、待批准卡悬停单次轻晃（峰值 0.45deg）、复制对勾切换。
 - 只动画化 `transform` 与 `opacity`（`box-shadow` 仅限当前激活单卡），绝不动画化 `height`/`width`/`top`/`margin`。
 - 尊重 `prefers-reduced-motion`：取消位移、缩放、旋转与流光，只保留 ≤120ms 的明暗/透明度反馈。
 - 不做页面载入编排；初始内容立即可见。
 
-## 按钮
+## 8. 按钮
 
-- 主按钮 `default`：深钴蓝 `--primary` + `--primary-foreground` + `shadow-cobalt`，每个区域最多一个；悬停 `--primary-hover`、按压 `--primary-active`、禁用 `--primary-disabled`。
-- 次级 `outline` / `secondary`：白瓷厚边按钮（`--card` 底 + `--input` 瓷边 + `shadow-porcelain-btn`）。
-- 危险 `destructive`：钧红 `--destructive`；大面积危险操作可用钧红描边白瓷按钮。
+- 主按钮 `default`：珊瑚 `--primary` + `--primary-foreground` + `shadow-cobalt`，每个区域最多一个、视口内最多三处；悬停 `--primary-hover`、按压 `--primary-active`、禁用 `--primary-disabled`。
+- 次级 `outline` / `secondary`：奶白厚边按钮（`--card` 底 + `--input` 边 + `shadow-porcelain-btn`），悬停落 `--muted`。
+- 危险 `destructive`：钧红 `--destructive`；大面积危险操作可用钧红描边奶白按钮。
 - 工具栏图标按钮用 `ghost` + `size="icon"`，必须有 `aria-label`。
-- 状态齐全：hover、focus-visible（2px `--ring`，偏移 2px）、active、disabled、loading（按钮内 lucide `Loader2` 旋转 + 保留文字）。
+- 状态齐全：hover、focus-visible（2px `--ring` 偏移 2px）、active、disabled、loading（按钮内 lucide `Loader2` 旋转 + 保留文字）。
 
-## 卡片
+## 9. 卡片与暗面块
 
-- shadcn `Card`：`--card` 底 + `rounded-card`（16px）+ `shadow-porcelain`（阴影内含釉面顶光与瓷边，不再叠 1px 边框）；可选 `raised` 态用 `--porcelain-raised` + `shadow-porcelain-raised`。
-- 不在卡片里再套卡片；子分组用暖灰分隔线或内凹暖釉底。
+- shadcn `Card`：`--card` 底 + `rounded-card` + `shadow-porcelain`（书面含发丝线，不再叠 1px 边框）；`raised` 态用 `--porcelain-raised` + `shadow-porcelain-raised`。
+- **暗面产品块**用 `bg-island` + `text-island-fg` + `ring-1 ring-inset ring-island-rim`：登录页顶部品牌带、多行代码/配置窗（如 MCP 配置窗）。恒暗、不随主题反转、一屏最多一块。
+- 不在卡片里再套卡片；子分组用发丝分隔线或 `--muted` 内凹底。
 
-## 表单
+## 10. 表单
 
-- `Label` 在上、输入框 36px 高（`h-9`）；输入框为内凹温润瓷槽（`--card` 底 + `--input` 边 + `rounded-md` 10px），聚焦浮现 `--ring` 青花焦点环。
+- `Label` 在上、输入框 40px 高（`min-h-[2.5rem]`）；输入框为暖奶槽（`--card` 底 + `--input` 边 + `rounded-md`），聚焦浮现珊瑚焦点环。
 - 占位符用 `--faint`，保证对比度 ≥ 4.5:1。
 - 错误文字用 `text-destructive`，写明问题与恢复办法；必填用文字标注，不用颜色区分。
 
-## 徽章
+## 11. 徽章与标签
 
-- `Badge` 变体：`default`、`secondary`、`outline`、`destructive`，另加 `success`、`warning`（浅底 `*-soft` + 同色文字），圆角 `rounded-sm` 7px。
+- `Badge` 变体：`default`（珊瑚，只给 NEW/BETA 这类「新/测试」标记）、`secondary`、`outline`、`destructive`、`success`、`warning`，圆角 `rounded-sm` 6px。
+- 分组标题与 eyebrow 用 `text-[11px] uppercase tracking-[0.14em] text-faint`，不复用珊瑚。
 
-## 空状态与加载
+## 12. 空状态与加载
 
-- 空状态：lucide 图标 24px（`text-muted-foreground`）+ 一句说明这里会出现什么 + 一个主操作按钮；不用插画、不用 emoji。
-- 加载用 `Skeleton`：暖象牙釉柔和明暗呼吸（浅色 `#EAE5DC`、深色 `#26231F`），不用刺眼冷灰闪白。
+- 空状态：lucide 图标（`text-muted-foreground`）+ 一句衬线说明（`font-serif text-[17px] font-normal`）+ 一个主操作按钮；不用插画、不用 emoji。
+- 加载用 `Skeleton`：奶色柔和呼吸（浅色 `#efe9dc` 档、深色 `#2a2724` 档），不用刺眼冷灰闪白。
 
-## 图标
+## 13. 图标
 
 - 界面图标只用 lucide-react，描边 1.75（`strokeWidth={1.75}`），控件内 16px、导航 20px。
-- 品牌 logo 用 `web/public/brand/` 正式素材，规范见 `docs/brand/USAGE.md`；邮箱服务商小图标用内联 SVG 组件。
+- 品牌 logo 用 `web/public/brand/` 正式素材，规范见 `docs/brand/USAGE.md`；邮箱服务商小图标用内联 SVG 组件并保留官方品牌色。
 
-## 深浅色用法
+## 14. 深浅色用法
 
-- `.dark` 类切换（Tailwind `darkMode: 'class'`）。未加 `.dark` 时默认白瓷浅色；`prefers-color-scheme: dark` 在首帧前由 HTML 内联脚本补 `.dark`，App 挂载后继续跟随系统。
-- 外观三档：**跟随系统 / 白瓷（浅色）/ 墨釉（深色）**。旧 localStorage 值 `'cream'` 归入白瓷（`<html>` 加 `.theme-cream` 与白瓷同值，不报错），不再维护第二套暖浅色。
+- `.dark` 类切换（Tailwind `darkMode: 'class'`）。未加 `.dark` 时默认暖奶油浅色；`prefers-color-scheme: dark` 在首帧前由 HTML 内联脚本补 `.dark`，App 挂载后继续跟随系统。
+- 外观三档：**跟随系统 / 浅色 / 深色**（界面文案沿用历史皮肤名，见 §15）。旧 localStorage 值 `'cream'` 归入浅色（`:root.theme-cream` 与 `:root` 同值，不报错），不再维护第二套暖浅色。
 - 浏览器自带部分按令牌主题化：选中文字（`::selection` 用 `--accent-soft` 底）、光标（`caret-color: --accent`）、滚动条（`--input` 滑块、悬停 `--faint`）、焦点环（`--ring`）、数字（`tabular-nums`）。
 - 画布微纹理只挂在 `body::before`，`opacity ≤ 0.03`；阅读正文与列表行不铺纹理。
 
-## Kiroween 皮肤（KW-01，可切换）
+## 15. Kiroween 皮肤（KW-01，可切换）
 
-- 万圣节皮肤叠在白瓷/墨釉之上：`<html data-theme="kiroween">`，与 `.light` / `.dark` 正交，浅色是骨白羊皮纸 + 焦橙，深色是墓园紫黑 `#1A0B2E` + 南瓜橙 `#FF7518`（女巫紫只作点缀与选中晕染）。决定见 `docs/DECISIONS.md` D-26，令牌与对比度实算见 `docs/design/porcelain/TOKENS.md` 第 8 节，规矩见 `.kiro/steering/kiroween-theme.md`。
-- **只覆盖令牌**：全部写在 `web/src/styles/kiroween.css`，覆盖 `porcelain.css` 已有变量，不改白瓷/墨釉任何数值，页面不加皮肤专属类名。两套都按 WCAG 2.2 AA 实算（`web/src/styles/kiroweenContrast.test.ts`）。
-- **切换**：设置 → 外观主题卡片里的「皮肤」两档：默认（白瓷）/ 万圣节 Kiroween，存 `unifold.web.skin`；没选过时用构建参数 `VITE_DEFAULT_SKIN`（空 = 白瓷，`kiroween` = 万圣节）。首帧内联脚本先落属性，不闪。
-- **字体**：本节是「仓库不打包字体文件」的唯一例外：Creepster（SIL OFL 1.1）自托管在 `web/public/fonts/kiroween/`，只给 `h1.font-serif`（页面大标题、登录主标题），后接原衬线标题栈，中文落到 Noto Serif SC 等；正文、列表行、读信主题、按钮、输入框一律不用。
-- **装饰**：`web/src/components/kiroween/` 手绘 SVG（蝙蝠、幽灵、南瓜、蛛网），只在皮肤开启时出现：顶部栏左侧空白一角（蛛网 + 蝙蝠 + 幽灵）、登录页四角（`md` 以上）。`aria-hidden`、不拦截点击、不压按钮与文字、在弹窗与提示之下；邮件列表、审批卡、阅读区不放装饰；只动 `transform`，减少动效时静止。这是「空状态不用插画」之外的皮肤专属例外，只限上述位置。
-- **KW-03 加料**（仍只在皮肤开启时）：侧栏右上角蛛网 + 吊丝蜘蛛（垂在写信按钮右侧留白）；顶部栏蛛网下多一只吊丝蜘蛛、蝙蝠与幽灵慢慢横飘、右端一弯小月亮；外壳背后的夜空（右上紫色夜光、底部两条漂雾；KW-04 去掉了被视口角裁切的大月亮，App 根节点 `data-shell="app"` 在皮肤下 `isolation: isolate`，背景层 `-z-10` 永远在外壳内容之下）；登录页加月亮、墓园剪影与漂雾（高剪影只在左右两侧，登录卡与标语下方只有压低的坡地，浅色皮肤坡地调淡）；阅读区未选邮件时换水晶球幽灵插画 +「挑一封信，看看里面藏着什么……」，原提示作第二行，上方留白一只幽灵横飘。空状态（邮件列表 / 搜索 / 审批无待办）换墓碑幽灵 / 南瓜灯 / 坩埚插画与 `kiroween.empty.*` 文案；未读点换约 14px 的南瓜剪影（遮罩 + `--accent`，只 `transform` 放大不挪版）；按钮悬停与键盘聚焦叠一层带下偏移的南瓜微光（原釉面阴影与焦点环保留）；待审批数徽章成墓碑轮廓；指针换成带小蝙蝠的紫箭头 / 南瓜箭头（`auto` / `pointer` 兜底），文字输入保持 `text`。月亮描边与墓园剪影两套都 ≥ 3:1（TOKENS.md §8）。所有动效只动 transform/opacity，减少动效时全部静止。
+- 万圣节皮肤叠在暖奶油/暖夜之上：`<html data-theme="kiroween">`，与 `.light` / `.dark` 正交，浅色是骨白羊皮纸 + 焦橙，深色是墓园紫黑 `#1A0B2E` + 南瓜橙 `#FF7518`（女巫紫只作点缀与选中晕染）。决定见 `docs/DECISIONS.md` D-26，令牌与对比度实算见 `docs/design/porcelain/TOKENS.md` 第 8 节，规矩见 `.kiro/steering/kiroween-theme.md`。
+- **只覆盖令牌**：全部写在 `web/src/styles/kiroween.css`，覆盖 `porcelain.css` 已有变量，不改暖奶油/暖夜任何数值，页面不加皮肤专属类名。两套都按 WCAG 2.2 AA 实算（`web/src/styles/kiroweenContrast.test.ts`）。
+- **皮肤名**：设置里的「默认（白瓷）」是历史文案、由测试锁定，指的就是本文件的暖奶油画布，不指白瓷旧值。
+- **切换**：设置 → 外观主题卡片里的「皮肤」两档：默认 / 万圣节 Kiroween，存 `unifold.web.skin`；没选过时用构建参数 `VITE_DEFAULT_SKIN`（空 = 默认，`kiroween` = 万圣节）。首帧内联脚本先落属性，不闪。
+- **字体**：本节是「仓库不打包字体文件」的唯一例外：Creepster（SIL OFL 1.1，D-26）自托管在 `web/public/fonts/kiroween/`，只给 `h1.font-serif`，后接原衬线标题栈；正文、列表行、读信主题、按钮、输入框一律不用。
+- **装饰**：`web/src/components/kiroween/` 手绘 SVG（蝙蝠、幽灵、南瓜、蛛网），只在皮肤开启时出现：顶部栏左侧空白一角、登录页四角（`md` 以上）。`aria-hidden`、不拦截点击、不压按钮与文字、在弹窗与提示之下；邮件列表、审批卡、阅读区不放装饰；只动 `transform`，减少动效时静止。这是「空状态不用插画」之外的皮肤专属例外，只限上述位置。
+- **KW-03 加料**（仍只在皮肤开启时）：侧栏右上角蛛网 + 吊丝蜘蛛；顶部栏蛛网下多一只吊丝蜘蛛、蝙蝠与幽灵慢慢横飘、右端一弯小月亮；外壳背后的夜空；登录页月亮、墓园剪影与漂雾；阅读区未选邮件时换水晶球幽灵插画；空状态换墓碑幽灵 / 南瓜灯 / 坩埚插画与 `kiroween.empty.*` 文案；未读点换南瓜剪影；按钮悬停与键盘聚焦叠一层带下偏移的南瓜微光；待审批数徽章成墓碑轮廓；指针换成带小蝙蝠的紫箭头 / 南瓜箭头。月亮描边与墓园剪影两套都 ≥ 3:1。所有动效只动 transform/opacity，减少动效时全部静止。
 
-## 历史存档
+## 16. 历史存档
 
-`docs/design/web/` 是 v2 纯白/米色方案的截图、HTML 与 `TOKENS.md`，自 M8-P 起只读保留，不再作为施工依据。白瓷方向概念图见 `docs/design/porcelain/concept.jpg`。
+- `docs/design/porcelain/TOKENS.md` 与 `docs/design/porcelain/concept.jpg` 是**白瓷（M8-P）时代**的令牌表与概念图，自 D-27 起只读保留；其中的 `#F2EFE9` 画布、深钴蓝主色、18px 大圆角、釉面多层阴影**均已作废**，不得据其施工。
+- `docs/design/web/` 是更早的 v2 纯白/米色方案截图与 HTML，自 M8-P 起即只读。
+- `docs/milestones/REDESIGN-porcelain.md` 是本轮改版的施工卡，记录每张卡的验收命令。
 
-## 禁用清单
+## 17. 禁用清单
 
+- 纯白 `#ffffff` 或冷灰（`gray-100`/`slate-*`）当画布、卡片或正文底
+- 深色页面里用冷黑（`#000`/`#0A0A0A`），深色画布必须是暖墨 `#181715`
+- display 标题加粗（bold/semibold）或用 Inter 之类的无衬线做 display
+- 珊瑚色大面积铺底、当悬停底、或一屏超过三处色块
 - 渐变文字
-- 标题上方小标签（eyebrow）
 - 除选中竖条（2px `--accent`）以外的彩色左/右边框
 - 卡片套卡片
 - emoji 当图标
 - 装饰性玻璃模糊（浮层与移动端底栏除外）
-- 硬偏移阴影、冷黑无偏移光晕
-- 深钴蓝大面积铺底或用于非唯一确认动作
+- 硬偏移阴影、冷黑无偏移光晕；除本文件阴影令牌外的自定义投影
+- 相邻两个 band 用同一 surface
 - 在邮件列表行、阅读正文、抽屉内部使用 `backdrop-filter`
