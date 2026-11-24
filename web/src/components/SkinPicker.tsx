@@ -10,7 +10,7 @@ const OPTIONS: ReadonlyArray<{ value: Skin; labelKey: string; swatch: string }> 
   {
     value: 'porcelain',
     labelKey: 'appearance.skin.porcelain',
-    swatch: 'linear-gradient(135deg, #FEFDFA 0 50%, #1B3B8B 50% 100%)',
+    swatch: 'linear-gradient(135deg, #faf9f5 0 50%, #a3543c 50% 100%)',
   },
   {
     value: 'kiroween',

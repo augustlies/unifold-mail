@@ -74,7 +74,7 @@ export function AuditLogsPage({ client, embedded = false }: AuditLogsPageProps) 
     <section className="space-y-6">
       {embedded ? null : (
         <header className="space-y-1.5">
-          <h1 className="font-serif text-xl font-bold leading-tight tracking-[.01em] text-foreground">
+          <h1 className="font-serif text-display-sm font-normal text-foreground">
             {t('audit.page.title')}
           </h1>
           <p className="text-sm text-muted-foreground">{t('audit.page.subtitle')}</p>

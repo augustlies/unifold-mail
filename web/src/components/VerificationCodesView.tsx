@@ -199,7 +199,7 @@ export function VerificationCodesView({ client, accounts = [], onOpenThread }: V
   return (
     <section aria-label={t('mail.codes.title')} className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background p-4 sm:p-6">
       <header className="mb-4 space-y-1">
-        <h1 className="font-serif text-xl font-bold leading-7 tracking-[.01em] text-foreground">
+        <h1 className="font-serif text-display-sm font-normal text-foreground">
           {t('mail.codes.title')}
         </h1>
         <p className="text-sm text-muted-foreground">{t('mail.codes.intro')}</p>

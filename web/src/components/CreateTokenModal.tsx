@@ -162,7 +162,7 @@ export function CreateTokenModal({
       >
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border/70 bg-card px-5 py-4">
           <div>
-            <h2 id="create-token-title" className="text-base font-semibold leading-tight text-foreground">
+            <h2 id="create-token-title" className="font-serif text-[20px] font-normal leading-tight tracking-display-sm text-foreground">
               {t('tokens.create.title')}
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">{t('tokens.create.subtitle')}</p>

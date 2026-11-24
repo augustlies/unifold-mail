@@ -53,19 +53,19 @@ export function applyThemePreference(preference: ThemePreference): void {
   }
 }
 
-/** 三档瓷片：跟随系统用半白半墨的半圆示意两套瓷面。 */
+/** 三档瓷片：跟随系统用半奶油半墨的半圆示意两套表面。 */
 const OPTIONS: ReadonlyArray<{ value: ThemePreference; labelKey: string; swatch: string }> = [
   {
     value: 'system',
     labelKey: 'appearance.system',
-    swatch: 'linear-gradient(135deg, #FEFDFA 0 50%, #26231F 50% 100%)',
+    swatch: 'linear-gradient(135deg, #faf9f5 0 50%, #181715 50% 100%)',
   },
-  { value: 'light', labelKey: 'appearance.light', swatch: '#FEFDFA' },
-  { value: 'dark', labelKey: 'appearance.dark', swatch: '#26231F' },
+  { value: 'light', labelKey: 'appearance.light', swatch: '#faf9f5' },
+  { value: 'dark', labelKey: 'appearance.dark', swatch: '#181715' },
 ]
 
 /**
- * 外观主题瓷片单选器（DESIGN.md「主题」）：内凹暖釉槽里滑动的凸起白瓷片，
+ * 外观主题瓷片单选器（DESIGN.md「主题」）：暖奶槽里滑动的凸起奶卡片，
  * 减少动效时关闭 `layoutId` 位移，直接切换激活底色。
  */
 export interface ThemePickerProps {
