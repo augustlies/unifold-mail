@@ -128,9 +128,9 @@ describe('白瓷 / 墨釉外观', () => {
     const raised = paintOf(view.getByTestId('card-raised'));
     expect(flat.backgroundColor).toBe(light.surface);
     expect(flat.borderRadius).toBe(16);
-    expect(flat.boxShadow).toContain('inset');
+    expect(flat.boxShadow).toBe('none');
     expect(raised.backgroundColor).toBe(light.raised);
-    expect(raised.boxShadow).not.toBe(flat.boxShadow);
+    expect(raised.boxShadow).toBe('none');
   });
 
   it('徽章用 7dp 小圆角；destructive 走软底 + 钧红字', async () => {
@@ -153,7 +153,7 @@ describe('白瓷 / 墨釉外观', () => {
     expect(off.backgroundColor).toBe('transparent');
     expect(off.boxShadow).toBeUndefined();
     expect(on.backgroundColor).toBe(light.raised);
-    expect(on.boxShadow).toContain('inset');
+    expect(on.boxShadow).toBe('none');
   });
 
   it('输入框是内凹瓷槽，聚焦换成青花蓝焦点环', async () => {

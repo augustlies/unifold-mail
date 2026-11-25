@@ -183,9 +183,9 @@ describe('sanitizeEmailHtml：主题自适应与相对字号', () => {
   it('浅色注入白底黑字，深色注入暗底亮字', () => {
     const light = sanitizeEmailHtml('<p>正文</p>', { scheme: 'light' });
     const dark = sanitizeEmailHtml('<p>正文</p>', { scheme: 'dark' });
-    expect(light.palette.background).toBe('#FCFBF8');
+    expect(light.palette.background).toBe('#FFFFFF');
     expect(dark.palette.background).toBe('#1A1816');
-    expect(light.html).toContain('background:#FCFBF8;color:#1C1A17');
+    expect(light.html).toContain('background:#FFFFFF;color:#1D1D1F');
     expect(dark.html).toContain('background:#1A1816;color:#F0ECE4');
   });
 

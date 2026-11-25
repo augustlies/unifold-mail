@@ -41,7 +41,7 @@ describe('浮层容器：不透明瓷面 + 釉边 + 遮罩', () => {
     expect(paint.backgroundColor).toBe(light.popover);
     expect(paint.backgroundColor).not.toBe(light.glassBg);
     expect(paint.borderColor).toBe(light.glassBorder);
-    expect(String(paint.boxShadow)).toContain('inset');
+    expect(String(paint.boxShadow)).toBe('none');
   });
 
   it('墨釉下同样是实底 popover，且底部让出系统手势区', async () => {

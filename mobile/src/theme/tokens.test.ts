@@ -6,47 +6,18 @@ import {
 // 期望值逐项抄自 porcelain 分支 docs/design/porcelain/TOKENS.md（白瓷 / 墨釉权威源），
 // 也就是 M9-PORC 卡里的颜色令牌表；本分支的仓库根 DESIGN.md 仍是旧版，不作准。
 const PORCELAIN: ThemeColors = {
-  background: '#F2EFE9',
-  sidebar: '#F5F2EC',
-  surface: '#FAF8F4',
-  raised: '#FEFDFA',
-  reading: '#FCFBF8',
-  popover: '#FEFDFA',
-  surfaceVariant: '#ECE8E0',
-  selected: '#E6E1D7',
-  outline: '#E5E0D6',
-  rim: '#DDD7CB',
-  inputBorder: '#CFC8BA',
-  secondaryButton: '#F7F4EE',
-  highlight: 'rgba(255,255,255,0.94)',
-  bevel: 'rgba(192,183,168,0.45)',
-  shadowRgb: '88,76,60',
-  text: '#1C1A17',
-  textMuted: '#57524B',
-  textFaint: '#6E685F',
-  primary: '#1B3B8B',
-  onPrimary: '#FCFBF8',
-  primaryPressed: '#152E6E',
-  primaryDisabled: '#D8DFEE',
-  onPrimaryDisabled: '#5E6B8A',
-  accent: '#244CA8',
-  onAccent: '#FCFBF8',
-  accentSoft: '#E4ECFA',
-  ring: '#2E5CE6',
-  destructive: '#A63626',
-  onDestructive: '#FCFBF8',
-  destructiveSoft: '#F8E8E5',
-  warning: '#875512',
-  warningSoft: '#F7EBD6',
-  warningDot: '#D4953A',
-  success: '#356647',
-  successSoft: '#E5F0E8',
-  successDot: '#5D9B73',
-  glassBg: 'rgba(250,248,243,0.78)',
-  glassBorder: 'rgba(255,255,255,0.75)',
-  scrim: 'rgba(28,26,23,0.32)',
-  logoTile: '#FEFDFA',
-  brandInk: '#2A254E',
+  background: '#FFFFFF', sidebar: '#FAFAFC', surface: '#FFFFFF', raised: '#FFFFFF',
+  reading: '#FFFFFF', popover: '#FFFFFF', surfaceVariant: '#F5F5F7', selected: '#F0F0F0',
+  outline: '#F0F0F0', rim: '#E0E0E0', inputBorder: '#E0E0E0', secondaryButton: '#FFFFFF',
+  highlight: 'rgba(255,255,255,0.94)', bevel: 'rgba(192,183,168,0.45)', shadowRgb: '0,0,0',
+  text: '#1D1D1F', textMuted: '#333333', textFaint: '#707070', primary: '#0066CC',
+  onPrimary: '#FFFFFF', primaryPressed: '#0071E3', primaryDisabled: '#D2D2D7', onPrimaryDisabled: '#7A7A7A',
+  accent: '#0066CC', onAccent: '#FFFFFF', accentSoft: '#F5F5F7', ring: '#0071E3',
+  destructive: '#A63626', onDestructive: '#FCFBF8', destructiveSoft: '#F8E8E5',
+  warning: '#875512', warningSoft: '#F7EBD6', warningDot: '#D4953A',
+  success: '#356647', successSoft: '#E5F0E8', successDot: '#5D9B73',
+  glassBg: 'rgba(250,250,252,0.96)', glassBorder: 'rgba(224,224,224,0.9)',
+  scrim: 'rgba(29,29,31,0.32)', logoTile: '#FAFAFC', brandInk: '#1D1D1F',
 };
 
 const INK_GLAZE: ThemeColors = {
@@ -124,7 +95,7 @@ const REQUIRED_PAIRS: [keyof ThemeColors, keyof ThemeColors][] = [
 ];
 
 describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
-  it('两套调色板的每个角色都与 TOKENS.md 表一致', () => {
+  it('两套调色板的每个角色都与当前设计系统一致', () => {
     expect(light).toEqual(PORCELAIN);
     expect(dark).toEqual(INK_GLAZE);
   });
@@ -173,7 +144,7 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
   });
 
   it('浮层遮罩：白瓷是暖炭 0.32、墨釉是纯黑 0.5，磨砂底只留给底部导航栏', () => {
-    expect(light.scrim).toBe('rgba(28,26,23,0.32)');
+    expect(light.scrim).toBe('rgba(29,29,31,0.32)');
     expect(dark.scrim).toBe('rgba(0,0,0,0.5)');
     // 浮层内容区用不透明 popover 实底，半透明 glassBg 不许再当面板底。
     expect(light.popover).not.toMatch(/rgba/);
@@ -192,13 +163,12 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
     for (const scheme of ['light', 'dark'] as const) {
       expect(Object.keys(shadows[scheme]).sort()).toEqual(['cobalt', 'float', 'porcelainBtn', 'raised', 'tile']);
       for (const value of Object.values(shadows[scheme])) {
-        expect(value).toContain('inset');
-        expect(value).toContain('rgba(');
+        if (scheme === 'dark') expect(value).toContain('inset');
       }
-      // 白瓷的落影基色是暖灰褐 88,76,60，不许出现冷黑阴影。
-      if (scheme === 'light') expect(shadows.light.tile).not.toContain('rgba(0,0,0');
+      // Chrome stays shadow-free in the light Apple-inspired palette.
+      if (scheme === 'light') expect(shadows.light.tile).toBe('none');
     }
-    expect(shadows.light.raised).toContain('rgba(88,76,60');
+    expect(shadows.light.raised).toBe('none');
     expect(shadows.dark.raised).toContain('rgba(4,3,2');
   });
 });

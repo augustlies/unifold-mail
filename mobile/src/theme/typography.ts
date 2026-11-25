@@ -29,11 +29,11 @@ export const LINE_HEIGHT = { heading: 1.3, body: 1.5, label: 1.4 } as const;
 export const tabularNums: TextStyle = { fontVariant: ['tabular-nums'] };
 
 const heading = (fontSize: number, fontWeight: TextStyle['fontWeight']): TextStyle => ({
-  fontFamily: fontFamily.serif,
+  fontFamily: fontFamily.sans,
   fontSize,
-  lineHeight: Math.round(fontSize * LINE_HEIGHT.heading),
+  lineHeight: Math.round(fontSize * 1.1),
   fontWeight,
-  letterSpacing: Math.round(fontSize * 0.01 * 10) / 10,
+  letterSpacing: -0.3,
 });
 
 const title = (fontSize: number): TextStyle => ({
