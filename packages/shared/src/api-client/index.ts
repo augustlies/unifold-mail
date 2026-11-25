@@ -2,11 +2,11 @@
 // `make gen-api` (openapi-typescript) and are intentionally not committed.
 import {
   batchAction as postBatchAction, deleteDraft as removeDraft, deleteSenderRule as dropSenderRule,
-  listDrafts as fetchDrafts, listSenderRules as fetchSenderRules, recategorizeMessage as postRecategorize,
+  listDrafts as fetchDrafts, listSenderRules as fetchSenderRules, markMessageNotJunk as postNotJunk, recategorizeMessage as postRecategorize,
   saveDraft as persistDraft, sendMessage as postMessage, subscribeEvents as openEventStream,
   updateAccountFolder as patchAccountFolder,
   type BatchActionType, type Draft, type DraftList, type DraftRequest,
-  type EventSubscription, type RecategorizeRequest, type RecategorizeResult,
+  type EventSubscription, type NotJunkResult, type RecategorizeRequest, type RecategorizeResult,
   type SendMessageRequest, type SendResultPayload, type SenderRule, type SubscribeEventsOptions,
 } from './m3-actions';
 import {
@@ -91,10 +91,10 @@ export type {
 
 export { attachmentDownloadPath, listMessagesPath } from './mail';
 export {
-  deleteSenderRule, listSenderRules, parseEventBlock, recategorizeMessage, reconnectDelay,
+  deleteSenderRule, listSenderRules, markMessageNotJunk, parseEventBlock, recategorizeMessage, reconnectDelay,
   splitEventBlocks, subscribeEvents, type BatchActionPayload, type BatchActionType,
   type Draft, type DraftList, type DraftRequest, type EventFrame, type EventSubscription,
-  type EventType, type FolderRole, type ParsedEvent, type RecategorizeRequest,
+  type EventType, type FolderRole, type NotJunkResult, type ParsedEvent, type RecategorizeRequest,
   type RecategorizeResult, type RecategorizeTarget, type SenderRule,
   type SendMessageRequest, type SendResultPayload, type SubscribeEventsOptions,
   updateAccountFolder,
@@ -288,6 +288,7 @@ export class UnifoldClient extends UnifoldTransport {
   /** Retags one folder or switches its sync; omitted fields stay unchanged. */
   updateAccountFolder(accountId: string, folderId: string, patch: FolderOptionsRequest) { return patchAccountFolder(this, accountId, folderId, patch); }
   recategorizeMessage(id: string, request: RecategorizeRequest): Promise<RecategorizeResult> { return postRecategorize(this, id, request); }
+  markMessageNotJunk(id: string): Promise<NotJunkResult> { return postNotJunk(this, id); }
   listSenderRules(): Promise<SenderRule[]> { return fetchSenderRules(this); }
   deleteSenderRule(id: string): Promise<{ deleted: true; id: string }> { return dropSenderRule(this, id); }
 

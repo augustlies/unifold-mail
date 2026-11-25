@@ -103,6 +103,21 @@ func (r *Repository) DeleteSenderRule(ctx context.Context, userID, id string) (s
 	return target, nil
 }
 
+// DeleteJunkSenderRule removes only the junk rule for the normalized sender.
+func (r *Repository) DeleteJunkSenderRule(ctx context.Context, userID, fromAddress string) (bool, error) {
+	norm := NormalizeSenderAddress(fromAddress)
+	if norm == "" {
+		return false, nil
+	}
+	result, err := r.db.ExecContext(ctx, `DELETE FROM sender_rules
+		WHERE user_id = ? AND from_address = ? AND target = ?`, userID, norm, SenderRuleJunk)
+	if err != nil {
+		return false, err
+	}
+	count, err := result.RowsAffected()
+	return count > 0, err
+}
+
 // MatchSenderRule looks up a rule for the normalized fromAddress. Returns nil, nil if none.
 func (r *Repository) MatchSenderRule(ctx context.Context, userID, fromAddress string) (*SenderRule, error) {
 	norm := NormalizeSenderAddress(fromAddress)

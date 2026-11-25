@@ -22,6 +22,7 @@ export type FolderOptionsRequest = S['FolderOptionsRequest'];
 export type RecategorizeRequest = S['RecategorizeRequest'];
 export type RecategorizeTarget = RecategorizeRequest['target'];
 export type RecategorizeResult = S['RecategorizeResult'];
+export type NotJunkResult = S['NotJunkResult'];
 export type SenderRule = S['SenderRule'];
 
 /** The slice of the client the M3 helpers need. */
@@ -97,6 +98,10 @@ export function recategorizeMessage(
   request: RecategorizeRequest,
 ): Promise<RecategorizeResult> {
   return client.post<RecategorizeResult>(`/api/v1/messages/${encode(id)}/recategorize`, request);
+}
+
+export function markMessageNotJunk(client: M3Transport, id: string): Promise<NotJunkResult> {
+  return client.post<NotJunkResult>(`/api/v1/messages/${encode(id)}/not-junk`);
 }
 
 /** Lists all sender rules for the caller. */

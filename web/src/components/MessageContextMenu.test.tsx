@@ -4,6 +4,7 @@ import type { Account, MessageSummary, UnifoldClient } from '@unifold/shared'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLocalePreference } from '../appI18n'
+import { MessageContextMenu } from './MessageContextMenu'
 import { MessageList } from './MessageList'
 
 const ACCOUNT = {
@@ -49,6 +50,31 @@ describe('MessageContextMenu 右键改分类与记住规则', () => {
   afterEach(() => {
     cleanup()
     setLocalePreference('system')
+  })
+
+  it('only offers 取消垃圾邮件 for junk and calls the dedicated action', async () => {
+    setLocalePreference('zh-CN')
+    const markMessageNotJunk = vi.fn().mockResolvedValue({ message_id: 'msg-junk', moved: true, rule_removed: true })
+    const recategorizeMessage = vi.fn()
+    const client = { markMessageNotJunk, recategorizeMessage } as unknown as UnifoldClient
+    const qc = new QueryClient()
+    const invalidate = vi.spyOn(qc, 'invalidateQueries')
+    const onFeedback = vi.fn()
+    const props = { client, point: { x: 100, y: 100 }, onClose: vi.fn(), onFeedback }
+    const menu = (role: string) => (
+      <QueryClientProvider client={qc}>
+        <MessageContextMenu {...props} message={makeMessage(role)} />
+      </QueryClientProvider>
+    )
+    const view = render(menu('inbox'))
+    await screen.findByRole('menuitem', { name: '垃圾邮件' })
+    expect(screen.queryByRole('menuitem', { name: '取消垃圾邮件' })).toBeNull()
+    view.rerender(menu('junk'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '取消垃圾邮件' }))
+    await waitFor(() => expect(onFeedback).toHaveBeenCalledWith({ kind: 'success', text: '已移回收件箱' }))
+    expect(markMessageNotJunk).toHaveBeenCalledWith('msg-junk')
+    expect(recategorizeMessage).not.toHaveBeenCalled()
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['sender-rules'] })
   })
 
   it('右键行弹出菜单、勾选框默认勾上并显示发件人地址；点「垃圾邮件」调 recategorizeMessage(id, {target: junk, remember: true})', async () => {

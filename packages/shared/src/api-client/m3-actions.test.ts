@@ -196,6 +196,18 @@ describe('M3 folder options', () => {
 });
 
 describe('sender rules & recategorize', () => {
+  it('posts not-junk with an encoded id, session cookies and CSRF, without a body', async () => {
+    const result = { message_id: 'm/1', moved: true, rule_removed: false };
+    const calls = mockFetch({ body: { data: result, error: null } });
+    const client = new UnifoldClient({ fetch: calls, csrfToken: 'csrf-1' });
+    expect(await client.markMessageNotJunk('m/1')).toEqual(result);
+    const [url, init] = calls.mock.calls[0]!;
+    expect(url).toBe('/api/v1/messages/m%2F1/not-junk');
+    expect(init).toMatchObject({ method: 'POST', credentials: 'include', headers: { 'X-CSRF-Token': 'csrf-1' } });
+    expect(init?.body).toBeUndefined();
+    expect((init?.headers as Record<string, string>).Authorization).toBeUndefined();
+  });
+
   it('posts recategorize with encoded id and CSRF header', async () => {
     const result = { message_id: 'm/1', target: 'billing', moved: false };
     const calls = mockFetch({ body: { data: result, error: null } });
