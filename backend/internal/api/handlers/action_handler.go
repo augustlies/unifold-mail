@@ -61,6 +61,7 @@ func (h *ActionHandler) RegisterProtected(mux *http.ServeMux) {
 	}
 	mux.Handle("POST /api/v1/messages/batch-action", protect(h.BatchAction))
 	mux.Handle("POST /api/v1/messages/{id}/recategorize", protect(h.Recategorize))
+	mux.Handle("POST /api/v1/messages/{id}/not-junk", protect(h.NotJunk))
 	mux.Handle("GET /api/v1/sender-rules", protect(h.ListSenderRules))
 	mux.Handle("DELETE /api/v1/sender-rules/{id}", protect(h.DeleteSenderRule))
 }
