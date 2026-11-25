@@ -63,21 +63,30 @@ export function MessageContextMenu({
   const fromAddress = message?.from_address?.trim() ?? ''
   const hasAddress = fromAddress.length > 0
 
-  const handleSelect = async (target: RecategorizeTarget) => {
+  const handleSelect = async (target: RecategorizeTarget | 'notJunk') => {
     if (!message || busy) return
-    const shouldRemember = hasAddress && remember
+    const shouldRemember = target !== 'notJunk' && hasAddress && remember
     setBusy(true)
     try {
-      await client.recategorizeMessage(message.id, { target, remember: shouldRemember })
-      const targetLabel = t(`mail.recategorize.${target}`)
-      const text = shouldRemember
-        ? t('mail.recategorize.doneWithRule', { target: targetLabel, address: fromAddress })
-        : t('mail.recategorize.done', { target: targetLabel })
+      let text: string
+      let rulesChanged: boolean
+      if (target === 'notJunk') {
+        const result = await client.markMessageNotJunk(message.id)
+        rulesChanged = result.rule_removed
+        text = t('mail.recategorize.notJunkDone')
+      } else {
+        await client.recategorizeMessage(message.id, { target, remember: shouldRemember })
+        const targetLabel = t(`mail.recategorize.${target}`)
+        rulesChanged = shouldRemember
+        text = shouldRemember
+          ? t('mail.recategorize.doneWithRule', { target: targetLabel, address: fromAddress })
+          : t('mail.recategorize.done', { target: targetLabel })
+      }
       onFeedback?.({ kind: 'success', text })
       void queryClient.invalidateQueries({ queryKey: ['messages'] })
       void queryClient.invalidateQueries({ queryKey: ['thread'] })
       void queryClient.invalidateQueries({ queryKey: ['folders'] })
-      if (shouldRemember) {
+      if (rulesChanged) {
         void queryClient.invalidateQueries({ queryKey: ['sender-rules'] })
       }
     } catch (err) {
@@ -85,7 +94,9 @@ export function MessageContextMenu({
       const text =
         code === 'NO_JUNK_FOLDER'
           ? t('mail.recategorize.noJunkFolder')
-          : t('mail.recategorize.failed', { reason: err instanceof Error ? err.message : String(err) })
+          : code === 'NO_INBOX_FOLDER'
+            ? t('mail.recategorize.noInboxFolder')
+            : t('mail.recategorize.failed', { reason: err instanceof Error ? err.message : String(err) })
       onFeedback?.({ kind: 'error', text })
     } finally {
       setBusy(false)
@@ -146,6 +157,11 @@ export function MessageContextMenu({
           <span className="text-destructive">{t('mail.recategorize.junk')}</span>
           {folderRole === 'junk' ? <Check aria-hidden="true" className="h-4 w-4 text-accent" /> : null}
         </DropdownMenuItem>
+        {folderRole === 'junk' ? (
+          <DropdownMenuItem disabled={busy} onSelect={() => { void handleSelect('notJunk') }}>
+            {t('mail.recategorize.notJunk')}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )
