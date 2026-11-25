@@ -131,7 +131,7 @@ describe('ProviderAvatar 首字母对比度', () => {
     const dark = await avatarColors('dark');
     expect(dark.tile).toBe(palettes.dark.surfaceVariant);
     expect(dark.letter).toBe(palettes.dark.text);
-    // 旧组合（logoTile 底 + text 字）在深色下对比度不足，正是本卡要修的问题。
+    // 正文亮字不能配浅色品牌图标底；头像实际使用 surfaceVariant 深底。
     expect(contrast(palettes.dark.text, palettes.dark.logoTile)).toBeLessThan(4.5);
   });
 });

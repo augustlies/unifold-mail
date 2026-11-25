@@ -23,7 +23,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import {
-  MIN_TOUCH_SIZE, PRESS_FEEDBACK_MS, PRESS_SCALE, radius, shadows as shadowTokens, space,
+  MIN_TOUCH_SIZE, PRESS_FEEDBACK_MS, PRESS_SCALE, radius, space,
   type ShadowKind, type ThemeColors,
 } from '../../theme/tokens';
 import { typeScale } from '../../theme/typography';
@@ -74,8 +74,7 @@ function buttonPaint(variant: AppButtonVariant, c: ThemeColors, scheme: 'light' 
     case 'tonal':
       return { background: c.accentSoft, foreground: c.accent, border: 'transparent' };
     case 'outlined':
-      // 白瓷次级按钮：浅瓷底 + 瓷边 + 顶部内高光。
-      return { background: c.secondaryButton, foreground: c.text, border: c.inputBorder, shadow: 'porcelainBtn' };
+      return { background: c.secondaryButton, foreground: c.text, border: c.inputBorder };
     case 'text':
       return { background: 'transparent', foreground: c.accent, border: 'transparent' };
     case 'destructive':
@@ -84,7 +83,7 @@ function buttonPaint(variant: AppButtonVariant, c: ThemeColors, scheme: 'light' 
         ? { background: c.destructiveSoft, foreground: c.destructive, border: 'transparent' }
         : { background: c.destructive, foreground: c.onDestructive, border: 'transparent' };
     default:
-      return { background: c.primary, foreground: c.onPrimary, border: 'transparent', shadow: 'cobalt' };
+      return { background: c.primary, foreground: c.onPrimary, border: 'transparent' };
   }
 }
 
@@ -115,7 +114,6 @@ export function AppButton({
   testID,
 }: AppButtonProps) {
   const { colors, scheme } = useTheme();
-  const shadows = shadowTokens[scheme];
   const feedback = usePressFeedback();
   const paint = buttonPaint(variant, colors, scheme);
   const inactive = disabled || loading;
@@ -138,7 +136,7 @@ export function AppButton({
           {
             backgroundColor: inactive && variant === 'filled' ? colors.primaryDisabled : pressed && variant === 'filled' ? colors.primaryPressed : paint.background,
             borderColor: paint.border,
-            boxShadow: inactive ? undefined : paint.shadow ? shadows[paint.shadow] : undefined,
+            boxShadow: 'none',
             opacity: dimmed ? 0.45 : 1,
           },
         ]}
@@ -166,8 +164,7 @@ export interface AppCardProps {
 }
 
 export function AppCard({ children, padded = true, raised = false, style, accessibilityLabel, testID }: AppCardProps) {
-  const { colors, scheme } = useTheme();
-  const shadows = shadowTokens[scheme];
+  const { colors } = useTheme();
   return (
     <View
       testID={testID}
@@ -177,7 +174,8 @@ export function AppCard({ children, padded = true, raised = false, style, access
         padded && styles.cardPadded,
         {
           backgroundColor: raised ? colors.raised : colors.surface,
-          boxShadow: raised ? shadows.raised : shadows.tile,
+          borderWidth: 1,
+          borderColor: colors.outline,
         },
         style,
       ]}
@@ -278,8 +276,7 @@ export interface FilterChipProps {
 }
 
 export function FilterChip({ label, selected = false, onPress, disabled = false, testID, compact = false }: FilterChipProps) {
-  const { colors, scheme } = useTheme();
-  const shadows = shadowTokens[scheme];
+  const { colors } = useTheme();
   return (
     <Pressable
       testID={testID}
@@ -293,9 +290,8 @@ export function FilterChip({ label, selected = false, onPress, disabled = false,
         styles.chip,
         compact && styles.compactChip,
         {
-          backgroundColor: selected ? colors.raised : 'transparent',
-          borderColor: selected ? colors.rim : colors.outline,
-          boxShadow: selected ? shadows.porcelainBtn : undefined,
+          backgroundColor: selected ? colors.selected : 'transparent',
+          borderColor: selected ? colors.accent : colors.outline,
           opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
         },
       ]}

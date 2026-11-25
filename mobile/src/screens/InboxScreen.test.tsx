@@ -104,17 +104,19 @@ describe('InboxScreen 统一收件箱', () => {
     expect(view.getByTestId('inbox-filter-important').props.accessibilityState).toMatchObject({ selected: true });
   });
 
-  it('邮箱面板是不透明瓷面（popover 实底 + 釉边），不是半透明磨砂', async () => {
+  it('邮箱面板使用不透明 popover 平面、细描边且无阴影', async () => {
     const view = await renderInbox(fakeClient());
     await waitFor(() => expect(view.getByTestId('message-row-m1')).toBeTruthy());
 
     await fireEvent.press(view.getByTestId('inbox-switch'));
     await waitFor(() => expect(view.getByTestId('account-sheet')).toBeTruthy());
 
-    const paint = StyleSheet.flatten(view.getByTestId('account-sheet').props.style) as { backgroundColor: string; borderColor: string };
+    const paint = StyleSheet.flatten(view.getByTestId('account-sheet').props.style) as { backgroundColor: string; borderColor: string; borderTopWidth: number; boxShadow?: string };
     expect(paint.backgroundColor).toBe(light.popover);
-    expect(paint.backgroundColor).not.toBe(light.glassBg);
-    expect(paint.borderColor).toBe(light.glassBorder);
+    expect(paint.backgroundColor).not.toMatch(/^rgba?\(/);
+    expect(paint.borderColor).toBe(light.outline);
+    expect(paint.borderTopWidth).toBe(1);
+    expect(paint.boxShadow).toBeUndefined();
   });
 });
 

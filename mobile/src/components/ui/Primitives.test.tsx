@@ -85,19 +85,19 @@ describe('AppBadge 与 AppInput', () => {
   });
 });
 
-describe('白瓷 / 墨釉外观', () => {
+describe('中性浅色 / 深色外观', () => {
   it('filled 是钴蓝主按钮：钴蓝底 + 反白字，禁用换成低饱和瓷色', async () => {
     const view = await renderThemed(<AppButton label="批准" testID="primary-action" />);
     const paint = paintOf(view.getByTestId('primary-action'));
     expect(paint.backgroundColor).toBe(light.primary);
-    expect(paint.borderRadius).toBe(10);
-    expect(paint.boxShadow).toBeTruthy();
+    expect(paint.borderRadius).toBe(6);
+    expect(paint.boxShadow).toBe('none');
     expect(paintOf(view.getByText('批准')).color).toBe(light.onPrimary);
 
     const disabled = await renderThemed(<AppButton label="批准" testID="primary-action" disabled />);
     const disabledPaint = paintOf(disabled.getByTestId('primary-action'));
     expect(disabledPaint.backgroundColor).toBe(light.primaryDisabled);
-    expect(disabledPaint.boxShadow).toBeUndefined();
+    expect(disabledPaint.boxShadow).toBe('none');
     expect(paintOf(disabled.getByText('批准')).color).toBe(light.onPrimaryDisabled);
   });
 
@@ -127,16 +127,16 @@ describe('白瓷 / 墨釉外观', () => {
     const flat = paintOf(view.getByTestId('card-flat'));
     const raised = paintOf(view.getByTestId('card-raised'));
     expect(flat.backgroundColor).toBe(light.surface);
-    expect(flat.borderRadius).toBe(16);
-    expect(flat.boxShadow).toContain('inset');
+    expect(flat.borderRadius).toBe(6);
+    expect(flat.boxShadow).toBeUndefined();
     expect(raised.backgroundColor).toBe(light.raised);
-    expect(raised.boxShadow).not.toBe(flat.boxShadow);
+    expect(raised.boxShadow).toBeUndefined();
   });
 
   it('徽章用 7dp 小圆角；destructive 走软底 + 钧红字', async () => {
     const view = await renderThemed(<AppBadge label="可疑" variant="destructive" testID="badge" />);
     const paint = paintOf(view.getByTestId('badge'));
-    expect(paint.borderRadius).toBe(7);
+    expect(paint.borderRadius).toBe(6);
     expect(paint.backgroundColor).toBe(light.destructiveSoft);
     expect(paintOf(view.getByText('可疑')).color).toBe(light.destructive);
   });
@@ -152,8 +152,8 @@ describe('白瓷 / 墨釉外观', () => {
     const on = paintOf(view.getByTestId('chip-on'));
     expect(off.backgroundColor).toBe('transparent');
     expect(off.boxShadow).toBeUndefined();
-    expect(on.backgroundColor).toBe(light.raised);
-    expect(on.boxShadow).toContain('inset');
+    expect(on.backgroundColor).toBe(light.selected);
+    expect(on.boxShadow).toBeUndefined();
   });
 
   it('输入框是内凹瓷槽，聚焦换成青花蓝焦点环', async () => {

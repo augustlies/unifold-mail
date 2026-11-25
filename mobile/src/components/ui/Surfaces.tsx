@@ -13,7 +13,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { radius, shadows as shadowTokens, space } from '../../theme/tokens';
+import { radius, space } from '../../theme/tokens';
 
 export interface SheetScrimProps {
   /** 点遮罩收起浮层（与系统返回键同一个动作）。 */
@@ -23,7 +23,7 @@ export interface SheetScrimProps {
   testID?: string;
 }
 
-/** 浮层背后的暗色遮罩：白瓷 rgba(28,26,23,0.32)、墨釉 rgba(0,0,0,0.5)。 */
+/** 浮层背后的遮罩。 */
 export function SheetScrim({ onPress, accessibilityLabel, testID }: SheetScrimProps) {
   const { colors } = useTheme();
   return (
@@ -46,9 +46,9 @@ export interface SheetSurfaceProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** 底部面板内容区：不透明 popover 实底 + 顶部釉面高光外缘 + float 投影，底部让出系统手势区。 */
+/** 底部面板内容区：不透明表面 + 细描边，底部让出系统手势区。 */
 export function SheetSurface({ children, testID, maxHeight = '88%', style }: SheetSurfaceProps) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -58,8 +58,7 @@ export function SheetSurface({ children, testID, maxHeight = '88%', style }: She
         {
           maxHeight,
           backgroundColor: colors.popover,
-          borderColor: colors.glassBorder,
-          boxShadow: shadowTokens[scheme].float,
+          borderColor: colors.outline,
           paddingBottom: insets.bottom + space.md,
         },
         style,
@@ -77,16 +76,16 @@ export interface DialogSurfaceProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** 居中弹窗内容区：同样不透明 popover 实底（不做半透明磨砂）+ 高光外缘 + float 投影。 */
+/** 居中弹窗内容区：不透明表面与细描边。 */
 export function DialogSurface({ children, testID, style }: DialogSurfaceProps) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   return (
     <View
       testID={testID}
       accessibilityViewIsModal
       style={[
         styles.dialog,
-        { backgroundColor: colors.popover, borderColor: colors.glassBorder, boxShadow: shadowTokens[scheme].float },
+        { backgroundColor: colors.popover, borderColor: colors.outline },
         style,
       ]}
     >

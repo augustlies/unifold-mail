@@ -7,6 +7,7 @@
 import * as Crypto from 'expo-crypto';
 
 import { extractOtpCode, sanitizeEmailHtml } from './sanitizeEmailHtml';
+import { palettes } from '../theme/tokens';
 
 // nonce 必须来自密码学随机源：这里把原生模块换成可控假实现，断言「确实调了它」。
 jest.mock('expo-crypto', () => ({
@@ -183,10 +184,10 @@ describe('sanitizeEmailHtml：主题自适应与相对字号', () => {
   it('浅色注入白底黑字，深色注入暗底亮字', () => {
     const light = sanitizeEmailHtml('<p>正文</p>', { scheme: 'light' });
     const dark = sanitizeEmailHtml('<p>正文</p>', { scheme: 'dark' });
-    expect(light.palette.background).toBe('#FCFBF8');
-    expect(dark.palette.background).toBe('#1A1816');
-    expect(light.html).toContain('background:#FCFBF8;color:#1C1A17');
-    expect(dark.html).toContain('background:#1A1816;color:#F0ECE4');
+    expect(light.palette.background).toBe(palettes.light.reading);
+    expect(dark.palette.background).toBe(palettes.dark.reading);
+    expect(light.html).toContain(`background:${palettes.light.reading};color:${palettes.light.text}`);
+    expect(dark.html).toContain(`background:${palettes.dark.reading};color:${palettes.dark.text}`);
   });
 
   it('深色下邮件自带的近白底改成暗底、近黑字改成亮字，避免刺眼白块', () => {
@@ -194,7 +195,7 @@ describe('sanitizeEmailHtml：主题自适应与相对字号', () => {
       '<td bgcolor="#FFFFFF" style="background:#fff;color:#000">x</td><td style="background:#2E2963">y</td>',
       { scheme: 'dark' },
     ).html);
-    expect(body).toBe('<td bgcolor="#1A1816" style="background:#1A1816;color:#F0ECE4">x</td><td style="background:#2E2963">y</td>');
+    expect(body).toBe(`<td bgcolor="${palettes.dark.reading}" style="background:${palettes.dark.reading};color:${palettes.dark.text}">x</td><td style="background:#2E2963">y</td>`);
   });
 
   it('浅色下不改写邮件自带的颜色', () => {

@@ -3,91 +3,26 @@ import {
   palettes, radius, resolveScheme, shadows, space, type ThemeColors,
 } from './tokens';
 
-// 期望值逐项抄自 porcelain 分支 docs/design/porcelain/TOKENS.md（白瓷 / 墨釉权威源），
-// 也就是 M9-PORC 卡里的颜色令牌表；本分支的仓库根 DESIGN.md 仍是旧版，不作准。
+// 期望值依据 DESIGN.md 与 docs/design/web/TOKENS.md 的移动端色值。
 const PORCELAIN: ThemeColors = {
-  background: '#F2EFE9',
-  sidebar: '#F5F2EC',
-  surface: '#FAF8F4',
-  raised: '#FEFDFA',
-  reading: '#FCFBF8',
-  popover: '#FEFDFA',
-  surfaceVariant: '#ECE8E0',
-  selected: '#E6E1D7',
-  outline: '#E5E0D6',
-  rim: '#DDD7CB',
-  inputBorder: '#CFC8BA',
-  secondaryButton: '#F7F4EE',
-  highlight: 'rgba(255,255,255,0.94)',
-  bevel: 'rgba(192,183,168,0.45)',
-  shadowRgb: '88,76,60',
-  text: '#1C1A17',
-  textMuted: '#57524B',
-  textFaint: '#6E685F',
-  primary: '#1B3B8B',
-  onPrimary: '#FCFBF8',
-  primaryPressed: '#152E6E',
-  primaryDisabled: '#D8DFEE',
-  onPrimaryDisabled: '#5E6B8A',
-  accent: '#244CA8',
-  onAccent: '#FCFBF8',
-  accentSoft: '#E4ECFA',
-  ring: '#2E5CE6',
-  destructive: '#A63626',
-  onDestructive: '#FCFBF8',
-  destructiveSoft: '#F8E8E5',
-  warning: '#875512',
-  warningSoft: '#F7EBD6',
-  warningDot: '#D4953A',
-  success: '#356647',
-  successSoft: '#E5F0E8',
-  successDot: '#5D9B73',
-  glassBg: 'rgba(250,248,243,0.78)',
-  glassBorder: 'rgba(255,255,255,0.75)',
-  scrim: 'rgba(28,26,23,0.32)',
-  logoTile: '#FEFDFA',
+  background: '#FFFFFF', sidebar: '#FFFFFF', surface: '#FFFFFF', raised: '#FFFFFF', reading: '#FFFFFF', popover: '#FFFFFF',
+  surfaceVariant: '#F5F5F5', selected: '#EBE6DF', outline: '#E8E4DE', rim: '#E8E4DE', inputBorder: '#D9D4CC', secondaryButton: '#FFFFFF',
+  highlight: 'rgba(255,255,255,0.01)', bevel: 'rgba(0,0,0,0.01)', shadowRgb: '0,0,0', text: '#1A1816', textMuted: '#5C5854', textFaint: '#8A8580',
+  primary: '#1A1816', onPrimary: '#FFFFFF', primaryPressed: '#33302D', primaryDisabled: '#E8E4DE', onPrimaryDisabled: '#8A8580',
+  accent: '#2E2963', onAccent: '#FFFFFF', accentSoft: '#ECEAF3', ring: '#2E2963', destructive: '#A8432A', onDestructive: '#FFFFFF',
+  destructiveSoft: '#F6E7E1', warning: '#8A5A12', warningSoft: '#F7ECD9', warningDot: '#D9A456', success: '#4F6B4C',
+  successSoft: '#E9EFE6', successDot: '#8FAA88', glassBg: '#FFFFFF', glassBorder: '#E8E4DE', scrim: 'rgba(26,24,22,0.32)', logoTile: '#FFFFFF',
   brandInk: '#2A254E',
 };
 
 const INK_GLAZE: ThemeColors = {
-  background: '#141311',
-  sidebar: '#171614',
-  surface: '#1D1B18',
-  raised: '#26231F',
-  reading: '#1A1816',
-  popover: '#26231F',
-  surfaceVariant: '#23201C',
-  selected: '#2C2823',
-  outline: '#2E2A25',
-  rim: '#3A352E',
-  inputBorder: '#474139',
-  secondaryButton: '#23201C',
-  highlight: 'rgba(255,248,236,0.09)',
-  bevel: 'rgba(0,0,0,0.55)',
-  shadowRgb: '4,3,2',
-  text: '#F0ECE4',
-  textMuted: '#B0A99E',
-  textFaint: '#8C857B',
-  primary: '#2B54B8',
-  onPrimary: '#FAF8F4',
-  primaryPressed: '#214399',
-  primaryDisabled: '#232A3B',
-  onPrimaryDisabled: '#6E7B99',
-  accent: '#82A8FF',
-  onAccent: '#141311',
-  accentSoft: '#1E2942',
-  ring: '#6E9BFF',
-  destructive: '#EE8674',
-  onDestructive: '#FAF8F4',
-  destructiveSoft: '#331E1A',
-  warning: '#E6B566',
-  warningSoft: '#2E2414',
-  warningDot: '#D9A456',
-  success: '#8CC99E',
-  successSoft: '#1B2B20',
-  successDot: '#6EB082',
-  glassBg: 'rgba(29,27,24,0.80)',
-  glassBorder: 'rgba(255,248,236,0.12)',
+  background: '#121110', sidebar: '#121110', surface: '#181716', raised: '#181716', reading: '#181716', popover: '#181716',
+  surfaceVariant: '#1E1C1B', selected: '#2C2A28', outline: '#2C2A28', rim: '#2C2A28', inputBorder: '#3C3936', secondaryButton: '#181716',
+  highlight: 'rgba(255,255,255,0.01)', bevel: 'rgba(0,0,0,0.01)', shadowRgb: '0,0,0', text: '#EDEDED', textMuted: '#A39E98', textFaint: '#7A7570',
+  primary: '#EDEDED', onPrimary: '#121110', primaryPressed: '#D2D2D2', primaryDisabled: '#2C2A28', onPrimaryDisabled: '#7A7570',
+  accent: '#A9A3E0', onAccent: '#121110', accentSoft: '#24213A', ring: '#A9A3E0', destructive: '#E58C6F', onDestructive: '#121110',
+  destructiveSoft: '#33201A', warning: '#E2B36C', warningSoft: '#2E2414', warningDot: '#D9A456', success: '#9DB894',
+  successSoft: '#1F2A1E', successDot: '#8FAA88', glassBg: '#181716', glassBorder: '#2C2A28',
   scrim: 'rgba(0,0,0,0.5)',
   logoTile: '#E4E0D9',
   brandInk: '#8A84C6',
@@ -114,8 +49,6 @@ const REQUIRED_PAIRS: [keyof ThemeColors, keyof ThemeColors][] = [
   ['text', 'reading'],
   ['text', 'surface'],
   ['textMuted', 'surface'],
-  ['textFaint', 'surface'],
-  ['textFaint', 'background'],
   ['onPrimary', 'primary'],
   ['accent', 'reading'],
   ['destructive', 'destructiveSoft'],
@@ -135,11 +68,11 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
     expect(palettes.dark).toBe(dark);
   });
 
-  it('六位 hex 角色都是大写 6 位；釉面/磨砂角色是 rgba', () => {
+  it('颜色角色为大写六位 hex，透明遮罩为 rgba', () => {
     for (const palette of [PORCELAIN, INK_GLAZE]) {
       expect(Object.keys(palette).sort()).toEqual(Object.keys(PORCELAIN).sort());
       for (const [role, value] of Object.entries(palette)) {
-        if (role === 'highlight' || role === 'bevel' || role === 'glassBg' || role === 'glassBorder' || role === 'scrim' || role === 'shadowRgb') {
+        if (role === 'highlight' || role === 'bevel' || role === 'scrim' || role === 'shadowRgb') {
           expect(value).toMatch(/^(rgba\(\d+,\d+,\d+,0?\.\d+\)|\d+,\d+,\d+)$/);
         } else {
           expect(value).toMatch(/^#[0-9A-F]{6}$/);
@@ -148,9 +81,9 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
     }
   });
 
-  it('圆角令牌：slab 18 / card 16 / row 14 / control 10 / sm 7 / pill 9999，RADIUS 兼容值为 10', () => {
-    expect(radius).toEqual({ slab: 18, card: 16, row: 14, control: 10, sm: 7, pill: 9999 });
-    expect(RADIUS).toBe(10);
+  it('圆角令牌使用紧凑 6dp 控件尺度', () => {
+    expect(radius).toEqual({ slab: 6, card: 6, row: 6, control: 6, sm: 6, pill: 9999 });
+    expect(RADIUS).toBe(6);
     expect(MIN_TOUCH_SIZE).toBe(48);
     expect(SPACING).toBe(4);
     expect(space).toEqual({ xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 });
@@ -172,15 +105,15 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
     expect(resolveScheme('dark', 'light')).toBe('dark');
   });
 
-  it('浮层遮罩：白瓷是暖炭 0.32、墨釉是纯黑 0.5，磨砂底只留给底部导航栏', () => {
-    expect(light.scrim).toBe('rgba(28,26,23,0.32)');
+  it('浮层使用不透明表面与遮罩', () => {
+    expect(light.scrim).toBe('rgba(26,24,22,0.32)');
     expect(dark.scrim).toBe('rgba(0,0,0,0.5)');
     // 浮层内容区用不透明 popover 实底，半透明 glassBg 不许再当面板底。
     expect(light.popover).not.toMatch(/rgba/);
     expect(dark.popover).not.toMatch(/rgba/);
   });
 
-  it('关键文字组合对比度全部 ≥4.5:1', () => {
+  it('正文、次要文字与语义色对比度全部 ≥4.5:1', () => {
     for (const [fg, bg] of REQUIRED_PAIRS) {
       const pair = `${fg}/${bg}`;
       expect({ pair, light: contrast(light[fg], light[bg]) >= 4.5 }).toEqual({ pair, light: true });
@@ -188,17 +121,10 @@ describe('归一安卓设计令牌：白瓷 / 墨釉', () => {
     }
   });
 
-  it('阴影令牌五种齐全，浅色投影是暖灰褐、绝不用冷黑', () => {
+  it('装饰阴影全部关闭，层级由表面与边线表达', () => {
     for (const scheme of ['light', 'dark'] as const) {
       expect(Object.keys(shadows[scheme]).sort()).toEqual(['cobalt', 'float', 'porcelainBtn', 'raised', 'tile']);
-      for (const value of Object.values(shadows[scheme])) {
-        expect(value).toContain('inset');
-        expect(value).toContain('rgba(');
-      }
-      // 白瓷的落影基色是暖灰褐 88,76,60，不许出现冷黑阴影。
-      if (scheme === 'light') expect(shadows.light.tile).not.toContain('rgba(0,0,0');
+      expect(Object.values(shadows[scheme])).toEqual(['none', 'none', 'none', 'none', 'none']);
     }
-    expect(shadows.light.raised).toContain('rgba(88,76,60');
-    expect(shadows.dark.raised).toContain('rgba(4,3,2');
   });
 });

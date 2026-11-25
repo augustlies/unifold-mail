@@ -15,8 +15,8 @@
 
 /** 最小触控目标（安卓 Material 3：48×48dp）。 */
 export const MIN_TOUCH_SIZE = 48;
-/** 常规控件圆角（旧引用兼容别名，等于 `radius.control`）。 */
-export const RADIUS = 10;
+/** 常规控件圆角（紧凑 6dp 尺度）。 */
+export const RADIUS = 6;
 /** 间距网格：4dp。 */
 export const SPACING = 4;
 /** 按下反馈时长（TOKENS.md `--duration-press`）。 */
@@ -37,15 +37,15 @@ export const space = {
 /** 圆角令牌（TOKENS.md「圆角令牌」）。 */
 export const radius = {
   /** 大瓷板、Dialog、底部面板顶角、写信页信笺。 */
-  slab: 18,
+  slab: 6,
   /** 标准瓷卡：账号卡、待批准卡、令牌卡、登录卡。 */
-  card: 16,
+  card: 6,
   /** 信件行与选中的凸起信件瓷砖。 */
-  row: 14,
+  row: 6,
   /** 按钮、输入框、导航槽、菜单项。 */
-  control: 10,
+  control: 6,
   /** 徽章、分类小标签。 */
-  sm: 7,
+  sm: 6,
   /** 审批「批准/驳回」胶囊、头像与服务商圆底。 */
   pill: 9999,
 } as const;
@@ -124,95 +124,33 @@ export interface ThemeColors {
   brandInk: string;
 }
 
-/** 白瓷（浅色）。 */
+/** 简洁中性浅色。 */
 export const light: ThemeColors = {
-  background: '#F2EFE9',
-  sidebar: '#F5F2EC',
-  surface: '#FAF8F4',
-  raised: '#FEFDFA',
-  reading: '#FCFBF8',
-  popover: '#FEFDFA',
-  surfaceVariant: '#ECE8E0',
-  selected: '#E6E1D7',
-  outline: '#E5E0D6',
-  rim: '#DDD7CB',
-  inputBorder: '#CFC8BA',
-  secondaryButton: '#F7F4EE',
-  highlight: 'rgba(255,255,255,0.94)',
-  bevel: 'rgba(192,183,168,0.45)',
-  shadowRgb: '88,76,60',
-  text: '#1C1A17',
-  textMuted: '#57524B',
-  textFaint: '#6E685F',
-  primary: '#1B3B8B',
-  onPrimary: '#FCFBF8',
-  primaryPressed: '#152E6E',
-  primaryDisabled: '#D8DFEE',
-  onPrimaryDisabled: '#5E6B8A',
-  accent: '#244CA8',
-  onAccent: '#FCFBF8',
-  accentSoft: '#E4ECFA',
-  ring: '#2E5CE6',
-  destructive: '#A63626',
-  onDestructive: '#FCFBF8',
-  destructiveSoft: '#F8E8E5',
-  warning: '#875512',
-  warningSoft: '#F7EBD6',
-  warningDot: '#D4953A',
-  success: '#356647',
-  successSoft: '#E5F0E8',
-  successDot: '#5D9B73',
-  glassBg: 'rgba(250,248,243,0.78)',
-  glassBorder: 'rgba(255,255,255,0.75)',
-  scrim: 'rgba(28,26,23,0.32)',
-  logoTile: '#FEFDFA',
+  background: '#FFFFFF', sidebar: '#FFFFFF', surface: '#FFFFFF', raised: '#FFFFFF', reading: '#FFFFFF', popover: '#FFFFFF',
+  surfaceVariant: '#F5F5F5', selected: '#EBE6DF', outline: '#E8E4DE', rim: '#E8E4DE', inputBorder: '#D9D4CC', secondaryButton: '#FFFFFF',
+  highlight: 'rgba(255,255,255,0.01)', bevel: 'rgba(0,0,0,0.01)', shadowRgb: '0,0,0',
+  text: '#1A1816', textMuted: '#5C5854', textFaint: '#8A8580',
+  primary: '#1A1816', onPrimary: '#FFFFFF', primaryPressed: '#33302D', primaryDisabled: '#E8E4DE', onPrimaryDisabled: '#8A8580',
+  accent: '#2E2963', onAccent: '#FFFFFF', accentSoft: '#ECEAF3', ring: '#2E2963',
+  destructive: '#A8432A', onDestructive: '#FFFFFF', destructiveSoft: '#F6E7E1',
+  warning: '#8A5A12', warningSoft: '#F7ECD9', warningDot: '#D9A456',
+  success: '#4F6B4C', successSoft: '#E9EFE6', successDot: '#8FAA88',
+  glassBg: '#FFFFFF', glassBorder: '#E8E4DE', scrim: 'rgba(26,24,22,0.32)', logoTile: '#FFFFFF',
   brandInk: '#2A254E',
 };
 
-/** 墨釉（深色）。 */
+/** 简洁中性深色。 */
 export const dark: ThemeColors = {
-  background: '#141311',
-  sidebar: '#171614',
-  surface: '#1D1B18',
-  raised: '#26231F',
-  reading: '#1A1816',
-  popover: '#26231F',
-  surfaceVariant: '#23201C',
-  selected: '#2C2823',
-  outline: '#2E2A25',
-  rim: '#3A352E',
-  inputBorder: '#474139',
-  secondaryButton: '#23201C',
-  highlight: 'rgba(255,248,236,0.09)',
-  bevel: 'rgba(0,0,0,0.55)',
-  shadowRgb: '4,3,2',
-  text: '#F0ECE4',
-  textMuted: '#B0A99E',
-  textFaint: '#8C857B',
-  primary: '#2B54B8',
-  onPrimary: '#FAF8F4',
-  primaryPressed: '#214399',
-  primaryDisabled: '#232A3B',
-  onPrimaryDisabled: '#6E7B99',
-  accent: '#82A8FF',
-  onAccent: '#141311',
-  accentSoft: '#1E2942',
-  ring: '#6E9BFF',
-  destructive: '#EE8674',
-  // 墨釉的钧红是浅釉红，实底反白字只有 2.39:1；危险按钮在深色下改用
-  // `destructiveSoft` 底 + `destructive` 字（见 Primitives 的 destructive 分支）。
-  onDestructive: '#FAF8F4',
-  destructiveSoft: '#331E1A',
-  warning: '#E6B566',
-  warningSoft: '#2E2414',
-  warningDot: '#D9A456',
-  success: '#8CC99E',
-  successSoft: '#1B2B20',
-  successDot: '#6EB082',
-  glassBg: 'rgba(29,27,24,0.80)',
-  glassBorder: 'rgba(255,248,236,0.12)',
-  scrim: 'rgba(0,0,0,0.5)',
-  logoTile: '#E4E0D9',
+  background: '#121110', sidebar: '#121110', surface: '#181716', raised: '#181716', reading: '#181716', popover: '#181716',
+  surfaceVariant: '#1E1C1B', selected: '#2C2A28', outline: '#2C2A28', rim: '#2C2A28', inputBorder: '#3C3936', secondaryButton: '#181716',
+  highlight: 'rgba(255,255,255,0.01)', bevel: 'rgba(0,0,0,0.01)', shadowRgb: '0,0,0',
+  text: '#EDEDED', textMuted: '#A39E98', textFaint: '#7A7570',
+  primary: '#EDEDED', onPrimary: '#121110', primaryPressed: '#D2D2D2', primaryDisabled: '#2C2A28', onPrimaryDisabled: '#7A7570',
+  accent: '#A9A3E0', onAccent: '#121110', accentSoft: '#24213A', ring: '#A9A3E0',
+  destructive: '#E58C6F', onDestructive: '#121110', destructiveSoft: '#33201A',
+  warning: '#E2B36C', warningSoft: '#2E2414', warningDot: '#D9A456',
+  success: '#9DB894', successSoft: '#1F2A1E', successDot: '#8FAA88',
+  glassBg: '#181716', glassBorder: '#2C2A28', scrim: 'rgba(0,0,0,0.5)', logoTile: '#E4E0D9',
   brandInk: '#8A84C6',
 };
 
@@ -238,14 +176,14 @@ export interface KiroweenDecorColors {
 
 /** Kiroween 浅色（羊皮纸 + 焦橙 + 女巫紫墨字）。 */
 export const kiroweenLight: ThemeColors = {
-  background: '#F2EADB', sidebar: '#F5EEE1', surface: '#FAF5EA', raised: '#FFFBF2',
+  background: '#FFFFFF', sidebar: '#FFFFFF', surface: '#FFFFFF', raised: '#FFFFFF',
   reading: '#FCF8F0', popover: '#FFFBF2', surfaceVariant: '#ECE2D0', selected: '#E5D8C2',
   outline: '#E2D5BF', rim: '#D6C6AC', inputBorder: '#8E7A5C', secondaryButton: '#F5EEE1',
   highlight: 'rgba(255,252,244,0.92)', bevel: 'rgba(168,146,112,0.45)', shadowRgb: '74,46,30',
   text: '#22122E', textMuted: '#55465B', textFaint: '#67566B',
-  primary: '#A8410A', onPrimary: '#FFF8EE', primaryPressed: '#913708',
+  primary: '#1A1816', onPrimary: '#FFFFFF', primaryPressed: '#33302D',
   primaryDisabled: '#EBDCCB', onPrimaryDisabled: '#6E5B4A',
-  accent: '#9A3B07', onAccent: '#FFF8EE', accentSoft: '#EBDDF7', ring: '#C2540F',
+  accent: '#2E2963', onAccent: '#FFFFFF', accentSoft: '#ECEAF3', ring: '#2E2963',
   destructive: '#A3202F', onDestructive: '#FFF8EE', destructiveSoft: '#F8E1E3',
   warning: '#6B5600', warningSoft: '#F6EDC8', warningDot: '#C9A21A',
   success: '#2F6B33', successSoft: '#E1F0DF', successDot: '#4E9A54',
@@ -255,14 +193,14 @@ export const kiroweenLight: ThemeColors = {
 
 /** Kiroween 深色（墓园紫黑 + 南瓜橙 + 亮紫白字）。 */
 export const kiroweenDark: ThemeColors = {
-  background: '#1A0B2E', sidebar: '#1D0E33', surface: '#22123A', raised: '#2C1849',
+  background: '#121110', sidebar: '#121110', surface: '#181716', raised: '#181716',
   reading: '#1E0F35', popover: '#2C1849', surfaceVariant: '#271543', selected: '#342052',
   outline: '#3A2659', rim: '#47306B', inputBorder: '#8A72B3', secondaryButton: '#271543',
   highlight: 'rgba(236,222,255,0.09)', bevel: 'rgba(6,2,14,0.60)', shadowRgb: '6,2,14',
   text: '#F4EEFF', textMuted: '#C9BCE0', textFaint: '#AE9DCB',
-  primary: '#FF7518', onPrimary: '#1A0B2E', primaryPressed: '#FF8C3F',
+  primary: '#EDEDED', onPrimary: '#121110', primaryPressed: '#D2D2D2',
   primaryDisabled: '#3A2659', onPrimaryDisabled: '#AE9DCB',
-  accent: '#FF8A33', onAccent: '#1A0B2E', accentSoft: '#4B2770', ring: '#FF9A4D',
+  accent: '#A9A3E0', onAccent: '#121110', accentSoft: '#24213A', ring: '#A9A3E0',
   destructive: '#FF7088', onDestructive: '#1A0B2E', destructiveSoft: '#3D1428',
   warning: '#F2D04B', warningSoft: '#35290E', warningDot: '#E8C23A',
   success: '#7FE08E', successSoft: '#12301E', successDot: '#5CC870',
@@ -316,17 +254,9 @@ export type ThemeShadows = Record<ShadowKind, string>;
  */
 export const shadows: Record<ResolvedScheme, ThemeShadows> = {
   light: {
-    tile: 'inset 0 1px 0 0 rgba(255,255,255,0.92), inset 0 -1px 0 0 rgba(196,188,174,0.38), inset 0 0 0 1px rgba(221,215,203,0.85), 0 2px 6px -1px rgba(88,76,60,0.06)',
-    raised: 'inset 0 1.5px 0 0 rgba(255,255,255,0.98), inset 0 -2px 0 0 rgba(192,183,168,0.52), inset 0 0 0 1px rgba(214,207,194,0.92), 0 10px 24px -6px rgba(88,76,60,0.16)',
-    float: 'inset 0 1px 0 0 rgba(255,255,255,0.82), 0 18px 42px -10px rgba(88,76,60,0.22)',
-    cobalt: 'inset 0 1.5px 1px 0 rgba(255,255,255,0.36), inset 0 -1.5px 0 0 rgba(12,28,74,0.55), 0 4px 10px -2px rgba(27,59,139,0.32)',
-    porcelainBtn: 'inset 0 1px 0 0 rgba(255,255,255,0.95), inset 0 -1px 0 0 rgba(196,188,174,0.35), 0 1px 2px 0 rgba(88,76,60,0.06)',
+    tile: 'none', raised: 'none', float: 'none', cobalt: 'none', porcelainBtn: 'none',
   },
   dark: {
-    tile: 'inset 0 1px 0 0 rgba(255,248,236,0.08), inset 0 -1px 0 0 rgba(0,0,0,0.50), inset 0 0 0 1px rgba(58,53,46,0.90), 0 3px 8px -2px rgba(4,3,2,0.45)',
-    raised: 'inset 0 1.5px 0 0 rgba(255,248,236,0.13), inset 0 -2px 0 0 rgba(0,0,0,0.65), inset 0 0 0 1px rgba(74,68,59,0.95), 0 12px 28px -6px rgba(4,3,2,0.68)',
-    float: 'inset 0 1px 0 0 rgba(255,248,236,0.12), 0 20px 48px -10px rgba(0,0,0,0.72)',
-    cobalt: 'inset 0 1.5px 1px 0 rgba(255,255,255,0.28), inset 0 -1.5px 0 0 rgba(10,22,58,0.65), 0 5px 14px -2px rgba(16,36,92,0.55)',
-    porcelainBtn: 'inset 0 1px 0 0 rgba(255,248,236,0.08), inset 0 -1px 0 0 rgba(0,0,0,0.45), 0 1px 2px 0 rgba(0,0,0,0.35)',
+    tile: 'none', raised: 'none', float: 'none', cobalt: 'none', porcelainBtn: 'none',
   },
 };

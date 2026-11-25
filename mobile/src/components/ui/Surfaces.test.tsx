@@ -38,17 +38,15 @@ describe('浮层容器：不透明瓷面 + 釉边 + 遮罩', () => {
   it('底部面板用不透明 popover 实底，不是半透明 glassBg', async () => {
     const view = await renderIn('light', <SheetSurface testID="sheet"><Text>内容</Text></SheetSurface>);
     const paint = paintOf(view.getByTestId('sheet'));
-    expect(paint.backgroundColor).toBe(light.popover);
-    expect(paint.backgroundColor).not.toBe(light.glassBg);
-    expect(paint.borderColor).toBe(light.glassBorder);
-    expect(String(paint.boxShadow)).toContain('inset');
+    expect(paint.backgroundColor).toBe(light.surface);
+    expect(paint.borderColor).toBe(light.outline);
+    expect(paint.boxShadow).toBeUndefined();
   });
 
   it('墨釉下同样是实底 popover，且底部让出系统手势区', async () => {
     const view = await renderIn('dark', <SheetSurface testID="sheet"><Text>内容</Text></SheetSurface>);
     const paint = paintOf(view.getByTestId('sheet'));
-    expect(paint.backgroundColor).toBe(dark.popover);
-    expect(paint.backgroundColor).not.toBe(dark.glassBg);
+    expect(paint.backgroundColor).toBe(dark.surface);
     expect(paint.paddingBottom).toBe(INSETS.bottom + space.md);
   });
 
