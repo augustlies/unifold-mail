@@ -38,6 +38,23 @@ describe('ThreadDetailScreen translation', () => {
     expect(translateMessage).toHaveBeenCalledTimes(1);
   });
 
+  it('remounts the HTML WebView when toggling between original and translated content', async () => {
+    const originalHtml = '<p>Hello from the original email.</p>';
+    const translatedHtml = '<p>你好，这是邮件译文。</p>';
+    const translateMessage = jest.fn(async () => ({ ...translated, html: translatedHtml }));
+    const view = await renderThread(makeClient([makeDetail('latest', { body_html: originalHtml })], { translateMessage } as Partial<UnifoldClient>));
+    const originalWebView = await view.findByTestId('safe-email-webview');
+    expect(originalWebView.props.source.html).toContain('Hello from the original email.');
+
+    await fireEvent.press(await view.findByTestId('thread-translate'));
+    await waitFor(() => expect(view.getByTestId('safe-email-webview').props.source.html).toContain('你好，这是邮件译文。'));
+    const translatedWebView = view.getByTestId('safe-email-webview');
+    expect(translatedWebView).not.toBe(originalWebView);
+
+    await fireEvent.press(view.getByTestId('thread-translate'));
+    await waitFor(() => expect(view.getByTestId('safe-email-webview').props.source.html).toContain('Hello from the original email.'));
+  });
+
   it.each([
     [409, '还没有配置翻译服务', false],
     [429, '今天的 AI 调用次数用完了', false],

@@ -138,11 +138,11 @@ export const ThreadEntry = memo(function ThreadEntry({ detail, client, otpCatego
           <View testID={`thread-translated-${message.id}`} style={styles.plain}>
             <Text style={[typeScale.labelSmall, { color: colors.accent }]}>{t('mail.translate.translated')}</Text>
             {translated.subject ? <Text selectable style={[typeScale.titleMedium, { color: colors.text }]}>{translated.subject}</Text> : null}
-            {translated.html ? <SafeEmailWebView html={translated.html} plainText={translated.text} title={t('mail.reader.bodyTitleWithId', { id: message.id })} /> : (
+            {translated.html ? <SafeEmailWebView key={`${message.id}:translated:${translated.target_locale}`} html={translated.html} plainText={translated.text} title={t('mail.reader.bodyTitleWithId', { id: message.id })} /> : (
               <Text selectable style={[typeScale.bodyMedium, { color: colors.text }]}>{translated.text}</Text>
             )}
           </View>
-        ) : detail.body_html ? <SafeEmailWebView html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} /> : (
+        ) : detail.body_html ? <SafeEmailWebView key={`${message.id}:original`} html={detail.body_html} plainText={detail.body_plain} title={t('mail.reader.bodyTitleWithId', { id: message.id })} /> : (
           <View style={styles.plain}>
             <Text style={[typeScale.labelSmall, { color: colors.textFaint }]}>{t('mobile.thread.plainOnly')}</Text>
             <Text selectable style={[typeScale.bodyMedium, { color: colors.text }]}>{detail.body_plain || t('mail.reader.noSnippet')}</Text>
