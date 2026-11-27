@@ -35,6 +35,7 @@ itest: ## 可选集成测试：起 GreenMail 容器（需 docker），跑 -tags 
 	cd $(BACKEND_DIR) && $(GO) test -tags integration -race -count=1 -run 'TestGreenMail' ./internal/imapengine/...
 
 license-check: ## 依赖协议白名单 + 源码文件行数检查
+	bash scripts/check-licenses.test.sh
 	bash scripts/check-licenses.sh
 
 lint: license-check ## 协议与行数检查 + 后端 go vet + 前端类型检查

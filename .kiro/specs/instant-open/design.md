@@ -82,9 +82,9 @@ CREATE INDEX IF NOT EXISTS idx_body_fetch_state_user
   - `gone` (e.g. `message <uid> is gone` / empty FETCH response): after `3` attempts (`MaxGoneAttempts = 3`), stop backfilling and exclude from `repairCodeSnippets`.
   - `transient` (network/timeout/select error): exponential backoff `min(1h, 1m * 2^(attempts-1))` before next background retry.
 
-## 5. `demo-gmail` 12-Message Trash Finding (B6)
+## 5. `sample-account` 12-Message Trash Finding (B6)
 
-- **Observation**: Account `demo-gmail` has 12 messages in `[Gmail]/已删除邮件` (Trash), UIDs 1–12, received 2026-10-01..10-14, all with `body_fetched = 0`, and startup `repairCodeSnippets` logs `fetch_errors=12` every run.
+- **Observation**: Account `sample-account` has 12 messages in `[Gmail]/已删除邮件` (Trash), UIDs 1–12, received 2026-10-01..10-14, all with `body_fetched = 0`, and startup `repairCodeSnippets` logs `fetch_errors=12` every run.
 - **Root Cause**:
   1. Gmail auto-purges Trash after 30 days, so UIDs 1–12 no longer exist on the server.
   2. `SyncWorker` only deletes local folder messages when `UIDVALIDITY` changes (`condstore.go:47`); it does not perform EXPUNGE/VANISHED reconciliation during normal incremental sync. Thus the 12 local rows remain with `body_fetched = 0` and `snippet = ''`.

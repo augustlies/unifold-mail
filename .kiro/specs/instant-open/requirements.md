@@ -48,8 +48,8 @@ This specification defines the backend requirements for Card IO-01 ("邮件秒�
 #### Acceptance Criteria
 1. WHEN `EnsureThreadBodies` is called, THE System SHALL read locally cached bodies first and only go live to IMAP for messages with `body_fetched = 0`, preserving message order and `OnDemandThreadLimit` semantics.
 
-### Requirement 6: `demo-gmail` 12-Message Trash Finding (B6)
-**User Story:** As a maintainer, I want the `demo-gmail` 12-message Trash `fetch_errors=12` startup log explained and silenced without unsafe local deletions.
+### Requirement 6: `sample-account` 12-Message Trash Finding (B6)
+**User Story:** As a maintainer, I want the `sample-account` 12-message Trash `fetch_errors=12` startup log explained and silenced without unsafe local deletions.
 
 #### Acceptance Criteria
 1. THE System SHALL NOT add any new code path that deletes local messages outside existing sync reconciliation.
