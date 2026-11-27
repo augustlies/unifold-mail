@@ -68,10 +68,19 @@ check_go() {
 # ---------- npm：pnpm licenses（含开发依赖）+ SPDX 表达式 + 豁免表 ----------
 
 check_npm() {
-  local all prod status=0 scope scope_args=()
+  local all prod status=0 scope scope_args=() npm_dir="$ROOT" manifest
+  # pnpm licenses 需要一个真实 importer；工作区根目录可以没有 package.json。
+  # 保持 cwd 在 ROOT，确保 ./scope 过滤器仍相对于工作区根目录解析。
+  if [ ! -f "$npm_dir/package.json" ]; then
+    for manifest in "$ROOT"/web/package.json "$ROOT"/packages/*/package.json "$ROOT"/mobile/package.json; do
+      [ -f "$manifest" ] || continue
+      npm_dir="$(dirname "$manifest")"
+      break
+    done
+  fi
   all="$(mktemp)"; prod="$(mktemp)"
-  if ! (cd "$ROOT" && pnpm -r licenses list --json) > "$all" \
-    || ! (cd "$ROOT" && pnpm -r licenses list --json --prod) > "$prod"; then
+  if ! (cd "$ROOT" && pnpm --dir "$npm_dir" -r licenses list --json) > "$all" \
+    || ! (cd "$ROOT" && pnpm --dir "$npm_dir" -r licenses list --json --prod) > "$prod"; then
     rm -f "$all" "$prod"
     fail "npm: pnpm licenses list 运行失败"
     return 1
@@ -81,8 +90,8 @@ check_npm() {
     [ -f "$ROOT/$scope/package.json" ] || continue
     local inf outf
     inf="$(mktemp)"; outf="$(mktemp)"
-    if ! (cd "$ROOT" && pnpm --filter "./$scope" licenses list --json) > "$inf" \
-      || ! (cd "$ROOT" && pnpm -r --filter "!./$scope" licenses list --json) > "$outf"; then
+    if ! (cd "$ROOT" && pnpm --dir "$npm_dir" --filter "./$scope" licenses list --json) > "$inf" \
+      || ! (cd "$ROOT" && pnpm --dir "$npm_dir" -r --filter "!./$scope" licenses list --json) > "$outf"; then
       rm -f "$all" "$prod" "$inf" "$outf"
       fail "npm: pnpm licenses list（$scope/ 范围）运行失败"
       return 1
