@@ -13,6 +13,7 @@ import (
 var strongKeywords = []string{
 	"verification code", "security code", "one-time", "otp", "passcode", "login code", "sign-in code",
 	"验证码", "校验码", "动态码", "安全码",
+	"код для входа", "код подтверждения", "одноразовый код", "код безопасности", "код доступа",
 }
 
 var keywords = []string{
@@ -20,6 +21,7 @@ var keywords = []string{
 	"sign-in code", "login code", "your code", "two-factor", "one-time",
 	"verification", "passcode", "code is", "code:", "otp", "2fa",
 	"验证码", "校验码", "动态码", "确认码", "安全码", "登录码", "动态密码", "认证码", "一次性",
+	"код для входа", "код подтверждения", "одноразовый код", "код безопасности", "код доступа", "введите этот код",
 }
 
 // 匹配候选：G-123456、分组数字(123 456 / 123-456)、逐位分隔数字(5 6 6 3 7 4 / 1-2-3-4-5-6)、4-8位纯数字、6-8位字母数字混合

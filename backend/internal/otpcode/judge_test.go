@@ -48,6 +48,46 @@ func TestJudge_RuleFallback(t *testing.T) {
 	}
 }
 
+func TestJudge_RussianCodePhrases(t *testing.T) {
+	cases := []struct {
+		name, subject, text, want string
+	}{
+		{"login_code", "Код для входа", "Используйте код 482913 для входа.", "482913"},
+		{"confirmation_code_case_insensitive", "Подтверждение", "КОД ПОДТВЕРЖДЕНИЯ: 739104", "739104"},
+		{"one_time_code", "Безопасность", "Ваш одноразовый код — 482917", "482917"},
+		{"security_code", "Код безопасности", "Введите этот код: 739105", "739105"},
+		{"access_code", "Вход", "Код доступа: 482918", "482918"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hit, ok := Judge("", tc.subject, tc.text)
+			if !ok || hit.Code != tc.want || hit.Source != "rule" {
+				t.Fatalf("Judge(%q, %q) = %+v ok=%v, want rule code %s", tc.subject, tc.text, hit, ok, tc.want)
+			}
+		})
+	}
+}
+
+func TestJudge_RussianOrdinaryKeyword(t *testing.T) {
+	hit, ok := Judge("", "Вход", "Введите этот код: 482918")
+	if !ok || hit.Code != "482918" || hit.Source != "rule" {
+		t.Fatalf("Judge(%q, %q) = %+v ok=%v, want rule code 482918", "Вход", "Введите этот код: 482918", hit, ok)
+	}
+}
+
+func TestJudge_RussianLoginAlertsWithoutCode(t *testing.T) {
+	cases := []struct{ subject, text string }{
+		{"Новый вход в аккаунт", "Мы заметили вход в ваш аккаунт с нового устройства."},
+		{"Предупреждение безопасности", "Новая попытка входа. Если это были не вы, смените пароль."},
+		{"Безопасность аккаунта", "Войдите в аккаунт и проверьте недавнюю активность."},
+	}
+	for _, tc := range cases {
+		if hit, ok := Judge("", tc.subject, tc.text); ok {
+			t.Fatalf("Judge(%q, %q) = %+v, want no hit", tc.subject, tc.text, hit)
+		}
+	}
+}
+
 func TestJudge_MagicLink(t *testing.T) {
 	hit, ok := Judge("", "Sign in", "Click here to sign in: https://app.example.com/auth/magic?t=abc123")
 	if !ok || hit.Code != "" || hit.Link != "https://app.example.com/auth/magic?t=abc123" || hit.Source != "rule" {
