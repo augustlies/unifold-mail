@@ -18,6 +18,22 @@ describe('EmailSandboxFrame sanitizeEmailHtml', () => {
     expect(html).toContain('font-family:Georgia')
   })
 
+  it('constrains Apple-style fixed-width tables, nested blocks, and images responsively', () => {
+    const { html } = sanitizeEmailHtml(
+      '<table width="640" style="width:640px"><tr><td>'
+      + '<div style="width:620px">Apple Card</div><img width="1200" src="https://example.test/card.png">'
+      + '</td></tr></table>',
+    )
+
+    expect(html).toContain('width="640"')
+    expect(html).toContain('style="width:640px"')
+    expect(html).toContain('width="1200"')
+    expect(html).toContain('max-width:100%!important')
+    expect(html).toContain('table,div{box-sizing:border-box;max-width:100%!important}')
+    expect(html).toContain('img{box-sizing:border-box;max-width:100%!important;height:auto}')
+    expect(html).toContain('Apple Card')
+  })
+
   it('still strips script tags and event handler attributes', () => {
     const { html } = sanitizeEmailHtml(
       '<p onclick="alert(1)">Hi</p><script>alert(2)</script><img src="x" onerror="alert(3)">',
