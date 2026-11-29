@@ -3,6 +3,7 @@ package imapengine
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/emersion/go-imap/v2"
@@ -17,6 +18,7 @@ type ActionQueue interface {
 	ClaimPendingActions(ctx context.Context, userID, accountID string, limit int) ([]repository.SyncAction, error)
 	MarkActionDone(ctx context.Context, userID string, id int64) error
 	MarkActionFailed(ctx context.Context, userID string, id int64, errMsg string) error
+	FolderByRemoteName(ctx context.Context, userID, accountID, remoteName string) (*repository.Folder, error)
 }
 
 // MovedUIDRecorder is the optional ActionQueue extension that stores the UID a
@@ -25,12 +27,17 @@ type MovedUIDRecorder interface {
 	RecordMovedUID(ctx context.Context, userID, messageID, targetRemoteFolder string, destUID int64) error
 }
 
+// ActionWorker is the serialized Worker connection used for queued IMAP writes.
+type ActionWorker interface {
+	WithWorker(ctx context.Context, fn func(client *imapclient.Client) error) error
+}
+
 // ActionExecutor replays the queued remote writes of one mailbox account on the
 // Worker connection (slot 2), so the IDLE watcher is never interrupted
 // (docs/DECISIONS.md D-10).
 type ActionExecutor struct {
 	queue   ActionQueue
-	manager *AccountConnManager
+	manager ActionWorker
 	account *repository.Account
 	// BatchSize bounds how many queued actions one pass claims; zero selects
 	// DefaultActionBatchSize.
@@ -41,7 +48,7 @@ type ActionExecutor struct {
 const DefaultActionBatchSize = 50
 
 // NewActionExecutor wires an executor to one account and its connection manager.
-func NewActionExecutor(queue ActionQueue, manager *AccountConnManager, account *repository.Account) *ActionExecutor {
+func NewActionExecutor(queue ActionQueue, manager ActionWorker, account *repository.Account) *ActionExecutor {
 	return &ActionExecutor{queue: queue, manager: manager, account: account, BatchSize: DefaultActionBatchSize}
 }
 
@@ -99,11 +106,12 @@ func (e *ActionExecutor) validate(userID, accountID string) error {
 // actionGroup is one remote write: the actions of a single folder and action
 // type, merged into one UID set so a batch of 50 marks costs one command.
 type actionGroup struct {
-	actionType string
-	source     string
-	target     string
-	uids       imap.UIDSet
-	actions    []repository.SyncAction
+	actionType        string
+	source            string
+	target            string
+	folderUIDValidity int64
+	uids              imap.UIDSet
+	actions           []repository.SyncAction
 	// moved holds the source → destination UID pairs a delivered move reported.
 	moved map[imap.UID]imap.UID
 }
@@ -118,13 +126,15 @@ func groupActions(actions []repository.SyncAction) []*actionGroup {
 		if action.RemoteUID <= 0 {
 			continue
 		}
-		key := strings.Join([]string{action.RemoteFolder, action.ActionType, action.TargetRemoteFolder}, "\x00")
+		key := strings.Join([]string{action.RemoteFolder, action.ActionType,
+			action.TargetRemoteFolder, strconv.FormatInt(action.FolderUIDValidity, 10)}, "\x00")
 		group, ok := index[key]
 		if !ok {
 			group = &actionGroup{
-				actionType: action.ActionType,
-				source:     action.RemoteFolder,
-				target:     action.TargetRemoteFolder,
+				actionType:        action.ActionType,
+				source:            action.RemoteFolder,
+				target:            action.TargetRemoteFolder,
+				folderUIDValidity: action.FolderUIDValidity,
 			}
 			index[key] = group
 			groups = append(groups, group)
@@ -137,7 +147,7 @@ func groupActions(actions []repository.SyncAction) []*actionGroup {
 
 // applyGroup runs one merged remote write and settles every action it carries.
 func (e *ActionExecutor) applyGroup(ctx context.Context, client *imapclient.Client, userID string, group *actionGroup, done *int) error {
-	err := e.apply(ctx, client, group)
+	err := e.apply(ctx, client, userID, group)
 	if err == nil && group.moved != nil {
 		e.recordMovedUIDs(ctx, userID, group)
 	}
@@ -155,8 +165,11 @@ func (e *ActionExecutor) applyGroup(ctx context.Context, client *imapclient.Clie
 }
 
 // apply dispatches one merged group to the matching IMAP command sequence.
-func (e *ActionExecutor) apply(ctx context.Context, client *imapclient.Client, group *actionGroup) error {
+func (e *ActionExecutor) apply(ctx context.Context, client *imapclient.Client, userID string, group *actionGroup) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := e.selectActionSource(ctx, client, userID, group.source, group.folderUIDValidity); err != nil {
 		return err
 	}
 	switch group.actionType {
@@ -175,6 +188,25 @@ func (e *ActionExecutor) apply(ctx context.Context, client *imapclient.Client, g
 	default:
 		return fmt.Errorf("imapengine: unsupported action type %q", group.actionType)
 	}
+}
+
+func (e *ActionExecutor) selectActionSource(ctx context.Context, client *imapclient.Client,
+	userID, remoteFolder string, expectedUIDValidity int64) error {
+	folder, err := e.queue.FolderByRemoteName(ctx, userID, e.account.ID, remoteFolder)
+	if err != nil {
+		return err
+	}
+	if expectedUIDValidity <= 0 || folder.UIDValidity <= 0 || folder.UIDValidity != expectedUIDValidity {
+		return ErrUIDValidityChanged
+	}
+	selected, err := client.Select(remoteFolder, selectOptions(client)).Wait()
+	if err != nil {
+		return fmt.Errorf("imapengine: select action source %s: %w", remoteFolder, err)
+	}
+	if selected == nil || int64(selected.UIDValidity) != expectedUIDValidity {
+		return ErrUIDValidityChanged
+	}
+	return nil
 }
 
 // storeOnFolder selects the folder of the group and applies one silent flag

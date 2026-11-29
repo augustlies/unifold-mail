@@ -76,12 +76,48 @@ func parseHeaderFields(raw []byte) map[string]string {
 	return fields
 }
 func (a syncThreadRepo) ListThreadCandidates(ctx context.Context, userID, accountID string, limit int) ([]ThreadCandidate, error) {
-	rows, err := a.repo.ListThreadCandidates(ctx, userID, accountID, limit)
-	return toSyncCandidates(rows), err
+	var rows []repository.ThreadCandidate
+	var err error
+	if a.excludeFolderID != "" {
+		if repo, ok := a.repo.(folderExcludedThreadRepository); ok {
+			rows, err = repo.ListThreadCandidatesExcludingFolder(ctx, userID, accountID, a.excludeFolderID, limit)
+		} else {
+			rows, err = a.repo.ListThreadCandidates(ctx, userID, accountID, limit)
+		}
+	} else {
+		rows, err = a.repo.ListThreadCandidates(ctx, userID, accountID, limit)
+	}
+	candidates := toSyncCandidates(rows)
+	if err == nil {
+		candidates = append(candidates, a.staged...)
+	}
+	return candidates, err
 }
 func (a syncThreadRepo) ListThreadCandidatesByMessageIDs(ctx context.Context, userID string, ids []string) ([]ThreadCandidate, error) {
-	rows, err := a.repo.ListThreadCandidatesByMessageIDs(ctx, userID, ids)
-	return toSyncCandidates(rows), err
+	var rows []repository.ThreadCandidate
+	var err error
+	if a.excludeFolderID != "" {
+		if repo, ok := a.repo.(folderExcludedThreadRepository); ok {
+			rows, err = repo.ListThreadCandidatesByMessageIDsExcludingFolder(ctx, userID, ids, a.excludeFolderID)
+		} else {
+			rows, err = a.repo.ListThreadCandidatesByMessageIDs(ctx, userID, ids)
+		}
+	} else {
+		rows, err = a.repo.ListThreadCandidatesByMessageIDs(ctx, userID, ids)
+	}
+	candidates := toSyncCandidates(rows)
+	if err == nil && len(a.staged) > 0 {
+		wanted := make(map[string]struct{}, len(ids))
+		for _, id := range ids {
+			wanted[strings.TrimSpace(id)] = struct{}{}
+		}
+		for _, candidate := range a.staged {
+			if _, ok := wanted[strings.TrimSpace(candidate.MessageID)]; ok {
+				candidates = append(candidates, candidate)
+			}
+		}
+	}
+	return candidates, err
 }
 
 func firstAddress(addrs []imap.Address) (name, address string) {

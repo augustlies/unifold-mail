@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -44,10 +45,7 @@ func (w *SyncWorker) SyncFolderIncremental(ctx context.Context, userID string, a
 			return fmt.Errorf("imapengine: select %s: %w", folder.RemoteName, err)
 		}
 		if folder.UIDValidity > 0 && int64(selected.UIDValidity) != folder.UIDValidity {
-			if err := w.repo.DeleteMessagesByFolder(ctx, userID, folder.ID); err != nil {
-				return err
-			}
-			return w.syncInitialOnClient(ctx, client, userID, folder)
+			return w.rebuildFolderOnClient(ctx, client, userID, folder)
 		}
 		if err := w.syncNewUIDs(ctx, client, userID, folder, selected); err != nil {
 			return err
@@ -66,6 +64,83 @@ func (w *SyncWorker) SyncFolderIncremental(ctx context.Context, userID string, a
 		return w.repo.UpdateFolderSyncState(ctx, userID, folder.ID,
 			int64(selected.UIDValidity), uidNext, highestModSeq)
 	})
+}
+
+func (w *SyncWorker) rebuildFolderOnClient(ctx context.Context, client *imapclient.Client,
+	userID string, folder *repository.Folder) error {
+	rebuilder, ok := w.repo.(FolderMessageRebuildRepository)
+	if !ok {
+		return fmt.Errorf("imapengine: repository cannot stage folder rebuilds")
+	}
+	rebuildID, err := rebuilder.BeginFolderMessageRebuild(ctx, userID, folder.ID)
+	if err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if committed {
+			return
+		}
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = rebuilder.AbortFolderMessageRebuild(cleanupCtx, userID, rebuildID)
+	}()
+
+	initial, err := client.Select(folder.RemoteName, selectOptions(client)).Wait()
+	if err != nil {
+		return fmt.Errorf("imapengine: select %s for rebuild: %w", folder.RemoteName, err)
+	}
+	if initial == nil || int64(initial.UIDValidity) == folder.UIDValidity {
+		return fmt.Errorf("imapengine: folder UIDVALIDITY did not change during rebuild")
+	}
+	rebuildWorker := *w
+	rebuildWorker.rebuildID = rebuildID
+	rebuildWorker.rebuildFolderID = folder.ID
+	stable := false
+	for pass := 0; pass < 3; pass++ {
+		if pass > 0 {
+			if err := rebuilder.ResetFolderMessageRebuildMessages(ctx, userID, rebuildID); err != nil {
+				return err
+			}
+			rebuildWorker.rebuildUIDs = nil
+			rebuildWorker.rebuildCandidates = nil
+		}
+		if err := rebuildWorker.syncInitialSelected(ctx, client, userID, folder, initial); err != nil {
+			return err
+		}
+		latest, err := client.Select(folder.RemoteName, selectOptions(client)).Wait()
+		if err != nil {
+			return fmt.Errorf("imapengine: recheck %s UIDVALIDITY: %w", folder.RemoteName, err)
+		}
+		if latest == nil || latest.UIDValidity != initial.UIDValidity {
+			return fmt.Errorf("imapengine: folder UIDVALIDITY changed again during rebuild")
+		}
+		if latest.UIDNext == initial.UIDNext && latest.NumMessages == initial.NumMessages {
+			stable = true
+			break
+		}
+		initial = latest
+	}
+	if !stable {
+		return fmt.Errorf("imapengine: folder changed during each rebuild scan")
+	}
+	count, err := rebuilder.CommitFolderMessageRebuild(ctx, userID, rebuildID)
+	if err != nil {
+		return err
+	}
+	committed = true
+	if reader, ok := w.repo.(rebuiltMessageReader); ok {
+		for _, uid := range rebuildWorker.rebuildUIDs {
+			message, err := reader.GetMessageByFolderUID(ctx, userID, folder.ID, int64(uid))
+			if err == nil {
+				w.applySenderRule(ctx, userID, folder, message)
+			}
+		}
+	}
+	if w.onBatchStored != nil {
+		w.onBatchStored(folder.ID, count)
+	}
+	return nil
 }
 
 // syncNewUIDs searches and fetches messages with UID >= folder.UIDNext in

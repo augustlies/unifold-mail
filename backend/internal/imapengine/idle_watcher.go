@@ -2,6 +2,7 @@ package imapengine
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -44,7 +45,7 @@ func (m *AccountConnManager) runIdleWatcher() {
 				loggedPoll = true
 				slog.Info("imap inbox watcher", "account", m.cfg.AccountID, "host", m.cfg.IMAPHost, "mode", "poll", "interval", m.opts.PollInterval)
 			}
-			m.pollInbox()
+			m.pollInbox(backoff)
 			continue
 		}
 		if IsAuthFailed(err) {
@@ -190,33 +191,69 @@ func stopIdle(idle *imapclient.IdleCommand) {
 	}
 }
 
-// pollInbox is the no-IDLE fallback: the worker NOOPs INBOX every
-// InboxPollInterval and wakes the sync engine when the message count changes.
-func (m *AccountConnManager) pollInbox() {
-	var last uint32
-	first := true
+// inboxPollState detects mailbox changes from SELECT metadata. UIDNEXT catches
+// an append even when an expunge keeps the message count unchanged.
+type inboxPollState struct {
+	initialized bool
+	uidValidity uint32
+	uidNext     uint32
+	numMessages uint32
+}
+
+func (s *inboxPollState) observe(uidValidity, uidNext, numMessages uint32) (resync, changed bool) {
+	if !s.initialized {
+		s.initialized = true
+		s.uidValidity, s.uidNext, s.numMessages = uidValidity, uidNext, numMessages
+		return true, false
+	}
+	validityChanged := s.uidValidity != 0 && uidValidity != 0 && s.uidValidity != uidValidity
+	uidAdvanced := s.uidNext != 0 && uidNext != 0 && uidNext > s.uidNext
+	uidRegressed := s.uidNext != 0 && uidNext != 0 && uidNext < s.uidNext
+	countChanged := numMessages != s.numMessages
+	s.uidValidity, s.uidNext, s.numMessages = uidValidity, uidNext, numMessages
+	return validityChanged || uidRegressed || (countChanged && !uidAdvanced),
+		validityChanged || uidAdvanced || uidRegressed || countChanged
+}
+
+// pollInbox is the no-IDLE fallback. The first SELECT requests a full resync,
+// then subsequent SELECTs compare UIDVALIDITY, UIDNEXT, and message count.
+func (m *AccountConnManager) pollInbox(backoff *Backoff) {
+	state := inboxPollState{}
+	wait := time.Duration(0)
 	for {
-		if !m.sleep(m.opts.PollInterval) || m.stopping() {
+		if (wait > 0 && !m.sleep(wait)) || m.stopping() {
 			return
 		}
-		err := m.WithWorker(context.Background(), func(client *imapclient.Client) error {
-			if _, err := client.Select("INBOX", nil).Wait(); err != nil {
+		ctx, cancel := m.stopContext(m.opts.DialTimeout)
+		err := m.WithWorker(ctx, func(client *imapclient.Client) error {
+			selected, err := client.Select("INBOX", nil).Wait()
+			if err != nil {
 				return err
 			}
-			if err := client.Noop().Wait(); err != nil {
-				return err
+			if selected == nil {
+				return fmt.Errorf("imapengine: SELECT INBOX returned no mailbox state")
 			}
-			if mailbox := client.Mailbox(); mailbox != nil {
-				if !first && mailbox.NumMessages != last {
-					m.notifyNewMail()
-				}
-				last, first = mailbox.NumMessages, false
+			resync, changed := state.observe(uint32(selected.UIDValidity),
+				uint32(selected.UIDNext), selected.NumMessages)
+			if resync {
+				m.notifyResync()
+			} else if changed {
+				m.notifyNewMail()
 			}
 			return nil
 		})
-		if err != nil && (m.stopping() || m.AuthFailed()) {
-			return
+		cancel()
+		if err != nil {
+			if m.stopping() || m.AuthFailed() {
+				return
+			}
+			wait = backoff.Next()
+			slog.Warn("imap inbox poll failed", "account", m.cfg.AccountID,
+				"host", m.cfg.IMAPHost, "retry_in", wait, "err", err)
+			continue
 		}
+		backoff.Reset()
+		wait = m.opts.PollInterval
 	}
 }
 

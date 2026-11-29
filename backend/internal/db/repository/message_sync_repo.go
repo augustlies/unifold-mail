@@ -74,10 +74,17 @@ func (r *Repository) UpdateMessageFlagsBatch(ctx context.Context, userID, folder
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE messages SET is_read = ?, is_starred = ?, is_answered = ?,
 				modseq = ?, updated_at = ?
-			WHERE user_id = ? AND folder_id = ? AND remote_uid = ?`,
+			WHERE user_id = ? AND folder_id = ? AND remote_uid = ?
+			  AND NOT EXISTS (
+				SELECT 1 FROM sync_actions
+				WHERE sync_actions.user_id = messages.user_id
+				  AND sync_actions.message_id = messages.id
+				  AND sync_actions.status IN (?, ?, ?)
+			  )`,
 			boolToInt(change.IsRead), boolToInt(change.IsStarred),
 			boolToInt(change.IsAnswered), change.ModSeq, now,
-			userID, folderID, change.UID); err != nil {
+			userID, folderID, change.UID,
+			SyncActionPending, SyncActionProcessing, SyncActionFailed); err != nil {
 			return fmt.Errorf("repository: update flags of uid %d: %w", change.UID, err)
 		}
 	}

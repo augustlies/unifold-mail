@@ -1,6 +1,8 @@
 package api_test
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -49,14 +51,54 @@ func TestRuntimeNewMailPublishesAfterIdleSync(t *testing.T) {
 		t.Fatalf("user_id = %v, want %s", frame["user_id"], env.userID)
 	}
 	data, _ := frame["data"].(map[string]any)
-	if data["source"] != "idle" || len(data) != 1 {
-		t.Fatalf("data = %v, want only source=idle", data)
+	if data["source"] != "sync_progress" || len(data) != 1 {
+		t.Fatalf("data = %v, want only source=sync_progress", data)
 	}
 	if frame["message_id"] != nil || frame["thread_id"] != nil {
 		t.Fatalf("frame carries message fields: %v", frame)
 	}
-	// The event follows a completed sync, so the new mail is already stored.
+	// The progress event follows a stored batch, before the folder sync completes.
 	env.m3WaitMessageCount(t, 2)
+	finalFrame := stream.waitEvent(t, m3EventTypes.New, 10*time.Second)
+	finalData, _ := finalFrame["data"].(map[string]any)
+	if finalData["source"] != "idle" {
+		t.Fatalf("completion event data = %v, want source=idle", finalData)
+	}
+}
+
+func TestRuntimeNewMailProgressSurvivesLaterFolderFailure(t *testing.T) {
+	env := newM2Env(t)
+	box := m3StartMailbox(t, "priority@example.com", "custom", fakemail.Config{})
+	box.Server.AddMailbox("INBOX", nil, 1)
+	box.Server.AddMailbox("Archive", []string{`\HasNoChildren`}, 1)
+	box.Server.AddMessage("INBOX", fakemail.Message{
+		Raw: []byte("Message-ID: <first-priority@example.com>\r\nSubject: first\r\n\r\n"),
+	})
+	accountID := env.m3CreateAccount(t, box)
+	env.syncAccount(accountID)
+	stream := env.m3OpenSSE(t)
+	box.Server.AddMessage("INBOX", fakemail.Message{
+		Raw: []byte("Message-ID: <second-priority@example.com>\r\nSubject: second\r\n\r\n"),
+	})
+	box.Server.DropSelectsAfter(1, 1)
+	responseCh := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		responseCh <- env.call(http.MethodPost, "/api/v1/accounts/"+accountID+"/sync", nil, nil)
+	}()
+
+	frame := stream.waitEvent(t, m3EventTypes.New, 10*time.Second)
+	data, _ := frame["data"].(map[string]any)
+	if frame["account_id"] != accountID || data["source"] != "sync_progress" {
+		t.Fatalf("early event = %v, want progress for account %s", frame, accountID)
+	}
+	if frame["message_id"] != nil || frame["thread_id"] != nil || len(data) != 1 {
+		t.Fatalf("progress event contains mail content: %v", frame)
+	}
+	env.m3WaitMessageCount(t, 2)
+	response := env.data(<-responseCh, http.StatusOK)
+	if response["synced"] != false || response["status"] != "error" {
+		t.Fatalf("full sync result = %v, want a later-folder failure", response)
+	}
 }
 
 func TestRuntimeNewMailSilentWhenSyncFails(t *testing.T) {
