@@ -101,6 +101,32 @@ func TestSyncInitialHeaderBodySplit(t *testing.T) {
 	}
 }
 
+func TestSyncBatchStoredHookReportsCommittedMessages(t *testing.T) {
+	ctx := context.Background()
+	f := newSyncFixture(t)
+	var folderID string
+	var stored int
+	f.worker.SetOnBatchStored(func(folder string, count int) {
+		folderID, stored = folder, stored+count
+	})
+	if err := f.worker.SyncAccount(ctx, f.userID, f.accountID); err != nil {
+		t.Fatalf("SyncAccount: %v", err)
+	}
+	folders, err := f.repo.ListFoldersByAccount(ctx, f.userID, f.accountID)
+	if err != nil {
+		t.Fatalf("ListFoldersByAccount: %v", err)
+	}
+	var inboxID string
+	for _, folder := range folders {
+		if folder.Role == "inbox" {
+			inboxID = folder.ID
+		}
+	}
+	if folderID != inboxID || stored != 1 {
+		t.Fatalf("batch hook reported folder %q and %d messages, want INBOX %q and 1", folderID, stored, inboxID)
+	}
+}
+
 // TestSyncInitialBackfillFetchesRecentBodies proves the backfill flips
 // body_fetched to 1 and stores the body compressed in message_bodies.
 func TestSyncInitialBackfillFetchesRecentBodies(t *testing.T) {

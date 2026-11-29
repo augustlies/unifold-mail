@@ -73,6 +73,9 @@ func newAttachmentFixture(t *testing.T, cacheMB int64) *attachmentFixture {
 		t.Fatalf("UpsertFolders: %v", err)
 	}
 	folder := folders[0]
+	if err := repo.UpdateFolderSyncState(ctx, user.ID, folder.ID, 1, 2, 0); err != nil {
+		t.Fatalf("UpdateFolderSyncState: %v", err)
+	}
 
 	server, err := fakemail.New(fakemail.Config{Username: "alice@gmail.com", Password: "app-password"})
 	if err != nil {
@@ -93,7 +96,7 @@ func newAttachmentFixture(t *testing.T, cacheMB int64) *attachmentFixture {
 
 	manager := newAttachmentManager(t, server, user.ID, account.ID)
 	msg, err := repo.InsertMessage(ctx, user.ID, repository.MessageHeader{
-		AccountID: account.ID, FolderID: folder.ID, RemoteUID: 1,
+		AccountID: account.ID, FolderID: folder.ID, FolderUIDValidity: 1, RemoteUID: 1,
 		MessageID: "attachments-2026@example.com", Subject: "附件测试",
 		ThreadID: "thread-attachments",
 	})

@@ -12,7 +12,10 @@ import (
 	"github.com/unifold-project/unifold/backend/internal/imapengine"
 )
 
-func (r *runtimeMailServices) PullSentFolder(ctx context.Context, userID, accountID, folderID string) error {
+func (r *runtimeMailServices) PullSentFolder(ctx context.Context, userID, accountID, folderID string) (syncErr error) {
+	ctx, observation := beginMailSyncObservation(ctx, accountID, false)
+	defer func() { observation.finish(accountID, syncErr) }()
+
 	lk := r.syncLock(accountID)
 	lk.Lock()
 	defer lk.Unlock()
@@ -36,7 +39,7 @@ func (r *runtimeMailServices) PullSentFolder(ctx context.Context, userID, accoun
 		return repository.ErrNotFound
 	}
 
-	worker := imapengine.NewSyncWorker(r.repo, mgr, account)
+	worker := r.newSyncWorker(ctx, userID, accountID, mgr, account)
 	syncFolder := func() error {
 		var syncErr error
 		if folder.UIDValidity > 0 {
@@ -136,7 +139,10 @@ func (r *runtimeMailServices) syncInBackground(userID, accountID string) {
 	}
 }
 
-func (r *runtimeMailServices) syncInbox(ctx context.Context, userID, accountID string) error {
+func (r *runtimeMailServices) syncInbox(ctx context.Context, userID, accountID string) (syncErr error) {
+	ctx, observation := beginMailSyncObservation(ctx, accountID, false)
+	defer func() { observation.finish(accountID, syncErr) }()
+
 	lk := r.syncLock(accountID)
 	lk.Lock()
 	defer lk.Unlock()
@@ -145,9 +151,12 @@ func (r *runtimeMailServices) syncInbox(ctx context.Context, userID, accountID s
 	if err != nil {
 		return err
 	}
-	_, _ = imapengine.NewActionExecutor(r.repo, mgr, account).RunPendingActions(ctx, userID, accountID)
-	if err := imapengine.NewSyncWorker(r.repo, mgr, account).SyncInbox(ctx, userID, accountID); err != nil {
+	worker := r.newSyncWorker(ctx, userID, accountID, mgr, account)
+	if err := worker.SyncInbox(ctx, userID, accountID); err != nil {
 		return err
+	}
+	if _, err := imapengine.NewActionExecutor(r.repo, mgr, account).RunPendingActions(ctx, userID, accountID); err != nil {
+		slog.Warn("mail action sync failed", "account", accountID, "err", err)
 	}
 	if r.backfiller != nil {
 		r.backfiller.QueueNewMail(accountID)

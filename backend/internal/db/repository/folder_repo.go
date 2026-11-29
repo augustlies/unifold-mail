@@ -130,6 +130,25 @@ func (r *Repository) ListFoldersByAccount(ctx context.Context, userID, accountID
 	return folders, nil
 }
 
+// FolderByRemoteName looks up one synchronized IMAP folder of an account.
+func (r *Repository) FolderByRemoteName(ctx context.Context, userID, accountID, remoteName string) (*Folder, error) {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(accountID) == "" || strings.TrimSpace(remoteName) == "" {
+		return nil, fmt.Errorf("%w: user id, account id and remote folder are required", ErrInvalidArgument)
+	}
+	row := r.db.QueryRowContext(ctx, `
+		SELECT `+folderColumns+` FROM folders
+		WHERE user_id = ? AND account_id = ? AND remote_name = ?`,
+		userID, accountID, remoteName)
+	folder, err := scanFolder(row)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("folder %s: %w", remoteName, ErrNotFound)
+		}
+		return nil, fmt.Errorf("repository: get folder by remote name: %w", err)
+	}
+	return folder, nil
+}
+
 // UpdateFolderSyncState stores the IMAP sync cursors of one folder and
 // recomputes its total_count and unread_count from the stored messages, so the
 // sidebar reflects the sync that just ran. A changed uid_validity invalidates

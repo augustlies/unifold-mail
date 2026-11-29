@@ -21,7 +21,11 @@ const attachmentFetchAttempts = 2
 // fetchWithRetry selects the folder and streams one part through the worker,
 // retrying once on a fresh connection when the first one turns out broken
 // before any byte was written to w.
-func (s *AttachmentStreamer) fetchWithRetry(ctx context.Context, fetcher AttachmentFetcher, mailbox string, remoteUID int64, att *repository.AttachmentRecord, w io.Writer, temp *os.File) error {
+func (s *AttachmentStreamer) fetchWithRetry(ctx context.Context, fetcher AttachmentFetcher, mailbox string,
+	remoteUID, expectedUIDValidity int64, att *repository.AttachmentRecord, w io.Writer, temp *os.File) error {
+	if expectedUIDValidity <= 0 {
+		return ErrUIDValidityChanged
+	}
 	out := &countingWriter{w: w}
 	var err error
 	for attempt := 0; attempt < attachmentFetchAttempts; attempt++ {
@@ -31,8 +35,12 @@ func (s *AttachmentStreamer) fetchWithRetry(ctx context.Context, fetcher Attachm
 			}
 		}
 		err = fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
-			if _, err := client.Select(mailbox, nil).Wait(); err != nil {
+			selected, err := client.Select(mailbox, nil).Wait()
+			if err != nil {
 				return fmt.Errorf("imapengine: select %s: %w", mailbox, err)
+			}
+			if selected == nil || int64(selected.UIDValidity) != expectedUIDValidity {
+				return ErrUIDValidityChanged
 			}
 			return s.streamPart(client, remoteUID, att, out, temp)
 		})

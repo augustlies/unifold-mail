@@ -46,12 +46,13 @@ type CacheTrimmer interface {
 
 // JanitorReport carries only counts; no user data or ids are reported.
 type JanitorReport struct {
-	Users           int
-	UserErrors      int
-	SessionsDeleted int64
-	AuditDeleted    int64
-	BodiesDeleted   int64
-	UploadsDeleted  int64
+	Users                int
+	UserErrors           int
+	SessionsDeleted      int64
+	AuditDeleted         int64
+	BodiesDeleted        int64
+	UploadsDeleted       int64
+	RebuildStagesDeleted int64
 	// SnippetsRepaired counts empty list previews rebuilt from stored bodies.
 	SnippetsRepaired int64
 	// SnippetRepairErrors counts users whose snippet repair failed; it does
@@ -113,6 +114,15 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 	}); ok && j.DB != nil {
 		errs = append(errs, j.sweepUploads(ctx, d.DeleteComposeUpload, now.Add(-24*time.Hour).UnixMilli(), &report))
 	}
+	if d, ok := j.Store.(interface {
+		DeleteStaleFolderMessageRebuilds(context.Context, int64) (int64, error)
+	}); ok {
+		n, err := d.DeleteStaleFolderMessageRebuilds(ctx, now.Add(-24*time.Hour).UnixMilli())
+		report.RebuildStagesDeleted += n
+		if err != nil {
+			errs = append(errs, fmt.Errorf("db: janitor delete stale folder rebuilds: %w", err))
+		}
+	}
 	if j.Cache != nil {
 		if err := j.Cache.Trim(ctx); err != nil {
 			errs = append(errs, fmt.Errorf("db: janitor trim attachment cache: %w", err))
@@ -133,7 +143,8 @@ func (j *Janitor) RunOnce(ctx context.Context) (JanitorReport, error) {
 	slog.Info("janitor pass finished",
 		"users", report.Users, "user_errors", report.UserErrors,
 		"sessions_deleted", report.SessionsDeleted, "audit_deleted", report.AuditDeleted,
-		"bodies_deleted", report.BodiesDeleted, "uploads_deleted", report.UploadsDeleted, "snippets_repaired", report.SnippetsRepaired)
+		"bodies_deleted", report.BodiesDeleted, "uploads_deleted", report.UploadsDeleted,
+		"rebuild_stages_deleted", report.RebuildStagesDeleted, "snippets_repaired", report.SnippetsRepaired)
 	return report, errors.Join(errs...)
 }
 

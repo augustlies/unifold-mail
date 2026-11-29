@@ -56,6 +56,7 @@ type SyncAction struct {
 	RemoteFolder       string `json:"remote_folder"`
 	TargetRemoteFolder string `json:"target_remote_folder"`
 	RemoteUID          int64  `json:"remote_uid"`
+	FolderUIDValidity  int64  `json:"-"`
 	ActionType         string `json:"action_type"`
 	Status             string `json:"status"`
 	RetryCount         int    `json:"retry_count"`
@@ -67,6 +68,11 @@ type SyncAction struct {
 const syncActionColumns = `id, user_id, account_id, message_id, remote_folder,
 	target_remote_folder, remote_uid, action_type, status, retry_count,
 	last_error, created_at, updated_at`
+
+const syncActionClaimColumns = `a.id, a.user_id, a.account_id, a.message_id,
+	a.remote_folder, a.target_remote_folder, a.remote_uid, a.action_type,
+	a.status, a.retry_count, a.last_error, a.created_at, a.updated_at,
+	COALESCE(f.uid_validity, 0)`
 
 // ClaimPendingActions takes up to limit queued actions of one account and marks
 // them 'processing' in the same transaction, so two Worker passes of the same
@@ -92,9 +98,11 @@ func (r *Repository) ClaimPendingActions(ctx context.Context, userID, accountID 
 		return nil, fmt.Errorf("repository: recover stale sync actions: %w", err)
 	}
 
-	query := `SELECT ` + syncActionColumns + ` FROM sync_actions
-		WHERE user_id = ? AND account_id = ? AND status IN (?, ?)
-		ORDER BY id ASC`
+	query := `SELECT ` + syncActionClaimColumns + ` FROM sync_actions a
+		LEFT JOIN folders f ON f.user_id = a.user_id
+			AND f.account_id = a.account_id AND f.remote_name = a.remote_folder
+		WHERE a.user_id = ? AND a.account_id = ? AND a.status IN (?, ?)
+		ORDER BY a.id ASC`
 	args := []any{userID, accountID, SyncActionPending, SyncActionFailed}
 	if limit > 0 {
 		query += ` LIMIT ?`
@@ -106,7 +114,7 @@ func (r *Repository) ClaimPendingActions(ctx context.Context, userID, accountID 
 	}
 	claimed := make([]SyncAction, 0, 16)
 	for rows.Next() {
-		action, err := scanSyncAction(rows)
+		action, err := scanClaimedSyncAction(rows)
 		if err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("repository: scan sync action: %w", err)
@@ -171,9 +179,9 @@ func (r *Repository) MarkActionFailed(ctx context.Context, userID string, id int
 		UPDATE sync_actions SET
 			status = CASE WHEN retry_count + 1 >= ? THEN ? ELSE ? END,
 			retry_count = retry_count + 1, last_error = ?, updated_at = ?
-		WHERE user_id = ? AND id = ?`,
+		WHERE user_id = ? AND id = ? AND status = ?`,
 		SyncActionMaxRetries, SyncActionDead, SyncActionFailed,
-		errMsg, nowMillis(), userID, id)
+		errMsg, nowMillis(), userID, id, SyncActionProcessing)
 	if err != nil {
 		return fmt.Errorf("repository: mark sync action failed: %w", err)
 	}
@@ -225,6 +233,22 @@ func scanSyncAction(row rowScanner) (*SyncAction, error) {
 		&action.RemoteUID, &action.ActionType, &action.Status,
 		&action.RetryCount, &action.LastError, &action.CreatedAt,
 		&action.UpdatedAt)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &action, nil
+}
+
+func scanClaimedSyncAction(row rowScanner) (*SyncAction, error) {
+	var action SyncAction
+	err := row.Scan(&action.ID, &action.UserID, &action.AccountID,
+		&action.MessageID, &action.RemoteFolder, &action.TargetRemoteFolder,
+		&action.RemoteUID, &action.ActionType, &action.Status,
+		&action.RetryCount, &action.LastError, &action.CreatedAt,
+		&action.UpdatedAt, &action.FolderUIDValidity)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, ErrNotFound

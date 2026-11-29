@@ -207,6 +207,11 @@ func (b *BodyBackfiller) BackfillAccountOnce(ctx context.Context, userID, accoun
 		if !ok {
 			continue
 		}
+		if pending[i].FolderUIDValidity <= 0 || folder.UIDValidity != pending[i].FolderUIDValidity {
+			_ = b.Repo.RecordBodyFetchFailure(ctx, userID, pending[i].ID,
+				repository.BodyFetchErrorTransient, b.now().UnixMilli())
+			continue
+		}
 		attempted++
 		if err := b.fetchOne(ctx, userID, fetcher, &folder, &pending[i]); err != nil {
 			if ctx.Err() != nil {
@@ -225,7 +230,8 @@ func (b *BodyBackfiller) BackfillAccountOnce(ctx context.Context, userID, accoun
 
 func (b *BodyBackfiller) fetchOne(ctx context.Context, userID string, fetcher BodyFetcher, folder *repository.Folder, msg *repository.MessageHeader) error {
 	return fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
-		plain, html, err := fetchStoredText(client, folder.RemoteName, imap.UID(msg.RemoteUID), BackfillBodyLimit)
+		plain, html, err := fetchStoredText(client, folder.RemoteName, imap.UID(msg.RemoteUID),
+			msg.FolderUIDValidity, BackfillBodyLimit)
 		if err != nil {
 			return err
 		}

@@ -15,39 +15,40 @@ import (
 // identifiers. XGMThrid is Gmail's X-GM-THRID and takes priority when it is
 // present. ThreadID is filled by the caller from imapengine.ResolveThreadID.
 type MessageHeader struct {
-	ID               string `json:"id"`
-	UserID           string `json:"user_id"`
-	AccountID        string `json:"account_id"`
-	FolderID         string `json:"folder_id"`
-	RemoteUID        int64  `json:"remote_uid"`
-	ModSeq           int64  `json:"modseq"`
-	MessageID        string `json:"message_id"`
-	XGMMsgID         string `json:"x_gm_msgid"`
-	XGMThrid         string `json:"x_gm_thrid"`
-	ThreadID         string `json:"thread_id"`
-	InReplyTo        string `json:"in_reply_to"`
-	ReferencesHeader string `json:"references_header"`
-	Subject          string `json:"subject"`
-	FromName         string `json:"from_name"`
-	FromAddress      string `json:"from_address"`
-	ToJSON           string `json:"to_json"`
-	CcJSON           string `json:"cc_json"`
-	BccJSON          string `json:"bcc_json"`
-	ReplyToJSON      string `json:"reply_to_json"`
-	Snippet          string `json:"snippet"`
-	AICategory       string `json:"ai_category"`
-	BodyFetched      bool   `json:"body_fetched"`
-	IsRead           bool   `json:"is_read"`
-	IsStarred        bool   `json:"is_starred"`
-	IsAnswered       bool   `json:"is_answered"`
-	IsDraft          bool   `json:"is_draft"`
-	HasAttachments   bool   `json:"has_attachments"`
-	AttachmentNames  string `json:"attachment_names"`
-	SizeBytes        int64  `json:"size_bytes"`
-	SentAt           int64  `json:"sent_at"`
-	ReceivedAt       int64  `json:"received_at"`
-	CreatedAt        int64  `json:"created_at"`
-	UpdatedAt        int64  `json:"updated_at"`
+	ID                string `json:"id"`
+	UserID            string `json:"user_id"`
+	AccountID         string `json:"account_id"`
+	FolderID          string `json:"folder_id"`
+	FolderUIDValidity int64  `json:"-"`
+	RemoteUID         int64  `json:"remote_uid"`
+	ModSeq            int64  `json:"modseq"`
+	MessageID         string `json:"message_id"`
+	XGMMsgID          string `json:"x_gm_msgid"`
+	XGMThrid          string `json:"x_gm_thrid"`
+	ThreadID          string `json:"thread_id"`
+	InReplyTo         string `json:"in_reply_to"`
+	ReferencesHeader  string `json:"references_header"`
+	Subject           string `json:"subject"`
+	FromName          string `json:"from_name"`
+	FromAddress       string `json:"from_address"`
+	ToJSON            string `json:"to_json"`
+	CcJSON            string `json:"cc_json"`
+	BccJSON           string `json:"bcc_json"`
+	ReplyToJSON       string `json:"reply_to_json"`
+	Snippet           string `json:"snippet"`
+	AICategory        string `json:"ai_category"`
+	BodyFetched       bool   `json:"body_fetched"`
+	IsRead            bool   `json:"is_read"`
+	IsStarred         bool   `json:"is_starred"`
+	IsAnswered        bool   `json:"is_answered"`
+	IsDraft           bool   `json:"is_draft"`
+	HasAttachments    bool   `json:"has_attachments"`
+	AttachmentNames   string `json:"attachment_names"`
+	SizeBytes         int64  `json:"size_bytes"`
+	SentAt            int64  `json:"sent_at"`
+	ReceivedAt        int64  `json:"received_at"`
+	CreatedAt         int64  `json:"created_at"`
+	UpdatedAt         int64  `json:"updated_at"`
 }
 
 // ThreadCandidate is one message already stored for a user, reduced to the
@@ -183,31 +184,50 @@ func (r *Repository) GetMessage(ctx context.Context, userID, messageID string) (
 		return nil, fmt.Errorf("%w: user id and message id are required", ErrInvalidArgument)
 	}
 	row := r.db.QueryRowContext(ctx,
-		`SELECT `+messageColumns+` FROM messages WHERE user_id = ? AND id = ?`,
+		`SELECT `+messageColumns+`,
+			COALESCE((SELECT uid_validity FROM folders
+				WHERE folders.user_id = messages.user_id AND folders.id = messages.folder_id), 0)
+		 FROM messages WHERE user_id = ? AND id = ?`,
 		userID, messageID)
-	msg, err := scanMessage(row)
+	var uidValidity int64
+	msg, err := scanMessage(folderUIDValidityScanner{row: row, uidValidity: &uidValidity})
 	if err != nil {
 		if err == ErrNotFound {
 			return nil, fmt.Errorf("message %s: %w", messageID, ErrNotFound)
 		}
 		return nil, fmt.Errorf("repository: get message: %w", err)
 	}
+	msg.FolderUIDValidity = uidValidity
 	return msg, nil
+}
+
+type folderUIDValidityScanner struct {
+	row         rowScanner
+	uidValidity *int64
+}
+
+func (s folderUIDValidityScanner) Scan(dest ...any) error {
+	return s.row.Scan(append(dest, s.uidValidity)...)
 }
 
 // getMessageByFolderUID reads back the row stored for one IMAP UID.
 func (r *Repository) getMessageByFolderUID(ctx context.Context, userID, folderID string, uid int64) (*MessageHeader, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT `+messageColumns+` FROM messages
+		`SELECT `+messageColumns+`,
+			COALESCE((SELECT uid_validity FROM folders
+				WHERE folders.user_id = messages.user_id AND folders.id = messages.folder_id), 0)
+		 FROM messages
 		 WHERE user_id = ? AND folder_id = ? AND remote_uid = ?`,
 		userID, folderID, uid)
-	msg, err := scanMessage(row)
+	var uidValidity int64
+	msg, err := scanMessage(folderUIDValidityScanner{row: row, uidValidity: &uidValidity})
 	if err != nil {
 		if err == ErrNotFound {
 			return nil, fmt.Errorf("message uid %d: %w", uid, ErrNotFound)
 		}
 		return nil, fmt.Errorf("repository: get message: %w", err)
 	}
+	msg.FolderUIDValidity = uidValidity
 	return msg, nil
 }
 

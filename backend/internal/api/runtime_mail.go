@@ -171,11 +171,15 @@ func (r *runtimeMailServices) managerForWithCreated(ctx context.Context, userID,
 // publishNewMail tells the user's clients that an IDLE-triggered sync stored
 // new mail. The payload carries no mail content (M5-T04b).
 func (r *runtimeMailServices) publishNewMail(userID, accountID string) {
+	r.publishNewMailSource(userID, accountID, "idle")
+}
+
+func (r *runtimeMailServices) publishNewMailSource(userID, accountID, source string) {
 	if r.events == nil {
 		return
 	}
 	r.events.Publish(events.Event{Type: events.TypeMessageNew, UserID: userID,
-		AccountID: accountID, Data: map[string]string{"source": "idle"}})
+		AccountID: accountID, Data: map[string]string{"source": source}})
 }
 
 func (r *runtimeMailServices) fetcherMap(ctx context.Context, userID, accountID string) (map[string]*imapengine.AccountConnManager, error) {
@@ -186,7 +190,10 @@ func (r *runtimeMailServices) fetcherMap(ctx context.Context, userID, accountID 
 	return map[string]*imapengine.AccountConnManager{accountID: mgr}, nil
 }
 
-func (r *runtimeMailServices) SyncAccount(ctx context.Context, userID, accountID string) error {
+func (r *runtimeMailServices) SyncAccount(ctx context.Context, userID, accountID string) (syncErr error) {
+	ctx, observation := beginMailSyncObservation(ctx, accountID, true)
+	defer func() { observation.finish(accountID, syncErr) }()
+
 	lk := r.syncLock(accountID)
 	lk.Lock()
 	defer lk.Unlock()
@@ -195,8 +202,12 @@ func (r *runtimeMailServices) SyncAccount(ctx context.Context, userID, accountID
 		slog.Warn("mail sync failed", "account", accountID, "err", err)
 		return err
 	}
-	_, _ = imapengine.NewActionExecutor(r.repo, mgr, acc).RunPendingActions(ctx, userID, accountID)
-	if err := imapengine.NewSyncWorker(r.repo, mgr, acc).SyncAccount(ctx, userID, accountID); err != nil {
+	worker := r.newSyncWorker(ctx, userID, accountID, mgr, acc)
+	if err := worker.SyncAccountWithInboxHook(ctx, userID, accountID, func() {
+		if _, actionErr := imapengine.NewActionExecutor(r.repo, mgr, acc).RunPendingActions(ctx, userID, accountID); actionErr != nil {
+			slog.Warn("mail action sync failed", "account", accountID, "err", actionErr)
+		}
+	}); err != nil {
 		slog.Warn("mail sync failed", "account", accountID, "err", err)
 		return err
 	}

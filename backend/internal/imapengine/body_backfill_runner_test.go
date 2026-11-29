@@ -50,13 +50,13 @@ func openBackfillTestRepo(t *testing.T) (*repository.Repository, string, string,
 		t.Fatalf("create user: %v", err)
 	}
 	acc, err := repo.CreateAccount(ctx, u.ID, repository.NewAccount{
-		EmailAddress: "alice@example.com",
-		ProviderCode: "custom",
-		IMAPHost:     "imap.example.com",
-		IMAPPort:     993,
-		IMAPSecurity: "tls",
-		SMTPHost:     "smtp.example.com",
-		SMTPPort:     465,
+		EmailAddress:        "alice@example.com",
+		ProviderCode:        "custom",
+		IMAPHost:            "imap.example.com",
+		IMAPPort:            993,
+		IMAPSecurity:        "tls",
+		SMTPHost:            "smtp.example.com",
+		SMTPPort:            465,
 		SMTPSecurity:        "tls",
 		EncryptedCredential: "cred",
 		EncryptedDEK:        "dek",
@@ -69,6 +69,9 @@ func openBackfillTestRepo(t *testing.T) (*repository.Repository, string, string,
 	})
 	if err != nil || len(folders) == 0 {
 		t.Fatalf("upsert folders: %v", err)
+	}
+	if err := repo.UpdateFolderSyncState(ctx, u.ID, folders[0].ID, 1, 1, 0); err != nil {
+		t.Fatalf("update folder sync state: %v", err)
 	}
 	return repo, u.ID, acc.ID, folders[0].ID
 }

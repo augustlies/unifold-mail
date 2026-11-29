@@ -34,11 +34,11 @@ itest: ## 可选集成测试：起 GreenMail 容器（需 docker），跑 -tags 
 		-p 127.0.0.1:3025:3025 -p 127.0.0.1:3143:3143 $(GREENMAIL_IMAGE) >/dev/null && \
 	cd $(BACKEND_DIR) && $(GO) test -tags integration -race -count=1 -run 'TestGreenMail' ./internal/imapengine/...
 
-license-check: ## 依赖协议白名单 + 源码文件行数检查
+license-check: ## 依赖协议白名单与字体许可检查
 	bash scripts/check-licenses.test.sh
 	bash scripts/check-licenses.sh
 
-lint: license-check ## 协议与行数检查 + 后端 go vet + 前端类型检查
+lint: license-check ## 依赖与字体许可检查 + 后端 go vet + 前端类型检查
 	cd $(BACKEND_DIR) && $(GO) vet ./...
 	@if [ -f packages/shared/package.json ]; then $(PNPM) --filter @unifold/shared typecheck; else echo "skip @unifold/shared typecheck (not initialised yet)"; fi
 	@if [ -f $(WEB_DIR)/package.json ]; then $(PNPM) --filter @unifold/web typecheck; else echo "skip @unifold/web typecheck (not initialised yet)"; fi
