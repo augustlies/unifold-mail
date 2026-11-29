@@ -24,6 +24,8 @@ var coreTables = []string{
 	"outbound_approvals",
 	"audit_logs",
 	"compose_uploads",
+	"folder_message_rebuilds",
+	"folder_message_rebuild_messages",
 }
 
 var coreIndexes = []string{
@@ -38,6 +40,8 @@ var coreIndexes = []string{
 	"idx_message_bodies_user",
 	"idx_attachments_user_msg",
 	"idx_sync_actions_user_account",
+	"idx_sync_actions_user_message_status",
+	"idx_folder_message_rebuilds_created",
 	"idx_drafts_user",
 	"idx_agent_tokens_user",
 	"idx_outbound_approvals_user_status",
@@ -155,8 +159,8 @@ func TestMigrateCreatesAllTablesAndIndexes(t *testing.T) {
 			t.Errorf("index %q missing", name)
 		}
 	}
-	if got := appliedCount(t, d); got != 12 {
-		t.Fatalf("applied migrations = %d, want 12", got)
+	if got := appliedCount(t, d); got != 14 {
+		t.Fatalf("applied migrations = %d, want 14", got)
 	}
 }
 
@@ -177,8 +181,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		t.Fatalf("third Migrate: %v", err)
 	}
 
-	if got := appliedCount(t, d); got != 12 {
-		t.Fatalf("applied migrations = %d, want 12", got)
+	if got := appliedCount(t, d); got != 14 {
+		t.Fatalf("applied migrations = %d, want 14", got)
 	}
 	var after int
 	if err := d.SQLDB().QueryRowContext(ctx,
@@ -206,8 +210,8 @@ func TestMigrateRollsBackFailedMigration(t *testing.T) {
 	if schemaExists(t, d, "table", "half_built") {
 		t.Fatal("half_built table survived a failed migration transaction")
 	}
-	if got := appliedCount(t, d); got != 12 {
-		t.Fatalf("applied migrations = %d, want only the 001..012 rows", got)
+	if got := appliedCount(t, d); got != 14 {
+		t.Fatalf("applied migrations = %d, want only the 001..014 rows", got)
 	}
 }
 

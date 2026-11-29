@@ -3,6 +3,7 @@ package imapengine
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -15,7 +16,10 @@ import (
 // with its final conversation.
 func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *repository.Folder, buf *imapclient.FetchMessageBuffer) error {
 	header := w.messageHeader(buf)
-	threadID, err := ResolveThreadID(ctx, syncThreadRepo{w.repo}, userID, w.account.ID, &header.MessageHeader)
+	threadID, err := ResolveThreadID(ctx, syncThreadRepo{
+		repo: w.repo, excludeFolderID: w.rebuildFolderID,
+		staged: w.rebuildCandidates,
+	}, userID, w.account.ID, &header.MessageHeader)
 	if err != nil {
 		return err
 	}
@@ -38,11 +42,28 @@ func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *re
 	attachments := ParseBodyStructure(buf.BodyStructure)
 	row.HasAttachments = len(attachments) > 0
 	row.AttachmentNames = attachmentNames(attachments)
+	attachmentRows := attachmentRecords(attachments)
+	if w.rebuildID != "" {
+		rebuilder, ok := w.repo.(FolderMessageRebuildRepository)
+		if !ok {
+			return fmt.Errorf("imapengine: repository cannot stage folder rebuilds")
+		}
+		_, err := rebuilder.InsertFolderMessageRebuildMessage(ctx, userID,
+			w.rebuildID, row, attachmentRows)
+		if err == nil {
+			w.rebuildCandidates = append(w.rebuildCandidates, ThreadCandidate{
+				MessageID: row.MessageID, XGMThrid: row.XGMThrid, ThreadID: row.ThreadID,
+				InReplyTo: row.InReplyTo, ReferencesHeader: row.ReferencesHeader,
+				Subject: row.Subject, ReceivedAt: row.ReceivedAt,
+			})
+		}
+		return err
+	}
 	stored, err := w.repo.InsertMessage(ctx, userID, row)
 	if err != nil {
 		return err
 	}
-	if err := w.repo.ReplaceMessageAttachments(ctx, userID, stored.ID, attachmentRecords(attachments)); err != nil {
+	if err := w.repo.ReplaceMessageAttachments(ctx, userID, stored.ID, attachmentRows); err != nil {
 		return err
 	}
 	w.applySenderRule(ctx, userID, folder, stored)
@@ -200,7 +221,17 @@ func attachHTMLSnippets(client *imapclient.Client, buffers []*imapclient.FetchMe
 // syncThreadRepo adapts the sync repository to ThreadRepository. The engine
 // keeps its own candidate struct so it does not depend on the database package,
 // so the adapter copies the fields the resolver reads.
-type syncThreadRepo struct{ repo SyncRepository }
+type syncThreadRepo struct {
+	repo            SyncRepository
+	excludeFolderID string
+	staged          []ThreadCandidate
+}
+
+type folderExcludedThreadRepository interface {
+	ListThreadCandidatesExcludingFolder(ctx context.Context, userID, accountID, folderID string, limit int) ([]repository.ThreadCandidate, error)
+	ListThreadCandidatesByMessageIDsExcludingFolder(ctx context.Context, userID string,
+		ids []string, folderID string) ([]repository.ThreadCandidate, error)
+}
 
 // ErrSyncUnsupported marks a folder the server refuses to select.
 var ErrSyncUnsupported = errors.New("imapengine: folder cannot be selected")

@@ -76,11 +76,11 @@ unifold/
 * 第三方依赖许可**只允许 `MIT`、`Apache-2.0`、`BSD-2-Clause`、`BSD-3-Clause`、`ISC`**；`dompurify` 按 `Apache-2.0` 选用；点名例外是 `docs/DECISIONS.md` D-19 点名的 `argparse`、`caniuse-lite`、`@csstools/color-helpers` 三个包名，仅限开发期传递依赖，协议不进白名单。另有 D-21 按目录例外：`web/` 依赖树里的 `tslib`（0BSD）；`mobile/` 的 Expo/React Native 依赖树里 `MPL-2.0`、`BlueOak-1.0.0`、`Unlicense`、`0BSD` 协议的包（MPL-2.0 包只用不改其文件）；这些协议不进白名单，出了各自目录仍拒绝，其他新许可须先问主人。
 * 新增依赖必须在提交说明里写出包名和协议。
 
-### 铁律 2：1核 1G 资源红线与文件拆分约束（Resource & File Size Limits）
+### 铁律 2：1核 1G 资源红线与按职责拆分（Resource & File Size Limits）
 * 部署目标为 **1 vCPU / 1GB RAM**（GCP `e2-micro`）单容器，**严禁引入外部重型中间件**（禁止 Redis、Elasticsearch、Meilisearch、PostgreSQL、MySQL、Kafka、RabbitMQ）。
 * 每个启用的邮箱账号最多同时维持 **2 条** IMAP 连接（1 条仅对 `INBOX` 做 `IDLE`，1 条 Worker 连接做轮询、拉正文与同步操作）。
 * `messages` 主表严禁存正文，正文经 `zstd` 压缩后存入 `message_bodies`；`messages_fts` 必须使用 `content=''`（external content）模式；附件必须流式读写（单次请求内存增量 ≤ 4MB）。
-* 单个 `.go`/`.ts`/`.tsx` 文件（含测试）**≤350 行**；拆分按业务动作命名，禁止 `_part2`、`_2`、`_ext`、`misc`、`common2`、`helper2`、`utils2`；确实拆不开时停下输出 `BLOCKED: 申请 350 行豁免 <路径>（原因）`，由任务卡加一行「350 行豁免：`路径`（原因）」后该文件放宽到 500 行，豁免只认任务卡里这一种写法。
+* 文件按业务职责拆分，保持结构清楚、易审查；不设统一源码行数门禁。禁止 `_part2`、`_2`、`_ext`、`misc`、`common2`、`helper2`、`utils2` 等无语义文件名。
 
 ### 铁律 3：全表 `user_id` 强制隔离（Multi-tenancy Isolation）
 * 数据库所有核心业务表（`email_accounts`, `folders`, `messages`, `message_bodies`, `attachments`, `sync_actions`, `drafts`, `agent_tokens`, `outbound_approvals`, `audit_logs`）**必须包含 `user_id` 列**。

@@ -162,10 +162,14 @@ func (s *BodyService) fetchAndStore(ctx context.Context, userID string, msg *rep
 	if !ok {
 		return "", "", fmt.Errorf("imapengine: folder %s: %w", msg.FolderID, repository.ErrNotFound)
 	}
+	if msg.FolderUIDValidity <= 0 || folder.UIDValidity != msg.FolderUIDValidity {
+		return "", "", ErrUIDValidityChanged
+	}
 	var plain, html string
 	err = fetcher.WithWorker(ctx, func(client *imapclient.Client) error {
 		var fetchErr error
-		plain, html, fetchErr = fetchStoredText(client, folder.RemoteName, imap.UID(msg.RemoteUID), OnDemandBodyLimit)
+		plain, html, fetchErr = fetchStoredText(client, folder.RemoteName,
+			imap.UID(msg.RemoteUID), msg.FolderUIDValidity, OnDemandBodyLimit)
 		return fetchErr
 	})
 	if err != nil {
@@ -185,9 +189,17 @@ func (s *BodyService) fetchAndStore(ctx context.Context, userID string, msg *rep
 	return plain, html, nil
 }
 
-func fetchStoredText(client *imapclient.Client, folderRemoteName string, uid imap.UID, limit int64) (plain, html string, err error) {
-	if _, err := client.Select(folderRemoteName, nil).Wait(); err != nil {
+func fetchStoredText(client *imapclient.Client, folderRemoteName string, uid imap.UID,
+	expectedUIDValidity, limit int64) (plain, html string, err error) {
+	if expectedUIDValidity <= 0 {
+		return "", "", ErrUIDValidityChanged
+	}
+	selected, err := client.Select(folderRemoteName, nil).Wait()
+	if err != nil {
 		return "", "", fmt.Errorf("imapengine: select %s: %w", folderRemoteName, err)
+	}
+	if selected == nil || int64(selected.UIDValidity) != expectedUIDValidity {
+		return "", "", ErrUIDValidityChanged
 	}
 	buffers, err := client.Fetch(imap.UIDSetNum(uid), &imap.FetchOptions{
 		UID:           true,

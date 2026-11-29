@@ -180,26 +180,47 @@ func TestConnPoolCloseRejectsTasks(t *testing.T) {
 
 // TestConnPoolNoIdleFallsBackToPolling proves a server without IDLE polls INBOX.
 func TestConnPoolNoIdleFallsBackToPolling(t *testing.T) {
-	var woke atomic.Int32
-	server, _ := newFakeAccount(t, fakemail.Config{
+	var resyncs, newMail atomic.Int32
+	cfg := fakemail.Config{
 		Username: "alice@163.com", Password: "app-password", NoIDLE: true,
-	}, ConnManagerOptions{
+	}
+	server, err := fakemail.New(cfg)
+	if err != nil {
+		t.Fatalf("fakemail.New: %v", err)
+	}
+	t.Cleanup(func() { _ = server.Close() })
+	server.AddMailbox("INBOX", nil, 1)
+	manager := NewAccountConnManager(connConfig(t, server, cfg), ConnManagerOptions{
 		WorkerIdle:   2 * time.Second,
 		PollInterval: 80 * time.Millisecond,
-		OnNewMail:    func(string) { woke.Add(1) },
+		OnNewMail:    func(string) { newMail.Add(1) },
+		OnResync:     func(string) { resyncs.Add(1) },
 	})
-	// The first poll only records the baseline, so mail must arrive between polls.
-	time.Sleep(200 * time.Millisecond)
-	server.SetMailboxCount(4)
+	manager.Start()
+	defer manager.Close()
+	if !waitForCount(&resyncs, 1, 2*time.Second) {
+		t.Fatal("first successful poll did not request an initial resync")
+	}
+	server.AddMessage("INBOX", fakemail.Message{
+		Raw: []byte("Message-ID: <poll@example.com>\r\nSubject: poll\r\n\r\n"),
+	})
 	deadline := time.Now().Add(5 * time.Second)
-	for woke.Load() == 0 && time.Now().Before(deadline) {
+	for newMail.Load() == 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if woke.Load() == 0 {
+	if newMail.Load() == 0 {
 		t.Fatal("polling fallback never reported new mail")
 	}
 	stats := server.IMAPStats()
 	if stats.IDLEStarts != 0 || stats.Peak > MaxConnectionsPerAccount {
 		t.Fatalf("unexpected stats for a server without IDLE: %+v", stats)
 	}
+}
+
+func waitForCount(count *atomic.Int32, want int32, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for count.Load() < want && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return count.Load() >= want
 }

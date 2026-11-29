@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -40,12 +41,34 @@ type SyncRepository interface {
 	ApplyBatchAction(ctx context.Context, userID string, messageIDs []string, actionType string, targetFolderID string) error
 }
 
+// FolderMessageRebuildRepository stages one new UIDVALIDITY generation and
+// atomically installs it only after the complete remote snapshot is fetched.
+type FolderMessageRebuildRepository interface {
+	BeginFolderMessageRebuild(ctx context.Context, userID, folderID string) (string, error)
+	InsertFolderMessageRebuildMessage(ctx context.Context, userID, rebuildID string,
+		message repository.MessageHeader, attachments []repository.AttachmentRecord) (*repository.MessageHeader, error)
+	UpdateFolderMessageRebuildState(ctx context.Context, userID, rebuildID string,
+		uidValidity, uidNext, highestModSeq int64) error
+	ResetFolderMessageRebuildMessages(ctx context.Context, userID, rebuildID string) error
+	CommitFolderMessageRebuild(ctx context.Context, userID, rebuildID string) (int, error)
+	AbortFolderMessageRebuild(ctx context.Context, userID, rebuildID string) error
+}
+
+type rebuiltMessageReader interface {
+	GetMessageByFolderUID(ctx context.Context, userID, folderID string, uid int64) (*repository.MessageHeader, error)
+}
+
 // SyncWorker runs the IMAP sync of one mailbox account.
 type SyncWorker struct {
-	repo    SyncRepository
-	manager *AccountConnManager
-	account *repository.Account
-	Now     func() time.Time
+	repo              SyncRepository
+	manager           *AccountConnManager
+	account           *repository.Account
+	onBatchStored     func(folderID string, count int)
+	rebuildID         string
+	rebuildFolderID   string
+	rebuildUIDs       []imap.UID
+	rebuildCandidates []ThreadCandidate
+	Now               func() time.Time
 }
 
 type fetchedHeader struct {
@@ -60,9 +83,24 @@ func NewSyncWorker(repo SyncRepository, manager *AccountConnManager, account *re
 	return &SyncWorker{repo: repo, manager: manager, account: account, Now: time.Now}
 }
 
+// SetOnBatchStored registers a callback after a UID batch has been persisted.
+// The callback runs synchronously on the sync goroutine and must return quickly.
+func (w *SyncWorker) SetOnBatchStored(callback func(folderID string, count int)) {
+	if w != nil {
+		w.onBatchStored = callback
+	}
+}
+
 // SyncAccount discovers folders and runs initial sync (UIDValidity <= 0) or
 // incremental sync (UIDValidity > 0) on every enabled folder.
 func (w *SyncWorker) SyncAccount(ctx context.Context, userID, accountID string) error {
+	return w.SyncAccountWithInboxHook(ctx, userID, accountID, nil)
+}
+
+// SyncAccountWithInboxHook syncs INBOX before other enabled folders and calls
+// afterInbox once that folder's sync is complete. If no enabled INBOX exists,
+// it calls the hook after syncing the remaining folders.
+func (w *SyncWorker) SyncAccountWithInboxHook(ctx context.Context, userID, accountID string, afterInbox func()) error {
 	if err := w.validate(userID, accountID); err != nil {
 		return err
 	}
@@ -70,6 +108,10 @@ func (w *SyncWorker) SyncAccount(ctx context.Context, userID, accountID string) 
 	if err != nil {
 		return err
 	}
+	sort.SliceStable(folders, func(i, j int) bool {
+		return folders[i].Role == "inbox" && folders[j].Role != "inbox"
+	})
+	inboxHookRun := false
 	for i := range folders {
 		if !folders[i].SyncEnabled {
 			continue
@@ -78,11 +120,16 @@ func (w *SyncWorker) SyncAccount(ctx context.Context, userID, accountID string) 
 			if err := w.SyncFolderIncremental(ctx, userID, w.account, &folders[i]); err != nil {
 				return err
 			}
-			continue
-		}
-		if err := w.SyncInitialFolder(ctx, userID, &folders[i]); err != nil {
+		} else if err := w.SyncInitialFolder(ctx, userID, &folders[i]); err != nil {
 			return err
 		}
+		if folders[i].Role == "inbox" && afterInbox != nil {
+			afterInbox()
+			inboxHookRun = true
+		}
+	}
+	if afterInbox != nil && !inboxHookRun {
+		afterInbox()
 	}
 	return w.repo.MarkAccountSynced(ctx, userID, accountID, w.now().UnixMilli())
 }
@@ -162,18 +209,41 @@ func (w *SyncWorker) syncInitialOnClient(ctx context.Context, client *imapclient
 	if err != nil {
 		return fmt.Errorf("imapengine: select %s: %w", folder.RemoteName, err)
 	}
+	return w.syncInitialSelected(ctx, client, userID, folder, selected)
+}
+
+func (w *SyncWorker) syncInitialSelected(ctx context.Context, client *imapclient.Client, userID string,
+	folder *repository.Folder, selected *imap.SelectData) error {
 	uids, err := w.searchUIDs(client)
 	if err != nil {
 		return err
 	}
+	if w.rebuildID != "" {
+		w.rebuildUIDs = uids
+	}
 	if err := w.syncUIDBatches(ctx, client, userID, folder, uids); err != nil {
 		return err
 	}
-	if err := w.settleMovedPlaceholders(ctx, userID, folder, 1); err != nil {
-		return err
+	if w.rebuildID == "" {
+		if err := w.settleMovedPlaceholders(ctx, userID, folder, 1); err != nil {
+			return err
+		}
 	}
-	return w.repo.UpdateFolderSyncState(ctx, userID, folder.ID,
+	return w.updateFolderSyncState(ctx, userID, folder.ID,
 		int64(selected.UIDValidity), int64(selected.UIDNext), int64(selected.HighestModSeq))
+}
+
+func (w *SyncWorker) updateFolderSyncState(ctx context.Context, userID, folderID string,
+	uidValidity, uidNext, highestModSeq int64) error {
+	if w.rebuildID != "" {
+		rebuilder, ok := w.repo.(FolderMessageRebuildRepository)
+		if !ok {
+			return fmt.Errorf("imapengine: repository cannot stage folder rebuilds")
+		}
+		return rebuilder.UpdateFolderMessageRebuildState(ctx, userID, w.rebuildID,
+			uidValidity, uidNext, highestModSeq)
+	}
+	return w.repo.UpdateFolderSyncState(ctx, userID, folderID, uidValidity, uidNext, highestModSeq)
 }
 
 func (w *SyncWorker) syncUIDBatches(ctx context.Context, client *imapclient.Client, userID string, folder *repository.Folder, uids []imap.UID) error {
@@ -211,6 +281,12 @@ func (w *SyncWorker) syncBatch(ctx context.Context, client *imapclient.Client, u
 	if err != nil {
 		return err
 	}
+	stored := 0
+	defer func() {
+		if stored > 0 && w.rebuildID == "" && w.onBatchStored != nil {
+			w.onBatchStored(folder.ID, stored)
+		}
+	}()
 	for _, buf := range buffers {
 		if buf == nil || buf.UID == 0 {
 			continue
@@ -218,6 +294,7 @@ func (w *SyncWorker) syncBatch(ctx context.Context, client *imapclient.Client, u
 		if err := w.storeMessage(ctx, userID, folder, buf); err != nil {
 			return err
 		}
+		stored++
 	}
 	return nil
 }

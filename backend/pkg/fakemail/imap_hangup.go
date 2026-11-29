@@ -25,7 +25,20 @@ func (s *Server) DropIMAPConnections() int {
 // dead only when its command fails.
 func (s *Server) DropNextSelects(n int) {
 	s.mu.Lock()
+	s.selectSkips = 0
 	s.selectDrops = n
+	s.mu.Unlock()
+}
+
+// DropSelectsAfter skips the next skip SELECT/EXAMINE commands, then closes the
+// next count selected commands. It helps tests fail a later folder after INBOX.
+func (s *Server) DropSelectsAfter(skip, count int) {
+	if skip < 0 {
+		skip = 0
+	}
+	s.mu.Lock()
+	s.selectSkips = skip
+	s.selectDrops = count
 	s.mu.Unlock()
 }
 
@@ -33,6 +46,10 @@ func (s *Server) DropNextSelects(n int) {
 func (s *Server) takeSelectDrop() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.selectSkips > 0 {
+		s.selectSkips--
+		return false
+	}
 	if s.selectDrops <= 0 {
 		return false
 	}

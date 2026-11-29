@@ -39,6 +39,10 @@ const (
 // loop and never carries the password itself (AGENTS.md 铁律 6).
 var ErrAuthFailed = errors.New("imapengine: authentication failed")
 
+// ErrUIDValidityChanged means a persisted message UID belongs to an older
+// mailbox generation and must not be used for a remote read or mutation.
+var ErrUIDValidityChanged = errors.New("imapengine: mailbox UIDVALIDITY changed")
+
 // Backoff produces the delay before the next reconnect attempt. It is not safe
 // for concurrent use; each connection slot owns one.
 type Backoff struct {

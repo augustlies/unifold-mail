@@ -145,6 +145,9 @@ func (s *AttachmentStreamer) fetchAndCache(ctx context.Context, userID string, a
 	if !ok {
 		return fmt.Errorf("imapengine: folder %s: %w", msg.FolderID, repository.ErrNotFound)
 	}
+	if msg.FolderUIDValidity <= 0 || folder.UIDValidity != msg.FolderUIDValidity {
+		return ErrUIDValidityChanged
+	}
 	temp, tempPath := s.stage(ctx, att)
 	committed := false
 	defer func() {
@@ -156,7 +159,8 @@ func (s *AttachmentStreamer) fetchAndCache(ctx context.Context, userID string, a
 		}
 	}()
 
-	err = s.fetchWithRetry(ctx, fetcher, folder.RemoteName, msg.RemoteUID, att, w, temp)
+	err = s.fetchWithRetry(ctx, fetcher, folder.RemoteName, msg.RemoteUID,
+		msg.FolderUIDValidity, att, w, temp)
 	if err != nil {
 		return err
 	}

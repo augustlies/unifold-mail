@@ -86,10 +86,11 @@ SELECT m.id, m.user_id, m.account_id, m.folder_id, m.remote_uid, m.message_id,
        m.in_reply_to, m.references_header, m.thread_id, m.subject, m.from_name,
        m.from_address, m.to_json, m.cc_json, m.snippet, m.received_at,
        m.is_read, m.is_starred, m.has_attachments, m.body_fetched, m.ai_category,
-       m.created_at
+       m.created_at, f.uid_validity
 FROM messages m
 LEFT JOIN message_body_fetch_state s
   ON s.message_id = m.id AND s.user_id = m.user_id
+JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
 WHERE m.user_id = ? AND m.account_id = ? AND m.body_fetched = 0 AND m.remote_uid > 0
   AND (
     s.message_id IS NULL
@@ -115,7 +116,7 @@ LIMIT ?`,
 			&m.InReplyTo, &m.ReferencesHeader, &m.ThreadID, &m.Subject, &m.FromName,
 			&m.FromAddress, &m.ToJSON, &m.CcJSON, &m.Snippet, &m.ReceivedAt,
 			&m.IsRead, &m.IsStarred, &m.HasAttachments, &m.BodyFetched, &m.AICategory,
-			&m.CreatedAt,
+			&m.CreatedAt, &m.FolderUIDValidity,
 		); err != nil {
 			return nil, fmt.Errorf("repository: scan backfill candidate: %w", err)
 		}

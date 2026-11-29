@@ -105,6 +105,7 @@ type Server struct {
 	// live holds every open IMAP connection; selectDrops is the number of
 	// upcoming SELECTs answered by hanging up (imap_hangup.go).
 	live        map[*imapConn]struct{}
+	selectSkips int
 	selectDrops int
 	// copyFailures is the number of upcoming COPY/MOVE commands answered NO
 	// (imap_copy_failure.go); guarded by mu.
