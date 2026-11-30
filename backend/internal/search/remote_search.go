@@ -32,6 +32,8 @@ func (e *Engine) searchRemote(ctx context.Context, userID string, req SearchRequ
 		return nil, err
 	}
 	result.Engine = "remote"
+	result.TotalExact = false
+	result.Total = len(result.Messages)
 	if e.Remote == nil {
 		return result, nil
 	}
@@ -47,7 +49,8 @@ func (e *Engine) searchRemote(ctx context.Context, userID string, req SearchRequ
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		fetched, err := e.remoteAccount(ctx, userID, account.ID, req, query)
+		fetched, capped, err := e.remoteAccount(ctx, userID, account.ID, req, query)
+		result.HasMore = result.HasMore || capped
 		if err != nil {
 			result.RemoteSkipped = append(result.RemoteSkipped, account.ID)
 			continue
@@ -64,7 +67,15 @@ func (e *Engine) searchRemote(ctx context.Context, userID string, req SearchRequ
 			result.Messages = append(result.Messages, repository.MessageSummary{MessageHeader: hit.header, Locations: []repository.MessageLocation{loc}})
 		}
 	}
-	return result, e.fillLocationsAndThreads(ctx, userID, result.Messages, req.dedupEnabled())
+	result.HasMore = result.HasMore || len(result.Messages) > req.Limit
+	if len(result.Messages) > req.Limit {
+		result.Messages = result.Messages[:req.Limit]
+	}
+	result.Total = len(result.Messages)
+	if err := e.fillLocationsAndThreads(ctx, userID, result.Messages, req.dedupEnabled()); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 func (e *Engine) remoteAccounts(ctx context.Context, userID, accountID string) ([]repository.Account, error) {
@@ -89,12 +100,13 @@ type remoteHit struct {
 // remoteAccount searches the synced folders of one mailbox. The trash and junk
 // folders are skipped unless the request asks for that role or names the folder
 // explicitly, so a remote pass never surfaces mail the unified inbox hides.
-func (e *Engine) remoteAccount(ctx context.Context, userID, accountID string, req SearchRequest, query string) ([]remoteHit, error) {
+func (e *Engine) remoteAccount(ctx context.Context, userID, accountID string, req SearchRequest, query string) ([]remoteHit, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, RemoteSearchTimeout)
 	defer cancel()
+	capped := false
 	folders, err := e.repo.ListFoldersByAccount(ctx, userID, accountID)
 	if err != nil {
-		return nil, err
+		return nil, capped, err
 	}
 	stored := make([]remoteHit, 0, 8)
 	for _, folder := range folders {
@@ -103,35 +115,53 @@ func (e *Engine) remoteAccount(ctx context.Context, userID, accountID string, re
 		}
 		uids, err := e.Remote.SearchRemote(ctx, userID, accountID, folder.ID, query)
 		if err != nil {
-			return nil, err
+			return nil, capped, err
 		}
+		capped = capped || len(uids) >= RemoteSearchLimit
 		if len(uids) == 0 {
 			continue
 		}
 		messages, err := e.Remote.FetchRemoteHeaders(ctx, userID, accountID, folder.ID, uids)
 		if err != nil {
-			return nil, err
+			return nil, capped, err
 		}
 		for _, msg := range messages {
+			if req.UnreadOnly && msg.IsRead {
+				continue
+			}
+			if strings.EqualFold(strings.TrimSpace(req.FolderRole), "starred") && !msg.IsStarred {
+				continue
+			}
+			if category := strings.TrimSpace(req.Category); category != "" && !strings.EqualFold(category, msg.AICategory) {
+				continue
+			}
 			stored = append(stored, remoteHit{header: msg, role: folder.Role})
 		}
 	}
-	return stored, nil
+	return stored, capped, nil
 }
 
 // remoteFolderHidden reports whether a remote pass must skip one folder: the
 // trash and junk roles stay hidden unless the request asks for that role or for
 // that very folder.
 func remoteFolderHidden(folder repository.Folder, req SearchRequest) bool {
-	switch strings.ToLower(strings.TrimSpace(folder.Role)) {
-	case "trash", "junk":
-	default:
+	folderID := strings.TrimSpace(req.FolderID)
+	if folderID != "" && folder.ID != folderID {
+		return true
+	}
+
+	folderRole := strings.ToLower(strings.TrimSpace(req.FolderRole))
+	role := strings.ToLower(strings.TrimSpace(folder.Role))
+	if folderRole != "" {
+		if folderRole == "starred" {
+			return role == "trash" || role == "junk"
+		}
+		return role != folderRole
+	}
+	if folderID != "" {
 		return false
 	}
-	if folderID := strings.TrimSpace(req.FolderID); folderID != "" && folderID == folder.ID {
-		return false
-	}
-	return !strings.EqualFold(strings.TrimSpace(req.FolderRole), folder.Role)
+	return role == "trash" || role == "junk" || role == "drafts"
 }
 
 // WorkerRemoteSearcher executes UID SEARCH and header FETCH on the account's worker connection.

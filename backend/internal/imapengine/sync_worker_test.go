@@ -3,6 +3,7 @@ package imapengine
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -106,8 +107,21 @@ func TestSyncBatchStoredHookReportsCommittedMessages(t *testing.T) {
 	f := newSyncFixture(t)
 	var folderID string
 	var stored int
-	f.worker.SetOnBatchStored(func(folder string, count int) {
+	f.worker.SetOnBatchStored(func(folder string, count int) error {
 		folderID, stored = folder, stored+count
+		if err := f.repo.RefreshFolderCounts(ctx, f.userID, folder); err != nil {
+			return err
+		}
+		folders, err := f.repo.ListFoldersByAccount(ctx, f.userID, f.accountID)
+		if err != nil {
+			return err
+		}
+		for _, candidate := range folders {
+			if candidate.ID == folder && candidate.TotalCount != 1 {
+				t.Fatalf("count observed before callback = %d", candidate.TotalCount)
+			}
+		}
+		return nil
 	})
 	if err := f.worker.SyncAccount(ctx, f.userID, f.accountID); err != nil {
 		t.Fatalf("SyncAccount: %v", err)
@@ -125,6 +139,77 @@ func TestSyncBatchStoredHookReportsCommittedMessages(t *testing.T) {
 	if folderID != inboxID || stored != 1 {
 		t.Fatalf("batch hook reported folder %q and %d messages, want INBOX %q and 1", folderID, stored, inboxID)
 	}
+}
+
+func TestSyncPartialBatchKeepsCountsAfterLaterBatchFailure(t *testing.T) {
+	ctx := context.Background()
+	f := newSyncFixture(t)
+	f.server.AddMailbox("Archive", []string{`\Archive`}, 1)
+	f.server.AddMessage("INBOX", fakemail.Message{
+		Raw:     []byte("Message-ID: <unread-batch@example.com>\r\nSubject: Unread batch\r\n\r\n"),
+		Subject: "Unread batch", From: "sender@example.com", To: "alice@gmail.com",
+	})
+	f.server.AddMessage("INBOX", fakemail.Message{
+		Flags:   []string{`\Seen`},
+		Raw:     []byte("Message-ID: <read-batch@example.com>\r\nSubject: Read batch\r\n\r\n"),
+		Subject: "Read batch", From: "sender@example.com", To: "alice@gmail.com",
+	})
+	var stored int
+	f.worker.SetOnBatchStored(func(folderID string, count int) error {
+		stored += count
+		return f.repo.RefreshFolderCounts(ctx, f.userID, folderID)
+	})
+	err := f.worker.SyncAccountWithInboxHook(ctx, f.userID, f.accountID, func() {
+		f.server.DropNextSelects(1)
+	})
+	if err == nil || !strings.Contains(err.Error(), "select Archive:") {
+		t.Fatalf("sync error = %v, want Archive select failure after storing INBOX", err)
+	}
+	if stored != 3 {
+		t.Fatalf("stored %d messages, want 3", stored)
+	}
+	assertInboxCounts(t, f, 3, 1)
+}
+
+func TestSyncBatchRefreshesCountsAfterAttachmentWriteFailure(t *testing.T) {
+	ctx := context.Background()
+	f := newSyncFixture(t)
+	_, err := f.sqlDB.ExecContext(ctx, `CREATE TRIGGER fail_attachment_insert
+		BEFORE INSERT ON attachments BEGIN SELECT RAISE(ABORT, 'attachment write failed'); END`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refreshErr := errors.New("refresh callback failed")
+	var stored int
+	f.worker.SetOnBatchStored(func(folderID string, count int) error {
+		stored += count
+		return errors.Join(f.repo.RefreshFolderCounts(ctx, f.userID, folderID), refreshErr)
+	})
+	err = f.worker.SyncAccount(ctx, f.userID, f.accountID)
+	if !errors.Is(err, refreshErr) || !strings.Contains(err.Error(), "attachment write failed") {
+		t.Fatalf("sync error = %v, want attachment write and refresh callback failures", err)
+	}
+	if stored != 1 {
+		t.Fatalf("stored %d messages, want 1", stored)
+	}
+	assertInboxCounts(t, f, 1, 0)
+}
+
+func assertInboxCounts(t *testing.T, f *syncFixture, total, unread int) {
+	t.Helper()
+	folders, err := f.repo.ListFoldersByAccount(context.Background(), f.userID, f.accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range folders {
+		if folder.Role == "inbox" {
+			if folder.TotalCount != total || folder.UnreadCount != unread {
+				t.Fatalf("INBOX total/unread = %d/%d, want %d/%d", folder.TotalCount, folder.UnreadCount, total, unread)
+			}
+			return
+		}
+	}
+	t.Fatal("INBOX was not discovered")
 }
 
 // TestSyncInitialBackfillFetchesRecentBodies proves the backfill flips

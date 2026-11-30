@@ -13,15 +13,15 @@ import (
 
 // storeMessage turns one FETCH result into a messages row plus its attachment
 // metadata. The thread id is resolved before the insert, so the row is stored
-// with its final conversation.
-func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *repository.Folder, buf *imapclient.FetchMessageBuffer) error {
+// with its final conversation. The boolean reports whether the row was stored.
+func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *repository.Folder, buf *imapclient.FetchMessageBuffer) (bool, error) {
 	header := w.messageHeader(buf)
 	threadID, err := ResolveThreadID(ctx, syncThreadRepo{
 		repo: w.repo, excludeFolderID: w.rebuildFolderID,
 		staged: w.rebuildCandidates,
 	}, userID, w.account.ID, &header.MessageHeader)
 	if err != nil {
-		return err
+		return false, err
 	}
 	row := repository.MessageHeader{
 		AccountID: w.account.ID, FolderID: folder.ID, RemoteUID: int64(buf.UID),
@@ -46,7 +46,7 @@ func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *re
 	if w.rebuildID != "" {
 		rebuilder, ok := w.repo.(FolderMessageRebuildRepository)
 		if !ok {
-			return fmt.Errorf("imapengine: repository cannot stage folder rebuilds")
+			return false, fmt.Errorf("imapengine: repository cannot stage folder rebuilds")
 		}
 		_, err := rebuilder.InsertFolderMessageRebuildMessage(ctx, userID,
 			w.rebuildID, row, attachmentRows)
@@ -57,17 +57,17 @@ func (w *SyncWorker) storeMessage(ctx context.Context, userID string, folder *re
 				Subject: row.Subject, ReceivedAt: row.ReceivedAt,
 			})
 		}
-		return err
+		return err == nil, err
 	}
 	stored, err := w.repo.InsertMessage(ctx, userID, row)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := w.repo.ReplaceMessageAttachments(ctx, userID, stored.ID, attachmentRows); err != nil {
-		return err
+		return true, err
 	}
 	w.applySenderRule(ctx, userID, folder, stored)
-	return nil
+	return true, nil
 }
 
 // attachSnippets fills the plain-text preview of every fetched message. The

@@ -74,18 +74,25 @@ func (e *Engine) searchShort(ctx context.Context, userID string, req SearchReque
 	if err != nil {
 		return nil, err
 	}
-	matched, err := e.appendShortBodies(ctx, userID, where, args, sqlMatched, query)
+	sqlCapped := len(sqlMatched) > SearchCandidateLimit
+	if sqlCapped {
+		sqlMatched = sqlMatched[:SearchCandidateLimit]
+	}
+	matched, scanCapped, err := e.appendShortBodies(ctx, userID, where, args, sqlMatched, query)
 	if err != nil {
 		return nil, err
 	}
-	messages, err := e.finish(ctx, userID, matched, req)
+	page := req
+	page.Limit++
+	messages, err := e.finish(ctx, userID, matched, page)
 	if err != nil {
 		return nil, err
 	}
-	if len(messages) > ShortQueryLimit {
-		messages = messages[:ShortQueryLimit]
+	hasMore := sqlCapped || scanCapped || len(messages) > req.Limit
+	if len(messages) > req.Limit {
+		messages = messages[:req.Limit]
 	}
-	return &SearchResult{Messages: messages, Engine: "scan"}, nil
+	return &SearchResult{Messages: messages, Engine: "scan", Total: len(messages), HasMore: hasMore}, nil
 }
 
 // queryShortSQL matches subject, from_name, from_address, snippet or
@@ -93,7 +100,7 @@ func (e *Engine) searchShort(ctx context.Context, userID string, req SearchReque
 func (e *Engine) queryShortSQL(ctx context.Context, where string, args []any, pat string) ([]hit, error) {
 	all := make([]any, 0, len(args)+6)
 	all = append(all, args...)
-	all = append(all, pat, pat, pat, pat, pat, SearchCandidateLimit)
+	all = append(all, pat, pat, pat, pat, pat, SearchCandidateLimit+1)
 	rows, err := e.db.QueryContext(ctx,
 		`SELECT `+shortQueryColumns+` FROM messages m
 		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
@@ -109,11 +116,11 @@ func (e *Engine) queryShortSQL(ctx context.Context, where string, args []any, pa
 
 // appendShortBodies scans the remaining candidates in the time window and
 // decompresses their stored bodies via repo.GetMessageBody to match query.
-func (e *Engine) appendShortBodies(ctx context.Context, userID, where string, args []any, matched []hit, query string) ([]hit, error) {
+func (e *Engine) appendShortBodies(ctx context.Context, userID, where string, args []any, matched []hit, query string) ([]hit, bool, error) {
 	if len(matched) >= ShortQueryLimit {
-		return matched, nil
+		return matched, true, nil
 	}
-	all := append(append([]any(nil), args...), SearchCandidateLimit)
+	all := append(append([]any(nil), args...), SearchCandidateLimit+1)
 	rows, err := e.db.QueryContext(ctx,
 		`SELECT `+shortQueryColumns+` FROM messages m
 		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
@@ -121,12 +128,16 @@ func (e *Engine) appendShortBodies(ctx context.Context, userID, where string, ar
 		 ORDER BY m.received_at DESC, m.id DESC
 		 LIMIT ?`, all...)
 	if err != nil {
-		return nil, fmt.Errorf("search: short body candidates: %w", err)
+		return nil, false, fmt.Errorf("search: short body candidates: %w", err)
 	}
 	defer rows.Close()
 	candidates, err := scanHits(rows)
 	if err != nil {
-		return nil, err
+		return nil, false, err
+	}
+	capped := len(candidates) > SearchCandidateLimit
+	if capped {
+		candidates = candidates[:SearchCandidateLimit]
 	}
 	seen := make(map[string]struct{}, len(matched))
 	for _, h := range matched {
@@ -138,17 +149,24 @@ func (e *Engine) appendShortBodies(ctx context.Context, userID, where string, ar
 			continue
 		}
 		if len(matched) >= ShortQueryLimit || scanned >= ShortQueryBodyCandidates {
+			capped = true
 			break
 		}
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		scanned++
 		plain, _, found, err := e.repo.GetMessageBody(ctx, userID, candidate.header.ID)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
-		if !found || !bodyContains(plain, query) {
+		if !found {
+			continue
+		}
+		if len(plain) > ShortQueryBodyBytes {
+			capped = true
+		}
+		if !bodyContains(plain, query) {
 			continue
 		}
 		matched = append(matched, candidate)
@@ -159,7 +177,7 @@ func (e *Engine) appendShortBodies(ctx context.Context, userID, where string, ar
 		}
 		return matched[i].header.ID > matched[j].header.ID
 	})
-	return matched, nil
+	return matched, capped, nil
 }
 
 // bodyContains reports whether the decompressed body contains the needle. Only

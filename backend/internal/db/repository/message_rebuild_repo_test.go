@@ -72,6 +72,9 @@ func TestFolderMessageRebuildKeepsOldSnapshotUntilAtomicCommit(t *testing.T) {
 	if folder.UIDValidity != 99 || folder.UIDNext != 5 || folder.TotalCount != 2 {
 		t.Fatalf("folder after rebuild = %+v, want validity=99 next=5 count=2", folder)
 	}
+	if folder.UnreadCount != 2 {
+		t.Fatalf("folder unread_count = %d, want 2", folder.UnreadCount)
+	}
 	newMessage, err := f.repo.GetMessageByFolderUID(ctx, f.userID, f.inbox, 1)
 	if err != nil || newMessage.Subject != "newgenerationtoken" {
 		t.Fatalf("rebuilt UID 1 = %+v, %v", newMessage, err)

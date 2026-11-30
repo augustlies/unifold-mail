@@ -2,10 +2,12 @@ package search
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/unifold-project/unifold/backend/internal/db/repository"
+	"github.com/unifold-project/unifold/backend/internal/imapengine"
 	"github.com/unifold-project/unifold/backend/pkg/fakemail"
 )
 
@@ -53,7 +55,7 @@ func seedLocalMail(t *testing.T, f *searchFixture) {
 // only stored zstd-compressed, and that the result stays under the cap.
 func TestSearchShortChineseWords(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	seedLocalMail(t, f)
 
 	for _, tc := range []struct{ query, want string }{
@@ -88,7 +90,7 @@ func TestSearchShortChineseWords(t *testing.T) {
 // Gmail message and reports every place it sits.
 func TestSearchShortQueryDedupsGmailLabels(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	seedLocalMail(t, f)
 
 	result, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: "发票"})
@@ -97,6 +99,9 @@ func TestSearchShortQueryDedupsGmailLabels(t *testing.T) {
 	}
 	if len(result.Messages) != 1 {
 		t.Fatalf("got %d messages, want the invoice once: %v", len(result.Messages), subjects(result.Messages))
+	}
+	if result.Total != 1 || result.TotalExact || result.HasMore {
+		t.Fatalf("short-search metadata = %+v", result)
 	}
 	msg := result.Messages[0]
 	if msg.FolderID != f.inboxID {
@@ -114,12 +119,121 @@ func TestSearchShortQueryDedupsGmailLabels(t *testing.T) {
 	}
 }
 
+func TestSearchFTSTotalHonorsFiltersAndDuplicateIdentity(t *testing.T) {
+	ctx := context.Background()
+	f := newLocalSearchFixture(t)
+	for i := 1; i <= 60; i++ {
+		id := fmt.Sprintf("filtered-%d@example.com", i)
+		f.insert(t, repository.MessageHeader{AccountID: f.gmailID, FolderID: f.inboxID,
+			RemoteUID: int64(i), MessageID: id, XGMMsgID: fmt.Sprintf("gm-%d", i),
+			Subject: "Quarterly audit report", AICategory: "billing", IsRead: i%2 == 0, ReceivedAt: f.nowMillis + int64(i)})
+	}
+	// Two distinct local rows represent one Gmail message and use the provider id
+	// as the dedup identity even though their Message-IDs differ.
+	f.insert(t, repository.MessageHeader{AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 70,
+		MessageID: "gmail-copy-a@example.com", XGMMsgID: "gmail-shared", Subject: "Quarterly audit report"})
+	f.insert(t, repository.MessageHeader{AccountID: f.schoolID, FolderID: f.schoolFolderID(t), RemoteUID: 70,
+		MessageID: "gmail-copy-b@example.com", XGMMsgID: "gmail-shared", Subject: "Quarterly audit report"})
+	result, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: "audit report", UnreadOnly: true, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Total != 31 || len(result.Messages) != 31 || !result.TotalExact {
+		t.Fatalf("filtered results count=%d total=%d exact=%v", len(result.Messages), result.Total, result.TotalExact)
+	}
+	if result.HasMore {
+		t.Fatalf("unexpected search flags: %+v", result)
+	}
+	shared := 0
+	for _, message := range result.Messages {
+		if message.XGMMsgID == "gmail-shared" {
+			shared++
+		}
+	}
+	if shared != 1 {
+		t.Fatalf("provider id duplicate returned %d times", shared)
+	}
+	filtered, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{
+		Query: "audit report", AccountID: f.gmailID, FolderID: f.inboxID,
+		FolderRole: "inbox", Category: "billing", UnreadOnly: true, Limit: 5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filtered.Total != 30 || len(filtered.Messages) != 5 || !filtered.TotalExact || !filtered.HasMore {
+		t.Fatalf("filtered results count=%d total=%d exact=%v more=%v", len(filtered.Messages), filtered.Total, filtered.TotalExact, filtered.HasMore)
+	}
+	for _, message := range filtered.Messages {
+		if message.AccountID != f.gmailID || message.FolderID != f.inboxID || message.IsRead || message.AICategory != "billing" {
+			t.Fatalf("hit does not match filter: %+v", message)
+		}
+	}
+}
+
+func TestSearchFTSTotalCountsMessagesWithinThreads(t *testing.T) {
+	ctx := context.Background()
+	f := newLocalSearchFixture(t)
+	for i := 1; i <= 60; i++ {
+		f.insert(t, repository.MessageHeader{AccountID: f.gmailID, FolderID: f.inboxID,
+			RemoteUID: int64(i), MessageID: fmt.Sprintf("total-%d@example.com", i),
+			ThreadID: fmt.Sprintf("thread-%d", (i+1)/2), Subject: "Quarterly audit report", ReceivedAt: f.nowMillis + int64(i)})
+	}
+	page, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: "audit report", Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Messages) != 50 || page.Total != 60 || !page.TotalExact || !page.HasMore {
+		t.Fatalf("message search metadata = len %d total %d exact %v more %v", len(page.Messages), page.Total, page.TotalExact, page.HasMore)
+	}
+}
+
+func TestSearchShortQueryReportsBodyScanCap(t *testing.T) {
+	f := newLocalSearchFixture(t)
+	for i := 1; i <= ShortQueryBodyCandidates+1; i++ {
+		f.insert(t, repository.MessageHeader{
+			AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: int64(i),
+			Subject: "Maintenance notice",
+		})
+	}
+	result, err := f.engine.SearchMessages(context.Background(), f.userID, SearchRequest{Query: "合同"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Messages) != 0 || result.Total != 0 || result.TotalExact || !result.HasMore {
+		t.Fatalf("capped scan metadata = %+v", result)
+	}
+}
+
+func TestSearchRemoteReportsFolderCap(t *testing.T) {
+	f := newLocalSearchFixture(t)
+	const subject = "Remote cap report"
+	f.server = newFakeServer(t)
+	f.manager = newManager(t, f.server, f.userID, f.gmailID)
+	f.engine.Remote = &WorkerRemoteSearcher{Repo: f.repo,
+		Managers: map[string]*imapengine.AccountConnManager{f.gmailID: f.manager}}
+	for i := 0; i <= RemoteSearchLimit; i++ {
+		f.server.AddMessage("INBOX", fakemail.Message{
+			Raw:     []byte("Subject: " + subject + "\r\n\r\n"),
+			Subject: subject, From: "sender@example.com", To: "alice@gmail.com",
+		})
+	}
+	result, err := f.engine.SearchMessages(context.Background(), f.userID, SearchRequest{
+		Query: subject, AccountID: f.gmailID, Remote: true, Limit: RemoteSearchLimit + 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Messages) != RemoteSearchLimit || result.Total != RemoteSearchLimit || result.TotalExact || !result.HasMore {
+		t.Fatalf("remote results count=%d total=%d exact=%v more=%v", len(result.Messages), result.Total, result.TotalExact, result.HasMore)
+	}
+}
+
 // TestSearchShortQueryWindow proves the scan honours the time window: a mail
 // older than the default 90 days is not scanned, and an explicit window finds
 // it again.
 func TestSearchShortQueryWindow(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	old := f.nowMillis - (120 * 24 * 60 * 60 * 1000)
 	f.insertWithBody(t, repository.MessageHeader{
 		AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 9,
@@ -151,7 +265,7 @@ func TestSearchShortQueryWindow(t *testing.T) {
 // and in the compressed body.
 func TestSearchFTSLongQueries(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	seedLocalMail(t, f)
 
 	for _, tc := range []struct{ query, want string }{
@@ -177,7 +291,7 @@ func TestSearchFTSLongQueries(t *testing.T) {
 // as a phrase instead of breaking the MATCH expression.
 func TestSearchFTSQuotesQuery(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	seedLocalMail(t, f)
 
 	result, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{Query: `"发票" OR *`})
@@ -193,7 +307,7 @@ func TestSearchFTSQuotesQuery(t *testing.T) {
 // branch, and that the copies of one Gmail message are grouped.
 func TestSearchFTSFilters(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	seedLocalMail(t, f)
 
 	result, err := f.engine.SearchMessages(ctx, f.userID, SearchRequest{
@@ -295,7 +409,7 @@ func TestSearchRemoteSkipsBrokenAccount(t *testing.T) {
 // either branch.
 func TestSearchIsolatesUsers(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	seedLocalMail(t, f)
 	bob, err := f.repo.CreateUser(ctx, "bob", "argon2-hash", repository.RoleMember)
 	if err != nil {
@@ -315,7 +429,7 @@ func TestSearchIsolatesUsers(t *testing.T) {
 // TestSearchRejectsBadRequests proves the request validation.
 func TestSearchRejectsBadRequests(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	for _, req := range []SearchRequest{
 		{Query: "   "},
 		{Query: "发票", FolderRole: "nonsense"},

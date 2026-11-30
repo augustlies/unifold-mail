@@ -90,8 +90,8 @@ check_npm() {
     [ -f "$ROOT/$scope/package.json" ] || continue
     local inf outf
     inf="$(mktemp)"; outf="$(mktemp)"
-    if ! (cd "$ROOT" && pnpm --dir "$npm_dir" --filter "./$scope" licenses list --json) > "$inf" \
-      || ! (cd "$ROOT" && pnpm --dir "$npm_dir" -r --filter "!./$scope" licenses list --json) > "$outf"; then
+    if ! (cd "$ROOT" && pnpm --filter "./$scope" licenses list --json) > "$inf" \
+      || ! (cd "$ROOT" && pnpm -r --filter "!./$scope" licenses list --json) > "$outf"; then
       rm -f "$all" "$prod" "$inf" "$outf"
       fail "npm: pnpm licenses list（$scope/ 范围）运行失败"
       return 1

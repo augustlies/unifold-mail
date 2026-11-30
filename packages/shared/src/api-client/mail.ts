@@ -11,7 +11,10 @@ export type FolderList = S['FolderList'];
 export type SyncAccountPayload = S['SyncAccountPayload'];
 export type Message = S['Message'];
 export type MessageSummary = S['MessageSummary'];
-export type MessageList = S['MessageList'];
+export type MessageList = S['MessageList'] & {
+  total_exact?: boolean;
+  has_more?: boolean;
+};
 export type MessageLocation = S['MessageLocation'];
 export type MessageDetail = S['MessageDetail'];
 export type MessageDetailPayload = S['MessageDetailPayload'];

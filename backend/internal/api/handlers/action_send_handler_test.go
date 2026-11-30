@@ -77,6 +77,8 @@ func newActionSendFixture(t *testing.T) *actionSendFixture {
 		t.Fatalf("api.New: %v", err)
 	}
 	mail.handler = handler
+	mail.server = httptest.NewServer(handler)
+	t.Cleanup(mail.server.Close)
 	return f
 }
 

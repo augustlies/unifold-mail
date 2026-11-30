@@ -47,6 +47,50 @@ describe('MessageList 标题、复数与切换清除搜索', () => {
     setLocalePreference('system')
   })
 
+  it('shows loading before the first response, an error on failure, and zero only for a successful empty result', async () => {
+    setLocalePreference('zh-CN')
+    let resolveList!: (value: { messages: MessageSummary[]; total: number; next_cursor: string }) => void
+    const pending = { listMessages: vi.fn(() => new Promise((resolve) => { resolveList = resolve })) } as unknown as UnifoldClient
+    const renderList = (client: UnifoldClient) => {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      return render(
+        <QueryClientProvider client={qc}>
+          <MessageList client={client} accounts={[ACCOUNT]} selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
+            searchQuery="" remoteSearch={false} unreadOnly={false} activeThreadId={null}
+            onSelectThread={vi.fn()} />
+        </QueryClientProvider>,
+      )
+    }
+    const view = renderList(pending)
+    expect(screen.getByRole('status')).toBeTruthy()
+    expect(screen.queryByText('共 0 封')).toBeNull()
+    await act(async () => resolveList({ messages: [], total: 0, next_cursor: '' }))
+    expect(await screen.findByText('共 0 封')).toBeTruthy()
+    view.unmount()
+
+    const errorClient = { listMessages: vi.fn().mockRejectedValue(new Error('offline')) } as unknown as UnifoldClient
+    const failed = renderList(errorClient)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByText('共 0 封')).toBeNull()
+    failed.unmount()
+  })
+
+  it('shows the current count and a more-results hint for inexact search totals', async () => {
+    setLocalePreference('zh-CN')
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const client = { listMessages: vi.fn().mockResolvedValue({
+      messages: [], total: 0, total_exact: false, has_more: false, next_cursor: '',
+    }) } as unknown as UnifoldClient
+    render(
+      <QueryClientProvider client={qc}>
+        <MessageList client={client} accounts={[ACCOUNT]} selection={{ accountId: 'all', folderRole: 'inbox', folderId: '' }}
+          searchQuery="合同" remoteSearch={false} unreadOnly={false} activeThreadId={null}
+          onSelectThread={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('当前显示 0 封，可能还有更多')).toBeTruthy()
+  })
+
   it('打开「已发送」时标题显示「已发送」/ Sent，英文 1 条显示 1 message', async () => {
     setLocalePreference('zh-CN')
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })

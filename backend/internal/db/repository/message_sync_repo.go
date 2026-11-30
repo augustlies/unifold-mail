@@ -116,6 +116,27 @@ func refreshFolderCounts(ctx context.Context, tx *sql.Tx, userID, folderID strin
 	return nil
 }
 
+// RefreshFolderCounts persists the live message totals for one folder. Sync
+// batches use this after their individual message writes so partial progress
+// remains reflected if a later IMAP operation fails.
+func (r *Repository) RefreshFolderCounts(ctx context.Context, userID, folderID string) error {
+	if strings.TrimSpace(userID) == "" || strings.TrimSpace(folderID) == "" {
+		return fmt.Errorf("%w: user id and folder id are required", ErrInvalidArgument)
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("repository: refresh folder counts: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := refreshFolderCounts(ctx, tx, userID, folderID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("repository: refresh folder counts: %w", err)
+	}
+	return nil
+}
+
 // ListRecentUnfetchedMessages returns the messages of one account received since
 // sinceMillis whose body is still missing (body_fetched = 0), newest first. It is
 // the work list of the background body backfill. A limit <= 0 means "no limit".

@@ -123,7 +123,7 @@ func (h *MessageHandler) List(w http.ResponseWriter, r *http.Request) *apiError 
 		"folder_role": filter.FolderRole, "returned": len(messages)})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
 		"messages": messages, "next_cursor": result.NextCursor,
-		"total": total})
+		"total": total, "total_exact": !scope.agent})
 	return nil
 }
 
@@ -140,7 +140,7 @@ func (h *MessageHandler) search(w http.ResponseWriter, r *http.Request, scope *a
 	}
 	result, err := h.Searcher.SearchMessages(r.Context(), userID, search.SearchRequest{
 		Query: query, AccountID: filter.AccountID, FolderID: filter.FolderID,
-		FolderRole: filter.FolderRole, UnreadOnly: filter.UnreadOnly,
+		FolderRole: filter.FolderRole, Category: filter.Category, UnreadOnly: filter.UnreadOnly,
 		Remote: remote,
 		Dedup:  filter.Dedup, Limit: filter.Limit,
 	})
@@ -151,10 +151,15 @@ func (h *MessageHandler) search(w http.ResponseWriter, r *http.Request, scope *a
 		return messageError(err, "could not search messages")
 	}
 	messages := scope.filterSummaries(result.Messages)
+	total := result.Total
+	if scope.agent {
+		total = len(messages)
+	}
 	scope.audit(agentAuditListMessages, "messages", filter.AccountID, map[string]any{
 		"folder_role": filter.FolderRole, "search": true, "returned": len(messages)})
 	middleware.WriteJSON(w, http.StatusOK, map[string]any{
-		"messages": messages, "next_cursor": "", "total": len(messages),
+		"messages": messages, "next_cursor": "", "total": total,
+		"total_exact": result.TotalExact && !scope.agent, "has_more": result.HasMore,
 		"engine": result.Engine, "remote_skipped": result.RemoteSkipped})
 	return nil
 }

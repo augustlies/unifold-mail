@@ -198,7 +198,7 @@ func TestApplySenderRuleMatrix(t *testing.T) {
 				From:    []imap.Address{{Mailbox: "a", Host: "example.test"}},
 			},
 		}
-		if err := w.storeMessage(ctx, "user-1", folders["inbox"], buf); err != nil {
+		if _, err := w.storeMessage(ctx, "user-1", folders["inbox"], buf); err != nil {
 			t.Fatalf("storeMessage returned err: %v", err)
 		}
 	})
@@ -209,8 +209,8 @@ func TestSyncAccountAppliesSenderRuleToJunk(t *testing.T) {
 	f := newSyncFixture(t)
 	f.server.AddMailbox("Junk", []string{`\Junk`}, 2)
 	f.server.AddMessage("INBOX", fakemail.Message{
-		Subject:   "spam from rule",
-		From:      "a@example.test",
+		Subject: "spam from rule",
+		From:    "a@example.test",
 		To:      "user@example.test",
 	})
 	if _, err := f.repo.UpsertSenderRule(ctx, f.userID, "a@example.test", "junk"); err != nil {

@@ -216,6 +216,7 @@
       "regionLabel": "Message list",
       "total_one": "{{count}} message",
       "total_other": "{{count}} messages",
+      "totalPartial": "{{count}} shown, more may be available",
       "searching": "· Search “{{query}}”",
       "engine": "· Engine {{engine}}",
       "remote": "· Remote search",

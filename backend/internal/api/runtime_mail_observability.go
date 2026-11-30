@@ -50,7 +50,10 @@ func (r *runtimeMailServices) newSyncWorker(ctx context.Context, userID, account
 	manager *imapengine.AccountConnManager, account *repository.Account) *imapengine.SyncWorker {
 	worker := imapengine.NewSyncWorker(r.repo, manager, account)
 	observation, _ := ctx.Value(mailSyncObservationKey{}).(*mailSyncObservation)
-	worker.SetOnBatchStored(func(folderID string, count int) {
+	worker.SetOnBatchStored(func(folderID string, count int) error {
+		if err := r.repo.RefreshFolderCounts(ctx, userID, folderID); err != nil {
+			return err
+		}
 		first := observation == nil || observation.recordFirstBatch()
 		if first && observation != nil {
 			slog.Info("mail sync stage", "stage", "first_batch_stored", "account", accountID,
@@ -64,6 +67,7 @@ func (r *runtimeMailServices) newSyncWorker(ctx context.Context, userID, account
 					"duration_ms", time.Since(observation.startedAt).Milliseconds())
 			}
 		}
+		return nil
 	})
 	return worker
 }

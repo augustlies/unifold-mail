@@ -138,7 +138,9 @@ func (w *SyncWorker) rebuildFolderOnClient(ctx context.Context, client *imapclie
 		}
 	}
 	if w.onBatchStored != nil {
-		w.onBatchStored(folder.ID, count)
+		if err := w.onBatchStored(folder.ID, count); err != nil {
+			return err
+		}
 	}
 	return nil
 }

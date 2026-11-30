@@ -39,6 +39,16 @@ const gbkInvoiceSubject = "=?GBK?B?1PbWtcuwtefX08bVzai3osaxzajWqg==?="
 
 func newSearchFixture(t *testing.T) *searchFixture {
 	t.Helper()
+	f := newLocalSearchFixture(t)
+	f.server = newFakeServer(t)
+	f.manager = newManager(t, f.server, f.userID, f.gmailID)
+	f.engine.Remote = &WorkerRemoteSearcher{Repo: f.repo,
+		Managers: map[string]*imapengine.AccountConnManager{f.gmailID: f.manager}}
+	return f
+}
+
+func newLocalSearchFixture(t *testing.T) *searchFixture {
+	t.Helper()
 	ctx := context.Background()
 	database, err := db.Open(ctx, filepath.Join(t.TempDir(), "unifold.db"))
 	if err != nil {
@@ -64,11 +74,7 @@ func newSearchFixture(t *testing.T) *searchFixture {
 	f.sentID = f.addFolder(t, gmail.ID, "[Gmail]/Sent Mail", "sent")
 	f.addFolder(t, school.ID, "INBOX", "inbox")
 
-	f.server = newFakeServer(t)
-	f.manager = newManager(t, f.server, user.ID, gmail.ID)
 	f.engine = NewEngine(repo, database.SQLDB())
-	f.engine.Remote = &WorkerRemoteSearcher{Repo: repo,
-		Managers: map[string]*imapengine.AccountConnManager{f.gmailID: f.manager}}
 	return f
 }
 
@@ -208,7 +214,7 @@ func (f *searchFixture) schoolFolderID(t *testing.T) string {
 // UID SEARCH CHARSET UTF-8, WorkerRemoteSearcher falls back to SEARCH SUBJECT.
 func TestSearchRemoteSubjectFallback(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	srv, err := fakemail.New(fakemail.Config{
 		Username: "alice@gmail.com", Password: "app-password", RejectText: true,
 	})
@@ -275,7 +281,7 @@ func TestSyncBuildRemoteRowEpochAndPre1970Times(t *testing.T) {
 // indexed in FTS5 on InsertMessage and JSON keys do not pollute to_text.
 func TestSearchEnvelopeFTSAndCleanRecipients(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	f.insert(t, repository.MessageHeader{
 		AccountID: f.gmailID, FolderID: f.inboxID, RemoteUID: 50,
 		MessageID: "unfetched@example.com", Subject: "季度财务审计报告",
@@ -301,7 +307,7 @@ func TestSearchEnvelopeFTSAndCleanRecipients(t *testing.T) {
 // wildcards, FolderID restricts results, and groupHits re-orders representatives.
 func TestSearchShortWildcardEscapeAndFolderIDFilter(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	seedLocalMail(t, f)
 	trashID := f.addFolder(t, f.gmailID, "[Gmail]/Trash", "trash")
 	f.insertWithBody(t, repository.MessageHeader{
@@ -346,4 +352,3 @@ func TestSearchShortWildcardEscapeAndFolderIDFilter(t *testing.T) {
 		t.Fatalf("reordered search = %v (err=%v), want [专项进度通报 B, 专项进度通报 A]", subjects(reord.Messages), err)
 	}
 }
-

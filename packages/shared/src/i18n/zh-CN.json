@@ -216,6 +216,7 @@
       "regionLabel": "邮件列表",
       "total_one": "共 {{count}} 封",
       "total_other": "共 {{count}} 封",
+      "totalPartial": "当前显示 {{count}} 封，可能还有更多",
       "searching": "· 搜索「{{query}}」",
       "engine": "· 引擎 {{engine}}",
       "remote": "· 已穿透远端",
