@@ -22,14 +22,22 @@ const fs = require('fs');
 const path = require('path');
 const args = process.argv.slice(2);
 const dirIndex = args.indexOf('--dir');
-if (dirIndex < 0 || !fs.existsSync(path.join(args[dirIndex + 1], 'package.json'))) {
+const filterIndex = args.indexOf('--filter');
+if (filterIndex >= 0 && dirIndex >= 0) {
+  console.error('scoped pnpm commands must run from the workspace root without --dir');
+  process.exit(9);
+}
+if (filterIndex >= 0 && process.cwd() !== path.resolve(__dirname, '..')) {
+  console.error('scoped pnpm commands must run from the workspace root');
+  process.exit(9);
+}
+if ((dirIndex < 0 && filterIndex < 0) || (dirIndex >= 0 && !fs.existsSync(path.join(args[dirIndex + 1], 'package.json')))) {
   console.error('ERR_PNPM_NO_IMPORTER_MANIFEST_FOUND');
   process.exit(9);
 }
 const mode = process.env.LICENSE_CASE;
 if (mode === 'command-failed' && args.includes('--prod')) process.exit(9);
 if (mode === 'malformed') { console.log('{'); process.exit(0); }
-const filterIndex = args.indexOf('--filter');
 const filter = filterIndex >= 0 ? args[filterIndex + 1] : '';
 let name = 'example-dependency', license = 'MIT';
 if (mode === 'unknown') license = 'Unknown';

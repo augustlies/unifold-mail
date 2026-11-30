@@ -49,11 +49,15 @@ func TestMessageAgentRemoteSearchIsForbidden(t *testing.T) {
 func TestMessageAgentRemoteLocalSearchStillWorks(t *testing.T) {
 	a := newAgentMail(t, nil)
 	a.searcher.hits = []repository.MessageSummary{a.summary(a.message, a.inbox)}
+	a.searcher.exactTotal = 10
 	for _, path := range []string{
 		"/api/v1/messages?q=%E5%8F%91%E7%A5%A8",
 		"/api/v1/messages?q=%E5%8F%91%E7%A5%A8&remote=false",
 	} {
 		data := a.data(a.agentGet(path), http.StatusOK)
+		if data["total"] != float64(1) || data["total_exact"] != false {
+			t.Fatalf("%s agent count = %v, exact = %v", path, data["total"], data["total_exact"])
+		}
 		if ids := listIDs(t, data); len(ids) != 1 || ids[0] != a.message.ID {
 			t.Fatalf("%s agent hits = %v", path, ids)
 		}

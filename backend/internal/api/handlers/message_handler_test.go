@@ -97,8 +97,9 @@ func (f *fakeReader) EnsureThreadBodies(_ context.Context, _, threadID string) (
 
 // fakeSearcher answers every query with one hit and records the request.
 type fakeSearcher struct {
-	requests []search.SearchRequest
-	hits     []repository.MessageSummary
+	requests   []search.SearchRequest
+	hits       []repository.MessageSummary
+	exactTotal int
 }
 
 func (f *fakeSearcher) SearchMessages(_ context.Context, _ string, req search.SearchRequest) (*search.SearchResult, error) {
@@ -108,7 +109,10 @@ func (f *fakeSearcher) SearchMessages(_ context.Context, _ string, req search.Se
 		hits = []repository.MessageSummary{{MessageHeader: repository.MessageHeader{
 			ID: "hit-1", Subject: "增值税电子普通发票通知"}}}
 	}
-	return &search.SearchResult{Messages: hits, Engine: "scan"}, nil
+	if f.exactTotal > 0 {
+		return &search.SearchResult{Messages: hits, Engine: "fts", Total: f.exactTotal, TotalExact: true, HasMore: f.exactTotal > len(hits)}, nil
+	}
+	return &search.SearchResult{Messages: hits, Engine: "scan", Total: len(hits)}, nil
 }
 
 // fakeSyncer records the manual sync calls.
@@ -217,9 +221,6 @@ func newMailFixture(t *testing.T) *mailFixture {
 		t.Fatalf("api.New: %v", err)
 	}
 	f.handler = handler
-	// The SSE route needs a real connection: a recorder cannot stream.
-	f.server = httptest.NewServer(handler)
-	t.Cleanup(f.server.Close)
 	f.login(user)
 	return f
 }
@@ -275,12 +276,12 @@ func TestListMessagesDefaultsAndFilters(t *testing.T) {
 func TestListMessagesSearchBranch(t *testing.T) {
 	f := newMailFixture(t)
 	data := f.data(f.call(http.MethodGet,
-		"/api/v1/messages?q=%E5%8F%91%E7%A5%A8&remote=true&folder_role=inbox", nil), http.StatusOK)
-	if data["engine"] != "scan" || data["total"] != float64(1) {
+		"/api/v1/messages?q=%E5%8F%91%E7%A5%A8&remote=true&folder_role=inbox&category=billing", nil), http.StatusOK)
+	if data["engine"] != "scan" || data["total"] != float64(1) || data["total_exact"] != false || data["has_more"] != false {
 		t.Fatalf("search envelope = %v", data)
 	}
 	req := f.searcher.requests[len(f.searcher.requests)-1]
-	if req.Query != "发票" || !req.Remote || req.FolderRole != "inbox" {
+	if req.Query != "发票" || !req.Remote || req.FolderRole != "inbox" || req.Category != "billing" {
 		t.Fatalf("search request = %+v", req)
 	}
 	if len(f.reader.listFilters) != 0 {

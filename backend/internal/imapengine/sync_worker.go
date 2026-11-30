@@ -63,7 +63,7 @@ type SyncWorker struct {
 	repo              SyncRepository
 	manager           *AccountConnManager
 	account           *repository.Account
-	onBatchStored     func(folderID string, count int)
+	onBatchStored     func(folderID string, count int) error
 	rebuildID         string
 	rebuildFolderID   string
 	rebuildUIDs       []imap.UID
@@ -83,9 +83,9 @@ func NewSyncWorker(repo SyncRepository, manager *AccountConnManager, account *re
 	return &SyncWorker{repo: repo, manager: manager, account: account, Now: time.Now}
 }
 
-// SetOnBatchStored registers a callback after a UID batch has been persisted.
+// SetOnBatchStored registers a callback after a batch stores one or more message rows.
 // The callback runs synchronously on the sync goroutine and must return quickly.
-func (w *SyncWorker) SetOnBatchStored(callback func(folderID string, count int)) {
+func (w *SyncWorker) SetOnBatchStored(callback func(folderID string, count int) error) {
 	if w != nil {
 		w.onBatchStored = callback
 	}
@@ -282,21 +282,26 @@ func (w *SyncWorker) syncBatch(ctx context.Context, client *imapclient.Client, u
 		return err
 	}
 	stored := 0
-	defer func() {
-		if stored > 0 && w.rebuildID == "" && w.onBatchStored != nil {
-			w.onBatchStored(folder.ID, stored)
-		}
-	}()
+	var storeErr error
 	for _, buf := range buffers {
 		if buf == nil || buf.UID == 0 {
 			continue
 		}
-		if err := w.storeMessage(ctx, userID, folder, buf); err != nil {
-			return err
+		persisted, err := w.storeMessage(ctx, userID, folder, buf)
+		if persisted {
+			stored++
 		}
-		stored++
+		if err != nil {
+			storeErr = err
+			break
+		}
 	}
-	return nil
+	if stored > 0 && w.rebuildID == "" && w.onBatchStored != nil {
+		if err := w.onBatchStored(folder.ID, stored); err != nil {
+			return errors.Join(storeErr, fmt.Errorf("imapengine: batch stored callback: %w", err))
+		}
+	}
+	return storeErr
 }
 
 // fetchBatch runs the header-only FETCH of one batch. The preview is fetched in

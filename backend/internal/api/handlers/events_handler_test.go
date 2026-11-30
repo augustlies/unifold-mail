@@ -19,6 +19,8 @@ import (
 // session guard and never leaks frames to an anonymous caller.
 func TestEventsStreamRequiresAuthentication(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	rec := f.call(http.MethodGet, "/api/v1/events", map[string]string{})
 	if code := f.errorCode(rec, http.StatusUnauthorized); code != "UNAUTHORIZED" {
 		t.Fatalf("error code = %s", code)
@@ -32,6 +34,8 @@ func TestEventsStreamRequiresAuthentication(t *testing.T) {
 // documented headers, an immediate flush and the keep-alive comment frame.
 func TestEventsStreamHeadersAndPing(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	// A short cadence keeps the test fast; the production default is asserted
 	// separately below.
 	handler := handlers.NewEventsHandler(f.auth, f.hub)
@@ -95,6 +99,8 @@ func TestEventsStreamHeadersAndPing(t *testing.T) {
 // connection of its user in standard SSE form.
 func TestEventsStreamDeliversOwnEvents(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	first := f.openEvents()
 	second := f.openEvents()
 	waitSubscribers(t, f.hub, f.userID, 2)
@@ -120,6 +126,8 @@ func TestEventsStreamDeliversOwnEvents(t *testing.T) {
 // this stream, even while both are connected.
 func TestEventsStreamIsolatesTenants(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	stream := f.openEvents()
 	waitSubscribers(t, f.hub, f.userID, 1)
 
@@ -138,6 +146,8 @@ func TestEventsStreamIsolatesTenants(t *testing.T) {
 // later frame must queue in the 32-slot subscription buffer and overflow.
 func TestEventsStreamSlowClientGetsResync(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	handler := handlers.NewEventsHandler(f.auth, f.hub)
 	// No ping may slip in between the frames under test.
 	handler.PingInterval = time.Hour
@@ -203,6 +213,8 @@ func TestEventsStreamSlowClientGetsResync(t *testing.T) {
 // its subscription instead of leaking a channel.
 func TestEventsStreamCleansUpOnDisconnect(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	stream := f.openEvents()
 	waitSubscribers(t, f.hub, f.userID, 1)
 
@@ -220,6 +232,8 @@ func TestEventsStreamCleansUpOnDisconnect(t *testing.T) {
 // stream without a session cookie.
 func TestEventsStreamAcceptsBearerToken(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	issuer, err := middleware.NewTokenIssuer(f.signingKey)
 	if err != nil {
 		t.Fatalf("NewTokenIssuer: %v", err)
@@ -259,6 +273,8 @@ func TestEventsStreamAcceptsBearerToken(t *testing.T) {
 // documented path and rejects other methods.
 func TestEventsRouteIsMountedOnce(t *testing.T) {
 	f := newMailFixture(t)
+	f.server = httptest.NewServer(f.handler)
+	t.Cleanup(f.server.Close)
 	rec := f.call(http.MethodPost, "/api/v1/events", nil)
 	if rec.Code != http.StatusMethodNotAllowed && rec.Code != http.StatusUnauthorized {
 		t.Fatalf("POST /api/v1/events status = %d", rec.Code)

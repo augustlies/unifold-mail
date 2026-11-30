@@ -13,6 +13,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -48,6 +49,7 @@ type SearchRequest struct {
 	AccountID  string
 	FolderID   string
 	FolderRole string
+	Category   string
 	UnreadOnly bool
 	// SinceMillis and UntilMillis bound received_at; zero means "no bound".
 	// A short query defaults to the last ShortQueryWindow.
@@ -64,6 +66,11 @@ type SearchRequest struct {
 // answered it.
 type SearchResult struct {
 	Messages []repository.MessageSummary `json:"messages"`
+	// Total counts message matches with the requested dedup policy. Inexact
+	// totals count the returned page.
+	Total      int  `json:"total"`
+	TotalExact bool `json:"total_exact"`
+	HasMore    bool `json:"has_more"`
 	// Engine is "fts", "scan" or "remote".
 	Engine string `json:"engine"`
 	// RemoteSkipped lists the accounts whose remote search failed; the local
@@ -137,17 +144,20 @@ func (e *Engine) searchFTS(ctx context.Context, userID string, req SearchRequest
 	if err != nil {
 		return nil, err
 	}
-	all := make([]any, 0, len(args)+2)
-	all = append(all, ftsMatchQuery(query))
-	all = append(all, args...)
-	all = append(all, SearchCandidateLimit)
-	rows, err := e.db.QueryContext(ctx,
-		`SELECT `+messageColumns+` FROM messages_fts
-		 JOIN messages m ON m.rowid = messages_fts.rowid
-		 JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
-		 WHERE messages_fts MATCH ? AND `+where+`
-		 ORDER BY m.received_at DESC, m.id DESC
-		 LIMIT ?`, all...)
+	from := ` FROM messages_fts JOIN messages m ON m.rowid = messages_fts.rowid
+		JOIN folders f ON f.user_id = m.user_id AND f.id = m.folder_id
+		WHERE messages_fts MATCH ? AND ` + where
+	args = append([]any{ftsMatchQuery(query)}, args...)
+	count := "COUNT(*)"
+	if req.dedupEnabled() {
+		count = "COUNT(DISTINCT " + dedupKeySQL + ")"
+	}
+	var total int
+	if err := e.db.QueryRowContext(ctx, "SELECT "+count+from, args...).Scan(&total); err != nil {
+		return nil, fmt.Errorf("search: count fts results: %w", err)
+	}
+	rows, err := e.db.QueryContext(ctx, "SELECT "+messageColumns+from+`
+		ORDER BY m.received_at DESC, m.id DESC LIMIT ?`, append(append([]any(nil), args...), SearchCandidateLimit+1)...)
 	if err != nil {
 		return nil, fmt.Errorf("search: fts query: %w", err)
 	}
@@ -157,11 +167,16 @@ func (e *Engine) searchFTS(ctx context.Context, userID string, req SearchRequest
 	if err != nil {
 		return nil, err
 	}
+	hasMore := len(hits) > SearchCandidateLimit
+	if hasMore {
+		hits = hits[:SearchCandidateLimit]
+	}
 	messages, err := e.finish(ctx, userID, hits, req)
 	if err != nil {
 		return nil, err
 	}
-	return &SearchResult{Messages: messages, Engine: "fts"}, nil
+	return &SearchResult{Messages: messages, Engine: "fts", Total: total, TotalExact: true,
+		HasMore: total > len(messages) || hasMore}, nil
 }
 
 // ftsMatchQuery quotes the query as one FTS5 phrase, so a user typing quotes,
@@ -199,6 +214,13 @@ func (e *Engine) filterClause(userID string, req SearchRequest) (string, []any, 
 		args = append(args, role)
 	default:
 		return "", nil, fmt.Errorf("%w: unknown folder role %q", ErrInvalidSearch, req.FolderRole)
+	}
+	if category := strings.ToLower(strings.TrimSpace(req.Category)); category != "" {
+		if !slices.Contains(repository.ValidAICategories, category) {
+			return "", nil, fmt.Errorf("%w: invalid category %q", ErrInvalidSearch, req.Category)
+		}
+		clauses = append(clauses, "m.ai_category = ?")
+		args = append(args, category)
 	}
 	if req.UnreadOnly {
 		clauses = append(clauses, "m.is_read = 0")

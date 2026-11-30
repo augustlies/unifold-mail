@@ -1313,7 +1313,7 @@ components:
           properties:
             locations: {type: array, items: {$ref: '#/components/schemas/MessageLocation'}, description: 该邮件出现的全部邮箱与文件夹}
             thread_count: {type: integer, description: 同一 thread_id 下的邮件总数}
-    MessageList: {type: object, required: [messages, next_cursor, total], properties: {messages: {type: array, items: {$ref: '#/components/schemas/MessageSummary'}}, next_cursor: {type: string}, total: {type: integer, description: 人类会话：符合筛选条件的总条数（与列表同样去重）；Agent 令牌与搜索：本页条数}, engine: {type: string, description: 搜索时为 fts / scan / remote，列表时省略}, remote_skipped: {type: array, items: {type: string}, description: 远端搜索失败的账号 id}}}
+    MessageList: {type: object, required: [messages, next_cursor, total], properties: {messages: {type: array, items: {$ref: '#/components/schemas/MessageSummary'}}, next_cursor: {type: string}, total: {type: integer, description: 普通列表为匹配列表条目总数，精确搜索为匹配邮件总数（按请求去重），非精确结果为当前页条数}, total_exact: {type: boolean, description: total 是否是全部匹配结果的精确总数}, has_more: {type: boolean, description: 是否已发现额外匹配邮件或达到扫描上限而可能还有更多；false 不保证受限搜索已穷尽}, engine: {type: string, description: 搜索时为 fts / scan / remote，列表时省略}, remote_skipped: {type: array, items: {type: string}, description: 远端搜索失败的账号 id}}}
     Message:
       type: object
       additionalProperties: false

@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -53,6 +54,19 @@ func TestRuntimeNewMailPublishesAfterIdleSync(t *testing.T) {
 	data, _ := frame["data"].(map[string]any)
 	if data["source"] != "sync_progress" || len(data) != 1 {
 		t.Fatalf("data = %v, want only source=sync_progress", data)
+	}
+	folders, err := env.repo.ListFoldersByAccount(context.Background(), env.userID, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundCount := false
+	for _, folder := range folders {
+		if folder.Role == "inbox" {
+			foundCount = folder.TotalCount == 2
+		}
+	}
+	if !foundCount {
+		t.Fatal("sync_progress was published before the INBOX count reflected the stored batch")
 	}
 	if frame["message_id"] != nil || frame["thread_id"] != nil {
 		t.Fatalf("frame carries message fields: %v", frame)

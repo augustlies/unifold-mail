@@ -80,7 +80,8 @@ export function MessageList({
   })
 
   const messages = query.data?.pages.flatMap((page) => page.messages) ?? []
-  const total = query.data?.pages[0]?.total ?? 0
+  const total = query.data?.pages[0]?.total
+  const totalExact = query.data?.pages[0]?.total_exact
   const engine = query.data?.pages[0]?.engine
   const prevSelectionRef = useRef(selection)
   const [menuState, setMenuState] = useState<{ message: MessageSummary; point: { x: number; y: number } } | null>(null)
@@ -121,7 +122,9 @@ export function MessageList({
     <section aria-label={t('mail.list.regionLabel')} className="flex min-h-0 flex-1 flex-col bg-card lg:bg-transparent">
       <h2 className="px-4 pt-3 pb-1 text-base font-semibold text-foreground lg:sr-only">{selectionTitle(selection)}</h2>
       <header className="flex items-center gap-2 px-4 py-1.5 text-xs text-muted-foreground lg:h-7 lg:py-1 lg:text-[11px]">
-        <span className="tabular-nums">{t('mail.list.total', { count: total })}</span>
+        {typeof total === 'number' ? <span className="tabular-nums">{totalExact === false
+          ? t('mail.list.totalPartial', { count: total })
+          : t('mail.list.total', { count: total })}</span> : null}
         {searchQuery ? <span>{t('mail.list.searching', { query: searchQuery })}</span> : null}
         {engine ? <span>{t('mail.list.engine', { engine })}</span> : null}
         {remoteSearch ? <span>{t('mail.list.remote')}</span> : null}

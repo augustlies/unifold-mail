@@ -16,7 +16,7 @@ import (
 // and subject do not contain the word, so only the body scan can match.
 func TestReviewHTMLOnlyBodyShortQuery(t *testing.T) {
 	ctx := context.Background()
-	f := newSearchFixture(t)
+	f := newLocalSearchFixture(t)
 	const html = "<html><body><p>请登录查看明细</p></body></html>"
 
 	saved := f.insert(t, repository.MessageHeader{
