@@ -3,15 +3,15 @@ inclusion: fileMatch
 fileMatchPattern: 'web/src/{styles/**/*.css,styles/kiroween*,components/kiroween/**,components/SkinPicker*,lib/skin*}'
 ---
 
-# Kiroween 万圣节皮肤规矩（KW-01）
+# Kiroween Halloween skin rules (KW-01)
 
 Spec: `.kiro/specs/kiroween-theme/`. Decision: `docs/DECISIONS.md` D-26. Tokens and measured ratios:
-`docs/design/porcelain/TOKENS.md` §8. Short rules in `DESIGN.md`「Kiroween 皮肤」.
+`docs/design/porcelain/TOKENS.md` §8. Short rules in `DESIGN.md` section「Kiroween 皮肤」(Kiroween skin).
 
 - **Token-only skin.** The skin is `<html data-theme="kiroween">`, orthogonal to `.light` / `.dark`. All of it
   lives in `web/src/styles/kiroween.css` as overrides of variables that already exist in `porcelain.css`:
   light under `:root[data-theme="kiroween"]:not(.dark)`, dark under `:root.dark[data-theme="kiroween"]`.
-  Never edit porcelain/墨釉 values or rules for the skin, and never add skin-specific Tailwind classes to
+  Never edit porcelain / ink-glaze values or rules for the skin, and never add skin-specific Tailwind classes to
   pages. A skin may re-point a token for one neutral hook attribute (e.g. `[data-avatar="initial"] { --logo-tile:
   var(--kw-avatar) }`, KW-02) instead of changing the shared component. Every HSL color token porcelain defines must be overridden in both variants (the test checks it).
 - **WCAG 2.2 AA in both variants.** Text tiers and accent/link text ≥ 4.5:1 on every surface; text on filled

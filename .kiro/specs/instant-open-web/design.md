@@ -7,9 +7,9 @@
 2. `InboxPage` passes `summary={activeMessage}` to `ThreadPanel`, which forwards it to `ThreadReader`.
 3. `MobileMailNav` resolves `summary` for `threadId` from the `['messages']` React Query cache (or `null` if unavailable) and passes `summary` to `ThreadReader`.
 4. `ThreadReader` accepts optional `summary?: MessageSummary | null`:
-   - **Header count**: `thread ? messages.length : (summary ? Math.max(1, summary.thread_count ?? 1) : null)`. When `null` (loading without summary), no `0 封` is rendered.
+   - **Header count**: `thread ? messages.length : (summary ? Math.max(1, summary.thread_count ?? 1) : null)`. When `null` (loading without summary), no `0 封` ("0 messages") is rendered.
    - **Header sender**: `latestDetail ? (latestDetail.message.from_name || latestDetail.message.from_address) : (summary ? (summary.from_name || summary.from_address) : '')`.
-   - **Subject `<h2>`**: `thread ? (messages[0]?.message.subject || t('mail.thread.noSubject')) : (summary?.subject || '\u00A0')`. Using `\u00A0` when loading with an empty/missing summary preserves line height and prevents layout shift, while never showing `（无主题）` during loading.
+   - **Subject `<h2>`**: `thread ? (messages[0]?.message.subject || t('mail.thread.noSubject')) : (summary?.subject || '\u00A0')`. Using `\u00A0` when loading with an empty/missing summary preserves line height and prevents layout shift, while never showing `（无主题）` ("(No subject)") during loading.
    - **Body**: `ThreadSkeleton` is rendered only below `<h2>` while `query.isLoading` is true.
 
 ### 2. Cache & Prefetch Rules (`web/src/lib/threadPrefetch.ts`)

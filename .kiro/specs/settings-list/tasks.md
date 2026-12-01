@@ -20,7 +20,8 @@
 - [x] 12. Selected segment in `ThemePicker` / `SkinPicker`: raised tile + `ring-2 ring-inset ring-accent` + `text-accent`
       (raised vs track is ≈1.05:1 in dark, so the ring carries the state). `styles/segmentContrast.test.ts` computes
       accent vs muted / porcelain-raised in all four skin × mode combos (min 5.45:1). _R3a.2_
-- [x] 13. Row values: 发件人分类规则 "N 条", AI 访问令牌 "N 个" (not revoked), 发信审批记录 "N 条待审批" / 无待审批,
+- [x] 13. Row values: 发件人分类规则 (Sender rules) "N 条" (N rules), AI 访问令牌 (Access tokens) "N 个" (N tokens) (not revoked),
+      发信审批记录 (Send approvals) "N 条待审批" (N pending) / 无待审批 (No pending approvals),
       sharing `SENDER_RULES_QUERY_KEY`, `TOKENS_KEY`, `PENDING_APPROVAL_COUNT_KEY` with the panels and the shell badge.
-      登录设备 and 两步验证 skipped: no existing read endpoint. _R3a.3, R2.5_
+      登录设备 (Sessions) and 两步验证 (Two-factor) skipped: no existing read endpoint. _R3a.3, R2.5_
 - [x] 14. Tests updated (labels, page-load calls) and added (counts, contrast); verify; `git commit -s`.

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This specification defines the backend requirements for Card IO-01 ("邮件秒开" / Instant Open) in Unifold. Currently, only ~19% of messages have their bodies cached in `message_bodies`, causing most message opens to block on a live IMAP connection (`AccountConnManager.WithWorker`) with ~165ms+ RTT. The backend shall proactively cache message bodies for new and historical mail within strict resource, rate, disk, and failure-handling bounds.
+This specification defines the backend requirements for Card IO-01 ("Instant Open") in Unifold. Currently, only ~19% of messages have their bodies cached in `message_bodies`, causing most message opens to block on a live IMAP connection (`AccountConnManager.WithWorker`) with ~165ms+ RTT. The backend shall proactively cache message bodies for new and historical mail within strict resource, rate, disk, and failure-handling bounds.
 
 ## Requirements
 
@@ -19,7 +19,7 @@ This specification defines the backend requirements for Card IO-01 ("邮件秒�
 
 #### Acceptance Criteria
 1. WHILE an enabled account is not in an error or auth-failed state, THE System SHALL walk messages with `body_fetched = 0` from newest to oldest across that account's folders in small batches.
-2. THE System SHALL rate-limit history backfill per account (at most 1 message per second per account, with a pause between batches) and SHALL execute at most one message fetch per `WithWorker` call so on-demand opens and sync tasks interleave and are never starved.
+2. THE System SHALL rate-limit history backfill per account (at most 1 message per second per account, with a pause between batches) and SHALL perform at most one message fetch per `WithWorker` call so on-demand opens and sync tasks interleave and are never starved.
 3. WHEN a sync task is pending or active for an account, THE System SHALL yield and defer history backfill for that account.
 4. WHEN the service starts, THE System SHALL delay starting history backfill by several seconds so startup sync and IDLE/poll listeners are not contended.
 5. WHEN the context is cancelled or the server shuts down, THE System SHALL stop background backfill promptly.

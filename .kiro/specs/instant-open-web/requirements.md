@@ -1,7 +1,7 @@
 # Requirements: Instant Open Web (`instant-open-web`)
 
 ## Introduction
-Improve perceived and actual open latency when selecting a mail thread in the Unifold web client (`web/`). Currently, clicking a thread shows `0 封` and `（无主题）` with a full skeleton until `GET /api/v1/threads/{id}` resolves, and no prefetching or bounded thread caching is performed.
+Improve perceived and actual open latency when selecting a mail thread in the Unifold web client (`web/`). Currently, clicking a thread shows `0 封` ("0 messages") and `（无主题）` ("(No subject)") with a full skeleton until `GET /api/v1/threads/{id}` resolves, and no prefetching or bounded thread caching is performed.
 
 ## Requirements
 

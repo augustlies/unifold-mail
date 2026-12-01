@@ -21,11 +21,11 @@
 - [x] 12. `.kiro/steering/kiroween-theme.md`, `.kiro/hooks/theme-contrast-check.kiro.hook`, `.kiro/README.md`. _R7.1_
 - [x] 13. Docs: `DESIGN.md` section, `TOKENS.md` §8 with measured ratios, `CODE_MAP.md` entries. _R7.2_
 - [x] 14. Verify: web test, web typecheck, shared test, web build (default and `VITE_DEFAULT_SKIN=kiroween`),
-      `scripts/check-licenses.sh`; commit with `git commit -s`. _AGENTS.md 铁律 8_
+      `scripts/check-licenses.sh`; commit with `git commit -s`. _AGENTS.md Iron Rule 8_
 
 ## Review fixes (KW-02, visual review with real backend, 1440×900, zh-CN)
 
-- [x] 15. Kiroween dark: 「我的邮箱」 initial avatars were near-white circles with an invisible letter. Root cause:
+- [x] 15. Kiroween dark: 「我的邮箱」 (My mailboxes) initial avatars were near-white circles with an invisible letter. Root cause:
       `ProviderIcon` fallback uses `bg-logo-tile` + `text-foreground`, and in every dark palette `--logo-tile` is a
       light tile (for colored provider glyphs) while `--foreground` is light (≈ 1.1:1; porcelain dark has the same
       issue, left unchanged on purpose). Fix: neutral `data-avatar="initial"` hook on the fallback only, and in
@@ -36,7 +36,7 @@
       (3.63:1 on background, 3.38:1 on card), eyes stay pumpkin orange; light unchanged. New test: decoration
       silhouettes (`kw-bat`, `kw-web`, `kw-ghost-outline`) ≥ 3:1 on background and card in both variants.
 - [x] 17. Docs (TOKENS.md §8, CODE_MAP, steering) updated; web test, web typecheck, shared test, web build re-run;
-      new commit `fix(web): [KW-02] Kiroween 深色头像字母与装饰可见度`.
+      new commit `fix(web): [KW-02] Kiroween 深色头像字母与装饰可见度` (Kiroween dark avatar letters and decoration visibility).
 
 
 ## v2: haunted atmosphere (KW-03)

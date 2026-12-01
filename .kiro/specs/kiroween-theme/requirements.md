@@ -1,7 +1,7 @@
 # Requirements: Kiroween skin (KW-01)
 
 > Card: KW-01 (Kiroween 2026 hackathon). A switchable Halloween **skin** layered on top of the existing
-> porcelain / ink-glaze (白瓷 / 墨釉) appearance. It is not a new feature: no backend, no `mobile/`, no new
+> porcelain / ink-glaze appearance. It is not a new feature: no backend, no `mobile/`, no new
 > pages, no new npm or Python dependencies. Rules: `AGENTS.md`, `DESIGN.md`,
 > `docs/design/porcelain/TOKENS.md`, `.kiro/steering/kiroween-theme.md`.
 
@@ -53,7 +53,7 @@ theme stays untouched and both light and dark appearances keep working.
 reload.
 
 1. The appearance settings area SHALL offer a "Skin / 皮肤" choice with two options: 默认（白瓷）/ Default
-   (Porcelain) and 万圣节 Kiroween.
+   (Porcelain) and 万圣节 Kiroween (Halloween Kiroween).
 2. WHEN the user picks a skin THEN the system SHALL apply it at once and SHALL persist it in localStorage key
    `unifold.web.skin` (`porcelain` or `kiroween`).
 3. WHEN the page loads THEN the inline first-paint script SHALL set `data-theme` before the first frame,

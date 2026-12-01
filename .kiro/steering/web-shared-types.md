@@ -3,14 +3,14 @@ inclusion: fileMatch
 fileMatchPattern: 'web/**/*.{ts,tsx}'
 ---
 
-# web/ 类型统一从 @unifold/shared 引用
+# web/ types always come from @unifold/shared
 
-- `web/` 里禁止自定义 API 数据类型（请求、响应、实体的 `interface` / `type`），一律从 `@unifold/shared`（`packages/shared`）引用。
-- 共享包缺类型时，按任务卡在共享包里补，再在 web 侧引用；不要在 web 里先写一份本地类型。
-- 共享包入口与客户端方法见：
+- `web/` must not define its own API data types (request, response or entity `interface` / `type`). Always import them from `@unifold/shared` (`packages/shared`).
+- If the shared package is missing a type, add it to the shared package as the task card says, then import it on the web side. Do not write a local copy in web first.
+- The shared package entry point and client methods are here:
 
 #[[file:packages/shared/src/api-client/index.ts]]
 
-规矩原文见 `AGENTS.md`「4A. 复用与类型规矩」第 2 条：
+The original rule is item 2 of "4A. Reuse and type rules" in `AGENTS.md`:
 
 #[[file:AGENTS.md]]
