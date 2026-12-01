@@ -5,10 +5,13 @@ import { createRoot } from 'react-dom/client'
 import 'virtual:unifold.css'
 import './styles/porcelain.css'
 import './styles/kiroween.css'
+import './styles/glass.css'
 import { api, useAuthStore } from './auth'
 import { t, useLocale } from './appI18n'
 import { ApprovalToastBanner } from './components/ApprovalToastBanner'
 import { BrandLogo } from './components/BrandLogo'
+import { GlassBackdrop } from './components/glass/GlassBackdrop'
+import { GlassChrome } from './components/glass/GlassChrome'
 import { KiroweenHeaderDecor } from './components/kiroween/KiroweenDecor'
 import { KiroweenBackdrop, KiroweenSidebarDecor } from './components/kiroween/KiroweenAtmosphere'
 import { MasterKeyWarningBanner } from './components/MasterKeyWarningBanner'
@@ -195,8 +198,10 @@ export function AppShell() {
   return (
     <div data-shell="app" className="min-h-screen bg-background font-sans text-foreground lg:flex lg:h-screen lg:flex-col lg:overflow-hidden lg:p-3">
       <KiroweenBackdrop />
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[288px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-slab lg:bg-card lg:shadow-porcelain xl:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
-        <aside className="hidden min-h-0 flex-col bg-sidebar py-3.5 pl-3 pr-2 lg:flex lg:border-r lg:border-border/70 lg:py-5 lg:pl-5 lg:pr-4">
+      <GlassBackdrop />
+      <div data-chrome="frame" className="flex min-h-0 flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[288px_minmax(0,1fr)] lg:overflow-hidden lg:rounded-slab lg:bg-card lg:shadow-porcelain xl:grid-cols-[300px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
+        <aside data-chrome="sidebar" className="hidden min-h-0 flex-col bg-sidebar py-3.5 pl-3 pr-2 lg:flex lg:border-r lg:border-border/70 lg:py-5 lg:pl-5 lg:pr-4">
+          <GlassChrome shape="sidebar" />
           <div className="mb-3 flex h-11 shrink-0 items-center px-1.5">
             <span className="hidden items-center gap-2.5 lg:inline-flex dark:hidden [.theme-cream_&]:hidden">
               <BrandLogo size={28} withWordmark />
@@ -236,7 +241,8 @@ export function AppShell() {
 
         <div className="flex min-h-0 min-w-0 flex-col">
           <MasterKeyWarningBanner />
-          <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:h-14 lg:justify-end lg:border-b-0 lg:bg-transparent lg:px-6">
+          <header data-chrome="header" className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-4 lg:h-14 lg:justify-end lg:border-b-0 lg:bg-transparent lg:px-6">
+            <GlassChrome shape="header" />
             <div className="lg:hidden"><BrandLogo size={24} withWordmark /></div>
             <KiroweenHeaderDecor />
             <div className="flex items-center gap-2">
@@ -248,7 +254,7 @@ export function AppShell() {
               />
             </div>
           </header>
-          <main className="min-h-0 flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pr-0">
+          <main data-surface="content" className="min-h-0 flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pr-0">
             <OAuth2ReturnNotice />
             {view === 'inbox' ? <InboxPage client={api} /> : null}
             {view === 'approvals' ? (

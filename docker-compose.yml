@@ -13,7 +13,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # 网页默认皮肤（构建期）：留空为白瓷，kiroween 为万圣节皮肤；改了要 --build 重新构建
+        # 网页默认皮肤（构建期）：留空为白瓷，kiroween 为万圣节皮肤，glass 为液态玻璃皮肤；改了要 --build 重新构建
         VITE_DEFAULT_SKIN: ${VITE_DEFAULT_SKIN:-}
     image: unifold:local
     container_name: unifold

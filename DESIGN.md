@@ -174,3 +174,13 @@
 - 硬偏移阴影、冷黑无偏移光晕；除本文件阴影令牌外的自定义投影
 - 相邻两个 band 用同一 surface
 - 在邮件列表行、阅读正文、抽屉内部使用 `backdrop-filter`
+
+## 18. 液态玻璃皮肤（GL-01，可切换）
+
+- 第三套皮肤，与「默认（暖奶油）」「万圣节 Kiroween」三选一，和浅色/深色/跟随系统正交：`<html data-theme="glass">`。浅色是 Parchment `#f5f5f7` 画布 + 纯白卡面 + 墨字 `#1d1d1f`，深色是纯黑画布 + `#1d1d1f` tile；Action Blue `#0066cc` 是唯一交互色，深色链接与焦点环用 `#2997ff`。决定见 `docs/DECISIONS.md` D-29（待主人确认），令牌、实测对比度与对 Apple 规范的取舍见 `docs/design/glass/TOKENS.md`，规矩见 `.kiro/steering/glass-theme.md`。
+- **只覆盖令牌**：全部写在 `web/src/styles/glass.css`，覆盖 `porcelain.css` 已有变量，新增的只有皮肤专用 `--gl-*`；不改暖奶油、暖夜与 Kiroween 任何数值，页面不加皮肤专属类名。两套都按 WCAG 2.2 AA 实算（`web/src/styles/glassContrast.test.ts`，半透明面按压在最不利实底上的合成色算）。
+- **本皮肤内的例外**：第 17 节禁用清单里的「纯白画布/卡片」「深色用冷黑」「display 标题加粗」「装饰性玻璃模糊」只在 glass 皮肤下放开（照 Apple 语言：纯白卡面、纯黑深色画布、display 字重 600、外壳 chrome 玻璃），其他皮肤照旧禁止。
+- **材质**：外壳 chrome（顶部栏、侧栏、手机底栏、登录卡）背后挂 Glisse（MIT）`Glass` 装饰底层，`aria-hidden`、不拦截点击、不包裹也不替换控件；按钮、输入框、菜单仍是 shadcn/ui。Glisse 按需懒加载，只在本皮肤下出现。弹层、下拉、提示用近不透明 `--glass-bg`。
+- **可读性**：邮件列表、阅读区、审批卡、表单输入都在实底正文区里，不透明、不模糊。不支持 `backdrop-filter` 或系统要求减少透明度时，玻璃层隐藏，chrome 回到实色令牌。
+- **背景**：只有本皮肤有的 CSS 柔和色场（浅色淡蓝/淡紫光晕，深色深蓝/靛蓝光晕），`fixed`、`aria-hidden`、不拦截点击；不用任何 Apple 壁纸、图片、图标。光晕漂移只动 transform，减少动效时静止。
+- **切换与默认**：设置 → 外观主题里的「皮肤」三档与顶栏账户菜单都可选，存 `unifold.web.skin`；没选过时构建参数 `VITE_DEFAULT_SKIN=glass` 可设为默认。字体只写系统 SF Pro 栈名字，不打包字体文件。

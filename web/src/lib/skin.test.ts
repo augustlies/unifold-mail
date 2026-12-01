@@ -62,6 +62,61 @@ describe('皮肤默认值与存储', () => {
   })
 })
 
+describe('液态玻璃皮肤（GL-01）', () => {
+  it('三档皮肤都认，不认识的仍是 null', () => {
+    expect(normalizeSkin('porcelain')).toBe('porcelain')
+    expect(normalizeSkin('kiroween')).toBe('kiroween')
+    expect(normalizeSkin('glass')).toBe('glass')
+    expect(normalizeSkin('liquid-glass')).toBeNull()
+  })
+
+  it('VITE_DEFAULT_SKIN=glass 时默认液态玻璃，存过的选择仍优先', () => {
+    vi.stubEnv('VITE_DEFAULT_SKIN', 'glass')
+    expect(defaultSkin()).toBe('glass')
+    expect(readSkin()).toBe('glass')
+    window.localStorage.setItem(SKIN_STORAGE_KEY, 'porcelain')
+    expect(readSkin()).toBe('porcelain')
+    window.localStorage.setItem(SKIN_STORAGE_KEY, 'kiroween')
+    expect(readSkin()).toBe('kiroween')
+    vi.stubEnv('VITE_DEFAULT_SKIN', '')
+    window.localStorage.setItem(SKIN_STORAGE_KEY, 'glass')
+    expect(readSkin()).toBe('glass')
+  })
+
+  it('applySkin / setSkinAttribute 落 data-theme="glass"，三档来回切换互不残留', () => {
+    root().classList.add('dark')
+    applySkin('glass')
+    expect(root().getAttribute('data-theme')).toBe('glass')
+    expect(root().classList.contains('dark')).toBe(true)
+    expect(window.localStorage.getItem(SKIN_STORAGE_KEY)).toBe('glass')
+    applySkin('kiroween')
+    expect(root().getAttribute('data-theme')).toBe('kiroween')
+    applySkin('porcelain')
+    expect(root().hasAttribute('data-theme')).toBe(false)
+    window.localStorage.clear()
+    setSkinAttribute('glass')
+    expect(root().getAttribute('data-theme')).toBe('glass')
+    expect(window.localStorage.getItem(SKIN_STORAGE_KEY)).toBeNull()
+    root().classList.remove('dark')
+  })
+
+  it('useSkin 读到 glass，属性是未知值时按白瓷', async () => {
+    const { renderHook, act } = await import('@testing-library/react')
+    const { useSkin } = await import('./skin')
+    root().setAttribute('data-theme', 'glass')
+    const { result } = renderHook(() => useSkin())
+    expect(result.current).toBe('glass')
+    await act(async () => { root().setAttribute('data-theme', 'pumpkin') })
+    expect(result.current).toBe('porcelain')
+  })
+
+  it('首帧内联脚本与构建默认值同样认 glass', () => {
+    expect(VITE_CONFIG).toContain("v === 'kiroween' || v === 'porcelain' || v === 'glass'")
+    expect(VITE_CONFIG).toContain("else if (k === 'glass') document.documentElement.setAttribute('data-theme', 'glass')")
+    expect(VITE_CONFIG).toContain("value === 'glass' ? 'glass' : value === 'kiroween' ? 'kiroween' : ''")
+  })
+})
+
 describe('皮肤落到 <html data-theme>', () => {
   it('applySkin 切换属性并写存储，与 .dark 类互不影响', () => {
     root().classList.add('dark')

@@ -1,0 +1,259 @@
+/* 液态玻璃 Liquid Glass 皮肤（GL-01）—— 叠在暖奶油/暖夜之上的第三套可切换皮肤。
+   开关：<html data-theme="glass">；与 .light / .dark 正交，浅色是 Parchment + Action Blue，深色是近黑 + Sky Blue。
+   令牌来自 docs/design/glass/APPLE-DESIGN.md（颜色、系统 SF Pro 字体栈、圆角阶、克制阴影），
+   材质来自 Glisse（MIT）的 Glass 组件，只做外壳 chrome 的装饰底层（web/src/components/glass/）。
+   规矩：只覆盖 porcelain.css 已有的 CSS 变量 + 皮肤专用 --gl-*，不改 porcelain/kiroween 任何数值；
+   数值、实测对比度与取舍见 docs/design/glass/TOKENS.md，守卫测试 web/src/styles/glassContrast.test.ts。
+   选择器带 :not(.dark) / .dark，特异性高于 :root.dark 与 :root.theme-cream，与样式表先后顺序无关。 */
+
+/* 液态玻璃浅色：Parchment 画布 + 纯白卡面 + Action Blue 唯一交互色 + #1d1d1f 墨字 */
+:root[data-theme="glass"]:not(.dark) {
+  --background: 240 11.1% 96.5%;
+  --porcelain-grain-opacity: 0;
+  --sidebar: 240 11.1% 96.5%;
+  --card: 0 0% 100%;
+  --porcelain-raised: 240 25% 98.4%;
+  --porcelain-reading: 0 0% 100%;
+  --popover: 0 0% 100%;
+  --muted: 0 0% 94.1%;
+  --selected: 240 12.2% 92%;
+  --border: 0 0% 87.8%;
+  --porcelain-rim: 240 5.9% 83.3%;
+  --input: 0 0% 47.8%;
+  --porcelain-highlight: rgba(255, 255, 255, 0.9);
+  --porcelain-bevel: rgba(0, 0, 0, 0.06);
+  --porcelain-shadow-rgb: 0 0 0;
+  --foreground: 240 3.3% 11.8%;
+  --muted-foreground: 240 2.9% 20.6%;
+  --faint: 240 2.6% 37.8%;
+  --primary: 210 100% 40%;
+  --primary-foreground: 0 0% 100%;
+  --primary-hover: 210 100% 37.6%;
+  --primary-active: 210 100% 33.3%;
+  --primary-disabled: 240 12.2% 92%;
+  --primary-disabled-foreground: 240 2.6% 37.8%;
+  --accent: 210 100% 40%;
+  --accent-foreground: 0 0% 100%;
+  --accent-soft: 212 75% 92.2%;
+  --ring: 210.1 100% 44.5%;
+  --destructive: 3.7 73% 43.5%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-soft: 6 71.4% 94.5%;
+  --warning: 36.1 100% 27.1%;
+  --warning-soft: 38.8 81% 91.8%;
+  --warning-dot: 41.6 93.2% 46.1%;
+  --success: 138.7 61.6% 29.6%;
+  --success-soft: 134.1 43.6% 92.4%;
+  --success-dot: 135.1 58.6% 49.2%;
+  /* 弹层/下拉/提示的磨砂底：近不透明（0.86），压在最不利的页面实底上正文仍 ≥ 4.5:1。 */
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --island-bg: #1d1d1f;
+  --island-fg: #ffffff;
+  --island-soft: #cccccc;
+  --island-rim: rgba(255, 255, 255, 0.14);
+  --logo-tile: 0 0% 100%;
+  --brand-ink: 240 3.3% 11.8%;
+  --card-foreground: 240 3.3% 11.8%;
+  --popover-foreground: 240 3.3% 11.8%;
+  --sidebar-foreground: 240 3.3% 11.8%;
+  --secondary: 0 0% 94.1%;
+  --secondary-foreground: 240 3.3% 11.8%;
+  --compose: hsl(240 3.3% 11.8%);
+  --compose-foreground: hsl(0 0% 100%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(0, 0, 0, 0.04);
+  /* 阴影克制：卡片与按钮只有 1px 发丝线（Apple「Soft hairline」），浮层一档柔和投影。 */
+  --shadow-porcelain: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  --shadow-porcelain-raised: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  --shadow-porcelain-float: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 32px -8px rgba(0, 0, 0, 0.18);
+  --shadow-cobalt: 0 0 #0000;
+  --shadow-porcelain-btn: 0 0 #0000;
+  /* 皮肤专用（只给 web/src/components/glass/ 用）：chrome 玻璃填色与环境背景光晕（HSL + 峰值不透明度）。 */
+  --gl-chrome-fill: rgba(255, 255, 255, 0.72);
+  --gl-ambient-a: 211 100% 82%;
+  --gl-ambient-a-alpha: 0.55;
+  --gl-ambient-b: 262 90% 86%;
+  --gl-ambient-b-alpha: 0.5;
+  color-scheme: light;
+}
+
+/* 液态玻璃深色：纯黑画布 + 近黑 tile 卡面（#1d1d1f / #272729 档）+ Sky Blue 链接，按钮仍是 Action Blue 家族 */
+:root.dark[data-theme="glass"] {
+  --background: 0 0% 0%;
+  --porcelain-grain-opacity: 0;
+  --sidebar: 240 2.2% 8.8%;
+  --card: 240 3.3% 11.8%;
+  --porcelain-raised: 240 2.3% 16.9%;
+  --porcelain-reading: 240 3.3% 11.8%;
+  --popover: 240 2.3% 16.9%;
+  --muted: 240 2.6% 14.9%;
+  --selected: 240 2.2% 17.6%;
+  --border: 240 2% 19.2%;
+  --porcelain-rim: 240 1.7% 23.1%;
+  --input: 240 2.1% 53.5%;
+  --porcelain-highlight: rgba(255, 255, 255, 0.06);
+  --porcelain-bevel: rgba(0, 0, 0, 0.5);
+  --porcelain-shadow-rgb: 0 0 0;
+  --foreground: 240 11.1% 96.5%;
+  --muted-foreground: 0 0% 80%;
+  --faint: 240 2.7% 64.1%;
+  --primary: 210.1 100% 44.5%;
+  --primary-foreground: 0 0% 100%;
+  --primary-hover: 210 100% 40%;
+  --primary-active: 210.3 100% 36.1%;
+  --primary-disabled: 240 2.9% 20.6%;
+  --primary-disabled-foreground: 240 2.7% 64.1%;
+  --accent: 209.2 100% 58%;
+  --accent-foreground: 0 0% 0%;
+  --accent-soft: 210.9 75.6% 17.6%;
+  --ring: 209.2 100% 58%;
+  --destructive: 3 100% 69%;
+  --destructive-foreground: 0 0% 0%;
+  --destructive-soft: 3.2 46.8% 15.5%;
+  --warning: 42.8 100% 65.1%;
+  --warning-soft: 42.4 67.2% 12%;
+  --warning-dot: 50 100% 52%;
+  --success: 140 65% 57.5%;
+  --success-soft: 139.4 50.8% 12%;
+  --success-dot: 134.9 63.6% 50.4%;
+  --glass-bg: rgba(42, 42, 44, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --island-bg: #272729;
+  --island-fg: #ffffff;
+  --island-soft: #cccccc;
+  --island-rim: rgba(255, 255, 255, 0.12);
+  --logo-tile: 240 11.1% 96.5%;
+  --brand-ink: 240 11.1% 96.5%;
+  --card-foreground: 240 11.1% 96.5%;
+  --popover-foreground: 240 11.1% 96.5%;
+  --sidebar-foreground: 240 11.1% 96.5%;
+  --secondary: 240 2.6% 14.9%;
+  --secondary-foreground: 240 11.1% 96.5%;
+  --compose: hsl(240 11.1% 96.5%);
+  --compose-foreground: hsl(240 3.3% 11.8%);
+  --pane-shadow: -1px 0 0 hsl(var(--border)), -16px 0 32px rgba(0, 0, 0, 0.5);
+  --shadow-porcelain: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-porcelain-raised: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-porcelain-float: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 16px 40px -8px rgba(0, 0, 0, 0.6);
+  --shadow-cobalt: 0 0 #0000;
+  --shadow-porcelain-btn: 0 0 #0000;
+  --gl-chrome-fill: rgba(28, 28, 30, 0.72);
+  --gl-ambient-a: 214 85% 30%;
+  --gl-ambient-a-alpha: 0.55;
+  --gl-ambient-b: 236 60% 32%;
+  --gl-ambient-b-alpha: 0.5;
+  color-scheme: dark;
+}
+
+/* 圆角阶（Apple rounded.xs/sm/md/lg/pill = 5/8/11/18/9999）与磨砂强度（saturate(180%) blur(20px) 基线）。 */
+:root[data-theme="glass"] {
+  --radius: 0.5rem;
+  --radius-sm: 5px;
+  --radius-row: 11px;
+  --radius-card: 11px;
+  --radius-slab: 18px;
+  --glass-blur: 20px;
+}
+
+/* 字体：只写系统 SF Pro 栈名字，不打包任何字体文件。正文 SF Pro Text，display 标题 SF Pro Display 600 + 负字距。
+   中文缺字按系统 CJK 栈回落；等宽 font-mono 不动。 */
+:root[data-theme="glass"] body,
+:root[data-theme="glass"] .font-sans {
+  font-family: "SF Pro Text", -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+:root[data-theme="glass"] :is(.font-serif, .font-display) {
+  font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: -0.01em;
+}
+:root[data-theme="glass"] :is(h1, h2, h3).font-serif { font-weight: 600; }
+
+/* 外壳：环境背景（GlassBackdrop）的父节点（App 根 / 登录页根）成为独立层叠上下文，背景层画在根底色之上、
+   外壳内容之下。用 :has() 认父节点而不用 data-shell，是因为 data-shell 等钩子由 KiroweenSkinIsolation 守卫留给 kiroween.css；
+   不支持 :has() 的浏览器只是看不到色场（玻璃压在实色画布上），不影响可读性。 */
+:root[data-theme="glass"] :has(> .gl-backdrop) { isolation: isolate; }
+
+/* 半透明只给外壳 chrome：工作台外框去掉实底让环境背景透出；侧栏、顶部栏、手机底栏、登录卡去掉实底，
+   由各自第一个子节点 GlassChrome（Glisse 玻璃，z-index:-1）垫底。宿主 isolation 保证玻璃不跑到宿主外面。 */
+:root[data-theme="glass"] [data-chrome="frame"] { background-color: transparent; }
+:root[data-theme="glass"] :is([data-chrome="sidebar"], [data-chrome="header"], [data-chrome="login"]) {
+  position: relative;
+  isolation: isolate;
+  background-color: transparent;
+}
+/* 底栏本身的 .porcelain-glass 磨砂交给 Glisse：去掉自己的底与 backdrop-filter（否则它会成为玻璃的背景根，玻璃什么也透不出）。 */
+:root[data-theme="glass"] [data-chrome="tabbar"] {
+  isolation: isolate;
+  background-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 正文区保持实底（邮件列表、阅读区、审批卡、设置表单都在这里面）：手机是画布、桌面是卡面，与默认皮肤同层级。 */
+:root[data-theme="glass"] [data-surface="content"] { background-color: hsl(var(--background)); }
+@media (min-width: 1024px) {
+  :root[data-theme="glass"] [data-surface="content"] { background-color: hsl(var(--card)); }
+}
+
+/* 玻璃底层（GlassChrome）：铺满宿主、垫在内容下面、不拦截点击；圆角随宿主（Glass 的形状随 border-radius）。
+   --lg-glass 是 Glisse 的玻璃填色变量，这里换成本皮肤实测过对比度的 --gl-chrome-fill。 */
+.gl-decor { pointer-events: none; user-select: none; }
+.gl-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  --lg-glass: var(--gl-chrome-fill);
+}
+.gl-layer > .lg-glass,
+.gl-layer > .gl-layer-fallback {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+/* Glisse 懒加载完成前的同色 CSS 磨砂（只在这一瞬出现，看起来与加载后一致）。 */
+.gl-layer-fallback {
+  background-color: var(--gl-chrome-fill);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+}
+
+/* 环境背景：纯 CSS 柔和色场（两团光晕 + 一团底部回光），不用任何图片。 */
+.gl-backdrop { background-color: hsl(var(--background)); }
+.gl-ambient {
+  background:
+    radial-gradient(ellipse 48% 42% at 10% 4%, hsl(var(--gl-ambient-a) / var(--gl-ambient-a-alpha)), transparent 70%),
+    radial-gradient(ellipse 42% 46% at 96% 26%, hsl(var(--gl-ambient-b) / var(--gl-ambient-b-alpha)), transparent 70%),
+    radial-gradient(ellipse 56% 40% at 46% 100%, hsl(var(--gl-ambient-a) / calc(var(--gl-ambient-a-alpha) * 0.6)), transparent 70%);
+}
+@keyframes gl-drift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-4%, 3%, 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gl-drift { animation: gl-drift 60s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gl-drift { animation: none; }
+  .gl-layer .lg-glass, .gl-layer .lg-glass::after { transition: none; animation: none; }
+}
+
+/* 回落到实色：浏览器不支持 backdrop-filter，或用户要求减少透明度时，隐藏玻璃底层，
+   chrome 与弹层回到各自的不透明令牌底（对比度按这些实底守卫）。两段内容相同，分开写是因为它们是两种条件。 */
+@supports not (backdrop-filter: blur(1px)) {
+  :root[data-theme="glass"] .gl-layer { display: none; }
+  :root[data-theme="glass"]:not(.dark),
+  :root.dark[data-theme="glass"] { --glass-bg: hsl(var(--popover)); }
+  :root[data-theme="glass"] [data-chrome="sidebar"] { background-color: hsl(var(--sidebar)); }
+  :root[data-theme="glass"] [data-chrome="header"] { background-color: hsl(var(--card)); }
+  :root[data-theme="glass"] [data-chrome="login"] { background-color: hsl(var(--porcelain-raised)); }
+  :root[data-theme="glass"] [data-chrome="tabbar"] { background-color: hsl(var(--popover)); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme="glass"] .gl-layer { display: none; }
+  :root[data-theme="glass"]:not(.dark),
+  :root.dark[data-theme="glass"] { --glass-bg: hsl(var(--popover)); }
+  :root[data-theme="glass"] [data-chrome="sidebar"] { background-color: hsl(var(--sidebar)); }
+  :root[data-theme="glass"] [data-chrome="header"] { background-color: hsl(var(--card)); }
+  :root[data-theme="glass"] [data-chrome="login"] { background-color: hsl(var(--porcelain-raised)); }
+  :root[data-theme="glass"] [data-chrome="tabbar"] { background-color: hsl(var(--popover)); }
+}

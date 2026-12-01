@@ -68,14 +68,16 @@ const CSS_CODE = `@tailwind base;
 `
 
 /**
- * 构建默认皮肤（KW-01）：只认 `VITE_DEFAULT_SKIN=kiroween`，其他值一律白瓷（空串）。
+ * 构建默认皮肤（KW-01 / GL-01）：只认 `VITE_DEFAULT_SKIN=kiroween` / `glass`，其他值一律白瓷（空串）。
  * 与 web/src/lib/skin.ts 的 `defaultSkin` 同一规则；存过的选择永远优先。
  */
-function buildDefaultSkin(value: string | undefined): '' | 'kiroween' {
-  return value === 'kiroween' ? 'kiroween' : ''
+type BuildSkin = '' | 'kiroween' | 'glass'
+
+function buildDefaultSkin(value: string | undefined): BuildSkin {
+  return value === 'glass' ? 'glass' : value === 'kiroween' ? 'kiroween' : ''
 }
 
-function shell(body: string, defaultSkin: '' | 'kiroween'): string {
+function shell(body: string, defaultSkin: BuildSkin): string {
   return `<!doctype html>
 <html lang="zh-CN">
   <head>
@@ -93,7 +95,7 @@ function shell(body: string, defaultSkin: '' | 'kiroween'): string {
     <meta name="description" content="归一 Unifold —— 自托管多邮箱聚合与 AI Agent 安全网关" />
     <title>归一 Unifold</title>
     <script>try { var r = document.documentElement, s = localStorage.getItem('unifold.web.theme'); if (s === 'cream') r.classList.add('theme-cream'); if (s === 'light' || s === 'cream' || s === 'white') { r.classList.add('light') } else if (s === 'dark') { r.classList.add('dark') } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) { r.classList.add('dark') } } catch (e) {}</script>
-    <script>(function () { var k = ${JSON.stringify(defaultSkin)}; try { var v = localStorage.getItem('unifold.web.skin'); if (v === 'kiroween' || v === 'porcelain') k = v } catch (e) {} if (k === 'kiroween') document.documentElement.setAttribute('data-theme', 'kiroween') })()</script>
+    <script>(function () { var k = ${JSON.stringify(defaultSkin)}; try { var v = localStorage.getItem('unifold.web.skin'); if (v === 'kiroween' || v === 'porcelain' || v === 'glass') k = v } catch (e) {} if (k === 'kiroween') document.documentElement.setAttribute('data-theme', 'kiroween'); else if (k === 'glass') document.documentElement.setAttribute('data-theme', 'glass') })()</script>
   </head>
   <body>
     <div id="root"></div>
@@ -104,7 +106,7 @@ ${body}
 `
 }
 
-function appShell(defaultSkin: '' | 'kiroween'): Plugin {
+function appShell(defaultSkin: BuildSkin): Plugin {
   return {
     name: 'unifold-app-shell',
     resolveId(id) {

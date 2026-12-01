@@ -7,6 +7,8 @@ import type { AuthPhase } from '../App'
 import { useLocale } from '../appI18n'
 import { BrandLogo } from '../components/BrandLogo'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
+import { GlassBackdrop } from '../components/glass/GlassBackdrop'
+import { GlassChrome } from '../components/glass/GlassChrome'
 import { KiroweenLoginScene } from '../components/kiroween/KiroweenDecor'
 import { Alert } from '../components/ui/alert'
 import { Button } from '../components/ui/button'
@@ -114,6 +116,7 @@ export function LoginPage({
   return (
     <div className="relative flex min-h-[100dvh] items-center justify-center bg-background px-5 py-12 sm:py-16">
       <KiroweenLoginScene />
+      <GlassBackdrop placement="login" />
       <div className="relative z-10 w-full max-w-[26rem]">
         <div className="mb-7 flex flex-col items-center gap-3 text-center">
           <BrandLogo size={40} />
@@ -121,7 +124,8 @@ export function LoginPage({
         </div>
         {/* 登录主卡：上沿一块恒暗暗面（衬线标题 + 副标题），下方奶油表单区。
             Claude 语言里的「暗面产品块 + 奶卡」两段式，珊瑚只留给满宽主按钮。 */}
-        <Card raised className="overflow-hidden rounded-slab shadow-porcelain-float">
+        <Card raised data-chrome="login" className="overflow-hidden rounded-slab shadow-porcelain-float">
+          <GlassChrome shape="login" />
           <div className="bg-island px-7 py-7 text-island-fg">
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-island-soft">{t('app.tagline')}</p>
             <h1 className="mt-2.5 font-serif text-[28px] font-normal leading-[1.15] tracking-display-sm">

@@ -40,3 +40,11 @@ SOFTWARE.
 - **Copyright**: Copyright (c) 2011, Font Diner, Inc (diner@fontdiner.com), with Reserved Font Names "Creepster"
 - **License**: SIL Open Font License, Version 1.1. The full license text is kept verbatim next to the font file in
   `web/public/fonts/kiroween/OFL.txt`. The exception covers that directory only (`docs/DECISIONS.md` D-26).
+
+## glisse
+
+- **Source**: https://www.npmjs.com/package/glisse (`glisse@1.0.1`, docs https://glisse.kelvinzhang.com)
+- **Usage**: npm dependency of `web/`; its `Glass` component is the decorative material behind the shell chrome
+  under the optional Liquid Glass skin, lazy-loaded only when that skin is on (`docs/DECISIONS.md` D-29)
+- **Copyright**: Copyright (c) 2026 Kelvin Zhang
+- **License**: MIT License (full text in the package's `LICENSE` file, same terms as the MIT text above)

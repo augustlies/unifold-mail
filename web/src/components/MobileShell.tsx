@@ -3,6 +3,7 @@ import { type LucideIcon } from 'lucide-react'
 import { t } from '../appI18n'
 import { type useNewMailNotifications } from '../hooks/useNewMailNotifications'
 import { cn } from '../lib/utils'
+import { GlassChrome } from './glass/GlassChrome'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import { PendingCountBadge } from './PendingApprovals'
 import { Button } from './ui/button'
@@ -28,7 +29,8 @@ export interface MobileTabBarProps<T extends string = string> {
  */
 export function MobileTabBar<T extends string>({ items, view, onNavigate, pendingCount }: MobileTabBarProps<T>) {
   return (
-    <div className="porcelain-glass fixed inset-x-0 bottom-0 z-30 !rounded-none pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <div data-chrome="tabbar" className="porcelain-glass fixed inset-x-0 bottom-0 z-30 !rounded-none pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <GlassChrome shape="tabbar" />
       <nav aria-label={t('nav.mainNav')} className="grid grid-cols-4">
         {items.map(({ id, labelKey, icon: Icon }) => {
           const active = view === id

@@ -857,9 +857,10 @@
     "dark": "Dark",
     "skin": {
       "title": "Skin",
-      "intro": "A theme skin layered on top of light or dark mode; Kiroween has both a light and a dark variant.",
+      "intro": "A theme skin layered on top of light or dark mode; Kiroween and Liquid Glass each have a light and a dark variant.",
       "porcelain": "Default (Porcelain)",
-      "kiroween": "Kiroween (Halloween)"
+      "kiroween": "Kiroween (Halloween)",
+      "glass": "Liquid Glass"
     }
   },
   "ai": {
@@ -1090,7 +1091,7 @@
       "backupSnapshot": "Database snapshot"
     },
     "keywords": {
-      "skin": "theme halloween kiroween porcelain appearance",
+      "skin": "theme halloween kiroween porcelain liquid glass appearance",
       "theme": "theme dark light mode night system appearance",
       "language": "language locale chinese english",
       "translateTarget": "translate translation target language",

@@ -20,7 +20,7 @@ COPY packages/shared/src packages/shared/src
 COPY web/src web/src
 COPY web/vite.config.ts web/tailwind.config.ts web/tsconfig.json web/components.json web/
 COPY web/public web/public
-# 默认皮肤（KW-01）：留空为白瓷；演示部署可 --build-arg VITE_DEFAULT_SKIN=kiroween。
+# 默认皮肤（KW-01）：留空为白瓷；演示部署可 --build-arg VITE_DEFAULT_SKIN=kiroween（或 glass）。
 # 只决定「用户没选过皮肤时」的默认值，用户在设置里的选择永远优先。
 ARG VITE_DEFAULT_SKIN=""
 ENV VITE_DEFAULT_SKIN=${VITE_DEFAULT_SKIN}

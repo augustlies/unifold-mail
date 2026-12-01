@@ -5,7 +5,7 @@ import { applySkin, useSkin, type Skin } from '../lib/skin'
 import { cn } from '../lib/utils'
 import { Button } from './ui/button'
 
-/** 两档皮肤瓷片：色块示意皮肤本身的画布 + 主色（与当前生效的令牌无关，所以写死示意色）。 */
+/** 三档皮肤瓷片：色块示意皮肤本身的画布 + 主色（与当前生效的令牌无关，所以写死示意色）。 */
 const OPTIONS: ReadonlyArray<{ value: Skin; labelKey: string; swatch: string }> = [
   {
     value: 'porcelain',
@@ -16,6 +16,11 @@ const OPTIONS: ReadonlyArray<{ value: Skin; labelKey: string; swatch: string }> 
     value: 'kiroween',
     labelKey: 'appearance.skin.kiroween',
     swatch: 'linear-gradient(135deg, #1A0B2E 0 50%, #FF7518 50% 100%)',
+  },
+  {
+    value: 'glass',
+    labelKey: 'appearance.skin.glass',
+    swatch: 'linear-gradient(135deg, #f5f5f7 0 50%, #0066cc 50% 100%)',
   },
 ]
 
