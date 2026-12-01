@@ -1,7 +1,7 @@
 {
   "enabled": true,
-  "name": "主题对比度检查（Kiroween）",
-  "description": "改了 web/src/styles 下的样式表或 Kiroween 令牌文件后，让 agent 跑 WCAG 对比度守卫测试并报告不达标的颜色组合。",
+  "name": "Theme contrast check (Kiroween)",
+  "description": "After a stylesheet under web/src/styles or a Kiroween token file changes, have the agent run the WCAG contrast guard tests and report any color pairs that fail.",
   "version": "1",
   "when": {
     "type": "fileEdited",
@@ -13,6 +13,6 @@
   },
   "then": {
     "type": "askAgent",
-    "prompt": "刚保存的是主题样式或 Kiroween 令牌文件。请在仓库根目录执行：\n`CI=true corepack pnpm@9.15.0 --filter @unifold/web exec vitest run src/styles/kiroweenContrast.test.ts src/styles/porcelainTokens.test.ts src/styles/porcelainAudit.test.tsx`\n1. 失败时列出每个不达标的组合（变体 light/dark、前景令牌、背景令牌、实测比值、门槛 4.5:1 或 3:1），并给出最小的令牌调整建议（只调 kiroween.css 里的值，不改 porcelain.css，不放宽门槛、不删断言）。\n2. 通过时用一句话说明跑了哪些测试；若 kiroween.css 的数值有变化，提醒同步 docs/design/porcelain/TOKENS.md 第 8 节的对比度表。"
+    "prompt": "The file you just saved is a theme stylesheet or a Kiroween token file. From the repository root, run:\n`CI=true corepack pnpm@9.15.0 --filter @unifold/web exec vitest run src/styles/kiroweenContrast.test.ts src/styles/porcelainTokens.test.ts src/styles/porcelainAudit.test.tsx`\n1. On failure, list every failing pair (variant light/dark, foreground token, background token, measured ratio, threshold 4.5:1 or 3:1), and suggest the smallest token adjustment (only change values in kiroween.css; do not change porcelain.css, do not loosen thresholds, do not delete assertions).\n2. On success, say in one sentence which tests you ran; if any values in kiroween.css changed, remind me to update the contrast table in section 8 of docs/design/porcelain/TOKENS.md."
   }
 }

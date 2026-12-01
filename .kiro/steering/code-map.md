@@ -2,14 +2,14 @@
 inclusion: always
 ---
 
-# 代码地图（引用 CODE_MAP.md）
+# Code map (refers to CODE_MAP.md)
 
-开工前先读根目录代码地图，避免重复造轮子：
+Read the root code map before starting work, so you don't reinvent existing helpers:
 
 #[[file:CODE_MAP.md]]
 
-要求：
+Requirements:
 
-- 任何任务开工第一步是读 `CODE_MAP.md`，确认鉴权、错误返回、JSON 读写、数据库调用、邮件解析/清洗、事件发布等是否已有现成函数。
-- 有现成轮子必须复用，不许另写一份；确实需要新写时，说明为什么现有函数不适用。
-- 新增公共函数时，顺手在 `CODE_MAP.md` 对应位置补一行（文件路径 + 函数名 + 一句话用途）。
+- The first step of any task is to read `CODE_MAP.md` and check whether ready-made functions already exist for authentication, error responses, JSON reading/writing, database calls, mail parsing/sanitizing, event publishing, and so on.
+- If a ready-made helper exists, you must reuse it instead of writing another one. If you really do need to write something new, explain why the existing functions don't fit.
+- When you add a public function, add a line for it in the matching place in `CODE_MAP.md` (file path + function name + a one-sentence purpose).

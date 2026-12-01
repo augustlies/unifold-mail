@@ -8,9 +8,9 @@ setting, details in a small dialog. Brand lives in the existing porcelain / Kiro
 - **Notifications** (old mobile-only device tool) sits in *Reading & translation*: it is about receiving mail, and
   no "device" group is worth a heading for one row. It is now visible on desktop too.
 - **Translation target language** is a read-only row. The app has no setting for it; `useMessageTranslation` picks
-  `zh-CN` or `en-US` from the UI language. The row says "跟随界面语言 · <language>".
+  `zh-CN` or `en-US` from the UI language. The row says "跟随界面语言 · <language>" (Follow UI language · <language>).
 - **Auto-translate** does not exist and is not added.
-- **"免确认规则"**: the app has no separate auto-approve rule list. Send-approval exemption is the per-token
+- **"免确认规则" (auto-approve rules)**: the app has no separate auto-approve rule list. Send-approval exemption is the per-token
   "require send approval" switch inside *Access tokens*; the search keywords 免确认 / auto-approve point there.
   *Sender rules* are sender → category rules, kept as their own row.
 - **Mail accounts** rows link to the existing accounts view (management) and open the existing add-mailbox dialog;

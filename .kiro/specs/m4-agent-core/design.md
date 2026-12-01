@@ -1,120 +1,120 @@
-> 本文件由 docs/milestones 镜像生成，施工以 docs/milestones 为唯一依据，两者冲突时以 docs/milestones 为准。
+> This file is a mirror generated from docs/milestones. Implementation follows docs/milestones as the single source of truth; if the two conflict, docs/milestones wins.
 
-# m4-agent-core —— 概要设计
+# m4-agent-core: High-level design
 
-来源：`docs/milestones/M4.md` 各卡的「要新建/修改的文件」与「具体要做什么」。行数基准见 M4.md 开头（HEAD `edf19cc` 核对）。
+Source: the "files to create/modify" and "what exactly to do" sections of each card in `docs/milestones/M4.md`. For line-count baselines see the top of M4.md (checked against HEAD `edf19cc`).
 
-## 一、涉及包与文件
+## 1. Packages and files involved
 
-### Repository 与迁移（M4-T01d）
+### Repository and migrations (M4-T01d)
 
-| 文件 | 卡号 | 职责 |
+| File | Card | Responsibility |
 | :--- | :--- | :--- |
-| `backend/internal/db/migrations/002_outbound_approvals_sent_at.sql`（新建） | T01d | 仅一句 `ALTER TABLE outbound_approvals ADD COLUMN sent_at INTEGER;`（铁律 4 只加不删） |
-| `backend/internal/db/repository/approval_status.go`（新建，~90 行） | T01d | `UpdateApprovalStatus` 与流转规则表 |
-| `backend/internal/db/repository/approval_repo.go`（修改，净增 ≤ 6 行） | T01d | 列清单与 scan 加 `sent_at` |
-| `backend/internal/db/repository/approval_status_test.go`（新建） | T01d | 流转、并发防重、跨用户隔离 |
-| `backend/internal/db/db_test.go`（修改，仅改断言 1 → 2） | T01d | 迁移计数断言 |
+| `backend/internal/db/migrations/002_outbound_approvals_sent_at.sql` (new) | T01d | A single statement `ALTER TABLE outbound_approvals ADD COLUMN sent_at INTEGER;` (Iron Rule 4: additive only) |
+| `backend/internal/db/repository/approval_status.go` (new, ~90 lines) | T01d | `UpdateApprovalStatus` and the transition rule table |
+| `backend/internal/db/repository/approval_repo.go` (modified, net increase ≤ 6 lines) | T01d | Add `sent_at` to the column list and scan |
+| `backend/internal/db/repository/approval_status_test.go` (new) | T01d | Transitions, concurrent duplicate prevention, cross-user isolation |
+| `backend/internal/db/db_test.go` (modified, only change assertion 1 → 2) | T01d | Migration count assertion |
 
-### 中间件（M4-T01e / T01f / T01g / T01h）
+### Middleware (M4-T01e / T01f / T01g / T01h)
 
-| 文件 | 卡号 | 职责 |
+| File | Card | Responsibility |
 | :--- | :--- | :--- |
-| `backend/internal/api/middleware/agent_auth.go`（新建，~100 行） | T01e | Bearer 校验、过期/吊销、身份注入、`AgentFromContext` / `AgentFromCtx` |
-| `backend/internal/api/middleware/agent_either.go`（新建，~70 行） | T01f | `AuthenticateUserOrAgent`、`CurrentUserID`、`IsAgentCall` |
-| `backend/internal/api/middleware/agent_scope.go`（新建 ~90 行，T01h 后 ~150 行） | T01g / T01h | 三档权限、白名单、`RejectAgentPermanentDelete`、`AgentFolderFilter` |
-| `backend/internal/api/middleware/agent_audit.go`（新建，~80 行） | T01h | `AuditAgentCall`、`detail_json` 脱敏/截断 |
-| `agent_auth_test.go` / `agent_either_test.go` / `agent_scope_test.go` / `agent_guard_test.go`（新建） | T01e–T01h | 各卡独立测试文件，不互相追加 |
+| `backend/internal/api/middleware/agent_auth.go` (new, ~100 lines) | T01e | Bearer validation, expiry/revocation, identity injection, `AgentFromContext` / `AgentFromCtx` |
+| `backend/internal/api/middleware/agent_either.go` (new, ~70 lines) | T01f | `AuthenticateUserOrAgent`, `CurrentUserID`, `IsAgentCall` |
+| `backend/internal/api/middleware/agent_scope.go` (new ~90 lines, ~150 lines after T01h) | T01g / T01h | Three permission levels, allowlist, `RejectAgentPermanentDelete`, `AgentFolderFilter` |
+| `backend/internal/api/middleware/agent_audit.go` (new, ~80 lines) | T01h | `AuditAgentCall`, `detail_json` redaction/truncation |
+| `agent_auth_test.go` / `agent_either_test.go` / `agent_scope_test.go` / `agent_guard_test.go` (new) | T01e–T01h | A separate test file per card; cards do not append to each other's files |
 
-### 审批与路由（M4-T03d / T03e）
+### Approvals and routes (M4-T03d / T03e)
 
-| 文件 | 卡号 | 职责 |
+| File | Card | Responsibility |
 | :--- | :--- | :--- |
-| `backend/internal/api/handlers/approval_send.go`（新建，~110 行） | T03d | approve 全流程 |
-| `backend/internal/api/handlers/approval_handler.go`（修改，净增 ≤ 5 行） | T03d | `RegisterProtected` 加 approve 路由 |
-| `backend/internal/api/handlers/approval_send_test.go`（新建） | T03d | 批准全链路、自批 403、失败落库、并发 409 |
-| `backend/internal/api/routes_agent.go`（新建，~40 行） | T03e | `mountAgentRoutes(mux, app *appRoutes)` |
-| `backend/internal/api/routes_app.go`（修改，净增 ≤ 10 行） | T03e | 构造 Agent 鉴权器、注入 sendHandler、末尾调 `mountAgentRoutes` |
-| `backend/internal/api/handlers/send_handler.go`（修改，净增 ≤ 8 行） | T03e | 只改 `RegisterProtected` 中间件链 |
+| `backend/internal/api/handlers/approval_send.go` (new, ~110 lines) | T03d | Full approve flow |
+| `backend/internal/api/handlers/approval_handler.go` (modified, net increase ≤ 5 lines) | T03d | Add the approve route to `RegisterProtected` |
+| `backend/internal/api/handlers/approval_send_test.go` (new) | T03d | Full approval chain, self-approval 403, failure persisted, concurrent 409 |
+| `backend/internal/api/routes_agent.go` (new, ~40 lines) | T03e | `mountAgentRoutes(mux, app *appRoutes)` |
+| `backend/internal/api/routes_app.go` (modified, net increase ≤ 10 lines) | T03e | Construct the Agent authenticator, inject into sendHandler, call `mountAgentRoutes` at the end |
+| `backend/internal/api/handlers/send_handler.go` (modified, net increase ≤ 8 lines) | T03e | Change only the `RegisterProtected` middleware chain |
 
-### 令牌与审计接口（M4-T04a ~ T04d）
+### Token and audit endpoints (M4-T04a ~ T04d)
 
-| 文件 | 卡号 | 职责 |
+| File | Card | Responsibility |
 | :--- | :--- | :--- |
-| `backend/internal/api/handlers/agent_token_handler.go`（新建，~110 行） | T04a | GET/POST 令牌接口 |
-| `backend/internal/api/handlers/agent_token_update.go`（新建，~110 行） | T04b | PATCH/DELETE |
-| `backend/internal/api/handlers/audit_handler.go`（新建，~90 行） | T04c | `GET /api/v1/audit-logs` |
-| `backend/internal/api/handlers/message_agent_guard.go`（新建 ~50 行，T04d 后 ~130 行） | T04c / T04d | 正文包裹、白名单过滤、trash/junk 过滤、审计调用 |
-| `backend/internal/api/handlers/message_handler.go`（修改，239 → ~260 行） | T04d | 中间件链与守卫函数调用 |
-| `backend/internal/api/routes_app.go`（修改，净增 ≤ 4 + ≤ 5 行） | T04c / T04d | 注册审计路由、注入 Agent 鉴权器 |
+| `backend/internal/api/handlers/agent_token_handler.go` (new, ~110 lines) | T04a | GET/POST token endpoints |
+| `backend/internal/api/handlers/agent_token_update.go` (new, ~110 lines) | T04b | PATCH/DELETE |
+| `backend/internal/api/handlers/audit_handler.go` (new, ~90 lines) | T04c | `GET /api/v1/audit-logs` |
+| `backend/internal/api/handlers/message_agent_guard.go` (new ~50 lines, ~130 lines after T04d) | T04c / T04d | Body wrapping, allowlist filtering, trash/junk filtering, audit calls |
+| `backend/internal/api/handlers/message_handler.go` (modified, 239 → ~260 lines) | T04d | Middleware chain and guard function calls |
+| `backend/internal/api/routes_app.go` (modified, net increase ≤ 4 + ≤ 5 lines) | T04c / T04d | Register the audit route, inject the Agent authenticator |
 
-### MCP Server（M4-T05a1 ~ T05b2）
+### MCP Server (M4-T05a1 ~ T05b2)
 
-| 文件 | 卡号 | 职责 |
+| File | Card | Responsibility |
 | :--- | :--- | :--- |
-| `backend/internal/mcpserver/server.go`（新建，~130 行） | T05a1 | Server 构造、`/mcp` 与 `/mcp/sse` handler、鉴权与审计钩子、`Deps` 结构体 |
-| `backend/internal/mcpserver/tools_read.go`（新建，~80 行） | T05a2 / T05a3 / T05a4 | `registerReadTools` 与工具注册 |
-| `backend/internal/mcpserver/tools_search.go`（新建，~120 行） | T05a3 | `search_emails` |
-| `backend/internal/mcpserver/tools_read_thread.go`（新建，~150 行） | T05a4 | `read_email_thread`、`list_pending_approvals` |
-| `backend/internal/mcpserver/tools_write.go`（新建，~105 行） | T05b1 / T05b2 | `registerWriteTools`、`organize_emails` |
-| `backend/internal/mcpserver/tools_send.go`（新建，~130 行） | T05b2 | `create_draft`、`send_email` |
-| `backend/internal/api/routes_agent.go`（修改，净增 ~10 行） | T05a1 | 装配 `Deps` 并挂载 `/mcp`、`/mcp/sse` |
+| `backend/internal/mcpserver/server.go` (new, ~130 lines) | T05a1 | Server construction, `/mcp` and `/mcp/sse` handlers, auth and audit hooks, `Deps` struct |
+| `backend/internal/mcpserver/tools_read.go` (new, ~80 lines) | T05a2 / T05a3 / T05a4 | `registerReadTools` and tool registration |
+| `backend/internal/mcpserver/tools_search.go` (new, ~120 lines) | T05a3 | `search_emails` |
+| `backend/internal/mcpserver/tools_read_thread.go` (new, ~150 lines) | T05a4 | `read_email_thread`, `list_pending_approvals` |
+| `backend/internal/mcpserver/tools_write.go` (new, ~105 lines) | T05b1 / T05b2 | `registerWriteTools`, `organize_emails` |
+| `backend/internal/mcpserver/tools_send.go` (new, ~130 lines) | T05b2 | `create_draft`, `send_email` |
+| `backend/internal/api/routes_agent.go` (modified, net increase ~10 lines) | T05a1 | Assemble `Deps` and mount `/mcp`, `/mcp/sse` |
 
-### 共享包与契约（M4-T06b ~ T06e）
+### Shared package and contract (M4-T06b ~ T06e)
 
-| 文件 | 卡号 | 职责 |
+| File | Card | Responsibility |
 | :--- | :--- | :--- |
-| `docs/openapi.yaml`（修改，净增 ~120 行） | T06b | Agent 令牌 4 个方法 + schemas |
-| `docs/openapi.yaml`（修改，再净增 ~120 行） | T06c | 审批与审计 4 个路径 + schemas + `EventFrame.type` enum |
-| `packages/shared/src/api-client/agent.ts`（新建 ~75 行，T06e 后 ~135 行） | T06d / T06e | 令牌、审批、审计客户端方法与类型别名 |
-| `packages/shared/src/api-client/index.ts`（修改，≤ 210 → ≤ 220 行） | T06d / T06e | 只加再导出与一行转发方法 |
-| `agent.test.ts` / `agent-approvals.test.ts`（新建） | T06d / T06e | 请求构造与响应解析 |
+| `docs/openapi.yaml` (modified, net increase ~120 lines) | T06b | 4 Agent token methods + schemas |
+| `docs/openapi.yaml` (modified, another net increase ~120 lines) | T06c | 4 approval and audit paths + schemas + `EventFrame.type` enum |
+| `packages/shared/src/api-client/agent.ts` (new ~75 lines, ~135 lines after T06e) | T06d / T06e | Token, approval, and audit client methods and type aliases |
+| `packages/shared/src/api-client/index.ts` (modified, ≤ 210 → ≤ 220 lines) | T06d / T06e | Only add re-exports and one-line forwarding methods |
+| `agent.test.ts` / `agent-approvals.test.ts` (new) | T06d / T06e | Request construction and response parsing |
 
-### 端到端（M4-T10a ~ T10c）
+### End-to-end (M4-T10a ~ T10c)
 
-| 文件 | 卡号 | 职责 |
+| File | Card | Responsibility |
 | :--- | :--- | :--- |
-| `backend/internal/api/e2e_m4_helpers_test.go`（新建，~120 行） | T10a | MCP JSON-RPC 调用、令牌签发、恶意邮件构造、审批事件等待、审计断言 |
-| `backend/internal/api/e2e_m4_test.go`（新建，~145 行） | T10b | `TestMilestone4EndToEnd` |
-| `backend/internal/api/e2e_m4_send_test.go`（新建，~150 行） | T10c | `TestMilestone4SendApproval` |
+| `backend/internal/api/e2e_m4_helpers_test.go` (new, ~120 lines) | T10a | MCP JSON-RPC calls, token issuance, malicious email construction, approval event waiting, audit assertions |
+| `backend/internal/api/e2e_m4_test.go` (new, ~145 lines) | T10b | `TestMilestone4EndToEnd` |
+| `backend/internal/api/e2e_m4_send_test.go` (new, ~150 lines) | T10c | `TestMilestone4SendApproval` |
 
-## 二、数据流
+## 2. Data flow
 
-### 令牌鉴权链
+### Token authentication chain
 
-1. 请求进入 → `AuthenticateUserOrAgent`：带 `gy_pat_` Bearer 走 `AgentAuthenticator.Middleware`（SHA-256 → `AgentTokenByHash` → 校验吊销/过期 → 注入 `AgentIdentity` + `withIdentity`），否则走人类会话中间件。
-2. 下游 handler 第一步用 `IsAgentCall(r)` 判断调用者类型；Agent 调用再经 `RequireAgentPermission(level)`、`CheckAccountAllowed`、`RejectAgentPermanentDelete`、`AgentFolderFilter`。
-3. 每次 Agent 调用经 `AuditAgentCall` 写 `audit_logs`（`actor_type='agent_token'`，明细脱敏）。
+1. Request arrives → `AuthenticateUserOrAgent`: with a `gy_pat_` Bearer it goes through `AgentAuthenticator.Middleware` (SHA-256 → `AgentTokenByHash` → check revocation/expiry → inject `AgentIdentity` + `withIdentity`); otherwise it goes through the human session middleware.
+2. The downstream handler's first step uses `IsAgentCall(r)` to determine the caller type; Agent calls then pass through `RequireAgentPermission(level)`, `CheckAccountAllowed`, `RejectAgentPermanentDelete`, `AgentFolderFilter`.
+3. Every Agent call writes `audit_logs` via `AuditAgentCall` (`actor_type='agent_token'`, details redacted).
 
-### AI 发信（人工确认 / 免确认）
+### AI sending (human confirmation / no confirmation)
 
-1. Agent 调 `POST /api/v1/messages/send` 或 MCP `send_email` → 复用 `AgentSendService.DispatchAgentSend`（M4-T03b 已实现）。
-2. `require_send_approval == true`：写 `outbound_approvals`（`pending`）→ `Hub.Publish` 广播 `approval.pending` → 返回 202 `{"status":"pending_approval","approval_id":...}`。
-3. 人类调 `POST /api/v1/approvals/{id}/approve` → 守卫拦 Agent（403）→ `UpdateApprovalStatus(pending -> approved_sent)` → 复用发信核心真正发出 → 写 `reviewed_at`/`sent_at`/审计 → 广播 `approval.approved`。
-4. `require_send_approval == false`：`CountTodaySentByToken` 校验 `daily_send_limit` → 未超限直发并记 `auto_sent`，超限返回 429。
+1. The Agent calls `POST /api/v1/messages/send` or MCP `send_email` → reuses `AgentSendService.DispatchAgentSend` (already implemented in M4-T03b).
+2. `require_send_approval == true`: write `outbound_approvals` (`pending`) → `Hub.Publish` broadcasts `approval.pending` → return 202 `{"status":"pending_approval","approval_id":...}`.
+3. A human calls `POST /api/v1/approvals/{id}/approve` → the guard blocks Agents (403) → `UpdateApprovalStatus(pending -> approved_sent)` → reuse the send core to actually send → write `reviewed_at`/`sent_at`/audit → broadcast `approval.approved`.
+4. `require_send_approval == false`: `CountTodaySentByToken` checks `daily_send_limit` → under the limit send directly and record `auto_sent`; over the limit return 429.
 
-### MCP 工具调用
+### MCP tool calls
 
-1. `/mcp` 或 `/mcp/sse` 请求 → `agent_auth` 校验 Bearer → JSON-RPC `initialize` / `tools/list` / `tools/call`。
-2. 工具从 `AgentFromCtx(ctx)` 取身份 → 权限/白名单/trash-junk 校验 → 调 `Deps`（Repo / Reader / Searcher / Hub / Wake / AgentSender）→ 写审计 → 返回 DTO。
-3. 读信类工具返回经 `sanitizer.WrapUntrustedEmail` / `WrapCleanText` 包裹的文本，按 `offset` / `max_chars` 分段。
+1. `/mcp` or `/mcp/sse` request → `agent_auth` validates the Bearer → JSON-RPC `initialize` / `tools/list` / `tools/call`.
+2. The tool gets the identity from `AgentFromCtx(ctx)` → permission/allowlist/trash-junk checks → call `Deps` (Repo / Reader / Searcher / Hub / Wake / AgentSender) → write audit → return a DTO.
+3. Mail-reading tools return text wrapped by `sanitizer.WrapUntrustedEmail` / `WrapCleanText`, segmented by `offset` / `max_chars`.
 
-## 三、接口与复用点
+## 3. Interfaces and reuse points
 
-- 复用 `CODE_MAP.md` 已列公共函数，不另写一份：
-  - 鉴权：`middleware/auth.go` 的 `Authenticator.Middleware`、`middleware/agent_auth.go` 的 `AgentAuthenticator.Middleware` / `AgentFromCtx`、`middleware/agent_either.go` 的 `AuthenticateUserOrAgent` / `IsAgentCall`、`middleware/agent_scope.go` 的 `RequireAgentPermission` / `CheckAccountAllowed` / `FilterAllowedAccountIDs` / `RejectAgentPermanentDelete` / `AgentFolderFilter`、`middleware/agent_audit.go` 的 `AuditAgentCall`。
-  - HTTP 工具：`middleware/ratelimit.go` 的 `WriteJSON` / `WriteError` / `DecodeJSON`；`handlers/system_handler.go` 的 `apiError` / `fail` / `handle`。
-  - 数据访问：`repository/agent_token_repo.go` 的 `CreateAgentToken` / `AgentTokenByHash` / `TouchAgentTokenLastUsed`、`agent_token_admin.go` 的 `ListAgentTokens` / `UpdateAgentToken` / `RevokeAgentToken`、`agent_token_stats.go` 的 `CountTodaySentByToken`、`approval_repo.go` 的 `CreateApproval` / `GetApproval` / `ListApprovals`、`approval_status.go` 的 `UpdateApprovalStatus`、`audit_repo.go` 的 `InsertAuditLog` / `ListAuditLogs`。
-  - 发信：`handlers/agent_send.go` 的 `AgentSendService.DispatchAgentSend` / `InterceptSend` / `DailySendLimitError`；`smtpengine/sender.go` 的 `Sender.SendEmail`；`smtpengine/sent_copy.go` 的 `HandleSentCopy`。
-  - 清洗：`sanitizer/html_to_text.go` 的 `SanitizeHTMLToText`、`sanitizer/prompt_guard.go` 的 `WrapUntrustedEmail` / `WrapCleanText`、`sanitizer/style_filter.go` 的 `IsHiddenOrDeceptiveNode`。
-  - 事件：`events/hub.go` 的 `Hub.Publish`、`TypeApprovalPending`、`TypeMessageNew`、`TypeMessageUpdated`；审批事件常量在 `handlers/approval_handler.go`（`TypeApprovalRejected/Approved/Failed`）。
-  - 搜索与运行时：`search/engine.go` 的 `Engine.SearchMessages`、`api/runtime_mail.go` 的 `runtimeMailServices`。
-  - 共享包：`packages/shared/src/api-client/core.ts` 的 `UnifoldTransport` / `UnifoldApiError`、`index.ts` 的 `UnifoldClient`、`m3-actions.ts` 的 `subscribeEvents`。
-  - 测试夹具：`api/e2e_m2_fixture_test.go`、`api/e2e_m3_helpers_test.go`、`pkg/fakemail/recorder.go`。
+- Reuse the public functions already listed in `CODE_MAP.md`; do not write a second copy:
+  - Authentication: `Authenticator.Middleware` in `middleware/auth.go`; `AgentAuthenticator.Middleware` / `AgentFromCtx` in `middleware/agent_auth.go`; `AuthenticateUserOrAgent` / `IsAgentCall` in `middleware/agent_either.go`; `RequireAgentPermission` / `CheckAccountAllowed` / `FilterAllowedAccountIDs` / `RejectAgentPermanentDelete` / `AgentFolderFilter` in `middleware/agent_scope.go`; `AuditAgentCall` in `middleware/agent_audit.go`.
+  - HTTP utilities: `WriteJSON` / `WriteError` / `DecodeJSON` in `middleware/ratelimit.go`; `apiError` / `fail` / `handle` in `handlers/system_handler.go`.
+  - Data access: `CreateAgentToken` / `AgentTokenByHash` / `TouchAgentTokenLastUsed` in `repository/agent_token_repo.go`; `ListAgentTokens` / `UpdateAgentToken` / `RevokeAgentToken` in `agent_token_admin.go`; `CountTodaySentByToken` in `agent_token_stats.go`; `CreateApproval` / `GetApproval` / `ListApprovals` in `approval_repo.go`; `UpdateApprovalStatus` in `approval_status.go`; `InsertAuditLog` / `ListAuditLogs` in `audit_repo.go`.
+  - Sending: `AgentSendService.DispatchAgentSend` / `InterceptSend` / `DailySendLimitError` in `handlers/agent_send.go`; `Sender.SendEmail` in `smtpengine/sender.go`; `HandleSentCopy` in `smtpengine/sent_copy.go`.
+  - Sanitization: `SanitizeHTMLToText` in `sanitizer/html_to_text.go`; `WrapUntrustedEmail` / `WrapCleanText` in `sanitizer/prompt_guard.go`; `IsHiddenOrDeceptiveNode` in `sanitizer/style_filter.go`.
+  - Events: `Hub.Publish`, `TypeApprovalPending`, `TypeMessageNew`, `TypeMessageUpdated` in `events/hub.go`; approval event constants are in `handlers/approval_handler.go` (`TypeApprovalRejected/Approved/Failed`).
+  - Search and runtime: `Engine.SearchMessages` in `search/engine.go`; `runtimeMailServices` in `api/runtime_mail.go`.
+  - Shared package: `UnifoldTransport` / `UnifoldApiError` in `packages/shared/src/api-client/core.ts`; `UnifoldClient` in `index.ts`; `subscribeEvents` in `m3-actions.ts`.
+  - Test fixtures: `api/e2e_m2_fixture_test.go`, `api/e2e_m3_helpers_test.go`, `pkg/fakemail/recorder.go`.
 
-## 四、风险与约束
+## 4. Risks and constraints
 
-- 单文件 ≤ 350 行；`middleware/auth.go`、`account_repo.go`、`user_repo.go`、`agent_token_repo.go`、`events/hub.go`、`action_handler.go` 等已接近上限的文件严禁追加。
-- 审批与令牌接口的中间件链必须是 `AuthenticateUserOrAgent`（纯人类中间件会让 Agent 得到 401 而非要求的 403）。
-- 测试函数名前缀必须匹配各卡验收命令里的 `-run` 正则（如 `TestAgentSend`、`TestApproval`、`TestAgent`、`TestAudit`、`TestMCPServer`、`TestMCPRead`、`TestMCPWrite`、`TestMilestone4EndToEnd`、`TestMilestone4SendApproval`）。
-- `packages/shared/src/types/` 是 `make gen-api` 生成物，严禁提交。
+- Each file ≤ 350 lines; files already close to the limit, such as `middleware/auth.go`, `account_repo.go`, `user_repo.go`, `agent_token_repo.go`, `events/hub.go`, `action_handler.go`, must not be appended to.
+- The middleware chain for approval and token endpoints must be `AuthenticateUserOrAgent` (a human-only middleware would give Agents 401 instead of the required 403).
+- Test function name prefixes must match the `-run` regex in each card's acceptance command (such as `TestAgentSend`, `TestApproval`, `TestAgent`, `TestAudit`, `TestMCPServer`, `TestMCPRead`, `TestMCPWrite`, `TestMilestone4EndToEnd`, `TestMilestone4SendApproval`).
+- `packages/shared/src/types/` is generated by `make gen-api` and must never be committed.

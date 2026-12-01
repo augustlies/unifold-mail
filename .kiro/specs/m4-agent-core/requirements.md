@@ -1,191 +1,191 @@
-> 本文件由 docs/milestones 镜像生成，施工以 docs/milestones 为唯一依据，两者冲突时以 docs/milestones 为准。
+> This file is a mirror generated from docs/milestones. Implementation follows docs/milestones as the single source of truth; if the two conflict, docs/milestones wins.
 
-# m4-agent-core —— M4 后端剩余任务卡需求
+# m4-agent-core: Requirements for the remaining M4 backend task cards
 
-来源：`docs/milestones/M4.md`。本 spec 覆盖 M4 尚未完成的后端卡：M4-T01d、T01e、T01f、T01g、T01h、T03d、T03e、T04a、T04b、T04c、T04d、T05a1、T05a2、T05a3、T05a4、T05b1、T05b2、T06b、T06c、T06d、T06e、T10a、T10b、T10c。
+Source: `docs/milestones/M4.md`. This spec covers the M4 backend cards that are not yet done: M4-T01d, T01e, T01f, T01g, T01h, T03d, T03e, T04a, T04b, T04c, T04d, T05a1, T05a2, T05a3, T05a4, T05b1, T05b2, T06b, T06c, T06d, T06e, T10a, T10b, T10c.
 
-## 用户故事
+## User stories
 
-- **US-1（安全接入 AI）**：作为用户，我希望签发 `gy_pat_` 令牌并限定权限档位与可访问邮箱，这样我能安全地把 Claude Desktop / Cursor 等客户端接到自己的邮箱。
-- **US-2（防提示词注入）**：作为用户，我希望喂给 AI 的邮件正文都经过清洗并套上 `<untrusted_email_content>` 隔离框，且 AI 默认读不到垃圾箱与废纸篓。
-- **US-3（发信双保险）**：作为用户，我希望 AI 发信默认进人工确认队列，由我一键批准；对信任的脚本可开「免确认 + 每日上限」，超额自动拦截。
-- **US-4（可追溯）**：作为用户，我希望 AI 的每次调用都进审计日志，且严禁 AI 自己批准自己的发信。
+- **US-1 (Secure AI access)**: As a user, I want to issue `gy_pat_` tokens limited to a permission level and a set of accessible mailboxes, so I can safely connect clients such as Claude Desktop / Cursor to my mailboxes.
+- **US-2 (Prompt-injection defense)**: As a user, I want every email body fed to the AI to be sanitized and wrapped in an `<untrusted_email_content>` isolation frame, and I want the AI to be unable to read Junk and Trash by default.
+- **US-3 (Two safeguards on sending)**: As a user, I want AI-sent mail to go into a human confirmation queue by default so I can approve it with one click; for trusted scripts I can enable "no confirmation + daily limit", and anything over the limit is blocked automatically.
+- **US-4 (Traceability)**: As a user, I want every AI call recorded in the audit log, and the AI must never be allowed to approve its own outgoing mail.
 
-## 验收标准（EARS）
+## Acceptance criteria (EARS)
 
-### M4-T01d：审批单状态流转（防重复发信）
+### M4-T01d: Approval status transitions (prevent duplicate sends)
 
-- WHEN 调用 `UpdateApprovalStatus(ctx, userID, id, fromStatus, toStatus, errMsg)`，THE SYSTEM SHALL 以 `UPDATE ... WHERE id = ? AND user_id = ? AND status = ?` 实现乐观流转并返回是否成功（`RowsAffected == 0` 表示已被他人变更）。
-- WHEN 流转为 `pending -> approved_sent` / `pending -> rejected` / `pending -> failed`（必须写 `error_message`）/ `pending -> auto_sent`，THE SYSTEM SHALL 允许；非法流转（如 `approved_sent -> pending`、`rejected -> approved_sent`）SHALL 被拒绝。
-- WHEN 人工审批流转，THE SYSTEM SHALL 写入 `reviewed_at`；真正发出的流转 SHALL 写入 `sent_at`（列由 `002_outbound_approvals_sent_at.sql` 补上）。
-- WHEN 同一审批单第二次流转，THE SYSTEM SHALL 返回未变更，调用方据此避免重复发信。
+- WHEN `UpdateApprovalStatus(ctx, userID, id, fromStatus, toStatus, errMsg)` is called, THE SYSTEM SHALL implement an optimistic transition with `UPDATE ... WHERE id = ? AND user_id = ? AND status = ?` and return whether it succeeded (`RowsAffected == 0` means someone else already changed it).
+- WHEN the transition is `pending -> approved_sent` / `pending -> rejected` / `pending -> failed` (must write `error_message`) / `pending -> auto_sent`, THE SYSTEM SHALL allow it; illegal transitions (such as `approved_sent -> pending`, `rejected -> approved_sent`) SHALL be rejected.
+- WHEN a human review transition occurs, THE SYSTEM SHALL write `reviewed_at`; a transition that actually sends SHALL write `sent_at` (the column is added by `002_outbound_approvals_sent_at.sql`).
+- WHEN the same approval is transitioned a second time, THE SYSTEM SHALL return "not changed", and the caller uses this to avoid sending twice.
 
-### M4-T01e：Agent Token 鉴权中间件
+### M4-T01e: Agent Token authentication middleware
 
-- WHEN 请求携带 `Authorization: Bearer gy_pat_<xxx>`，THE SYSTEM SHALL 对明文做 SHA-256 后调用 `AgentTokenByHash` 反查 `user_id` 与配置。
-- WHEN 令牌已吊销、已过期或无效，THE SYSTEM SHALL 一律返回 401，且三类原因使用同一错误码、不泄露账号细节。
-- WHEN 校验通过，THE SYSTEM SHALL 异步更新 `last_used_at`（独立 goroutine + 独立超时 context，不阻塞请求、不因请求取消而丢失更新）。
-- WHEN 校验通过，THE SYSTEM SHALL 把 `userID`、`tokenID`、`permissionLevel`、`allowedAccountIDs`、`requireSendApproval`、`dailySendLimit` 与请求 IP 注入 `r.Context()`，并用 `withIdentity` 写入 `userID`。
-- WHEN 需要取身份，THE SYSTEM SHALL 提供 `AgentFromContext(r)` 与 `AgentFromCtx(ctx)` 两个 helper（MCP 工具只有 ctx）。
-- WHEN Bearer 不是 `gy_pat_` 前缀，THE SYSTEM SHALL 不进入 Agent 分支，放行给人类会话中间件。
+- WHEN a request carries `Authorization: Bearer gy_pat_<xxx>`, THE SYSTEM SHALL SHA-256 the plaintext and call `AgentTokenByHash` to look up `user_id` and the configuration.
+- WHEN the token is revoked, expired, or invalid, THE SYSTEM SHALL always return 401, using the same error code for all three reasons and leaking no account details.
+- WHEN validation passes, THE SYSTEM SHALL update `last_used_at` asynchronously (separate goroutine + separate timeout context, not blocking the request and not losing the update if the request is canceled).
+- WHEN validation passes, THE SYSTEM SHALL inject `userID`, `tokenID`, `permissionLevel`, `allowedAccountIDs`, `requireSendApproval`, `dailySendLimit`, and the request IP into `r.Context()`, and write `userID` with `withIdentity`.
+- WHEN the identity is needed, THE SYSTEM SHALL provide two helpers, `AgentFromContext(r)` and `AgentFromCtx(ctx)` (MCP tools only have ctx).
+- WHEN the Bearer value does not have the `gy_pat_` prefix, THE SYSTEM SHALL not enter the Agent branch and SHALL pass the request on to the human session middleware.
 
-### M4-T01f：人类会话与 Agent Token 双兼容中间件
+### M4-T01f: Middleware compatible with both human sessions and Agent Tokens
 
-- WHEN 请求带 `gy_pat_` Bearer，THE SYSTEM SHALL 走 Agent 鉴权并注入 `AgentIdentity`；否则 SHALL 复用既有 `auth.go` 人类会话中间件（只调用不修改）。
-- WHEN 两条路径都失败，THE SYSTEM SHALL 统一返回 401。
-- WHEN 下游需要用户身份，THE SYSTEM SHALL 提供 `CurrentUserID(r)`；需要区分调用者类型时 SHALL 提供 `IsAgentCall(r) bool`。
+- WHEN a request carries a `gy_pat_` Bearer, THE SYSTEM SHALL use Agent authentication and inject `AgentIdentity`; otherwise it SHALL reuse the existing `auth.go` human session middleware (call only, no modification).
+- WHEN both paths fail, THE SYSTEM SHALL return 401 uniformly.
+- WHEN downstream code needs the user identity, THE SYSTEM SHALL provide `CurrentUserID(r)`; when it needs to tell caller types apart, it SHALL provide `IsAgentCall(r) bool`.
 
-### M4-T01g：三档权限与邮箱白名单
+### M4-T01g: Three permission levels and mailbox allowlist
 
-- WHEN 定义权限层级，THE SYSTEM SHALL 使用 `read < organize < send`。
-- WHEN 人类会话调用，THE SYSTEM SHALL 直接放行，不受档位与白名单限制。
-- WHEN Agent 调用的 `permissionLevel` 低于所需档位，THE SYSTEM SHALL 返回 403 `ERR_AGENT_FORBIDDEN_PERMISSION`。
-- WHEN Agent 访问的 `account_id` 不在 `allowed_account_ids` 内（白名单非 `["*"]`），THE SYSTEM SHALL 返回 403；ID/邮箱比较 SHALL 做大小写与前后空白归一。
-- WHEN 批量操作，THE SYSTEM SHALL 用 `FilterAllowedAccountIDs` 只保留白名单内 ID。
-- WHEN 需要供 MCP 工具复用，THE SYSTEM SHALL 为 `CheckAccountAllowed` / `FilterAllowedAccountIDs` 与权限比较函数提供以 `context.Context` 为参数的版本。
+- WHEN defining the permission hierarchy, THE SYSTEM SHALL use `read < organize < send`.
+- WHEN a human session calls, THE SYSTEM SHALL let it through directly, unaffected by levels or the allowlist.
+- WHEN an Agent call's `permissionLevel` is below the required level, THE SYSTEM SHALL return 403 `ERR_AGENT_FORBIDDEN_PERMISSION`.
+- WHEN an Agent accesses an `account_id` not in `allowed_account_ids` (allowlist not `["*"]`), THE SYSTEM SHALL return 403; ID/email comparison SHALL normalize case and leading/trailing whitespace.
+- WHEN performing batch operations, THE SYSTEM SHALL use `FilterAllowedAccountIDs` to keep only allowlisted IDs.
+- WHEN reuse by MCP tools is needed, THE SYSTEM SHALL provide versions of `CheckAccountAllowed` / `FilterAllowedAccountIDs` and the permission comparison function that take `context.Context` as a parameter.
 
-### M4-T01h：硬性安全限制与自动审计
+### M4-T01h: Hard security limits and automatic auditing
 
-- WHEN Agent 请求动作中出现 `delete_permanently`，THE SYSTEM SHALL 返回 403 `ERR_AGENT_FORBIDDEN_PERMANENT_DELETE`，且同批次其他合法动作不得被顺带执行。
-- WHEN Agent 查询邮件，THE SYSTEM SHALL 默认过滤 `folder_role IN ('trash', 'junk')`；Agent 显式请求垃圾箱/废纸篓时 SHALL 拒绝或忽略并记入审计。
-- WHEN Agent 每次调用，THE SYSTEM SHALL 通过 `Repo.InsertAuditLog` 写入 `audit_logs`（`actor_type = 'agent_token'`、`actor_id = tokenID`、`user_id`、`action`、`target_type` / `target_id`、请求 IP、脱敏后的 `detail_json`）。
-- WHEN 写 `detail_json`，THE SYSTEM SHALL 脱敏/截断，严禁记录令牌明文、密码与完整邮件正文。
-- WHEN 人类调用，THE SYSTEM SHALL 沿用既有审计路径，不写 agent 审计。
+- WHEN an Agent request's actions include `delete_permanently`, THE SYSTEM SHALL return 403 `ERR_AGENT_FORBIDDEN_PERMANENT_DELETE`, and other valid actions in the same batch must not run along with it.
+- WHEN an Agent queries mail, THE SYSTEM SHALL filter out `folder_role IN ('trash', 'junk')` by default; when an Agent explicitly requests Junk/Trash it SHALL reject or ignore the request and record it in the audit log.
+- WHEN an Agent makes any call, THE SYSTEM SHALL write to `audit_logs` via `Repo.InsertAuditLog` (`actor_type = 'agent_token'`, `actor_id = tokenID`, `user_id`, `action`, `target_type` / `target_id`, request IP, redacted `detail_json`).
+- WHEN writing `detail_json`, THE SYSTEM SHALL redact/truncate it, and must never record token plaintext, passwords, or full email bodies.
+- WHEN a human calls, THE SYSTEM SHALL keep using the existing audit path and not write agent audit entries.
 
-### M4-T03d：人类一键批准并真正发信
+### M4-T03d: Human one-click approval that actually sends
 
-- WHEN 人类调用 `POST /api/v1/approvals/{id}/approve`，THE SYSTEM SHALL 先过「严禁 Agent 自批」守卫（Agent 调用一律 403 `ERR_AGENT_FORBIDDEN_APPROVAL`），再复用 M4-T03b 导出的发信核心真正发出邮件。
-- WHEN 状态流转 `pending -> approved_sent` 失败（已被他人批准/驳回），THE SYSTEM SHALL 返回 409 且不得重复发信。
-- WHEN 发信失败，THE SYSTEM SHALL 标为 `failed` 并记录 `error_message`，返回可读错误。
-- WHEN 批准成功，THE SYSTEM SHALL 记录 `reviewed_at`、`sent_at` 与 `audit_logs`（`detail_json` 含 `approval_id`、令牌标识、发件邮箱、收件人，严禁令牌明文与完整正文），并广播 `approval.approved` / `approval.failed`。
+- WHEN a human calls `POST /api/v1/approvals/{id}/approve`, THE SYSTEM SHALL first pass the "Agents must never self-approve" guard (Agent calls always get 403 `ERR_AGENT_FORBIDDEN_APPROVAL`), then reuse the send core exported by M4-T03b to actually send the email.
+- WHEN the `pending -> approved_sent` transition fails (already approved/rejected by someone else), THE SYSTEM SHALL return 409 and must not send again.
+- WHEN sending fails, THE SYSTEM SHALL mark it `failed`, record `error_message`, and return a readable error.
+- WHEN approval succeeds, THE SYSTEM SHALL record `reviewed_at`, `sent_at`, and `audit_logs` (`detail_json` contains `approval_id`, the token identifier, the sending mailbox, and recipients; never token plaintext or the full body), and broadcast `approval.approved` / `approval.failed`.
 
-### M4-T03e：路由装配
+### M4-T03e: Route wiring
 
-- WHEN 装配路由，THE SYSTEM SHALL 在 `routes_agent.go` 构造 `ApprovalHandler` 并挂载 `GET /api/v1/approvals`、`POST /api/v1/approvals/{id}/approve`、`POST /api/v1/approvals/{id}/reject`，中间件链为 `AuthenticateUserOrAgent`，由 handler 第一步 `IsAgentCall` 返回 403。
-- WHEN 注册发信路由，THE SYSTEM SHALL 把 `POST /api/v1/messages/send` 的中间件链改为 `AuthenticateUserOrAgent` + `RequireAgentPermission(send)`，限流中间件保持原位置，人类会话行为与路由路径/方法完全不变。
-- WHEN 后续 Agent 路由（agent-tokens、`/mcp`、`/mcp/sse`）注册，THE SYSTEM SHALL 一律在 `routes_agent.go` 完成，`audit-logs` 在 `routes_app.go` 注册，`router.go` 不再增长。
+- WHEN wiring routes, THE SYSTEM SHALL construct `ApprovalHandler` in `routes_agent.go` and mount `GET /api/v1/approvals`, `POST /api/v1/approvals/{id}/approve`, `POST /api/v1/approvals/{id}/reject`, with the middleware chain `AuthenticateUserOrAgent`; the handler's first step uses `IsAgentCall` to return 403.
+- WHEN registering the send route, THE SYSTEM SHALL change the middleware chain of `POST /api/v1/messages/send` to `AuthenticateUserOrAgent` + `RequireAgentPermission(send)`, keep the rate-limit middleware in its original position, and leave human session behavior and route paths/methods completely unchanged.
+- WHEN later Agent routes (agent-tokens, `/mcp`, `/mcp/sse`) are registered, THE SYSTEM SHALL always do so in `routes_agent.go`; `audit-logs` is registered in `routes_app.go`, and `router.go` does not grow further.
 
-### M4-T04a：令牌列表与创建接口
+### M4-T04a: Token list and create endpoints
 
-- WHEN 人类管理员调用 `GET /api/v1/agent-tokens`，THE SYSTEM SHALL 返回令牌列表（`token_prefix`、`name`、`permission_level`、`allowed_account_ids`、`require_send_approval`、`daily_send_limit`、`expires_at`、`last_used_at`、`revoked_at`），严禁返回 `token_hash` 与任何明文。
-- WHEN 人类管理员调用 `POST /api/v1/agent-tokens`，THE SYSTEM SHALL 校验名称必填、档位合法、`allowed_account_ids` 为本人账号或 `["*"]`、`daily_send_limit >= 0`、`expires_at` 不早于当前，并在 201 响应中仅返回一次完整明文 `token: "gy_pat_..."`。
-- WHEN 请求体未传 `require_send_approval`，THE SYSTEM SHALL 按 `true` 传给 Repository。
-- WHEN Agent Token 调用上述接口，THE SYSTEM SHALL 返回 403（严禁自管）。
-- WHEN 创建成功，THE SYSTEM SHALL 写入 `audit_logs`，`detail_json` 只记 `token_prefix` 与配置。
+- WHEN a human admin calls `GET /api/v1/agent-tokens`, THE SYSTEM SHALL return the token list (`token_prefix`, `name`, `permission_level`, `allowed_account_ids`, `require_send_approval`, `daily_send_limit`, `expires_at`, `last_used_at`, `revoked_at`), and must never return `token_hash` or any plaintext.
+- WHEN a human admin calls `POST /api/v1/agent-tokens`, THE SYSTEM SHALL validate that the name is required, the level is valid, `allowed_account_ids` are the user's own accounts or `["*"]`, `daily_send_limit >= 0`, and `expires_at` is not earlier than now, and return the full plaintext `token: "gy_pat_..."` exactly once, in the 201 response.
+- WHEN the request body omits `require_send_approval`, THE SYSTEM SHALL pass `true` to the Repository.
+- WHEN an Agent Token calls the endpoints above, THE SYSTEM SHALL return 403 (self-management is forbidden).
+- WHEN creation succeeds, THE SYSTEM SHALL write `audit_logs`, with `detail_json` recording only `token_prefix` and the configuration.
 
-### M4-T04b：令牌更新与吊销
+### M4-T04b: Token update and revocation
 
-- WHEN 人类管理员调用 `PATCH /api/v1/agent-tokens/{id}`，THE SYSTEM SHALL 支持名称、档位、`allowed_account_ids`、`require_send_approval`、`daily_send_limit`、过期时间的局部更新（未提供字段保持不变），校验邮箱范围，并写 `audit_logs`。
-- WHEN 人类管理员调用 `DELETE /api/v1/agent-tokens/{id}`，THE SYSTEM SHALL 立即写入 `revoked_at`（该令牌下一次调用必须 401），重复吊销幂等，并写 `audit_logs`。
-- WHEN Agent Token 调用 PATCH/DELETE，THE SYSTEM SHALL 返回 403。
+- WHEN a human admin calls `PATCH /api/v1/agent-tokens/{id}`, THE SYSTEM SHALL support partial updates of name, level, `allowed_account_ids`, `require_send_approval`, `daily_send_limit`, and expiry time (fields not provided stay unchanged), validate the mailbox scope, and write `audit_logs`.
+- WHEN a human admin calls `DELETE /api/v1/agent-tokens/{id}`, THE SYSTEM SHALL immediately write `revoked_at` (the token's next call must get 401), treat repeated revocation as idempotent, and write `audit_logs`.
+- WHEN an Agent Token calls PATCH/DELETE, THE SYSTEM SHALL return 403.
 
-### M4-T04c：审计日志接口与正文包裹辅助
+### M4-T04c: Audit log endpoint and body-wrapping helpers
 
-- WHEN 人类管理员调用 `GET /api/v1/audit-logs`（支持 `limit` / `offset`），THE SYSTEM SHALL 返回操作时间、`actor_type`、`actor_id`/令牌标识、`action`、`target_type` / `target_id`、IP、脱敏后的 `detail_json`。
-- WHEN Agent Token 调用该接口，THE SYSTEM SHALL 返回 403。
-- WHEN 提供 `WrapAgentMessageBody(r, msg)` / `WrapAgentThreadBody(r, msgs)`，THE SYSTEM SHALL 只做「是否 Agent 调用 → 用 `sanitizer.WrapUntrustedEmail` 包裹」的判断与调用，无业务分支；HTTP 通道一次返回整段（受 64KB 总上限约束，不分段）。
+- WHEN a human admin calls `GET /api/v1/audit-logs` (supports `limit` / `offset`), THE SYSTEM SHALL return the operation time, `actor_type`, `actor_id`/token identifier, `action`, `target_type` / `target_id`, IP, and redacted `detail_json`.
+- WHEN an Agent Token calls this endpoint, THE SYSTEM SHALL return 403.
+- WHEN providing `WrapAgentMessageBody(r, msg)` / `WrapAgentThreadBody(r, msgs)`, THE SYSTEM SHALL only perform the check "is this an Agent call → wrap with `sanitizer.WrapUntrustedEmail`" and that call, with no business branching; the HTTP channel returns the whole body at once (subject to the 64KB total cap, no segmenting).
 
-### M4-T04d：邮件接口接入 Agent 鉴权与防注入包裹
+### M4-T04d: Mail endpoints adopt Agent authentication and anti-injection wrapping
 
-- WHEN Agent 调用邮件列表/详情/线程接口，THE SYSTEM SHALL 强制执行 `allowed_account_ids` 过滤与默认排除 `trash` / `junk`。
-- WHEN Agent 读取 `GET /api/v1/messages/{id}` 或 `GET /api/v1/threads/{thread_id}`，THE SYSTEM SHALL 通过 M4-T04c 的辅助函数对正文做清洗包裹，不得在 `message_handler.go` 内重复实现清洗逻辑。
-- WHEN Agent 调用，THE SYSTEM SHALL 经 `AuditAgentCall` 写入 `audit_logs`（明细脱敏）。
-- WHEN 人类会话调用，THE SYSTEM SHALL 保持邮件列表/详情/线程行为与响应结构零变化。
+- WHEN an Agent calls the mail list/detail/thread endpoints, THE SYSTEM SHALL enforce `allowed_account_ids` filtering and exclude `trash` / `junk` by default.
+- WHEN an Agent reads `GET /api/v1/messages/{id}` or `GET /api/v1/threads/{thread_id}`, THE SYSTEM SHALL sanitize and wrap the body via the M4-T04c helpers, and must not reimplement sanitization logic inside `message_handler.go`.
+- WHEN an Agent calls, THE SYSTEM SHALL write `audit_logs` via `AuditAgentCall` (details redacted).
+- WHEN a human session calls, THE SYSTEM SHALL keep mail list/detail/thread behavior and response structure completely unchanged.
 
-### M4-T05a1：MCP Server 骨架
+### M4-T05a1: MCP Server skeleton
 
-- WHEN 引入 `github.com/mark3labs/mcp-go`（MIT），THE SYSTEM SHALL 在 `backend/internal/mcpserver/server.go` 实现挂载在 `/mcp`（Streamable HTTP）与 `/mcp/sse` 的 MCP 服务端，含 Server 构造与 http.Handler。
-- WHEN 请求进入 MCP 端点，THE SYSTEM SHALL 强制校验 Bearer `gy_pat_`（人类 Cookie 会话不用于 MCP），未带令牌或令牌无效/吊销/过期一律 401。
-- WHEN 每次 Tool 调用，THE SYSTEM SHALL 自动记入 `audit_logs`（`actor_type = 'agent_token'`、`action` 为工具名、`detail_json` 脱敏且截断）。
-- WHEN 本卡交付，THE SYSTEM SHALL 预留 `registerReadTools` / `registerWriteTools` 装配点但不注册业务工具（`initialize` 可成功、工具列表为空），并定义 `Deps` 结构体列出后续工具用的窄接口（Repo、Reader、Searcher、Hub、Wake、AgentSender）。
+- WHEN introducing `github.com/mark3labs/mcp-go` (MIT), THE SYSTEM SHALL implement in `backend/internal/mcpserver/server.go` an MCP server mounted at `/mcp` (Streamable HTTP) and `/mcp/sse`, including Server construction and an http.Handler.
+- WHEN a request enters an MCP endpoint, THE SYSTEM SHALL enforce Bearer `gy_pat_` validation (human Cookie sessions are not used for MCP); a missing token or an invalid/revoked/expired token always gets 401.
+- WHEN any Tool is called, THE SYSTEM SHALL record it in `audit_logs` automatically (`actor_type = 'agent_token'`, `action` is the tool name, `detail_json` redacted and truncated).
+- WHEN this card is delivered, THE SYSTEM SHALL reserve the `registerReadTools` / `registerWriteTools` wiring points without registering business tools (`initialize` succeeds, the tool list is empty), and define a `Deps` struct listing the narrow interfaces later tools use (Repo, Reader, Searcher, Hub, Wake, AgentSender).
 
-### M4-T05a2：MCP 只读工具 list_accounts
+### M4-T05a2: MCP read-only tool list_accounts
 
-- WHEN 调用 `list_accounts`（权限 >= read），THE SYSTEM SHALL 返回该令牌 `allowed_account_ids` 允许访问的邮箱列表（ID、邮箱地址、显示名、`receive_only` 状态、文件夹同步概要）。
-- WHEN 构造返回体，THE SYSTEM SHALL 用显式 DTO 复制字段，严禁出现任何凭据字段（密码、OAuth token、IMAP/SMTP 主机凭据）。
-- WHEN 调用完成，THE SYSTEM SHALL 写入 `audit_logs`（`action='list_accounts'`）。
+- WHEN `list_accounts` is called (permission >= read), THE SYSTEM SHALL return the mailboxes the token's `allowed_account_ids` permits (ID, email address, display name, `receive_only` status, folder sync summary).
+- WHEN building the response, THE SYSTEM SHALL copy fields into an explicit DTO, and no credential field may appear (passwords, OAuth tokens, IMAP/SMTP host credentials).
+- WHEN the call completes, THE SYSTEM SHALL write `audit_logs` (`action='list_accounts'`).
 
-### M4-T05a3：MCP 只读工具 search_emails
+### M4-T05a3: MCP read-only tool search_emails
 
-- WHEN 调用 `search_emails`（权限 >= read），THE SYSTEM SHALL 调用既有双引擎搜索，支持按邮箱、发件人、未读状态、时间范围筛选与分页。
-- WHEN Agent 传入未授权 `account_id`，THE SYSTEM SHALL 拒绝或过滤，不得放宽为全量。
-- WHEN 搜索，THE SYSTEM SHALL 默认排除 `folder_role IN ('trash', 'junk')`；Agent 显式要求搜垃圾箱/废纸篓时 SHALL 拒绝并记审计。
-- WHEN 返回结果，THE SYSTEM SHALL 只含摘要字段（`message_id`、`thread_id`、`account_id`、`from`、`subject`、`snippet`、`date`、`unread`），不得返回完整正文。
+- WHEN `search_emails` is called (permission >= read), THE SYSTEM SHALL call the existing dual-engine search, supporting filtering by mailbox, sender, unread status, time range, and pagination.
+- WHEN an Agent passes an unauthorized `account_id`, THE SYSTEM SHALL reject or filter it, and must not widen the scope to everything.
+- WHEN searching, THE SYSTEM SHALL exclude `folder_role IN ('trash', 'junk')` by default; when an Agent explicitly asks to search Junk/Trash it SHALL reject the request and record an audit entry.
+- WHEN returning results, THE SYSTEM SHALL include only summary fields (`message_id`, `thread_id`, `account_id`, `from`, `subject`, `snippet`, `date`, `unread`) and must not return full bodies.
 
-### M4-T05a4：MCP 只读工具 read_email_thread 与 list_pending_approvals
+### M4-T05a4: MCP read-only tools read_email_thread and list_pending_approvals
 
-- WHEN 调用 `read_email_thread`（权限 >= read），THE SYSTEM SHALL 校验所属邮箱在授权范围内且非 `trash` / `junk`（否则 403 `ERR_AGENT_FORBIDDEN_*`），`body_fetched == 0` 时按需拉取远端正文并回填。
-- WHEN 返回正文，THE SYSTEM SHALL 返回经清洗并包裹在 `<untrusted_email_content>` 中的文本（含主题、发件人、时间与正文），不得返回原始未清洗 HTML。
-- WHEN 分段返回，THE SYSTEM SHALL 以 `sanitizer.MaxSanitizedTextBytes`（64KB）截断后的纯文本为对象，`offset` 与 `max_chars` 按 Unicode 字符计，`offset` 默认 0，`max_chars` 默认 8000、上限 16000（超过按 16000，`<= 0` 按默认值），每段用 `WrapCleanText` 套边界框，返回 `truncated` 与 `next_offset`。
-- WHEN 读对话串，THE SYSTEM SHALL 对串内每封正文分别应用 `offset` / `max_chars`，每封各自带 `truncated` 与 `next_offset`。
-- WHEN 调用 `list_pending_approvals`，THE SYSTEM SHALL 只返回本令牌（`agent_token_id`）的 `pending` 记录（`approval_id`、收件人、主题、`created_at`），不得返回可操作用于批准的凭据或操作入口。
+- WHEN `read_email_thread` is called (permission >= read), THE SYSTEM SHALL verify that the owning mailbox is within the authorized scope and is not `trash` / `junk` (otherwise 403 `ERR_AGENT_FORBIDDEN_*`), and when `body_fetched == 0` fetch the remote body on demand and backfill it.
+- WHEN returning a body, THE SYSTEM SHALL return sanitized text wrapped in `<untrusted_email_content>` (including subject, sender, time, and body), and must not return raw unsanitized HTML.
+- WHEN returning in segments, THE SYSTEM SHALL operate on the plain text truncated at `sanitizer.MaxSanitizedTextBytes` (64KB); `offset` and `max_chars` count Unicode characters, `offset` defaults to 0, `max_chars` defaults to 8000 with a cap of 16000 (values above are treated as 16000, `<= 0` as the default); each segment is wrapped in a boundary frame with `WrapCleanText`, and `truncated` and `next_offset` are returned.
+- WHEN reading a thread, THE SYSTEM SHALL apply `offset` / `max_chars` to each message body in the thread separately, and each message carries its own `truncated` and `next_offset`.
+- WHEN `list_pending_approvals` is called, THE SYSTEM SHALL return only this token's (`agent_token_id`) `pending` records (`approval_id`, recipients, subject, `created_at`), and must not return credentials or entry points usable for approval.
 
-### M4-T05b1：MCP 整理工具 organize_emails
+### M4-T05b1: MCP organize tool organize_emails
 
-- WHEN 调用 `organize_emails`（权限 >= organize），THE SYSTEM SHALL 校验目标邮件所属邮箱均在白名单内，任一越权即整批拒绝、不得部分执行。
-- WHEN 动作列表中出现 `delete_permanently`，THE SYSTEM SHALL 拒绝并返回 `ERR_AGENT_FORBIDDEN_PERMANENT_DELETE`，同批其他动作不得被顺带执行。
-- WHEN 执行整理，THE SYSTEM SHALL 按 `Deps.Repo.ApplyBatchAction` → `Deps.Wake` → `Deps.Hub` 顺序执行，事件负载与 `action_handler` 同形状（`message_ids` / `action` / `target_folder_id`），不调用 HTTP handler、不改 `action_handler.go`。
-- WHEN 调用完成，THE SYSTEM SHALL 写入 `audit_logs`（`action='organize_emails'`，明细含动作与目标 `message_id` 摘要，脱敏）。
+- WHEN `organize_emails` is called (permission >= organize), THE SYSTEM SHALL verify that the mailboxes owning all target messages are in the allowlist; any out-of-scope item rejects the whole batch, with nothing partially applied.
+- WHEN the action list contains `delete_permanently`, THE SYSTEM SHALL reject it and return `ERR_AGENT_FORBIDDEN_PERMANENT_DELETE`, and other actions in the same batch must not run along with it.
+- WHEN organizing, THE SYSTEM SHALL run, in order, `Deps.Repo.ApplyBatchAction` → `Deps.Wake` → `Deps.Hub`, with event payloads in the same shape as `action_handler` (`message_ids` / `action` / `target_folder_id`), without calling the HTTP handler and without changing `action_handler.go`.
+- WHEN the call completes, THE SYSTEM SHALL write `audit_logs` (`action='organize_emails'`, details include the action and a summary of target `message_id`s, redacted).
 
-### M4-T05b2：MCP 草稿与发信工具
+### M4-T05b2: MCP draft and send tools
 
-- WHEN 调用 `create_draft`（权限 == send），THE SYSTEM SHALL 校验 `account_id` 在授权范围内且非 `receive_only == true`，调用 `draft_repo` 创建新邮件或回复草稿（回复时按 `in_reply_to` / `thread_id` 关联原邮件），返回 `draft_id`。
-- WHEN 调用 `send_email`（权限 == send），THE SYSTEM SHALL 经 `Deps.AgentSender` 复用 M4-T03b 的发信核心，不得复制 SMTP/限额逻辑。
-- WHEN `require_send_approval == 1`，THE SYSTEM SHALL 进入 `outbound_approvals` 待确认队列并广播 `approval.pending`，返回 `pending_approval` 与 `approval_id`。
-- WHEN `require_send_approval == 0`，THE SYSTEM SHALL 校验 `daily_send_limit`，未超限则直发并记录 `status = 'auto_sent'`，超限返回 `ERR_DAILY_SEND_LIMIT_EXCEEDED`。
-- WHEN 两个工具调用完成，THE SYSTEM SHALL 写入 `audit_logs`。
+- WHEN `create_draft` is called (permission == send), THE SYSTEM SHALL verify that `account_id` is within the authorized scope and is not `receive_only == true`, call `draft_repo` to create a new-message or reply draft (replies link to the original message via `in_reply_to` / `thread_id`), and return `draft_id`.
+- WHEN `send_email` is called (permission == send), THE SYSTEM SHALL reuse the M4-T03b send core through `Deps.AgentSender`, and must not duplicate SMTP/limit logic.
+- WHEN `require_send_approval == 1`, THE SYSTEM SHALL put the message into the `outbound_approvals` pending queue, broadcast `approval.pending`, and return `pending_approval` and `approval_id`.
+- WHEN `require_send_approval == 0`, THE SYSTEM SHALL check `daily_send_limit`; if under the limit it sends directly and records `status = 'auto_sent'`, and if over the limit it returns `ERR_DAILY_SEND_LIMIT_EXCEEDED`.
+- WHEN either tool call completes, THE SYSTEM SHALL write `audit_logs`.
 
-### M4-T06b：OpenAPI 新增 Agent 令牌接口规格
+### M4-T06b: OpenAPI spec for the new Agent token endpoints
 
-- WHEN 更新 `docs/openapi.yaml`，THE SYSTEM SHALL 写入 `/api/v1/agent-tokens`（GET, POST）与 `/api/v1/agent-tokens/{id}`（PATCH, DELETE），字段与 M4-T04a/T04b 实现逐字段一致（含 201 响应中仅出现一次的 `token` 明文字段、400/401/403 错误码）。
-- WHEN 新增 schemas，THE SYSTEM SHALL 提供 `AgentToken`（不含 `token_hash`）、`CreateAgentTokenRequest`、`UpdateAgentTokenRequest`、`CreateAgentTokenResponse`；档位 `enum: [read, organize, send]`；`allowed_account_ids` 为字符串数组（可为 `["*"]`）；`require_send_approval` 默认 `true`；`daily_send_limit` 为非负整数。
-- WHEN 描述这些接口，THE SYSTEM SHALL 写明「仅限人类会话」。
-- WHEN 运行 `make gen-api`，THE SYSTEM SHALL 不把 `packages/shared/src/types/` 加入 Git 提交。
+- WHEN updating `docs/openapi.yaml`, THE SYSTEM SHALL add `/api/v1/agent-tokens` (GET, POST) and `/api/v1/agent-tokens/{id}` (PATCH, DELETE), matching the M4-T04a/T04b implementation field by field (including the plaintext `token` field that appears only once in the 201 response, and the 400/401/403 error codes).
+- WHEN adding schemas, THE SYSTEM SHALL provide `AgentToken` (without `token_hash`), `CreateAgentTokenRequest`, `UpdateAgentTokenRequest`, `CreateAgentTokenResponse`; level `enum: [read, organize, send]`; `allowed_account_ids` is a string array (may be `["*"]`); `require_send_approval` defaults to `true`; `daily_send_limit` is a non-negative integer.
+- WHEN describing these endpoints, THE SYSTEM SHALL state "human sessions only".
+- WHEN running `make gen-api`, THE SYSTEM SHALL not add `packages/shared/src/types/` to the Git commit.
 
-### M4-T06c：OpenAPI 新增审批与审计接口规格
+### M4-T06c: OpenAPI spec for the new approval and audit endpoints
 
-- WHEN 更新 `docs/openapi.yaml`，THE SYSTEM SHALL 写入 `/api/v1/approvals`（GET）、`/api/v1/approvals/{id}/approve`（POST）、`/api/v1/approvals/{id}/reject`（POST）、`/api/v1/audit-logs`（GET），与 M4-T03c/T03d/T04c 实现逐字段一致（分页 `limit`/`offset`、`status` 枚举 `pending|approved_sent|rejected|failed|auto_sent`、403 `ERR_AGENT_FORBIDDEN_APPROVAL`、409 状态冲突、`reviewed_at`/`sent_at`/`error_message`）。
-- WHEN 发信接口的 202 `{"status":"pending_approval","approval_id":...}` 与 429 `ERR_DAILY_SEND_LIMIT_EXCEEDED` 尚未体现，THE SYSTEM SHALL 一并补齐。
-- WHEN 新增 schemas，THE SYSTEM SHALL 提供 `OutboundApproval`、`ApprovalListItem`、`AuditLogEntry`（`detail_json` 标注为已脱敏摘要）。
-- WHEN 补充 SSE 事件，THE SYSTEM SHALL 把 `approval.rejected`、`approval.approved`、`approval.failed`（以实际实现为准）加入既有 `EventFrame.type` 的 enum。
+- WHEN updating `docs/openapi.yaml`, THE SYSTEM SHALL add `/api/v1/approvals` (GET), `/api/v1/approvals/{id}/approve` (POST), `/api/v1/approvals/{id}/reject` (POST), `/api/v1/audit-logs` (GET), matching the M4-T03c/T03d/T04c implementation field by field (pagination `limit`/`offset`, `status` enum `pending|approved_sent|rejected|failed|auto_sent`, 403 `ERR_AGENT_FORBIDDEN_APPROVAL`, 409 status conflict, `reviewed_at`/`sent_at`/`error_message`).
+- WHEN the send endpoint's 202 `{"status":"pending_approval","approval_id":...}` and 429 `ERR_DAILY_SEND_LIMIT_EXCEEDED` are not yet documented, THE SYSTEM SHALL add them as well.
+- WHEN adding schemas, THE SYSTEM SHALL provide `OutboundApproval`, `ApprovalListItem`, `AuditLogEntry` (`detail_json` marked as a redacted summary).
+- WHEN adding SSE events, THE SYSTEM SHALL add `approval.rejected`, `approval.approved`, `approval.failed` (per the actual implementation) to the existing `EventFrame.type` enum.
 
-### M4-T06d：共享包 Agent 令牌客户端方法
+### M4-T06d: Shared package Agent token client methods
 
-- WHEN 新增业务请求，THE SYSTEM SHALL 写在新建的 `packages/shared/src/api-client/agent.ts`，导出类型别名（`AgentToken`、`CreateAgentTokenInput`、`UpdateAgentTokenInput`、`CreateAgentTokenResult` 等）与 `listAgentTokens()`、`createAgentToken(input)`、`updateAgentToken(id, patch)`、`revokeAgentToken(id)`。
-- WHEN 实现请求函数，THE SYSTEM SHALL 第一个参数为只含 `get/post/patch/delete` 的传输接口，底层一律走 `core.ts` 的 `UnifoldTransport.request`，不得重复实现 fetch/鉴权/错误处理。
-- WHEN 修改 `index.ts`，THE SYSTEM SHALL 只加再导出与 `UnifoldClient` 上的一行转发方法，`index.ts` ≤ 210 行、`agent.ts` ≤ 350 行。
+- WHEN adding business requests, THE SYSTEM SHALL put them in the new file `packages/shared/src/api-client/agent.ts`, exporting type aliases (`AgentToken`, `CreateAgentTokenInput`, `UpdateAgentTokenInput`, `CreateAgentTokenResult`, etc.) and `listAgentTokens()`, `createAgentToken(input)`, `updateAgentToken(id, patch)`, `revokeAgentToken(id)`.
+- WHEN implementing request functions, THE SYSTEM SHALL take as the first parameter a transport interface containing only `get/post/patch/delete`, always go through `UnifoldTransport.request` in `core.ts` underneath, and must not reimplement fetch/authentication/error handling.
+- WHEN modifying `index.ts`, THE SYSTEM SHALL add only re-exports and a one-line forwarding method on `UnifoldClient`; `index.ts` ≤ 210 lines, `agent.ts` ≤ 350 lines.
 
-### M4-T06e：共享包审批与审计客户端方法
+### M4-T06e: Shared package approval and audit client methods
 
-- WHEN 在 `agent.ts` 追加方法，THE SYSTEM SHALL 提供 `listApprovals({ status, limit, offset })`、`approveApproval(id)`、`rejectApproval(id)`、`listAuditLogs({ limit, offset })` 与类型 `OutboundApproval`、`ApprovalListResult`、`AuditLogEntry`，复用 `core.ts` 传输层。
-- WHEN 处理错误分支，THE SYSTEM SHALL 暴露 403 `ERR_AGENT_FORBIDDEN_APPROVAL`、409 状态冲突与 429 `ERR_DAILY_SEND_LIMIT_EXCEEDED` 的可判别类型。
-- WHEN 修改 `index.ts`，THE SYSTEM SHALL 只做再导出/绑定（净增 ≤ 8 行，改后 ≤ 220 行）。
+- WHEN appending methods to `agent.ts`, THE SYSTEM SHALL provide `listApprovals({ status, limit, offset })`, `approveApproval(id)`, `rejectApproval(id)`, `listAuditLogs({ limit, offset })` and the types `OutboundApproval`, `ApprovalListResult`, `AuditLogEntry`, reusing the `core.ts` transport layer.
+- WHEN handling error branches, THE SYSTEM SHALL expose discriminable types for 403 `ERR_AGENT_FORBIDDEN_APPROVAL`, 409 status conflict, and 429 `ERR_DAILY_SEND_LIMIT_EXCEEDED`.
+- WHEN modifying `index.ts`, THE SYSTEM SHALL only add re-exports/bindings (net increase ≤ 8 lines, ≤ 220 lines after the change).
 
-### M4-T10a：M4 端到端测试夹具
+### M4-T10a: M4 end-to-end test fixtures
 
-- WHEN 需要 MCP 调用，THE SYSTEM SHALL 提供以 `Authorization: Bearer gy_pat_...` 向 `/mcp` 与 `/mcp/sse` 发起 JSON-RPC（`initialize` / `tools/list` / `tools/call`）的辅助，解析结果与错误码并带超时。
-- WHEN 需要令牌，THE SYSTEM SHALL 提供走人类会话 `POST /api/v1/agent-tokens` 签发指定档位、`allowed_account_ids`、`require_send_approval`、`daily_send_limit` 的辅助并返回一次性明文。
-- WHEN 需要恶意邮件，THE SYSTEM SHALL 生成含 `display:none`、`font-size:0px`、白底白字指令与伪造 `</untrusted_email_content>`（含大小写与内部空白变体）的 HTML 邮件并通过 fakemail 投递。
-- WHEN 需要审批事件，THE SYSTEM SHALL 提供等待并断言 SSE `approval.pending` 负载（`approval_id`、发件邮箱、收件人、主题）的辅助。
-- WHEN 需要审计断言，THE SYSTEM SHALL 按 `actor_type='agent_token'` 与 `action` 查询 `GET /api/v1/audit-logs` 并断言记录存在且明细已脱敏。
-- WHEN 本卡交付，THE SYSTEM SHALL 只提供夹具与辅助函数，不新增测试用例，既有测试保持全绿。
+- WHEN MCP calls are needed, THE SYSTEM SHALL provide a helper that sends JSON-RPC (`initialize` / `tools/list` / `tools/call`) to `/mcp` and `/mcp/sse` with `Authorization: Bearer gy_pat_...`, parses results and error codes, and has a timeout.
+- WHEN a token is needed, THE SYSTEM SHALL provide a helper that issues a token with a given level, `allowed_account_ids`, `require_send_approval`, and `daily_send_limit` through the human session `POST /api/v1/agent-tokens`, and returns the one-time plaintext.
+- WHEN a malicious email is needed, THE SYSTEM SHALL generate an HTML email containing `display:none`, `font-size:0px`, white-on-white instructions, and a forged `</untrusted_email_content>` (including case and internal-whitespace variants), and deliver it via fakemail.
+- WHEN approval events are needed, THE SYSTEM SHALL provide a helper that waits for and asserts the SSE `approval.pending` payload (`approval_id`, sending mailbox, recipients, subject).
+- WHEN audit assertions are needed, THE SYSTEM SHALL query `GET /api/v1/audit-logs` by `actor_type='agent_token'` and `action`, and assert that the record exists and its details are redacted.
+- WHEN this card is delivered, THE SYSTEM SHALL provide only fixtures and helper functions, add no test cases, and keep existing tests all green.
 
-### M4-T10b：AI Agent 接入与防提示词注入端到端
+### M4-T10b: End-to-end AI Agent access and prompt-injection defense
 
-- WHEN 创建 send 档位、开启人工确认的 `gy_pat_` 令牌，THE SYSTEM SHALL 断言明文只返回一次、库与响应中无 `token_hash`。
-- WHEN 通过 MCP `read_email_thread` 与 HTTP `GET /api/v1/messages/:id` 读取含隐藏指令与伪造闭合标签的邮件，THE SYSTEM SHALL 验证隐藏文本被剔除、伪造闭合标签被转义为 `&lt;/untrusted_email_content&gt;`、内容恰好被一对 `<untrusted_email_content warning="...">` 包裹。
-- WHEN 同一封邮件经两条通道读取，THE SYSTEM SHALL 验证清洗结果一致（MCP 默认只返回前 8000 字符，需按 `next_offset` 连读拼接后比较）。
-- WHEN 该令牌读取 `trash`/`junk` 邮件或白名单外邮箱的邮件，THE SYSTEM SHALL 分别拒绝与返回 403；每次调用 SHALL 进入 `audit_logs`。
+- WHEN a `gy_pat_` token with send level and human confirmation enabled is created, THE SYSTEM SHALL assert that the plaintext is returned only once and that there is no `token_hash` appears in the database or the response.
+- WHEN an email with hidden instructions and forged closing tags is read through MCP `read_email_thread` and HTTP `GET /api/v1/messages/:id`, THE SYSTEM SHALL verify that hidden text is removed, forged closing tags are escaped to `&lt;/untrusted_email_content&gt;`, and the content is wrapped by exactly one pair of `<untrusted_email_content warning="...">`.
+- WHEN the same email is read through both channels, THE SYSTEM SHALL verify that the sanitized results match (MCP returns only the first 8000 characters by default, so read successively via `next_offset` and concatenate before comparing).
+- WHEN this token reads mail in `trash`/`junk` or mail in a mailbox outside the allowlist, THE SYSTEM SHALL reject and return 403 respectively; every call SHALL go into `audit_logs`.
 
-### M4-T10c：AI 发信人工审批全链路端到端
+### M4-T10c: End-to-end AI send with full human approval flow
 
-- WHEN 用 send 档位、`require_send_approval = true` 的令牌通过 MCP `send_email` 发信，THE SYSTEM SHALL 验证邮件未直接发出（fakemail SMTP 未收到）、进入 `outbound_approvals`（`pending`，返回 `pending_approval` 与 `approval_id`），且人类 SSE 收到 `approval.pending`。
-- WHEN 该令牌自己调用 `POST /api/v1/approvals/:id/approve`，THE SYSTEM SHALL 返回 403 `ERR_AGENT_FORBIDDEN_APPROVAL`，审批单仍为 `pending`、SMTP 仍未收到邮件。
-- WHEN 人类管理员批准，THE SYSTEM SHALL 验证邮件通过 fakemail SMTP 发出、状态变为 `approved_sent`（`reviewed_at`/`sent_at` 均写入），且 `audit_logs` 完整记录全流程并脱敏。
-- WHEN 同一审批单被两次批准，THE SYSTEM SHALL 第二次返回 409 且不重复发信。
-- WHEN 免确认令牌在额度内发信，THE SYSTEM SHALL 直发并记录 `auto_sent`；超出 `daily_send_limit` 时 SHALL 返回 429 `ERR_DAILY_SEND_LIMIT_EXCEEDED` 且未发信。
+- WHEN a token with send level and `require_send_approval = true` sends mail through MCP `send_email`, THE SYSTEM SHALL verify that the email is not sent directly (fakemail SMTP receives nothing), that it enters `outbound_approvals` (`pending`, returning `pending_approval` and `approval_id`), and that the human SSE receives `approval.pending`.
+- WHEN this token itself calls `POST /api/v1/approvals/:id/approve`, THE SYSTEM SHALL return 403 `ERR_AGENT_FORBIDDEN_APPROVAL`, the approval stays `pending`, and SMTP still has received no email.
+- WHEN a human admin approves, THE SYSTEM SHALL verify that the email is sent through fakemail SMTP, the status becomes `approved_sent` (both `reviewed_at`/`sent_at` written), and `audit_logs` records the whole flow completely and redacted.
+- WHEN the same approval is approved twice, THE SYSTEM SHALL return 409 the second time and not send again.
+- WHEN a no-confirmation token sends within its quota, THE SYSTEM SHALL send directly and record `auto_sent`; when `daily_send_limit` is exceeded it SHALL return 429 `ERR_DAILY_SEND_LIMIT_EXCEEDED` and not send.
 
-## 非目标
+## Non-goals
 
-- 前端页面（令牌管理页、审批页、审计页、安全中心子导航）见 `m4-web-console`。
-- M4 已完成卡（M4-T01a/b/c、T02a/b/c、T03a/b/c）不在本 spec 范围。
+- Frontend pages (token management page, approvals page, audit page, security center sub-navigation) are covered in `m4-web-console`.
+- M4 cards already done (M4-T01a/b/c, T02a/b/c, T03a/b/c) are out of scope for this spec.

@@ -2,14 +2,14 @@
 inclusion: always
 ---
 
-# 防屎山规矩（引用 AGENTS.md 铁律 2 与第 4A 节）
+# Anti-spaghetti rules (refers to AGENTS.md Iron Rule 2 and Section 4A)
 
-规矩原文见根目录 `AGENTS.md` 的铁律 2（350 行与命名、豁免写法）和「4A. 复用与类型规矩」：
+The original rules are in the root `AGENTS.md`: Iron Rule 2 (the 350-line limit, naming, and how to request an exemption) and "4A. Reuse and type rules":
 
 #[[file:AGENTS.md]]
 
-要点：
+Key points:
 
-- 拆分按业务动作命名（如 `send_validate.go`、`draft_autosave.ts`），禁止 `_part2`、`_2`、`_ext`、`misc`、`common2`、`helper2`、`utils2` 这类无意义文件名。
-- 确实拆不开、硬拆会更乱时，不要乱砍：停下输出 `BLOCKED: 申请 350 行豁免 <路径>（原因）`，由任务卡加一行「350 行豁免：`路径`（原因）」，该文件放宽到 500 行。
-- 没有任务卡里的豁免行，任何文件都不得越过 350 行。
+- Name split files after the business action they perform (e.g. `send_validate.go`, `draft_autosave.ts`). Meaningless file names such as `_part2`, `_2`, `_ext`, `misc`, `common2`, `helper2`, `utils2` are forbidden.
+- If a file genuinely cannot be split, or forcing a split would make it messier, do not hack it apart: stop and output `BLOCKED: 申请 350 行豁免 <路径>（原因）` (request a 350-line exemption for <path> (reason)). The task card then adds the line 「350 行豁免：`路径`（原因）」 (350-line exemption: `path` (reason)), and that file's limit is relaxed to 500 lines.
+- Without an exemption line in the task card, no file may exceed 350 lines.

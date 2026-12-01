@@ -1,85 +1,85 @@
-> 本文件由 docs/milestones 镜像生成，施工以 docs/milestones 为唯一依据，两者冲突时以 docs/milestones 为准。
+> This file is a mirror generated from docs/milestones. Implementation follows docs/milestones as the single source of truth; if the two conflict, docs/milestones wins.
 
-# m3-remaining —— M3 剩余任务卡需求
+# m3-remaining — Requirements for the Remaining M3 Task Cards
 
-来源：`docs/milestones/M3.md`。本 spec 只镜像尚未完成的卡：M3-T08b、M3-T08c、M3-T08d、M3-T09b1、M3-T09b2、M3-T10a、M3-T10b、M3-T10c。
+Source: `docs/milestones/M3.md`. This spec mirrors only the cards that are not yet finished: M3-T08b, M3-T08c, M3-T08d, M3-T09b1, M3-T09b2, M3-T10a, M3-T10b, M3-T10c.
 
-## 用户故事
+## User Stories
 
-- **US-1（写信与回复）**：作为用户，我希望在网页上写信、回复、转发时自动带好标题前缀、收件人与引用正文，并默认选中收到原邮件的那个发信邮箱，这样我不用手动挑身份。
-- **US-2（文件夹设置）**：作为用户，我希望在账号设置里看到每个远端文件夹的角色与同步开关，能手动微调并立即保存，这样我能控制哪些文件夹参与同步。
-- **US-3（端到端可信）**：作为维护者，我希望 M3 的整理、SSE、发信与「已发送」去重都有端到端测试兜底，这样升级时不会悄悄坏掉。
+- **US-1 (Compose and reply)**: As a user, when I compose, reply to, or forward mail on the web, I want the subject prefix, recipients, and quoted body filled in automatically, and the sending mailbox that received the original message selected by default, so I don't have to pick an identity by hand.
+- **US-2 (Folder settings)**: As a user, I want to see each remote folder's role and sync toggle in account settings, adjust them manually, and have the change saved immediately, so I can control which folders take part in sync.
+- **US-3 (End-to-end confidence)**: As a maintainer, I want M3's organizing, SSE, sending, and "Sent" deduplication covered by end-to-end tests, so upgrades don't silently break them.
 
-## 验收标准（EARS）
+## Acceptance Criteria (EARS)
 
-### M3-T08b：回复/转发初始态与默认发信身份纯函数
+### M3-T08b: Reply/forward initial state and default sending identity pure functions
 
-- WHEN 调用 `buildComposeInitialState(mode, message, accounts)` 且 mode 为 `reply` / `reply_all` / `forward`，THE SYSTEM SHALL 生成 `Re:` / `Fwd:` 标题前缀，且原文已带同前缀时不再叠加。
-- WHEN 生成引用内容，THE SYSTEM SHALL 输出原信引用头（发件人显示名与地址、发送时间、原收件人）与原信正文格式化（HTML 转纯文本后按既有约定加引用前缀）。
-- WHEN mode 为 `reply`，THE SYSTEM SHALL 仅回填原发件人；mode 为 `reply_all` 时额外保留其余收件人（去掉自己）；mode 为 `forward` 时清空全部收件人并保留原正文与附件引用信息。
-- WHEN 调用 `pickFromIdentity(mode, message, accounts)`，THE SYSTEM SHALL 只从 `receive_only == false` 的可用发信邮箱中挑选。
-- WHEN 为回复/转发且原邮件 to/cc 命中某账号地址（忽略大小写），THE SYSTEM SHALL 默认选中该邮箱。
-- WHEN 原收信邮箱为 `receive_only == true` 或不属于任何可用发信邮箱，THE SYSTEM SHALL 回退到首个可用发信邮箱并返回 `fallbackReason`。
-- WHEN 没有任何可用发信邮箱，THE SYSTEM SHALL 返回空选择并附带禁用原因文案。
-- WHEN 调用上述两个函数，THE SYSTEM SHALL 保持无副作用（不发请求、不改全局状态）。
+- WHEN `buildComposeInitialState(mode, message, accounts)` is called with mode `reply` / `reply_all` / `forward`, THE SYSTEM SHALL generate a `Re:` / `Fwd:` subject prefix, and SHALL NOT add it again when the original subject already carries the same prefix.
+- WHEN generating quoted content, THE SYSTEM SHALL output a quote header for the original message (sender display name and address, sent time, original recipients) and the formatted original body (HTML converted to plain text, then quote prefixes added per the existing convention).
+- WHEN mode is `reply`, THE SYSTEM SHALL fill in only the original sender; when mode is `reply_all`, it SHALL also keep the other recipients (excluding the user's own addresses); when mode is `forward`, it SHALL clear all recipients and keep the original body and attachment reference information.
+- WHEN `pickFromIdentity(mode, message, accounts)` is called, THE SYSTEM SHALL choose only from available sending mailboxes with `receive_only == false`.
+- WHEN replying/forwarding and the original message's to/cc matches an account address (case-insensitive), THE SYSTEM SHALL select that mailbox by default.
+- WHEN the mailbox that received the original is `receive_only == true` or does not belong to any available sending mailbox, THE SYSTEM SHALL fall back to the first available sending mailbox and return a `fallbackReason`.
+- WHEN no sending mailbox is available, THE SYSTEM SHALL return an empty selection together with disabled-reason copy.
+- WHEN either of the two functions above is called, THE SYSTEM SHALL remain side-effect free (no requests, no global state changes).
 
-### M3-T08c：ComposeModal 骨架与发件人身份下拉
+### M3-T08c: ComposeModal skeleton and sender identity dropdown
 
-- WHEN 打开 ComposeModal，THE SYSTEM SHALL 渲染主题输入框、正文 textarea、To/Cc/Bcc 三区（复用 `RecipientInput`）、附件区占位、底部「发送」按钮与保存状态占位区、错误提示条。
-- WHEN 渲染发件人身份下拉，THE SYSTEM SHALL 仅列出 `receive_only == false` 的邮箱（带颜色圆点与显示名）。
-- WHEN 为回复/转发，THE SYSTEM SHALL 用 `pickFromIdentity` 默认选中收到原邮件的邮箱。
-- WHEN 原收信邮箱为 `receive_only == true` 或不可用，THE SYSTEM SHALL 自动回退到首个可用发信邮箱并展示温和提示条。
-- WHEN 无任何可用发信邮箱，THE SYSTEM SHALL 禁用下拉并给出原因文案。
-- WHEN 收件人为空、存在非法邮箱或发件身份未选中，THE SYSTEM SHALL 禁用「发送」按钮。
-- WHEN 点击「发送」，THE SYSTEM SHALL 调用可注入的 `onSend` 回调（默认 no-op），本卡不发真实请求。
+- WHEN ComposeModal opens, THE SYSTEM SHALL render a subject input, a body textarea, To/Cc/Bcc sections (reusing `RecipientInput`), an attachment area placeholder, a bottom "Send" button with a save-status placeholder area, and an error banner.
+- WHEN rendering the sender identity dropdown, THE SYSTEM SHALL list only mailboxes with `receive_only == false` (with a color dot and display name).
+- WHEN replying/forwarding, THE SYSTEM SHALL use `pickFromIdentity` to select by default the mailbox that received the original message.
+- WHEN the mailbox that received the original is `receive_only == true` or unavailable, THE SYSTEM SHALL automatically fall back to the first available sending mailbox and show a gentle notice banner.
+- WHEN no sending mailbox is available, THE SYSTEM SHALL disable the dropdown and show reason copy.
+- WHEN recipients are empty, an invalid address is present, or no sending identity is selected, THE SYSTEM SHALL disable the "Send" button.
+- WHEN "Send" is clicked, THE SYSTEM SHALL call an injectable `onSend` callback (default no-op); this card sends no real request.
 
-### M3-T08d：草稿防抖自动保存、发送请求与 InboxPage 入口
+### M3-T08d: Debounced draft autosave, send request, and InboxPage entry points
 
-- WHEN 写信内容变动，THE SYSTEM SHALL 防抖 2 秒后调用 `POST /api/v1/drafts` 保存草稿，并展示保存状态（未保存 / 保存中 / 已保存 + 时间）。
-- WHEN 首次保存成功，THE SYSTEM SHALL 持有 `draft_id`，后续保存走更新语义。
-- WHEN 关闭或收起窗口且存在未落盘变更，THE SYSTEM SHALL 立即 flush 保存。
-- WHEN 点击「发送」，THE SYSTEM SHALL 调用 `POST /api/v1/messages/send` 并携带当前 `draft_id`，发送中禁用按钮防重复提交。
-- WHEN 发送成功，THE SYSTEM SHALL 关闭弹窗并触发收件箱列表刷新；发送失败时展示后端错误并保留草稿内容。
-- WHEN 在 InboxPage 点击「写信」或阅读器「回复 / 转发」，THE SYSTEM SHALL 以正确模式与原信打开 ComposeModal。
+- WHEN compose content changes, THE SYSTEM SHALL call `POST /api/v1/drafts` to save the draft after a 2-second debounce, and show the save status (unsaved / saving / saved + time).
+- WHEN the first save succeeds, THE SYSTEM SHALL hold the `draft_id` and use update semantics for later saves.
+- WHEN the window is closed or collapsed with unsaved changes, THE SYSTEM SHALL flush the save immediately.
+- WHEN "Send" is clicked, THE SYSTEM SHALL call `POST /api/v1/messages/send` with the current `draft_id`, and disable the button while sending to prevent duplicate submission.
+- WHEN sending succeeds, THE SYSTEM SHALL close the modal and trigger an inbox list refresh; when sending fails, it SHALL show the backend error and keep the draft content.
+- WHEN "Compose" is clicked in InboxPage, or "Reply / Forward" in the reader, THE SYSTEM SHALL open ComposeModal with the correct mode and original message.
 
-### M3-T09b1：账号文件夹弹窗（列表、默认禁用原因、立即同步）
+### M3-T09b1: Account folders modal (list, default-disabled reason, sync now)
 
-- WHEN 打开账号文件夹弹窗，THE SYSTEM SHALL 调用 `GET /api/v1/accounts/:id/folders` 列出远端文件夹，展示 `remote_name`、未读数/总数、角色下拉与 `sync_enabled` 开关。
-- WHEN 文件夹角色为 `all` / `important` 且 `sync_enabled == false`，THE SYSTEM SHALL 展示原因标签「系统已默认关闭同步，避免与收件箱产生重复邮件」。
-- WHEN 点击「立即同步」，THE SYSTEM SHALL 调用 `POST /api/v1/accounts/:id/sync`，同步中禁用按钮并展示进度/结果提示。
-- WHEN 加载中、文件夹为空或请求失败，THE SYSTEM SHALL 分别展示加载态、空态与错误态并提供重试入口。
-- WHEN 本卡渲染角色下拉与同步开关，THE SYSTEM SHALL 以受控但「保存待接入」的状态呈现，不提交 PATCH。
+- WHEN the account folders modal opens, THE SYSTEM SHALL call `GET /api/v1/accounts/:id/folders` to list remote folders, showing `remote_name`, unread/total counts, a role dropdown, and a `sync_enabled` toggle.
+- WHEN a folder's role is `all` / `important` and `sync_enabled == false`, THE SYSTEM SHALL show the reason label 「系统已默认关闭同步，避免与收件箱产生重复邮件」 ("Sync is turned off by default to avoid duplicating messages in the inbox").
+- WHEN "Sync now" is clicked, THE SYSTEM SHALL call `POST /api/v1/accounts/:id/sync`, disable the button while syncing, and show progress/result feedback.
+- WHEN loading, when there are no folders, or when the request fails, THE SYSTEM SHALL show a loading state, an empty state, and an error state respectively, with a retry entry point.
+- WHEN this card renders the role dropdown and sync toggle, THE SYSTEM SHALL present them as controlled but in a "save not yet wired" state, without submitting PATCH.
 
-### M3-T09b2：文件夹角色/同步开关实时保存与 AccountsPage 入口
+### M3-T09b2: Live saving of folder role/sync toggle and AccountsPage entry point
 
-- WHEN 切换角色或同步开关，THE SYSTEM SHALL 调用 `PATCH /api/v1/accounts/:id/folders/:folder_id`，采用乐观更新并在失败时回滚与提示。
-- WHEN 用户对系统默认关闭同步的 `all` / `important` 文件夹手动开启同步，THE SYSTEM SHALL 先给出二次确认（说明可能与收件箱产生重复邮件），确认后才发 PATCH。
-- WHEN 在 AccountsPage 的账号卡片操作区点击「文件夹设置」，THE SYSTEM SHALL 打开 AccountFoldersModal 并传入该账号。
+- WHEN the role or sync toggle is changed, THE SYSTEM SHALL call `PATCH /api/v1/accounts/:id/folders/:folder_id`, using an optimistic update that rolls back and notifies on failure.
+- WHEN the user manually enables sync on an `all` / `important` folder that the system turned off by default, THE SYSTEM SHALL first ask for confirmation (explaining that it may duplicate messages in the inbox), and send PATCH only after confirmation.
+- WHEN "Folder settings" is clicked in the action area of an account card on AccountsPage, THE SYSTEM SHALL open AccountFoldersModal for that account.
 
-### M3-T10a：M3 端到端测试夹具
+### M3-T10a: M3 end-to-end test fixtures
 
-- WHEN 需要多账号 fakemail 实例，THE SYSTEM SHALL 提供至少三种夹具：IMAP Capability 不含 `MOVE` 的实例、模拟 qq.com 账号、模拟 163.com 账号（要求 APPEND 到远端 Sent），并给出各实例 SMTP/IMAP 端口与账号密码获取方法。
-- WHEN 需要等待账号注册、文件夹同步或邮件投递到位，THE SYSTEM SHALL 提供带超时的等待辅助，避免偶发抖动。
-- WHEN 需要读取 SSE 事件，THE SYSTEM SHALL 提供带鉴权 Cookie 的 `GET /api/v1/events` 读取辅助，按事件名等待并解析 JSON，返回首个匹配事件或超时错误。
-- WHEN 需要断言远端 IMAP 命令，THE SYSTEM SHALL 提供 COPY / `\Deleted` / EXPUNGE / MOVE / APPEND 的调用计数辅助（APPEND 复用既有 `AppendCount` / `AppendedMessages`，其余由 `recorder.go` 提供）。
-- WHEN 本卡交付，THE SYSTEM SHALL 只提供夹具与辅助函数，不新增测试用例，且既有后端测试保持全绿。
+- WHEN multiple fakemail account instances are needed, THE SYSTEM SHALL provide at least three fixtures: an instance whose IMAP capabilities exclude `MOVE`, a simulated qq.com account, and a simulated NetEase 163 account (which requires APPEND to the remote Sent folder), and SHALL document how to obtain each instance's SMTP/IMAP ports and account credentials.
+- WHEN waiting for account registration, folder sync, or message delivery is needed, THE SYSTEM SHALL provide wait helpers with timeouts to avoid flakiness.
+- WHEN SSE events need to be read, THE SYSTEM SHALL provide a helper that reads `GET /api/v1/events` with the auth cookie, waits by event name, parses the JSON, and returns the first matching event or a timeout error.
+- WHEN remote IMAP commands need to be asserted, THE SYSTEM SHALL provide call-count helpers for COPY / `\Deleted` / EXPUNGE / MOVE / APPEND (APPEND reuses the existing `AppendCount` / `AppendedMessages`; the rest come from `recorder.go`).
+- WHEN this card is delivered, THE SYSTEM SHALL provide only fixtures and helper functions, add no test cases, and keep all existing backend tests green.
 
-### M3-T10b：SSE 实时事件与「不支持 MOVE」回落端到端
+### M3-T10b: End-to-end SSE real-time events and the "MOVE unsupported" fallback
 
-- WHEN 建立 SSE 连接后调用 `POST /api/v1/messages/batch-action` 标已读并归档，THE SYSTEM SHALL 在配置为不支持 `MOVE` 的 fakemail 实例上通过 `COPY + \Deleted + EXPUNGE` 在远端完成移动。
-- WHEN 断言远端命令计数，THE SYSTEM SHALL 验证 MOVE 计数为 0 且 COPY / `\Deleted` / EXPUNGE 均被调用。
-- WHEN 操作完成，THE SYSTEM SHALL 通过 SSE 收到 `message.updated` 事件，负载为 `{message_ids, action, target_folder_id}`，标已读与归档各一条，action 分别为 `mark_read` / `archive`。
-- WHEN 需要核对已读状态与所在文件夹，THE SYSTEM SHALL 通过 `GET /api/v1/messages/{id}` 读回验证（事件负载不含 `is_read` / folder 字段）。
+- WHEN, after opening an SSE connection, `POST /api/v1/messages/batch-action` is called to mark as read and archive, THE SYSTEM SHALL complete the move on the remote side via `COPY + \Deleted + EXPUNGE` on a fakemail instance configured without `MOVE` support.
+- WHEN asserting remote command counts, THE SYSTEM SHALL verify that the MOVE count is 0 and that COPY / `\Deleted` / EXPUNGE were all called.
+- WHEN the operation completes, THE SYSTEM SHALL receive `message.updated` events over SSE with payload `{message_ids, action, target_folder_id}`, one for mark-read and one for archive, with action `mark_read` / `archive` respectively.
+- WHEN read state and containing folder need to be checked, THE SYSTEM SHALL verify them by reading back via `GET /api/v1/messages/{id}` (the event payload contains no `is_read` / folder fields).
 
-### M3-T10c：草稿发信联动与 qq.com / 163.com「已发送」去重端到端
+### M3-T10c: End-to-end draft-to-send flow and qq.com / NetEase 163 "Sent" deduplication
 
-- WHEN 创建草稿后调用 `POST /api/v1/messages/send` 发信，THE SYSTEM SHALL 自动删除关联草稿（`GET /api/v1/drafts` 不再返回它）。
-- WHEN 用模拟 qq.com 账号发信，THE SYSTEM SHALL 验证 fakemail SMTP 收到邮件且未触发 IMAP APPEND。
-- WHEN 用模拟 163.com 账号发信，THE SYSTEM SHALL 验证 SMTP 收到邮件、自动 APPEND 副本到远端 Sent 并写入本地数据库，且本地「已发送」不出现重复记录。
-- WHEN 发信成功且本地「已发送」副本入库，THE SYSTEM SHALL 发布 `events.TypeMessageNew`；关联草稿删除后发布 `events.TypeMessageUpdated`（Hub 为 nil 时跳过）。
-- WHEN 全流程执行，THE SYSTEM SHALL 通过 SSE 辅助断言收到对应事件（事件类型以 `events/hub.go` 常量为准，没有 `message.created`）。
+- WHEN a draft is created and then sent via `POST /api/v1/messages/send`, THE SYSTEM SHALL automatically delete the associated draft (`GET /api/v1/drafts` no longer returns it).
+- WHEN sending from the simulated qq.com account, THE SYSTEM SHALL verify that fakemail SMTP received the message and that no IMAP APPEND was triggered.
+- WHEN sending from the simulated NetEase 163 account, THE SYSTEM SHALL verify that SMTP received the message, that a copy was automatically APPENDed to the remote Sent folder and written to the local database, and that no duplicate record appears in the local "Sent" folder.
+- WHEN sending succeeds and the local "Sent" copy is stored, THE SYSTEM SHALL publish `events.TypeMessageNew`; after the associated draft is deleted it SHALL publish `events.TypeMessageUpdated` (skipped when Hub is nil).
+- WHEN the full flow runs, THE SYSTEM SHALL assert via the SSE helper that the corresponding events were received (event types follow the constants in `events/hub.go`; there is no `message.created`).
 
-## 非目标
+## Non-goals
 
-- 本 spec 不覆盖 M3 已完成卡（M3-T01 ~ M3-T07、M3-T08a、M3-T09a、M3-T10a 之外的已完成项以任务清单为准）。
-- 不覆盖 M4 的 Agent 令牌、防注入清洗、审批队列与 MCP（见 `m4-agent-core`、`m4-web-console`）。
+- This spec does not cover finished M3 cards (M3-T01 ~ M3-T07, M3-T08a, M3-T09a; for finished items other than M3-T10a, the task list is authoritative).
+- It does not cover M4's agent tokens, injection-defense cleaning, approval queue, or MCP (see `m4-agent-core`, `m4-web-console`).
