@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "unifold": {
+      "url": "https://guiyi.sueexin.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer ${UNIFOLD_TOKEN}"
+      },
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
