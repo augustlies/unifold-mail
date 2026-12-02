@@ -8,7 +8,7 @@ export interface EmailSandboxFrameProps {
   html: string
   /** 该邮件的附件列表，用于把 `cid:xxx` 内嵌图映射为流式下载地址。 */
   attachments?: AttachmentMeta[]
-  /** 由 `client.attachmentDownloadUrl(id, { inline: true })` 生成的地址。 */
+  /** 同源认证下载地址；CID 图片由父页面读取后以图片数据提供给沙箱。 */
   attachmentUrl?: (attachment: AttachmentMeta) => string
   /** 无 HTML 正文时展示的纯文本。 */
   plainText?: string
@@ -30,6 +30,13 @@ const PURIFY_CONFIG = {
   ADD_ATTR: ['target', 'rel'],
 }
 
+const EMPTY_ATTACHMENTS: AttachmentMeta[] = []
+// Only previews are capped. Full attachment downloads are still streamed.
+const INLINE_PREVIEW_BUDGET = 8 * 1024 * 1024
+const SAFE_INLINE_IMAGE_TYPES = new Set([
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/avif',
+])
+
 /** 去掉 `cid:` 前缀与尖括号，得到可比较的 Content-ID。 */
 export function normalizeContentId(value: string): string {
   return value.trim().replace(/^cid:/i, '').replace(/^<|>$/g, '').toLowerCase()
@@ -45,6 +52,63 @@ function escapeHtml(value: string): string {
 
 function plainTextToHtml(text: string): string {
   return `<pre style="white-space:pre-wrap;word-break:break-word;font:inherit;margin:0">${escapeHtml(text)}</pre>`
+}
+
+function referencedInlineAttachments(rawHtml: string, attachments: AttachmentMeta[]): AttachmentMeta[] {
+  if (!rawHtml || attachments.length === 0) return []
+  const clean = DOMPurify.sanitize(rawHtml, { ...PURIFY_CONFIG, RETURN_DOM_FRAGMENT: true })
+  const contentIds = new Set<string>()
+  for (const image of Array.from(clean.querySelectorAll('img'))) {
+    const src = image.getAttribute('src') ?? ''
+    if (/^cid:/i.test(src)) contentIds.add(normalizeContentId(src))
+  }
+  return attachments.filter((attachment) =>
+    Boolean(attachment.content_id) && contentIds.has(normalizeContentId(attachment.content_id)),
+  )
+}
+
+function isSameOriginUrl(value: string): boolean {
+  try {
+    return new URL(value, window.location.href).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
+async function readInlineImage(response: Response, maxBytes: number): Promise<{ url: string; size: number } | null> {
+  const type = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+  if (!response.ok || !response.body || !SAFE_INLINE_IMAGE_TYPES.has(type)) {
+    await response.body?.cancel()
+    return null
+  }
+  const reader = response.body.getReader()
+  const chunks: BlobPart[] = []
+  let size = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > maxBytes) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(value.slice())
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  if (!size) return null
+
+  // Data URLs work in the sandbox's opaque origin without sharing the
+  // parent's cookies or object URL storage key.
+  const url = await new Promise<string>((resolve, reject) => {
+    const file = new FileReader()
+    file.onload = () => resolve(String(file.result))
+    file.onerror = () => reject(file.error)
+    file.readAsDataURL(new Blob(chunks, { type }))
+  })
+  return { url, size }
 }
 
 export interface SanitizedEmail {
@@ -99,14 +163,54 @@ const DEFAULT_FRAME_HEIGHT = 288
 
 /** 安全 HTML 邮件渲染器：DOMPurify 清洗 + 沙箱 iframe。 */
 export function EmailSandboxFrame({
-  html, attachments = [], attachmentUrl, plainText = '', title,
+  html, attachments = EMPTY_ATTACHMENTS, attachmentUrl, plainText = '', title,
 }: EmailSandboxFrameProps) {
   const [frameHeight, setFrameHeight] = useState(DEFAULT_FRAME_HEIGHT)
+  const [inlineUrls, setInlineUrls] = useState<Map<string, string>>(() => new Map())
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const sourceHtml = useMemo(() => html || plainTextToHtml(plainText), [html, plainText])
+
+  useEffect(() => {
+    setInlineUrls((urls) => urls.size ? new Map() : urls)
+    if (!attachmentUrl || typeof window === 'undefined' || typeof fetch === 'undefined') return
+    const inlineAttachments = referencedInlineAttachments(sourceHtml, attachments)
+    if (inlineAttachments.length === 0) return
+
+    const controller = new AbortController()
+    void (async () => {
+      const urls = new Map<string, string>()
+      let remaining = INLINE_PREVIEW_BUDGET
+      // The IMAP worker already serializes reads for an account. Fetching one
+      // preview at a time also bounds browser memory across this message.
+      for (const attachment of inlineAttachments) {
+        if (controller.signal.aborted || remaining <= 0) break
+        try {
+          const url = attachmentUrl(attachment)
+          if (!isSameOriginUrl(url)) continue
+          const response = await fetch(url, {
+            credentials: 'same-origin', redirect: 'error', signal: controller.signal,
+          })
+          const image = await readInlineImage(response, remaining)
+          if (image) {
+            remaining -= image.size
+            urls.set(attachment.id, image.url)
+          }
+        } catch {
+          // A failed preview leaves the file available via the download link.
+        }
+      }
+      if (!controller.signal.aborted && urls.size) setInlineUrls(urls)
+    })()
+
+    return () => controller.abort()
+  }, [sourceHtml, attachments, attachmentUrl])
 
   const sanitized = useMemo(
-    () => sanitizeEmailHtml(html || plainTextToHtml(plainText), { attachments, attachmentUrl }),
-    [html, plainText, attachments, attachmentUrl],
+    () => sanitizeEmailHtml(sourceHtml, {
+      attachments,
+      attachmentUrl: (attachment) => inlineUrls.get(attachment.id) ?? '',
+    }),
+    [sourceHtml, attachments, inlineUrls],
   )
 
   useEffect(() => {
