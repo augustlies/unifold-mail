@@ -49,7 +49,7 @@ Stateful properties (approval queue, MCP) run against the real SQLite repository
 | P-GUARD-3 | WrapCleanTextStableUnderRewrap | wrap, then wrap the wrapped text | single frame both times | MCP paging re-frames text |
 | P-GUARD-4 | WrapUntrustedFieldSingleLineFrame | forged tags plus `\n`, `\r\n`, U+2028 injection | one line, one frame, `""` stays `""` | header-field injection |
 | P-GUARD-5 | WrapUntrustedEmailDropsHiddenInstructions | secret + forged tag inside hidden wrappers | secret absent, visible text kept | hidden instructions |
-| P-GUARD-6 | StripsZeroWidthSeparatorsInForgedTags (known gap probe) | tag padded with U+180E | single frame | see `tasks.md`: skipped as KNOWN BUG while the gap exists |
+| P-GUARD-6 | StripsZeroWidthSeparatorsInForgedTags | tag padded with U+180E | single frame | asserts normally; F-1 fixed (U+180E stripped in `stripInvisible`) |
 | P-STYLE-1..5 | StyleFilter | hiding declarations in random spelling placed among harmless ones; harmless-only styles; hide/show overrides with and without `!important`; hidden/aria-hidden attributes and non-element nodes; junk and random-byte styles | hidden flagged, visible not, last effective wins, no panic | white-on-white/zero-size phishing text |
 
 ### Agent tokens

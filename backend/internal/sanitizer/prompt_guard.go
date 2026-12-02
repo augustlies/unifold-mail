@@ -89,8 +89,8 @@ func singleLine(s string) string {
 }
 
 // stripInvisible removes C0/C1 control characters (except newline and tab),
-// DEL, zero-width characters and bidi overrides that could hide text from a
-// human reviewer or split a forged tag to dodge the escape.
+// DEL, zero-width characters (including U+180E) and bidi overrides that could
+// hide text from a human reviewer or split a forged tag to dodge the escape.
 func stripInvisible(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
@@ -99,7 +99,7 @@ func stripInvisible(s string) string {
 		case r < 0x20 || r == 0x7F || (r >= 0x80 && r <= 0x9F):
 			return -1
 		case r >= 0x200B && r <= 0x200F, r >= 0x202A && r <= 0x202E,
-			r >= 0x2060 && r <= 0x2069, r == 0xFEFF, r == 0x00AD:
+			r >= 0x2060 && r <= 0x2069, r == 0xFEFF, r == 0x00AD, r == 0x180E:
 			return -1
 		}
 		return r
