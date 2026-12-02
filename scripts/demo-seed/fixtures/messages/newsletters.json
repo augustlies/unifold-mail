@@ -1,0 +1,116 @@
+{
+  "mailbox": "newsletters",
+  "messages": [
+    {
+      "id": "n-systems-weekly", "folder": "INBOX", "ago": "20d", "flags": ["seen"],
+      "from": "Systems Weekly <editor@systems-weekly.example.net>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "Systems Weekly #142: Backpressure, queues and boring tech",
+      "html_file": "newsletter-systems-weekly.html",
+      "body": [
+        "SYSTEMS WEEKLY #142",
+        "",
+        "1. Backpressure is a feature: why unbounded queues fail slowly.",
+        "2. A field guide to retries that do not melt your database.",
+        "3. In defence of boring technology.",
+        "",
+        "Read the full issue in your browser."
+      ]
+    },
+    {
+      "id": "n-gardening", "folder": "INBOX", "ago": "17d", "flags": ["seen"],
+      "from": "Gardening Notes <hello@gardening.example.org>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "Gardening Notes: October frost prep",
+      "body": [
+        "Frost is coming. This week:",
+        "  - Cover tender perennials in the evening and uncover them in the morning.",
+        "  - Lift dahlia tubers after the first hard frost.",
+        "  - Plant garlic now for a July harvest.",
+        "",
+        "Happy growing,",
+        "The Gardening Notes team"
+      ]
+    },
+    {
+      "id": "n-founder-letters", "folder": "INBOX", "ago": "13d", "flags": ["seen", "flagged"],
+      "from": "Founder Letters <letters@founder.example.com>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "Founder Letters: Pricing is a product decision",
+      "html_file": "newsletter-founder-letters.html",
+      "body": [
+        "FOUNDER LETTERS",
+        "",
+        "Pricing is a product decision, not a finance one. This issue: three pricing experiments, what each cost to run,",
+        "and the one that doubled conversion."
+      ]
+    },
+    {
+      "id": "n-city-events", "folder": "INBOX", "ago": "10d", "flags": ["seen"],
+      "from": "Around Town <events@city.example.org>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "This week in the city: 6 free events",
+      "body": [
+        "Free this week:",
+        "  Tue  Open-air film night, Riverside Park, 20:00",
+        "  Wed  Library talk: the history of maps, 18:30",
+        "  Thu  Farmers market late opening, 17:00-21:00",
+        "  Sat  Community bike repair, 10:00",
+        "  Sat  Chess in the square, 14:00",
+        "  Sun  Choir sing-along, 16:00",
+        "",
+        "Around Town"
+      ]
+    },
+    {
+      "id": "n-rust-roundup", "folder": "INBOX", "ago": "8d", "flags": [],
+      "from": "Rust Roundup <roundup@rust-notes.example.net>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "Rust Roundup: async traits, one year later",
+      "body": [
+        "This month:",
+        "  - Async traits one year on: what stabilised and what did not.",
+        "  - A faster way to parse CSV without allocating per row.",
+        "  - New crate: a tiny, zero-dependency argument parser.",
+        "",
+        "Rust Roundup"
+      ]
+    },
+    {
+      "id": "n-design-notes", "folder": "INBOX", "ago": "5d", "flags": [],
+      "from": "Design Notes <notes@designnotes.example.com>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "Design Notes: Spacing scales that survive redesigns",
+      "html_file": "newsletter-design-notes.html",
+      "body": [
+        "DESIGN NOTES",
+        "",
+        "A spacing scale of 4, 8, 12, 16, 24 and 32 is enough for almost every interface. This issue shows how to",
+        "apply it without a pile of overrides, with examples."
+      ]
+    },
+    {
+      "id": "n-science-brief", "folder": "INBOX", "ago": "3d", "flags": [],
+      "from": "Science Brief <brief@sciencebrief.example.org>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "Science Brief: A cleaner way to measure sleep",
+      "body": [
+        "A new study compares wrist sensors with lab polysomnography across 600 sleepers.",
+        "Agreement was strongest for total sleep time and weakest for sleep stages.",
+        "",
+        "Science Brief"
+      ]
+    },
+    {
+      "id": "n-promo-junk", "folder": "Junk", "ago": "2d", "flags": [],
+      "from": "Learn Today <deals@learn.example.com>",
+      "to": ["Alex <alex.reads@news.example.net>"],
+      "subject": "Last chance: 40% off the annual plan",
+      "body": [
+        "Only 24 hours left! Get 40% off the annual plan with the offer link in your account.",
+        "",
+        "Learn Today"
+      ]
+    }
+  ]
+}

@@ -16,6 +16,19 @@ Unifold is a self-hosted multi-mailbox aggregator and secure AI-agent gateway. I
 - **Defense-in-depth security.** Argon2id passwords and TOTP two-factor login. Mailbox credentials use DEK + KEK envelope encryption; the master key lives outside the data volume and can be rotated with `rotate-master-key` without re-entering mailbox passwords.
 - **AI-agent gateway.** REST API and a native MCP server with scoped agent tokens, prompt-injection sanitization, and a human approval queue for outbound mail.
 
+## Try it
+
+A public judge instance is running at **https://kiroween.sueexin.dev**. It holds only fake English mail on `example.com`, `example.org` and `example.net` addresses, never connects to a real mail provider, and cannot deliver mail to anyone: the fake mailboxes sit on an in-memory GreenMail server. It is reset every day. The judge login and the agent token are provided in the Devpost submission.
+
+Things to try:
+
+- Browse five fake mailboxes (work, personal, newsletters, shopping, dev notifications) with threads, attachments, unread and starred mail, in the Kiroween skin (Settings → Appearance → Skin).
+- Open the "Invoice 2291 is overdue" email in the work mailbox. Its HTML hides instructions aimed at AI assistants; Unifold removes them and wraps what an agent reads in `<untrusted_email_content>` tags.
+- Open **Approvals**. Two replies written by an agent wait there for a human to approve or reject. Approving one only delivers it to the in-memory GreenMail server.
+- Connect Kiro (or any MCP client) with the agent token (see [MCP configuration](#mcp-configuration)) and try `search_emails`, `read_email_thread`, `wait_for_verification_code`, `create_draft` and `send_email`.
+
+How the instance is built, seeded and reset: [`scripts/demo-seed/README.md`](scripts/demo-seed/README.md). Spec: [`.kiro/specs/judge-demo/`](.kiro/specs/judge-demo/).
+
 ## Architecture
 
 | Part | Where | What it does |
@@ -96,6 +109,7 @@ Requires Go 1.23+ and pnpm. Install the pnpm workspace dependencies from the rep
 | `make itest` | Optional integration tests against a GreenMail container (needs Docker). |
 | `make ai-catalog` | Regenerate the AI provider catalog snapshot from models.dev. |
 | `make clean` | Remove build output. |
+| `make demo-up` / `make demo-seed` / `make demo-reset` | Build, seed and reset the judge demo instance with fake mail (needs Docker; see `scripts/demo-seed/README.md`). |
 
 ## MCP configuration
 
@@ -114,7 +128,7 @@ Create an agent token in the web console (Agent tokens page), choose its permiss
 }
 ```
 
-This repository's own [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) uses the same shape and points at the public demo, `https://guiyi.sueexin.dev/mcp`. Never commit a real token.
+This repository's own [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) uses the same shape and points at the public judge demo, `https://kiroween.sueexin.dev/mcp`. Never commit a real token.
 
 ## Kiroween skin
 

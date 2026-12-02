@@ -10,7 +10,7 @@ PNPM        ?= pnpm
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-backend itest license-check lint build gen-api ai-catalog dev dev-backend dev-web clean
+.PHONY: help test test-backend itest license-check lint build gen-api ai-catalog dev dev-backend dev-web clean demo-up demo-seed demo-reset
 
 help: ## 显示可用命令
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -70,3 +70,16 @@ dev-web: ## 启动 Vite 前端开发服
 
 clean: ## 清理构建产物
 	rm -rf $(BIN) $(WEB_DIR)/dist $(SPA_DIST)
+
+# Judge demo instance (fake mail only): see scripts/demo-seed/README.md. Needs scripts/demo-seed/judge.env.
+JUDGE_COMPOSE := docker compose -p unifold-judge -f scripts/demo-seed/compose.judge.yml --env-file scripts/demo-seed/judge.env
+
+demo-up: ## Build and start the judge demo stack (Unifold + GreenMail), creating its directories and master key first
+	bash scripts/demo-seed/reset.sh --init-only
+	$(JUDGE_COMPOSE) up -d --build unifold greenmail
+
+demo-seed: ## Fill the running judge stack with fake mail, mailboxes, the judge agent token and pending approvals
+	$(JUDGE_COMPOSE) run --rm seed
+
+demo-reset: ## Wipe the judge database and fake mail, restart the stack and reseed (add DEMO_RESET_ARGS=--build to rebuild)
+	bash scripts/demo-seed/reset.sh $(DEMO_RESET_ARGS)

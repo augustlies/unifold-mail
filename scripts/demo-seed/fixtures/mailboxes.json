@@ -1,0 +1,74 @@
+{
+  "_comment": "Fake judge mailboxes. Every address is on example.com / example.org / example.net. The GreenMail password comes from the environment (GREENMAIL_PASSWORD), never from this file.",
+  "allowed_domains": ["example.com", "example.org", "example.net"],
+  "mailboxes": [
+    {
+      "key": "work",
+      "email": "alex.rivera@acme.example.com",
+      "display_name": "Alex Rivera (Work)",
+      "color": "#2563eb",
+      "folders": ["Sent", "Drafts", "Trash", "Junk", "Archive", "Projects"]
+    },
+    {
+      "key": "personal",
+      "email": "alex.r@home.example.org",
+      "display_name": "Alex (Personal)",
+      "color": "#16a34a",
+      "folders": ["Sent", "Drafts", "Trash", "Junk"]
+    },
+    {
+      "key": "newsletters",
+      "email": "alex.reads@news.example.net",
+      "display_name": "Newsletters",
+      "color": "#d97706",
+      "folders": ["Sent", "Drafts", "Trash", "Junk"]
+    },
+    {
+      "key": "shopping",
+      "email": "alex.orders@shop.example.com",
+      "display_name": "Shopping",
+      "color": "#db2777",
+      "folders": ["Sent", "Drafts", "Trash", "Junk", "Receipts"]
+    },
+    {
+      "key": "dev",
+      "email": "alex.dev@code.example.com",
+      "display_name": "Dev notifications",
+      "color": "#7c3aed",
+      "folders": ["Sent", "Drafts", "Trash", "Junk"]
+    }
+  ],
+  "agent_replies": [
+    {
+      "mailbox": "work",
+      "reply_to_fixture_id": "w-roadmap-4",
+      "subject": "Re: Q3 roadmap review",
+      "body": [
+        "Hi Jordan,",
+        "",
+        "Thanks for the final scope. I read the thread and have two notes before we lock it:",
+        "1. The search latency work should stay in the first sprint, because the rate-limit change depends on it.",
+        "2. The mobile onboarding item can move to sprint two if Priya's estimate holds.",
+        "",
+        "I can confirm both on Thursday's call. Drafted by the Unifold assistant for Alex's review.",
+        "",
+        "Alex"
+      ]
+    },
+    {
+      "mailbox": "work",
+      "reply_to_fixture_id": "w-offsite-3",
+      "subject": "Re: Team offsite logistics",
+      "body": [
+        "Hi Dana,",
+        "",
+        "The headcount sheet looks right to me. Please book the 14-seat van and keep the vegetarian count at 4.",
+        "I will send the agenda draft by Friday.",
+        "",
+        "Drafted by the Unifold assistant for Alex's review.",
+        "",
+        "Alex"
+      ]
+    }
+  ]
+}

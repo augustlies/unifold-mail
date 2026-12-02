@@ -1,0 +1,118 @@
+# Unifold judge instance: fake English mail only, no real mailbox, no real outbound delivery.
+#
+# Run from the repository root (reset.sh and the Makefile targets do this for you):
+#   docker compose -p unifold-judge -f scripts/demo-seed/compose.judge.yml \
+#     --env-file scripts/demo-seed/judge.env up -d --build unifold greenmail
+#
+# Safety model (see README.md):
+#   * GreenMail stores mail in memory, never relays, and publishes no port.
+#   * GreenMail and the seeder join Unifold's network namespace (network_mode: service:unifold) and
+#     GreenMail listens on loopback only. Unifold's SMTP engine always uses AUTH PLAIN, and its SMTP library
+#     refuses PLAIN over an unencrypted link unless the host is "localhost", so the demo mailboxes use host
+#     "localhost" with security "none". This keeps production code unchanged.
+#   * No OAuth variable is defined anywhere, so no Gmail/Microsoft sign-in is offered.
+#   * The only published port is Unifold's HTTP port, bound to ${JUDGE_BIND:-127.0.0.1}.
+#   * Block the judge subnet's egress on the host (README.md, "Firewall").
+name: unifold-judge
+
+services:
+  unifold:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        # Kiroween skin as the default for first-time visitors (baked in at build time)
+        VITE_DEFAULT_SKIN: kiroween
+    image: unifold:judge
+    container_name: unifold-judge
+    restart: unless-stopped
+    ports:
+      - "${JUDGE_BIND:-127.0.0.1}:${JUDGE_PORT:-8091}:8080"
+    cpus: 1.0
+    mem_limit: 512m
+    environment:
+      UNIFOLD_DB_PATH: /app/data/unifold.db
+      UNIFOLD_ADMIN_USERNAME: ${UNIFOLD_ADMIN_USERNAME:-judge}
+      UNIFOLD_ADMIN_PASSWORD: ${UNIFOLD_ADMIN_PASSWORD:?set UNIFOLD_ADMIN_PASSWORD in judge.env}
+      UNIFOLD_MASTER_KEY_FILE: ${UNIFOLD_MASTER_KEY_FILE:-/etc/unifold/master.key}
+      UNIFOLD_PUBLIC_URL: ${UNIFOLD_PUBLIC_URL:-https://kiroween.sueexin.dev}
+      UNIFOLD_COOKIE_SECURE: ${UNIFOLD_COOKIE_SECURE:-always}
+      # Source address the container sees for proxied requests: the host side of the bridge by default.
+      UNIFOLD_TRUSTED_PROXIES: ${UNIFOLD_TRUSTED_PROXIES:-172.31.77.1/32}
+      # Judge mode never needs the internet: no daily models.dev catalog refresh.
+      UNIFOLD_AI_CATALOG_URL: "off"
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${JUDGE_DATA_DIR:?set JUDGE_DATA_DIR in judge.env}:/app/data
+      - ${JUDGE_SECRETS_DIR:?set JUDGE_SECRETS_DIR in judge.env}:/etc/unifold
+    networks:
+      judge-edge:
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/system/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  greenmail:
+    # 2.1.16, not the 2.1.15 of `make itest`: 2.1.15 answers a partial FETCH as `BODY[1]<0>{n}` (no space before
+    # the literal), which Unifold's IMAP client cannot parse, so snippets and message bodies stay empty.
+    image: greenmail/standalone:2.1.16
+    container_name: unifold-judge-greenmail
+    restart: unless-stopped
+    network_mode: "service:unifold"
+    depends_on:
+      unifold:
+        condition: service_healthy
+    mem_limit: 256m
+    environment:
+      JAVA_OPTS: "-Xms32m -Xmx128m -Djava.net.preferIPv4Stack=true"
+      # AUTH is enabled (no -Dgreenmail.auth.disabled): only these fake users exist. Loopback only.
+      # GreenMail's admin API would default to port 8080, which Unifold already uses in the shared network namespace.
+      # The password must be letters and digits only (it sits in a comma/colon separated list).
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap
+        -Dgreenmail.hostname=127.0.0.1 -Dgreenmail.api.port=3080 -Dgreenmail.users.login=email
+        -Dgreenmail.users=alex.rivera:${GREENMAIL_PASSWORD:?set GREENMAIL_PASSWORD in judge.env}@acme.example.com,alex.r:${GREENMAIL_PASSWORD}@home.example.org,alex.reads:${GREENMAIL_PASSWORD}@news.example.net,alex.orders:${GREENMAIL_PASSWORD}@shop.example.com,alex.dev:${GREENMAIL_PASSWORD}@code.example.com
+
+  seed:
+    image: python:3.12-alpine
+    container_name: unifold-judge-seed
+    profiles: ["seed"]
+    restart: "no"
+    network_mode: "service:unifold"
+    depends_on:
+      unifold:
+        condition: service_healthy
+      greenmail:
+        condition: service_started
+    mem_limit: 128m
+    working_dir: /seed
+    command: ["python", "/seed/seed.py"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      TZ: UTC
+      UNIFOLD_ADMIN_USERNAME: ${UNIFOLD_ADMIN_USERNAME:-judge}
+      UNIFOLD_ADMIN_PASSWORD: ${UNIFOLD_ADMIN_PASSWORD:?set UNIFOLD_ADMIN_PASSWORD in judge.env}
+      GREENMAIL_PASSWORD: ${GREENMAIL_PASSWORD:?set GREENMAIL_PASSWORD in judge.env}
+      DEMO_AGENT_TOKEN: ${DEMO_AGENT_TOKEN:-}
+      SEED_DB_PATH: /data/unifold.db
+      SEED_TOKEN_FILE: /data/.judge-agent-token
+    volumes:
+      - ./fixtures:/seed/fixtures:ro
+      - ./seed.py:/seed/seed.py:ro
+      - ./demo_attachments.py:/seed/demo_attachments.py:ro
+      - ./demo_fixtures.py:/seed/demo_fixtures.py:ro
+      - ./demo_greenmail.py:/seed/demo_greenmail.py:ro
+      - ./demo_token_pin.py:/seed/demo_token_pin.py:ro
+      - ./demo_unifold_api.py:/seed/demo_unifold_api.py:ro
+      - ${JUDGE_DATA_DIR}:/data
+
+networks:
+  # Fixed subnet so the host can firewall the judge instance's egress (README.md). The gateway
+  # (.1) is the default UNIFOLD_TRUSTED_PROXIES entry for a proxy or tunnel running on the host.
+  judge-edge:
+    ipam:
+      config:
+        - subnet: ${JUDGE_EDGE_SUBNET:-172.31.77.0/24}

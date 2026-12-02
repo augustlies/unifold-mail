@@ -1,0 +1,153 @@
+{
+  "mailbox": "dev",
+  "messages": [
+    {
+      "id": "d-pr-1", "folder": "INBOX", "thread": "pr", "ago": "7d", "flags": ["seen"],
+      "from": "Mina Park <notifications@code.example.com>",
+      "to": ["acme/api <api@reply.code.example.com>"],
+      "subject": "[acme/api] Add rate limiting to /v1/search (#212)",
+      "body": [
+        "Mina Park opened a pull request.",
+        "",
+        "Adds a token bucket (60 requests per minute per key) in front of /v1/search.",
+        "Includes tests for burst handling and 429 responses.",
+        "",
+        "Files changed: 6   +312 -14",
+        "Review requested from: alex-dev"
+      ]
+    },
+    {
+      "id": "d-pr-2", "folder": "INBOX", "thread": "pr", "reply_to": "d-pr-1", "ago": "6d20h", "flags": ["seen"],
+      "from": "Omar Haddad <notifications@code.example.com>",
+      "to": ["acme/api <api@reply.code.example.com>"],
+      "subject": "Re: [acme/api] Add rate limiting to /v1/search (#212)",
+      "body": [
+        "Omar Haddad commented on this pull request.",
+        "",
+        "> func (l *Limiter) Allow(key string) bool {",
+        "",
+        "Should the bucket map be pruned? Idle keys will grow it without bound."
+      ]
+    },
+    {
+      "id": "d-pr-3", "folder": "Sent", "thread": "pr", "reply_to": "d-pr-2", "ago": "6d12h", "flags": ["seen"],
+      "from": "Alex <alex.dev@code.example.com>",
+      "to": ["acme/api <api@reply.code.example.com>"],
+      "subject": "Re: [acme/api] Add rate limiting to /v1/search (#212)",
+      "body": [
+        "Good catch. A sweep every minute that drops buckets idle for 10 minutes would do. Mina, can you add it?"
+      ]
+    },
+    {
+      "id": "d-pr-4", "folder": "INBOX", "thread": "pr", "reply_to": "d-pr-3", "ago": "6d", "flags": [],
+      "from": "Mina Park <notifications@code.example.com>",
+      "to": ["acme/api <api@reply.code.example.com>"],
+      "subject": "Re: [acme/api] Add rate limiting to /v1/search (#212)",
+      "body": [
+        "Mina Park pushed 2 commits.",
+        "",
+        "  - prune idle buckets every minute",
+        "  - test: idle bucket is dropped after 10 minutes",
+        "",
+        "All checks have passed."
+      ]
+    },
+    {
+      "id": "d-ci-1", "folder": "INBOX", "thread": "ci", "ago": "4d", "flags": ["seen"],
+      "from": "CI Bot <notifications@code.example.com>",
+      "to": ["acme/web <web@reply.code.example.com>"],
+      "subject": "[acme/web] Run failed: build #881",
+      "body": [
+        "Run failed: build #881 on main.",
+        "",
+        "Job: unit-tests",
+        "Error: snapshot mismatch in src/components/Header.test.tsx",
+        "",
+        "View the run in your dashboard."
+      ]
+    },
+    {
+      "id": "d-ci-2", "folder": "INBOX", "thread": "ci", "reply_to": "d-ci-1", "ago": "3d23h", "flags": ["seen"],
+      "from": "Omar Haddad <notifications@code.example.com>",
+      "to": ["acme/web <web@reply.code.example.com>"],
+      "subject": "Re: [acme/web] Run failed: build #881",
+      "body": [
+        "Omar Haddad commented: this is the outdated snapshot from the header refactor. I updated it in #213."
+      ]
+    },
+    {
+      "id": "d-ci-3", "folder": "INBOX", "thread": "ci", "reply_to": "d-ci-2", "ago": "3d22h", "flags": [],
+      "from": "CI Bot <notifications@code.example.com>",
+      "to": ["acme/web <web@reply.code.example.com>"],
+      "subject": "Re: [acme/web] Run failed: build #881",
+      "body": [
+        "Run passed: build #882 on main.",
+        "",
+        "All 214 tests passed in 2m 41s."
+      ]
+    },
+    {
+      "id": "d-security", "folder": "INBOX", "ago": "9d", "flags": ["seen", "flagged"],
+      "from": "Code Example Security <security@code.example.com>",
+      "to": ["Alex <alex.dev@code.example.com>"],
+      "subject": "[Code Example] New sign-in to your account",
+      "body": [
+        "We noticed a new sign-in to your account.",
+        "",
+        "  Device: Firefox on Linux",
+        "  Location: Example City (approximate)",
+        "",
+        "If this was you, no action is needed. If not, reset your password and review your active sessions."
+      ]
+    },
+    {
+      "id": "d-dependency-bump", "folder": "INBOX", "ago": "2d", "flags": [],
+      "from": "Dependency Bot <notifications@code.example.com>",
+      "to": ["acme/web <web@reply.code.example.com>"],
+      "subject": "[acme/web] Bump example-lib from 2.1.0 to 2.1.1 (#214)",
+      "body": [
+        "Bumps example-lib from 2.1.0 to 2.1.1.",
+        "",
+        "Release notes: fixes a memory leak when unmounting long lists. No breaking changes.",
+        "Compatibility: 100% of tests passing."
+      ]
+    },
+    {
+      "id": "d-issue-209", "folder": "INBOX", "ago": "1d", "flags": [],
+      "from": "Priya N. <notifications@code.example.com>",
+      "to": ["acme/api <api@reply.code.example.com>"],
+      "subject": "[acme/api] Issue #209: Search returns stale results after reindex",
+      "body": [
+        "Priya N. opened an issue.",
+        "",
+        "After a full reindex the search endpoint keeps returning old results for up to five minutes.",
+        "Expected: results reflect the new index immediately.",
+        "",
+        "Labels: bug, search"
+      ]
+    },
+    {
+      "id": "d-digest", "folder": "INBOX", "ago": "3d", "flags": ["seen"],
+      "from": "Code Example <weekly@code.example.com>",
+      "to": ["Alex <alex.dev@code.example.com>"],
+      "subject": "Your weekly activity digest",
+      "body": [
+        "This week: 7 pull requests reviewed, 3 issues opened, 21 commits across 2 repositories.",
+        "Top repository: acme/api."
+      ]
+    },
+    {
+      "id": "d-release", "folder": "INBOX", "ago": "1d6h", "flags": ["seen"],
+      "from": "Release Bot <notifications@code.example.com>",
+      "to": ["acme/api <api@reply.code.example.com>"],
+      "subject": "[acme/api] Release v1.8.0",
+      "body": [
+        "Release v1.8.0 was published.",
+        "",
+        "  - Add rate limiting to /v1/search",
+        "  - Fix pagination cursor on empty result sets",
+        "  - Update dependencies"
+      ]
+    }
+  ]
+}
