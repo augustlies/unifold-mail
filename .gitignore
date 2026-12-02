@@ -30,3 +30,10 @@ packages/shared/src/types/
 
 # --- Local screenshot verification (M8-P) ---
 web/screenshots/
+
+# --- Judge demo instance (scripts/demo-seed): settings and generated secrets stay out of git ---
+scripts/demo-seed/judge.env
+scripts/demo-seed/*.token
+scripts/demo-seed/.judge-agent-token
+scripts/demo-seed/__pycache__/
+.judge-agent-token

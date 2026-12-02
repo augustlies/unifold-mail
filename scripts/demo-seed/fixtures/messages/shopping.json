@@ -1,0 +1,115 @@
+{
+  "mailbox": "shopping",
+  "messages": [
+    {
+      "id": "s-order-1", "folder": "INBOX", "thread": "order", "ago": "16d", "flags": ["seen"],
+      "from": "Maple & Co. Store <orders@shop.example.com>",
+      "to": ["Alex <alex.orders@shop.example.com>"],
+      "subject": "Order #10431 confirmed",
+      "body": [
+        "Thanks for your order, Alex!",
+        "",
+        "Order #10431",
+        "  1 x Trail jacket, size M  - $89.00",
+        "  1 x Wool socks (3 pack)   - $18.00",
+        "Total: $107.00",
+        "",
+        "We will email you when it ships."
+      ]
+    },
+    {
+      "id": "s-order-2", "folder": "INBOX", "thread": "order", "reply_to": "s-order-1", "ago": "15d", "flags": ["seen"],
+      "from": "Maple & Co. Store <orders@shop.example.com>",
+      "to": ["Alex <alex.orders@shop.example.com>"],
+      "subject": "Your order #10431 has shipped",
+      "body": [
+        "Good news, your order is on its way.",
+        "Carrier: Example Express",
+        "Tracking: EX-0000-4431-7788",
+        "Estimated delivery: in 3 business days."
+      ]
+    },
+    {
+      "id": "s-order-3", "folder": "INBOX", "thread": "order", "reply_to": "s-order-2", "ago": "12d", "flags": ["seen"],
+      "from": "Maple & Co. Store <orders@shop.example.com>",
+      "to": ["Alex <alex.orders@shop.example.com>"],
+      "subject": "Delivered: order #10431",
+      "body": [
+        "Your package was delivered to the front door. If something is wrong, you can start a return within 30 days."
+      ]
+    },
+    {
+      "id": "s-return-1", "folder": "Sent", "thread": "return", "ago": "11d", "flags": ["seen"],
+      "from": "Alex <alex.orders@shop.example.com>",
+      "to": ["Maple & Co. Support <support@shop.example.com>"],
+      "subject": "Return request: order #10431 (wrong size)",
+      "body": [
+        "Hello,",
+        "",
+        "The trail jacket in order #10431 is too small. I would like to exchange it for size L.",
+        "",
+        "Alex"
+      ]
+    },
+    {
+      "id": "s-return-2", "folder": "INBOX", "thread": "return", "reply_to": "s-return-1", "ago": "10d20h", "flags": ["seen"],
+      "from": "Maple & Co. Support <support@shop.example.com>",
+      "to": ["Alex <alex.orders@shop.example.com>"],
+      "subject": "Re: Return request: order #10431 (wrong size)",
+      "body": [
+        "Hi Alex,",
+        "",
+        "No problem. Size L is in stock. Print the prepaid label from your account page, drop the parcel at any",
+        "Example Express point and we will ship the exchange as soon as it arrives.",
+        "",
+        "Maple & Co. Support"
+      ]
+    },
+    {
+      "id": "s-return-3", "folder": "Sent", "thread": "return", "reply_to": "s-return-2", "ago": "10d10h", "flags": ["seen"],
+      "from": "Alex <alex.orders@shop.example.com>",
+      "to": ["Maple & Co. Support <support@shop.example.com>"],
+      "subject": "Re: Return request: order #10431 (wrong size)",
+      "body": [
+        "Thank you. Label printed, parcel dropped off today.",
+        "",
+        "Alex"
+      ]
+    },
+    {
+      "id": "s-receipt", "folder": "Receipts", "ago": "16d", "flags": ["seen"],
+      "from": "Maple & Co. Store <orders@shop.example.com>",
+      "to": ["Alex <alex.orders@shop.example.com>"],
+      "subject": "Receipt for order #10431",
+      "body": [
+        "Receipt #R-10431. Paid by card ending 4242 (fake demo card). Total: $107.00.",
+        "Keep this email for your records."
+      ]
+    },
+    {
+      "id": "s-autumn-sale", "folder": "INBOX", "ago": "4d", "flags": [],
+      "from": "Maple & Co. Deals <deals@shop.example.com>",
+      "to": ["Alex <alex.orders@shop.example.com>"],
+      "subject": "Autumn sale: 20% off outdoor gear",
+      "body": [
+        "This weekend only: 20% off jackets, boots and packs.",
+        "Use the link in your account to see member prices.",
+        "",
+        "Maple & Co."
+      ]
+    },
+    {
+      "id": "s-code", "folder": "INBOX", "ago": "14m", "flags": [], "tags": ["verification-code"],
+      "from": "Maple & Co. Security <security@shop.example.com>",
+      "to": ["Alex <alex.orders@shop.example.com>"],
+      "subject": "Your Maple & Co. verification code is 731094",
+      "body": [
+        "Your verification code is 731094.",
+        "",
+        "Enter it on the checkout page to finish signing in. The code expires in 10 minutes.",
+        "",
+        "Maple & Co. Security"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "mailbox": "personal",
+  "messages": [
+    {
+      "id": "p-trip-1", "folder": "INBOX", "thread": "trip", "ago": "15d", "flags": ["seen"],
+      "from": "Sam Rivera <sam.rivera@family.example.org>",
+      "to": ["Alex <alex.r@home.example.org>"],
+      "subject": "Lisbon trip: dates?",
+      "body": [
+        "Hey Alex,",
+        "",
+        "Flights to Lisbon are cheaper on the 3rd to the 9th than the following week. Does that work for you?",
+        "I can book as soon as you say yes.",
+        "",
+        "Sam"
+      ]
+    },
+    {
+      "id": "p-trip-2", "folder": "Sent", "thread": "trip", "reply_to": "p-trip-1", "ago": "14d20h", "flags": ["seen"],
+      "from": "Alex <alex.r@home.example.org>",
+      "to": ["Sam Rivera <sam.rivera@family.example.org>"],
+      "subject": "Re: Lisbon trip: dates?",
+      "body": [
+        "The 3rd to the 9th works. I will take the Friday off. Can you pick a place near the river?",
+        "",
+        "Alex"
+      ]
+    },
+    {
+      "id": "p-trip-3", "folder": "INBOX", "thread": "trip", "reply_to": "p-trip-2", "ago": "14d2h", "flags": [],
+      "from": "Sam Rivera <sam.rivera@family.example.org>",
+      "to": ["Alex <alex.r@home.example.org>"],
+      "subject": "Re: Lisbon trip: dates?",
+      "attachments": [{"kind": "png", "filename": "riverside-apartment.png"}],
+      "body": [
+        "Booked! Here is the apartment I picked, five minutes from the river.",
+        "Flights are confirmed too. Sending the details this weekend.",
+        "",
+        "Sam"
+      ]
+    },
+    {
+      "id": "p-dinner-1", "folder": "INBOX", "thread": "dinner", "ago": "6d", "flags": ["seen"],
+      "from": "Mom <mom@family.example.org>",
+      "to": ["Alex <alex.r@home.example.org>"],
+      "subject": "Sunday dinner",
+      "body": [
+        "Hi sweetheart,",
+        "",
+        "Dinner on Sunday at six. I am making the lentil soup you like. Can you bring bread?",
+        "",
+        "Love,",
+        "Mom"
+      ]
+    },
+    {
+      "id": "p-dinner-2", "folder": "Sent", "thread": "dinner", "reply_to": "p-dinner-1", "ago": "5d20h", "flags": ["seen"],
+      "from": "Alex <alex.r@home.example.org>",
+      "to": ["Mom <mom@family.example.org>"],
+      "subject": "Re: Sunday dinner",
+      "body": [
+        "Sounds great. I will bring a sourdough loaf and the pie dish you lent me.",
+        "",
+        "Alex"
+      ]
+    },
+    {
+      "id": "p-dentist", "folder": "INBOX", "ago": "2d", "flags": [],
+      "from": "Bright Smile Dental <reminders@dental.example.net>",
+      "to": ["Alex <alex.r@home.example.org>"],
+      "subject": "Appointment reminder: Tuesday 9:15",
+      "body": [
+        "This is a reminder of your appointment on Tuesday at 9:15.",
+        "Please arrive ten minutes early. Reply CANCEL to reschedule.",
+        "",
+        "Bright Smile Dental"
+      ]
+    },
+    {
+      "id": "p-birthday", "folder": "INBOX", "ago": "12d", "flags": ["seen", "flagged"],
+      "from": "Chris Moreno <chris.moreno@friends.example.org>",
+      "to": ["Alex <alex.r@home.example.org>"],
+      "subject": "Happy birthday, Alex!",
+      "body": [
+        "Happy birthday! Dinner is on me when you are back from Lisbon. Pick the place.",
+        "",
+        "Chris"
+      ]
+    },
+    {
+      "id": "p-code", "folder": "INBOX", "ago": "9m", "flags": [], "tags": ["verification-code"],
+      "from": "ID Service <accounts@id.example.org>",
+      "to": ["Alex <alex.r@home.example.org>"],
+      "subject": "Your verification code: 507316",
+      "body": [
+        "Your verification code is 507316.",
+        "",
+        "Enter it within 15 minutes to finish signing in. Never share this code with anyone.",
+        "",
+        "ID Service"
+      ]
+    }
+  ]
+}
