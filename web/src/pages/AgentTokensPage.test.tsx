@@ -71,6 +71,24 @@ describe('AgentTokensPage 令牌列表', () => {
     expect(within(row).queryByText('已吊销')).toBeNull()
   })
 
+  it('邮箱范围显示账号的显示名或地址，找不到的账号才回落到 id', async () => {
+    const client = fakeClient([
+      makeToken({ id: 'tok-named', allowed_account_ids: ['acc-1', 'acc-2', 'acc-gone'] }),
+    ])
+    client.listAccounts = vi.fn().mockResolvedValue({
+      accounts: [
+        { id: 'acc-1', display_name: '工作邮箱', email_address: 'work@acme.example.com' },
+        { id: 'acc-2', display_name: '', email_address: 'home@home.example.org' },
+      ],
+      total: 2,
+    })
+    renderPage(client)
+
+    const row = (await screen.findByTestId('agent-token-row')) as HTMLElement
+    await waitFor(() => expect(within(row).getByText('工作邮箱、home@home.example.org、acc-gone')).toBeTruthy())
+    expect(within(row).queryByText(/acc-1/)).toBeNull()
+  })
+
   it('["*"] 显示为全部邮箱，指定邮箱显示邮箱列表，免确认显示每日上限', async () => {
     renderPage(
       fakeClient([

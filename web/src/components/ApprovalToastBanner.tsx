@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { t } from '../appI18n'
+import { joinDisplayList } from '../lib/listText'
 import { openApprovalsView } from './PendingApprovals'
 import { Alert, AlertDescription, AlertTitle } from './ui/alert'
 import {
@@ -207,7 +208,7 @@ export function ApprovalToastBanner({ client, hidden = false, layout = 'toast', 
   if (hidden || (!head && !notice && !error)) return null
 
   const recipients = head
-    ? [...head.to, ...head.cc].join('、') || t('approvals.banner.noRecipients')
+    ? joinDisplayList([...head.to, ...head.cc]) || t('approvals.banner.noRecipients')
     : ''
 
   const isDock = layout === 'dock'

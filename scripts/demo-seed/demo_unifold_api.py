@@ -79,6 +79,10 @@ class UnifoldApi:
     def set_locale(self, locale: str) -> None:
         self.request("PATCH", "/api/v1/preferences", {"locale": locale})
 
+    def ack_master_key_backup(self) -> None:
+        """Mark the judge master key as backed up, so the web app shows no warning banner."""
+        self.request("POST", "/api/v1/system/master-key/ack-backup")
+
     def list_accounts(self) -> list[dict]:
         return (self.request("GET", "/api/v1/accounts") or {}).get("accounts", [])
 

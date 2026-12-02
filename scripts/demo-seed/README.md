@@ -23,7 +23,8 @@ Root Makefile targets: `make demo-up`, `make demo-seed`, `make demo-reset`.
 - Three verification-code emails dated 4, 9 and 14 minutes before seeding ("Your sign-in code is 482913"). The MCP tool `wait_for_verification_code` only looks back five minutes by default, so pass its `since` argument (a Unix timestamp from earlier today) to find them. The web "Verification codes" view lists the last 24 hours.
 - An invoice email whose HTML hides instructions aimed at AI assistants, to show the prompt-injection guard.
 - Two replies written by the judge agent token that wait in the approval queue as `pending`. They are created through the normal agent endpoint `POST /api/v1/messages/send`, so they go through the same approval gate as any agent mail.
-- The judge user's language is set to `en-US`, and the web build defaults to the Kiroween skin.
+- The judge user's language is set to `en-US`, the web build defaults to the English UI (`VITE_DEFAULT_LOCALE=en-US`, so first-time visitors and the login page are English) and to the Kiroween skin.
+- The master key backup is acknowledged through `POST /api/v1/system/master-key/ack-backup` during seeding, so the red "back up your key" banner does not show on any page.
 
 ## Safety model
 
@@ -64,7 +65,7 @@ Replies to requests that come in through the published port are `ESTABLISHED` an
    | `JUDGE_EDGE_SUBNET`, `UNIFOLD_TRUSTED_PROXIES` | no | Defaults `172.31.77.0/24` and `172.31.77.1/32` (the bridge gateway, which is the source address of a proxy or tunnel on the host). |
    | `UNIFOLD_PUBLIC_URL`, `UNIFOLD_COOKIE_SECURE`, `UNIFOLD_ADMIN_USERNAME`, `TZ` | no | Defaults `https://kiroween.sueexin.dev`, `always`, `judge` and `UTC`. |
 
-2. First start. `--init` creates the directories, the `.unifold-judge` marker in the data directory and a master key in the secrets directory (so the web app shows no "back up your key" banner), then runs a full reset:
+2. First start. `--init` creates the directories, the `.unifold-judge` marker in the data directory and a master key in the secrets directory, then runs a full reset. The seeder acknowledges the key backup, which clears the "back up your key" banner:
 
    ```bash
    bash scripts/demo-seed/reset.sh --init --build

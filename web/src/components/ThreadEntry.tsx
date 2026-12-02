@@ -2,6 +2,7 @@ import type { AttachmentMeta, MessageDetail, TranslateMessagePayload, UnifoldCli
 import { Paperclip } from 'lucide-react'
 import { Fragment, useCallback } from 'react'
 import { t } from '../appI18n'
+import { joinDisplayList } from '../lib/listText'
 import { EmailSandboxFrame } from './EmailSandboxFrame'
 import { toEpochMs } from './MessageRow'
 import { ReplyActions } from './ReplyActions'
@@ -49,7 +50,7 @@ export function formatRecipients(rawJson: string): string {
     .map((entry) => (typeof entry === 'string' || (entry && typeof entry === 'object')
       ? recipientLabel(entry as RecipientLike | string) : ''))
     .filter((label) => label.length > 0)
-  return labels.length > 0 ? labels.join('、') : empty
+  return labels.length > 0 ? joinDisplayList(labels) : empty
 }
 
 function senderLabel(message: MessageDetail['message']): string {
