@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { t } from '../appI18n'
+import { joinDisplayList } from '../lib/listText'
 import { CreateTokenModal } from '../components/CreateTokenModal'
 import { McpConfigSnippetModal } from '../components/McpConfigSnippetModal'
 import { Alert, AlertDescription } from '../components/ui/alert'
@@ -65,9 +66,10 @@ function formatTime(ms: number, neverKey: string): string {
   return new Date(ms).toLocaleString('zh-CN', { hour12: false })
 }
 
-function accountScope(token: AgentToken): string {
+/** 邮箱范围：全部邮箱，或每个账号的显示名（没有显示名用地址；账号列表里找不到时才回落到 id）。 */
+function accountScope(token: AgentToken, accountNames: ReadonlyMap<string, string>): string {
   if (token.allowed_account_ids.includes('*')) return t('tokens.row.allAccounts')
-  return token.allowed_account_ids.join('、')
+  return joinDisplayList(token.allowed_account_ids.map((id) => accountNames.get(id) ?? id))
 }
 
 function approvalLabel(token: AgentToken): string {
@@ -77,11 +79,12 @@ function approvalLabel(token: AgentToken): string {
 
 interface RowProps {
   token: AgentToken
+  accountNames: ReadonlyMap<string, string>
   revoking: boolean
   onRevoke: (token: AgentToken) => void
 }
 
-function TokenRow({ token, revoking, onRevoke }: RowProps) {
+function TokenRow({ token, accountNames, revoking, onRevoke }: RowProps) {
   const revoked = token.revoked_at > 0
   return (
     <TableRow data-testid="agent-token-row" className={revoked ? 'bg-muted/40 opacity-75' : undefined}>
@@ -106,7 +109,7 @@ function TokenRow({ token, revoking, onRevoke }: RowProps) {
         </Badge>
       </TableCell>
       <TableCell className={`${cellPad} max-w-[200px] whitespace-nowrap align-top text-xs text-muted-foreground`}>
-        <div className="whitespace-normal break-all text-foreground">{accountScope(token)}</div>
+        <div className="whitespace-normal break-all text-foreground">{accountScope(token, accountNames)}</div>
         <Badge
           variant={token.require_send_approval ? 'secondary' : 'warning'}
           className="mt-1 whitespace-nowrap"
@@ -160,8 +163,11 @@ export function AgentTokensPage({ client, embedded = false }: AgentTokensPagePro
     queryKey: ACCOUNTS_KEY,
     queryFn: () => client.listAccounts(),
     staleTime: 60_000,
-    enabled: creating,
   })
+
+  const accountNames = new Map(
+    (accounts.data?.accounts ?? []).map((account) => [account.id, account.display_name || account.email_address]),
+  )
 
   const create = useMutation({
     mutationFn: (input: CreateAgentTokenInput) => client.createAgentToken(input),
@@ -277,6 +283,7 @@ export function AgentTokensPage({ client, embedded = false }: AgentTokensPagePro
                 <TokenRow
                   key={token.id}
                   token={token}
+                  accountNames={accountNames}
                   revoking={revoke.isPending && revoke.variables === token.id}
                   onRevoke={confirmRevoke}
                 />

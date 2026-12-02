@@ -1,4 +1,7 @@
 {
+  "common": {
+    "listSeparator": "、"
+  },
   "app": {
     "brand": "归一 Unifold",
     "tagline": "自托管多邮箱聚合与 AI Agent 安全网关",

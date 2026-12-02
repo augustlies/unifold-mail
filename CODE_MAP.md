@@ -52,6 +52,10 @@
 
 ## 二、公共函数/工具在哪
 
+### 界面语言
+- 构建默认语言（`VITE_DEFAULT_LOCALE`，只认 `en-US`，其他 zh-CN；没存过偏好时才用）→ web/src/lib/defaultLocale.ts : `buildDefaultLocale`；首帧脚本与 `<html lang>`/标题静态值在 web/vite.config.ts 的 `SHELL_TEXT`/内联脚本里，规则与它一致
+- 显示用列表拼接（中文「、」、英文「, 」，词典键 `common.listSeparator`）→ web/src/lib/listText.ts : `joinDisplayList`
+
 ### 鉴权：会话（人类用户）
 - 会话鉴权中间件 → backend/internal/api/middleware/auth.go : `Authenticator.Middleware`（构造 `NewAuthenticator`）
 - 登录签发会话与 Cookie → backend/internal/api/middleware/auth.go : `Authenticator.StartSession` / `SessionTokens`

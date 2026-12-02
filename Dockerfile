@@ -24,6 +24,10 @@ COPY web/public web/public
 # 只决定「用户没选过皮肤时」的默认值，用户在设置里的选择永远优先。
 ARG VITE_DEFAULT_SKIN=""
 ENV VITE_DEFAULT_SKIN=${VITE_DEFAULT_SKIN}
+# 默认界面语言：留空为 zh-CN；演示部署可 --build-arg VITE_DEFAULT_LOCALE=en-US。
+# 只决定「没有保存过语言偏好」时的默认值；用户或账号里保存的偏好永远优先。
+ARG VITE_DEFAULT_LOCALE=""
+ENV VITE_DEFAULT_LOCALE=${VITE_DEFAULT_LOCALE}
 RUN pnpm --filter @unifold/web build
 
 # ---------- Stage 2：CGO_ENABLED=0 静态编译单二进制 ----------

@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { motion, useAnimationControls } from 'motion/react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { t } from '../appI18n'
+import { joinDisplayList } from '../lib/listText'
 import { ApprovalFullBody } from '../components/ApprovalFullBody'
 import { ApprovalSealButton } from '../components/cult/ApprovalSealButton'
 import { Alert, AlertDescription } from '../components/ui/alert'
@@ -32,7 +33,7 @@ function formatApprovalTime(ms: number): string {
 }
 
 function recipients(item: ApprovalListItem): string {
-  return [...item.to, ...item.cc, ...item.bcc].join('、') || t('approvals.card.noRecipients')
+  return joinDisplayList([...item.to, ...item.cc, ...item.bcc]) || t('approvals.card.noRecipients')
 }
 
 export interface ApprovalCardProps {

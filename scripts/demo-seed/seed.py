@@ -226,6 +226,8 @@ def main() -> int:
         seed_greenmail(cfg, fixtures, now)
         api.login(cfg.admin_user, cfg.admin_password)
         api.set_locale(LOCALE)
+        # The judge key is provisioned before start, so the banner would otherwise show on every page.
+        api.ack_master_key_backup()
         ids = ensure_accounts(api, cfg, fixtures)
         sync_and_verify(api, fixtures, ids)
         token = ensure_agent_token(api, cfg, ids)

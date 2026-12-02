@@ -1,4 +1,7 @@
 {
+  "common": {
+    "listSeparator": ", "
+  },
   "app": {
     "brand": "Unifold",
     "tagline": "Self-hosted mailbox aggregation and a safe gateway for AI agents",

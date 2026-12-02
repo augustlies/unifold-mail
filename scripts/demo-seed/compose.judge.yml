@@ -23,6 +23,8 @@ services:
       args:
         # Kiroween skin as the default for first-time visitors (baked in at build time)
         VITE_DEFAULT_SKIN: kiroween
+        # English UI for first-time visitors (baked in at build time; a saved preference still wins)
+        VITE_DEFAULT_LOCALE: en-US
     image: unifold:judge
     container_name: unifold-judge
     restart: unless-stopped

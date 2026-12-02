@@ -7,6 +7,7 @@ import {
 } from '@unifold/shared/i18n'
 import i18n, { type TOptions } from 'i18next'
 import { useSyncExternalStore } from 'react'
+import { buildDefaultLocale } from './lib/defaultLocale'
 
 /** localStorage 中保存界面语言偏好的键。 */
 export const LOCALE_STORAGE_KEY = 'unifold.locale'
@@ -37,11 +38,16 @@ function browserLanguages(): readonly string[] {
   return navigator.language ? [navigator.language] : []
 }
 
-function syncDocumentLang(locale: Locale): void {
-  if (typeof document !== 'undefined') document.documentElement.lang = locale
+/** 同步 `<html lang>` 与标签页标题（标题取各语言的 `app.brand`）。 */
+function syncDocument(locale: Locale): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.lang = locale
+  document.title = resources[locale].translation.app.brand
 }
 
-let currentPreference: LocalePreference = readStoredPreference() ?? 'zh-CN'
+// 没有保存过偏好时用构建默认语言（VITE_DEFAULT_LOCALE），保存过的偏好永远优先。
+let currentPreference: LocalePreference =
+  readStoredPreference() ?? buildDefaultLocale(import.meta.env.VITE_DEFAULT_LOCALE)
 
 /** 当前语言偏好（本地保存的值；存储不可用时为内存中的值）。 */
 export function getLocalePreference(): LocalePreference {
@@ -54,7 +60,7 @@ export function setLocalePreference(pref: LocalePreference): Locale {
   writeStoredPreference(pref)
   const locale = resolveLocale(pref, browserLanguages())
   void i18n.changeLanguage(locale)
-  syncDocumentLang(locale)
+  syncDocument(locale)
   return locale
 }
 
@@ -80,4 +86,4 @@ void i18n.init({
   initAsync: false, lng: initialLocale, fallbackLng: 'zh-CN', supportedLngs: ['zh-CN', 'en-US'],
   interpolation: { escapeValue: false }, resources,
 })
-syncDocumentLang(initialLocale)
+syncDocument(initialLocale)

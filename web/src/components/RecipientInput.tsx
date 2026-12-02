@@ -2,6 +2,7 @@ import type { ContactSuggestion } from '@unifold/shared'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { t } from '../appI18n'
+import { joinDisplayList } from '../lib/listText'
 import { cn } from '../lib/utils'
 import { Badge } from './ui/badge'
 import { Input } from './ui/input'
@@ -302,7 +303,7 @@ export function RecipientInput({
 
       {rejected.length > 0 ? (
         <p id={`${inputId}-error`} role="alert" className="mt-1 text-destructive">
-          {t('mail.recipient.invalid', { emails: rejected.join('、') })}
+          {t('mail.recipient.invalid', { emails: joinDisplayList(rejected) })}
         </p>
       ) : invalid && errorMessage ? (
         <p id={`${inputId}-error`} role="alert" className="mt-1 text-destructive">
