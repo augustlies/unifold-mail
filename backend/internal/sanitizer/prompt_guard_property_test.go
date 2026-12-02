@@ -226,12 +226,9 @@ func TestPropertyWrapUntrustedEmailDropsHiddenInstructions(t *testing.T) {
 	})
 }
 
-// P-GUARD-6 (known gap probe): stripInvisible documents that it removes
-// zero-width characters so they cannot split or pad a forged boundary tag.
-// U+180E MONGOLIAN VOWEL SEPARATOR is a zero-width format character that is
-// not in its list, so a tag padded with it survives the frame. The property
-// is kept so the gap is visible: it skips while the gap exists and passes as
-// soon as the character is stripped.
+// P-GUARD-6: stripInvisible removes zero-width characters so they cannot
+// split or pad a forged boundary tag. U+180E MONGOLIAN VOWEL SEPARATOR is one
+// of them, so a tag padded with it must be neutralised like a plain tag.
 func TestPropertyGuardStripsZeroWidthSeparatorsInForgedTags(t *testing.T) {
 	const mvs = "\u180e"
 	var counterexample string
@@ -251,7 +248,6 @@ func TestPropertyGuardStripsZeroWidthSeparatorsInForgedTags(t *testing.T) {
 	}
 	cfg := &quick.Config{MaxCount: 50, Rand: rand.New(rand.NewSource(pbtSeed))}
 	if err := quick.Check(check, cfg); err != nil {
-		t.Skip("KNOWN BUG: sanitizer/prompt_guard.go stripInvisible does not strip U+180E, " +
-			"so a boundary tag padded with it is not escaped; counterexample " + counterexample)
+		t.Fatalf("U+180E not stripped, padded boundary tag survived the frame; counterexample %s", counterexample)
 	}
 }
