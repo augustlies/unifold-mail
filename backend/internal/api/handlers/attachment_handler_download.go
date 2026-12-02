@@ -28,24 +28,91 @@ func (h *AttachmentHandler) Download(w http.ResponseWriter, r *http.Request) *ap
 	cid := strings.TrimSpace(query.Get("cid"))
 	messageID := strings.TrimSpace(query.Get("message_id"))
 
-	// The metadata is read first so the headers are written before the first
-	// byte of the body; a missing row is a 404 and never a half-written file.
+	// Resolve metadata before streaming so missing rows return a 404 without
+	// committing a partial download response.
 	att, apiErr := h.attachmentMeta(r, userID, attachmentID, cid, messageID)
 	if apiErr != nil {
 		return apiErr
 	}
-	writeAttachmentHeaders(w, att, inline)
-
+	streamWriter := &attachmentStreamResponseWriter{ResponseWriter: w, attachment: att, inline: inline}
+	streamWriter.sniff = att.IsInline && safeContentType(att.ContentType) == "application/octet-stream"
 	var err error
 	if cid != "" && messageID != "" {
-		_, err = h.Streamer.StreamInlineByCID(r.Context(), userID, messageID, cid, w)
+		_, err = h.Streamer.StreamInlineByCID(r.Context(), userID, messageID, cid, streamWriter)
 	} else {
-		_, err = h.Streamer.StreamAttachment(r.Context(), userID, attachmentID, w)
+		_, err = h.Streamer.StreamAttachment(r.Context(), userID, attachmentID, streamWriter)
 	}
 	if err != nil {
-		// The headers are already sent, so the failure can only be logged by
-		// the caller's access log; the client sees a truncated body.
+		if streamWriter.started {
+			// A response that already contains bytes cannot be replaced with an
+			// error envelope; the client detects the interrupted stream.
+			return nil
+		}
+		return messageError(err, "could not stream the attachment")
+	}
+	if err := streamWriter.start(); err != nil {
+		return nil // the response was already started
+	}
+	return nil
+}
+
+// Keep only the first 512 decoded bytes for Content-Type detection, matching
+// net/http. Never interpret active or unrecognized content as an inline image.
+const attachmentSniffSize = 512
+
+type attachmentStreamResponseWriter struct {
+	http.ResponseWriter
+	attachment *repository.AttachmentRecord
+	inline     bool
+	sniff      bool
+	started    bool
+	prefix     [attachmentSniffSize]byte
+	prefixLen  int
+}
+
+func (w *attachmentStreamResponseWriter) Write(p []byte) (int, error) {
+	if w.started {
+		return w.ResponseWriter.Write(p)
+	}
+	if len(p) == 0 {
+		return 0, nil
+	}
+	n := 0
+	if w.sniff {
+		n = copy(w.prefix[w.prefixLen:], p)
+		w.prefixLen += n
+		if w.prefixLen < len(w.prefix) {
+			return n, nil
+		}
+	}
+	if err := w.start(); err != nil {
+		return n, err
+	}
+	if n == len(p) {
+		return n, nil
+	}
+	written, err := w.ResponseWriter.Write(p[n:])
+	return n + written, err
+}
+
+func (w *attachmentStreamResponseWriter) start() error {
+	if w.started {
 		return nil
+	}
+	att := *w.attachment
+	if w.sniff && w.prefixLen != 0 {
+		if detected := http.DetectContentType(w.prefix[:w.prefixLen]); isSafeInlineType(detected) {
+			att.ContentType = detected
+			if att.ContentID != "" && strings.EqualFold(strings.Trim(att.Filename, "<>"), att.ContentID) {
+				att.Filename += "." + strings.TrimPrefix(strings.Replace(detected, "jpeg", "jpg", 1), "image/")
+			}
+		}
+	}
+	writeAttachmentHeaders(w.ResponseWriter, &att, w.inline)
+	w.started = true
+	if w.prefixLen != 0 {
+		_, err := w.ResponseWriter.Write(w.prefix[:w.prefixLen])
+		return err
 	}
 	return nil
 }

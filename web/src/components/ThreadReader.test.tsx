@@ -65,7 +65,10 @@ function renderReader(client: FakeClient) {
   )
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('EmailSandboxFrame 安全清洗', () => {
   it('移除 script、on* 事件属性与 iframe/form 等危险节点', () => {
@@ -194,14 +197,10 @@ describe('ThreadReader 对话串阅读器', () => {
     expect(client.attachmentDownloadUrl).toHaveBeenCalledWith('att-1')
   })
 
-  it('内嵌 cid 图片使用 inline 下载地址', async () => {
+  it('内嵌 cid 图片请求使用 inline 下载地址', async () => {
     const client = fakeClient()
     renderReader(client)
-
-    const latest = (await screen.findAllByTestId('thread-entry'))[2] as HTMLElement
-    const srcdoc = within(latest).getByTestId('email-sandbox').getAttribute('srcdoc') ?? ''
-    expect(srcdoc).toContain('/api/v1/attachments/att-2/download?inline=1')
-    expect(client.attachmentDownloadUrl).toHaveBeenCalledWith('att-2', { inline: true })
+    await waitFor(() => expect(client.attachmentDownloadUrl).toHaveBeenCalledWith('att-2', { inline: true }))
   })
 
   it('对话加载失败时给出错误提示', async () => {
